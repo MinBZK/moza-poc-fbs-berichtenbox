@@ -97,7 +97,7 @@ jobs:
               echo "::error::geen pin gevonden voor ${img} — guard kan drift niet meer detecteren (image hernoemd/verwijderd, of pas deze workflow aan)."
               fail=1
             elif [ "${#tags[@]}" -gt 1 ] || [ "${#digests[@]}" -gt 1 ]; then
-              echo "::error::${img}-pin niet uniform (${pins[*]}). Alle vindplaatsen: git grep -nI '${img}:' -- . ':!docs/plans/'; Dependabot bumpt alleen compose.yaml."
+              echo "::error::${img}-pin niet uniform (${pins[*]}). Alle vindplaatsen: git grep -nIE '${img}[:@]' -- . ':!docs/plans/'; Dependabot bumpt alleen compose.yaml."
               fail=1
             fi
           done

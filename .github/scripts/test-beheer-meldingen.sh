@@ -155,6 +155,46 @@ else
   exit 1
 fi
 
+# --- de Prometheus van de demo-stack --------------------------------------------------------------
+
+# De demo laadt dezelfde regels met een eigen configuratie. Een regelbestand dat daar ontbreekt of
+# verkeerd gespeld is, laat Prometheus zonder melding weg; promtool check config ziet het wel.
+readonly DEMO_BEHEER="$REPO_ROOT/demo/beheer"
+
+for cfg in prometheus.yml prometheus-hostnet.yml; do
+  if uitvoer=$("${CONTAINER[@]}" run --rm --pull=never -v "$DEMO_BEHEER:/etc/fbs-beheer:ro,z" \
+    -v "$MELDINGEN:/etc/fbs-meldingen:ro,z" --entrypoint /bin/promtool "$PROMETHEUS_IMAGE" \
+    check config "/etc/fbs-beheer/$cfg" 2>&1); then
+    ok "promtool check config: demo/beheer/$cfg"
+  else
+    fout "promtool check config faalt op demo/beheer/$cfg: $(grep -v '^[[:space:]]*$' <<<"$uitvoer" | head -c 300)"
+  fi
+done
+
+# Beide configuraties noemen elk regelbestand, en verschillen alleen in hun targets: de hostnet-variant
+# ziet de diensten op 127.0.0.1.
+if uitvoer=$(python3 - "$DEMO_BEHEER" "$MELDINGEN" 2>&1 <<'PY'
+import pathlib, sys, yaml
+
+beheer, meldingen = (pathlib.Path(p) for p in sys.argv[1:])
+bestanden = {p.name for p in meldingen.glob("*.yml") if p.name != "toetsen.yml"}
+configs = {naam: yaml.safe_load((beheer / naam).read_text()) for naam in ("prometheus.yml", "prometheus-hostnet.yml")}
+for naam, cfg in configs.items():
+    genoemd = {pathlib.PurePosixPath(p).name for p in cfg.get("rule_files", [])}
+    if genoemd != bestanden:
+        sys.exit(f"{naam}: rule_files {sorted(genoemd)} is niet gelijk aan de regelbestanden {sorted(bestanden)}")
+for cfg in configs.values():
+    for job in cfg.get("scrape_configs", []):
+        job.pop("static_configs", None)
+if configs["prometheus.yml"] != configs["prometheus-hostnet.yml"]:
+    sys.exit("prometheus.yml en prometheus-hostnet.yml verschillen buiten hun targets")
+PY
+); then
+  ok "de demo-configuraties noemen elk regelbestand en verschillen alleen in hun targets"
+else
+  fout "$uitvoer"
+fi
+
 # --- mutaties: een kapotte regel moet een toets laten falen ---------------------------------------
 
 muteer() {

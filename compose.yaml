@@ -626,6 +626,11 @@ services:
       GF_PLUGINS_PLUGIN_ADMIN_ENABLED: "false"
       GF_PLUGINS_PREINSTALL_DISABLED: "true"
       GF_SECURITY_DISABLE_GRAVATAR: "true"
+      # Geen verkeer naar grafana.com: de Angular-detectie en de sleutels voor plugin-handtekeningen
+      # halen anders op de achtergrond iets op, en /api/gnet proxyt anoniem naar grafana.com.
+      GF_PLUGINS_PUBLIC_KEY_RETRIEVAL_DISABLED: "true"
+      GF_GRAFANA_COM_URL: http://127.0.0.1:9
+      GF_GRAFANA_COM_API_URL: http://127.0.0.1:9/api
       GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
       GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/fbs-dashboards/berichtenmagazijn.json
       GF_ANALYTICS_REPORTING_ENABLED: "false"

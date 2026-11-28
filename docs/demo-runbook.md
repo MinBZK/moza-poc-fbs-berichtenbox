@@ -118,7 +118,7 @@ van de eerste meting staan in `docs/plans/2026-08-21-magazijn-simulator-design.m
 Openen na start: <http://127.0.0.1:8097/bediening/> — de berichtenbox met het bedieningspaneel
 ernaast (§5b). Het kale paneel op `:8095` is een debugadres.
 
-Afsluiten: `demo/up.sh down` (voeg `-v` toe om de Postgres-volumes te wissen).
+Afsluiten: `demo/up.sh down` (voeg `-v` toe om de volumes te wissen: Postgres en de meetgegevens van Prometheus).
 
 > **Waarom CORS geen build-flag is:** CORS is een runtime-property en staat uitsluitend als env-var
 > in het demo-profiel van `compose.yaml`; de `application.properties` van `berichtenuitvraag` bevat
@@ -530,7 +530,7 @@ van klonen. Op een preview raakt legen alleen die preview.
 | `demo/genereer-magazijnen.py` of `DEMO_MAGAZIJNEN` | `DEMO_MAGAZIJNEN=<n> demo/up.sh` (genereert voor de vastgelegde modus, §3) → `demo/up.sh compose up -d --force-recreate magazijn-simulator berichtenuitvraag` |
 | `compose.yaml` (env/mount) | `demo/up.sh compose up -d --force-recreate <service>` (geen rebuild) |
 | `toxiproxy/proxies.json` | `demo/up.sh compose up -d --force-recreate toxiproxy` |
-| `beheer/meldingen/` of `demo/beheer/prometheus*.yml` | `demo/up.sh compose restart prometheus` (Prometheus laadt regels en scrape-configuratie alleen bij de start) |
+| `beheer/meldingen/` of `demo/beheer/prometheus*.yml` | `demo/up.sh compose restart prometheus` (Prometheus laadt regels en scrape-configuratie niet vanzelf opnieuw) |
 | `beheer/dashboards/` | niets: Grafana leest de dashboards elke tien seconden opnieuw |
 | WireMock-mappings onder `wiremock/magazijn-a/` of `-b/` | `demo/up.sh compose restart magazijn-a` (of `-b`) — raakt de demo niet; die containers worden door niets bevraagd |
 
@@ -542,7 +542,7 @@ de simulator herstarten na regenereren.
 
 ## 9. De scenario's spelen
 
-De demo dekt de 14 scenario's uit de eisen, plus #15 (niet alles opgehaald) en #16 (logboek weg). 14 zijn nu speelbaar; #14 (load/stress) en de rode vlag
+De demo dekt de 14 scenario's uit de eisen, plus #15 (niet alles opgehaald) en #16 (logboek weg). 15 zijn nu speelbaar; #14 (load/stress) en de rode vlag
 volgen in fase 7.
 
 **Elk scenario speel je in de berichtenbox van de proeftuin** (§5b), met het paneel ernaast. Het
