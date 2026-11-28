@@ -74,7 +74,7 @@ UITROL_RELEVANT='deploy'
 # FSC-peer-harnessen); geen image leest hem.
 #
 # demo/generated/ staat er niet bij: die map is gitignored en haalt dus nooit een bestandenlijst.
-DEMO_BUITEN_UITROLPOORT='^demo/environment/|^demo/lib/|^demo/[^/]*\.sh$'
+DEMO_BUITEN_UITROLPOORT='^demo/environment/|^demo/lib/|^demo/beheer/|^demo/[^/]*\.sh$'
 
 # Raakt de uitgerolde applicatie niet. Strenger dan NIET_CODE, want dit is de enige post die
 # échte clustercapaciteit kost (pods, volumes, ingress) in plaats van alleen runnertijd.

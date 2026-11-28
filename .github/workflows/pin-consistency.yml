@@ -73,7 +73,7 @@ jobs:
             # De digest hoort bij de pin: dezelfde tag met een andere digest is drift. Niet elke
             # vindplaats noemt hem (een comment, een stub-generator), dus de tag moet overal gelijk
             # zijn, en de digest overal waar hij staat.
-            ruwe_pins=$(git grep --cached -hoIE "${img}:[A-Za-z0-9._-]+(@sha256:[0-9a-f]{64})?" -- . ':!docs/plans/' ) || rc=$?
+            ruwe_pins=$(git grep --cached -hoIE "${img}(:[A-Za-z0-9._-]+(@sha256:[0-9a-f]{64})?|@sha256:[0-9a-f]{64})" -- . ':!docs/plans/' ) || rc=$?
             rc=${rc:-0}
 
             if [ "$rc" -gt 1 ]; then
@@ -87,7 +87,8 @@ jobs:
             unset rc
             mapfile -t pins < <(printf '%s\n' "$ruwe_pins" | grep -v '^$' | sort -u)
             printf '%s pin(s): %s\n' "$img" "${pins[*]:-<geen>}"
-            mapfile -t tags < <(printf '%s\n' "${pins[@]}" | grep -v '^$' | sed 's/@.*//' | sort -u)
+            # Een vindplaats met alleen een digest heeft geen tag om te vergelijken.
+            mapfile -t tags < <(printf '%s\n' "${pins[@]}" | grep -v '^$' | sed 's/@.*//' | grep ':' | sort -u)
             mapfile -t digests < <(printf '%s\n' "${pins[@]}" | grep -o '@sha256:.*' | sort -u)
 
             if [ "${#pins[@]}" -eq 0 ]; then

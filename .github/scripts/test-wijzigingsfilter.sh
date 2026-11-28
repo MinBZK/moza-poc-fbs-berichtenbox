@@ -230,6 +230,9 @@ verwacht "een shellscript direct onder demo/" 'demo/smoke.sh' "$DEMO_STACK"
 # jib-builds en drie previews, terwijl geen image hem leest.
 verwacht "de gedeelde modus-keuze onder demo/lib/" 'demo/lib/podman-modus.sh' "$DEMO_STACK"
 
+# Prometheus en Grafana van de demo-stack: alleen compose leest die configuratie, geen image.
+verwacht "de beheer-configuratie van de demo-stack" 'demo/beheer/prometheus.yml' "$DEMO_STACK"
+
 # En de tegenhanger: het generatiescript schrijft de ondernemer-stubs die in het
 # fbs-demo-profiel-image gebakken worden, dus het valt júist niet onder de uitsluiting. Terugzetten
 # van het py-alternatief laat een gewijzigde fan-out zonder preview door — de check meldt dan groen

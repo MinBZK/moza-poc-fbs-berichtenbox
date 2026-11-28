@@ -2,7 +2,7 @@
 # elke stelseldienst en laadt de alertregels uit beheer/meldingen/, dezelfde die het product
 # meelevert. De hostnet-variant ernaast verschilt alleen in de adressen.
 #
-# Geen token: de demo draait de diensten met QUARKUS_PROFILE=dev, en daar staat de beheerpoort open.
+# Geen token: de demo draait de diensten met QUARKUS_PROFILE=dev, en daar vraagt de beheerpoort er geen.
 # Geen labels op de targets: de diensten zetten `dienst`, `omgeving` en `magazijn` zelf, en een
 # target-label met dezelfde naam zou het hunne hernoemen naar `exported_dienst`.
 global:

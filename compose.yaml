@@ -346,8 +346,9 @@ services:
       # draaien op de host), en localhost is binnen een container de container zelf.
       # Gebruiker, wachtwoord en databasenaam moeten gelijk blijven aan wat
       # postgres-uitvraag hierboven zet; niets in compose bewaakt dat. Via Toxiproxy, zodat de
-      # knop "logboek" het uit kan zetten: het logboek is fail-closed, dus dan weigert de uitvraag
-      # elk verzoek met een 500 en telt fbs_logboek_geweigerd_total op.
+      # knop "logboek" het uit kan zetten: het logboek is fail-closed, dus dan geeft de uitvraag een
+      # 500. Een wijzigend verzoek (een sessie starten, een aanmelding) telt als LDV_ZONDER_LOGREGEL,
+      # alleen een lezend verzoek als fbs_logboek_geweigerd_total.
       LDV_POSTGRES_URL: jdbc:postgresql://toxiproxy:15434/ldv_logging
       LDV_POSTGRES_USERNAME: ldv
       LDV_POSTGRES_PASSWORD: ldv
@@ -574,7 +575,7 @@ services:
   # Beheer: de meetgegevens van de stelseldiensten op een scherm, zodat een storing uit het
   # bedieningspaneel ook in de dashboards en meldingen te zien is. Dezelfde dashboards en
   # alertregels die het product meelevert (beheer/), geprovisioneerd; alleen demo, nooit het
-  # stelsel. Prometheus bewaart niets tussen twee starts: het gaat om wat er nú gebeurt.
+  # stelsel. De meetgegevens staan in een eigen volume: `demo/up.sh down -v` ruimt ze op.
   prometheus:
     image: docker.io/prom/prometheus:v3.5.0@sha256:63805ebb8d2b3920190daf1cb14a60871b16fd38bed42b857a3182bc621f4996
     profiles: [demo]
@@ -599,9 +600,12 @@ services:
     volumes:
       - ./demo/beheer:/etc/fbs-beheer:ro
       - ./beheer/meldingen:/etc/fbs-meldingen:ro
+      - prometheus-data:/prometheus
 
-  # Kijken zonder inloggen (alleen lezen); beheer kan met admin/admin, net als elke verse Grafana.
-  # Op loopback, net als de rest; geen nieuws- of updatecontrole naar buiten.
+  # Kijken zonder inloggen, alleen lezen; dashboards en datasource zijn geprovisioneerd, dus er is
+  # geen login en geen pluginbeheer. Met DEMO_BIND=0.0.0.0 zou een admin/admin anders een omweg
+  # zijn om de bedieningsgrens heen. Geen plugins, nieuws- of updatecontrole van buiten: alleen wat
+  # het gepinde image meebrengt draait.
   grafana:
     image: docker.io/grafana/grafana:12.1.1@sha256:a1701c2180249361737a99a01bc770db39381640e4d631825d38ff4535efa47d
     profiles: [demo]
@@ -614,7 +618,14 @@ services:
       TZ: Europe/Amsterdam
       PROMETHEUS_URL: http://prometheus:9095
       GF_SERVER_HTTP_PORT: "3095"
+      # Expliciet, zodat merge-guard in hostnet ziet dat de overlay het op loopback zet.
+      GF_SERVER_HTTP_ADDR: 0.0.0.0
       GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+      GF_AUTH_BASIC_ENABLED: "false"
+      GF_PLUGINS_PLUGIN_ADMIN_ENABLED: "false"
+      GF_PLUGINS_PREINSTALL_DISABLED: "true"
+      GF_SECURITY_DISABLE_GRAVATAR: "true"
       GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
       GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/fbs-dashboards/berichtenmagazijn.json
       GF_ANALYTICS_REPORTING_ENABLED: "false"
@@ -626,6 +637,7 @@ services:
       - ./beheer/dashboards:/etc/fbs-dashboards:ro
 
 volumes:
+  prometheus-data:
   postgres-data-a:
   postgres-data-simulator:
   postgres-data-b:

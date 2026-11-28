@@ -314,7 +314,7 @@ jobs:
         # De demo-console maakt de proxies zelf aan en zet ze elke reconcile-ronde terug. Staan haar
         # adressen niet op de gedeelde netns ingesteld, dan overschrijft ze de geladen definities met
         # container-DNS-namen die daar niet resolven — en dat is aan niets te zien: Toxiproxy blijft
-        # gezond, de zes namen kloppen nog, alleen sterft elk verbinding erdoorheen. Deze guard eist
+        # gezond, de namen kloppen nog, alleen sterft elk verbinding erdoorheen. Deze guard eist
         # daarom een override per proxy uit toxiproxy/proxies.json, allemaal op 127.0.0.1.
         run: |
           set -euo pipefail

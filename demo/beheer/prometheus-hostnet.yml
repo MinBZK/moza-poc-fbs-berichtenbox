@@ -2,7 +2,7 @@
 # dus elke dienst op 127.0.0.1 met zijn eigen beheerpoort (magazijn-b op 8091, dus 28091). Verder
 # gelijk aan prometheus.yml; houd ze samen.
 #
-# Geen token: de demo draait de diensten met QUARKUS_PROFILE=dev, en daar staat de beheerpoort open.
+# Geen token: de demo draait de diensten met QUARKUS_PROFILE=dev, en daar vraagt de beheerpoort er geen.
 # Geen labels op de targets: de diensten zetten `dienst`, `omgeving` en `magazijn` zelf, en een
 # target-label met dezelfde naam zou het hunne hernoemen naar `exported_dienst`.
 global:

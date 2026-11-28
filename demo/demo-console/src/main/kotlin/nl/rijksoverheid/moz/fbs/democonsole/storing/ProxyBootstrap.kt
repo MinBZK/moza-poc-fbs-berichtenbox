@@ -58,7 +58,7 @@ class ProxyBootstrap(private val register: ToxiproxyRegister, config: ToxiproxyC
     @Scheduled(every = "{toxiproxy.reconcile-interval}", concurrentExecution = Scheduled.ConcurrentExecution.SKIP)
     fun reconcile() {
         // Gegroepeerd per instantie: het uitlezen kost dan één GET per instantie in plaats van één
-        // per proxy, en lokaal staan alle zes op dezelfde Toxiproxy.
+        // per proxy, en lokaal staan ze allemaal op dezelfde Toxiproxy.
         definities.alle().groupBy { register.client(it.naam) }.forEach { (instantie, gewenst) ->
             verzoen(instantie, gewenst)
         }
@@ -81,7 +81,7 @@ class ProxyBootstrap(private val register: ToxiproxyRegister, config: ToxiproxyC
         }
 
         gewenst.forEach { definitie ->
-            // Per proxy vangen, niet per instantie: lokaal dragen alle zes proxies dezelfde
+            // Per proxy vangen, niet per instantie: lokaal dragen alle proxies dezelfde
             // Toxiproxy, en één mislukte herbouw zou de proxies die erná komen elke ronde opnieuw
             // overslaan — de stroom van vijf ervan blijft dan dood zonder dat iets die vijf noemt.
             try {
