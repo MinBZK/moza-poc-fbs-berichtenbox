@@ -70,7 +70,9 @@ jobs:
             # `docs/plans/` valt erbuiten: een plan is een verslag van een moment en citeert de pin
             # die tóen gold. Die meeslepen zou de vastlegging vervalsen, en hem meetellen zou deze
             # guard laten falen op een bestand dat niets uitrolt.
-            # De digest hoort bij de pin: dezelfde tag met een andere digest is drift.
+            # De digest hoort bij de pin: dezelfde tag met een andere digest is drift. Niet elke
+            # vindplaats noemt hem (een comment, een stub-generator), dus de tag moet overal gelijk
+            # zijn, en de digest overal waar hij staat.
             ruwe_pins=$(git grep --cached -hoIE "${img}:[A-Za-z0-9._-]+(@sha256:[0-9a-f]{64})?" -- . ':!docs/plans/' ) || rc=$?
             rc=${rc:-0}
 
@@ -85,12 +87,15 @@ jobs:
             unset rc
             mapfile -t pins < <(printf '%s\n' "$ruwe_pins" | grep -v '^$' | sort -u)
             printf '%s pin(s): %s\n' "$img" "${pins[*]:-<geen>}"
+            mapfile -t tags < <(printf '%s\n' "${pins[@]}" | grep -v '^$' | sed 's/@.*//' | sort -u)
+            mapfile -t digests < <(printf '%s\n' "${pins[@]}" | grep -o '@sha256:.*' | sort -u)
+
             if [ "${#pins[@]}" -eq 0 ]; then
               # Nul matches = image overal hernoemd/verwijderd (of regex matcht niet meer).
               # Zonder deze tak zou de guard stil groen worden en drift juist niet meer zien.
               echo "::error::geen pin gevonden voor ${img} — guard kan drift niet meer detecteren (image hernoemd/verwijderd, of pas deze workflow aan)."
               fail=1
-            elif [ "${#pins[@]}" -gt 1 ]; then
+            elif [ "${#tags[@]}" -gt 1 ] || [ "${#digests[@]}" -gt 1 ]; then
               echo "::error::${img}-pin niet uniform (${pins[*]}). Alle vindplaatsen: git grep -nI '${img}:' -- . ':!docs/plans/'; Dependabot bumpt alleen compose.yaml."
               fail=1
             fi
