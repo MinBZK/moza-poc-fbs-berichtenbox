@@ -15,7 +15,9 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Laat op de beheerpoort alleen verzoeken door met het token uit `fbs.beheerpoort.token`
- * (`METRICS_AUTH_TOKEN`); de regel zelf staat in [BeheerpoortToegang]. Een geweigerd verzoek
+ * (`METRICS_AUTH_TOKEN`, van het platform) of uit `fbs.beheerpoort.extra-token`
+ * (`BEHEERPOORT_EXTRA_TOKEN`, voor een eigen Prometheus); de regel zelf staat in
+ * [BeheerpoortToegang]. Een geweigerd verzoek
  * krijgt een kale 401 met `WWW-Authenticate: Bearer`, zonder body.
  *
  * Op de router van de beheerpoort, niet als [io.quarkus.vertx.http.runtime.filters.Filters]:
@@ -29,10 +31,11 @@ import java.util.concurrent.atomic.AtomicBoolean
 @ApplicationScoped
 class BeheerpoortBeveiliging(
     @ConfigProperty(name = "fbs.beheerpoort.token") token: Optional<String>,
+    @ConfigProperty(name = "fbs.beheerpoort.extra-token") extraToken: Optional<String>,
     @param:ConfigProperty(name = "quarkus.profile") private val profiel: String,
 ) {
 
-    private val geheim = BeheerpoortToegang.ingesteld(token.orElse(null))
+    private val geheimen = BeheerpoortToegang.ingesteld(listOf(token.orElse(null), extraToken.orElse(null)))
 
     /**
      * `false` bij de start en na elke weigering die in de log kwam, zodat ook het herstel na een
@@ -44,9 +47,9 @@ class BeheerpoortBeveiliging(
     private val weigeringen = Meldbegrenzer(TimeUnit.MINUTES.toNanos(MELDINTERVAL_MINUTEN))
 
     fun registreer(@Observes beheer: ManagementInterface) {
-        if (BeheerpoortToegang.dichtZonderToken(geheim, profiel)) {
+        if (BeheerpoortToegang.dichtZonderToken(geheimen, profiel)) {
             log.warnf(
-                "%s: geen METRICS_AUTH_TOKEN in profiel '%s'; de beheerpoort weigert elk verzoek " +
+                "%s: geen METRICS_AUTH_TOKEN of BEHEERPOORT_EXTRA_TOKEN in profiel '%s'; de beheerpoort weigert elk verzoek " +
                     "tot het platform een token levert (op ZAD: de dienst metrics-scraper)",
                 BeheerpoortToegang.TOKEN_ONTBREEKT,
                 profiel,
@@ -59,7 +62,7 @@ class BeheerpoortBeveiliging(
     private fun bewaak(context: RoutingContext) {
         val authorization = context.request().getHeader(HttpHeaders.AUTHORIZATION)
 
-        if (BeheerpoortToegang.toegestaan(geheim, authorization, profiel)) {
+        if (BeheerpoortToegang.toegestaan(geheimen, authorization, profiel)) {
             meldToegang()
             context.next()
 
@@ -76,7 +79,7 @@ class BeheerpoortBeveiliging(
     // Een regel bij de start en na elk gemeld herstel, als bewijs dat de scraper binnenkomt: van de
     // scrape zelf ziet de dienst verder niets.
     private fun meldToegang() {
-        if (geheim != null && toegangGemeld.compareAndSet(false, true)) {
+        if (geheimen.isNotEmpty() && toegangGemeld.compareAndSet(false, true)) {
             log.info("Beheerpoort: verzoek met een geldig token ontvangen (het eerste sinds de start of sinds een weigering)")
         }
     }

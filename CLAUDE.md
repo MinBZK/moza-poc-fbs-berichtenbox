@@ -305,6 +305,7 @@ Wat je hoe dan ook moet weten:
 | `NOTIFICATIE_URL`      | per profiel | Bestemming van de CloudEvents-push door het magazijn; wijst naar de eigen outway zodra die push door FSC loopt |
 | `NOTIFICATIE_GRANT_HASH` | leeg    | Grant-hash van het valide FSC-contract voor de notificatiedienst; leeg = geen `Fsc-Grant-Hash`-header, de push gaat dan direct/zonder outway. Samen zetten met `NOTIFICATIE_URL`: alleen de hash stuurt FSC-headers naar de oude bestemming en schakelt daar de SSRF-controle uit, alleen de URL levert `service not found` |
 | `METRICS_AUTH_TOKEN`   | leeg    | Bearer-token dat de beheerpoort (`/q/metrics`) eist; op ZAD levert de dienst `metrics-scraper` het, en dezelfde waarde aan de Prometheus van het cluster. Leeg = poort open in `dev`/`test`, elders dicht (`BEHEERPOORT_ZONDER_TOKEN` bij de start) |
+| `BEHEERPOORT_EXTRA_TOKEN` | leeg | Tweede bearer-token voor de beheerpoort, voor een eigen Prometheus naast die van het platform (het token van ZAD is geheim, ook voor het project). Elk van de twee geeft toegang |
 
 ## Plannen
 

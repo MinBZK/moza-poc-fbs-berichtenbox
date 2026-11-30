@@ -29,7 +29,7 @@ class BeheerpoortTokenTest {
 
     @ParameterizedTest
     @NullSource
-    @ValueSource(strings = ["", "Bearer niet-het-token", "Bearer ", "Basic $TOKEN", TOKEN])
+    @ValueSource(strings = ["", "Bearer niet-het-token", "Bearer ${EXTRA_TOKEN}x", "Bearer ", "Basic $TOKEN", TOKEN])
     fun `zonder geldig token geeft de beheerpoort een kale 401`(authorization: String?) {
         val verzoek = given()
 
@@ -39,6 +39,15 @@ class BeheerpoortTokenTest {
             .statusCode(401)
             .header("WWW-Authenticate", equalTo("Bearer"))
             .body(emptyString())
+    }
+
+    // Een eigen Prometheus naast die van het platform: het tweede token geeft dezelfde toegang.
+    @Test
+    fun `met het extra token levert de beheerpoort de meetgegevens`() {
+        given().header("Authorization", "Bearer $EXTRA_TOKEN")
+            .`when`().get(meetgegevens).then()
+            .statusCode(200)
+            .body(containsString("# TYPE jvm_memory_used_bytes gauge"))
     }
 
     @Test
@@ -67,10 +76,11 @@ class BeheerpoortTokenTest {
     // Hier met witruimte erom, zoals een geheim dat met `echo` zonder `-n` is gemaakt: de dienst trimt
     // het, dus `Bearer $TOKEN` hoort te slagen. De kopieën in magazijn en uitvraag gebruiken een schoon token.
     class MetToken : QuarkusTestProfile {
-        override fun getConfigOverrides(): Map<String, String> = mapOf("fbs.beheerpoort.token" to " $TOKEN\n")
+        override fun getConfigOverrides(): Map<String, String> = mapOf("fbs.beheerpoort.token" to " $TOKEN\n", "fbs.beheerpoort.extra-token" to EXTRA_TOKEN)
     }
 
     private companion object {
         const val TOKEN = "test-beheertoken-3f9c"
+        const val EXTRA_TOKEN = "eigen-prometheus-7a21"
     }
 }

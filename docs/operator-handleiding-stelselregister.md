@@ -66,7 +66,7 @@ niet met `QUARKUS_PROFILE=dev`.
   [operations/meetgegevens.md](operations/meetgegevens.md). Voor een melding vóór het verlopen:
   `fbs_stelseldocument_sleutel_geldig_tot_seconds` (de keten) en `fbs_stelseldocument_geldig_tot_seconds` (het
   document; `0` = geen geldend exemplaar, gelijk aan "niet gereed").
-  De poort eist het bearer-token uit `METRICS_AUTH_TOKEN`. Zonder dat token weigert hij buiten
+  De poort eist het bearer-token uit `METRICS_AUTH_TOKEN` of uit `BEHEERPOORT_EXTRA_TOKEN` (een eigen Prometheus). Zonder dat token weigert hij buiten
   dev/test elk verzoek (`BEHEERPOORT_ZONDER_TOKEN` bij de start); een ontbrekend of verkeerd token
   logt `BEHEERPOORT_GEWEIGERD`. Controleer dan het token dat het platform levert (op ZAD de dienst
   `metrics-scraper`).

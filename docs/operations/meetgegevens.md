@@ -33,7 +33,10 @@ openligt. Waar ze op ZAD heen gaan, staat onder "Op ZAD"; welke labels mogen bes
 ## Wie mag lezen
 
 De beheerpoort eist een bearer-token: `Authorization: Bearer <token>`, met het token uit
-`METRICS_AUTH_TOKEN` (`fbs.beheerpoort.token`). Zonder geldig token antwoordt hij met een kale
+`METRICS_AUTH_TOKEN` (`fbs.beheerpoort.token`) of uit `BEHEERPOORT_EXTRA_TOKEN`
+(`fbs.beheerpoort.extra-token`). Het eerste levert het platform; het tweede is voor een eigen
+Prometheus, want het token van het platform is geheim, ook voor het project. Elk van de twee geeft
+toegang. Zonder geldig token antwoordt hij met een kale
 `401` en `WWW-Authenticate: Bearer`, op elk pad van de poort, ook op een pad dat er niet is.
 
 - **Zonder token geconfigureerd** is de poort alleen in de profielen `dev` en `test` open. In elk
@@ -61,8 +64,10 @@ binnen het cluster bereikbaar voor alles wat het netwerkbeleid doorlaat; dat hoo
 De ZAD-dienst `metrics-scraper` (`zadctl service describe metrics-scraper`) zet
 `prometheus.io/scrape|port|path` op de pod. De Prometheus van
 het cluster leest daarna `http://<pod-ip>:<poort><pad>` en stuurt het token mee dat het platform de
-dienst ook als `METRICS_AUTH_TOKEN` geeft. De gegevens komen in de Mimir achter de Grafana van
-ODC-Noord terecht.
+dienst ook als `METRICS_AUTH_TOKEN` geeft. Die Prometheus is gedeeld en alleen het platformteam kijkt
+erin; ZAD heeft (nog) geen Grafana, dashboards of meldingen per project, en bewaart zeven dagen.
+Om zelf te kijken draait er een eigen Prometheus met Grafana in een eigen project; die gebruikt
+`BEHEERPOORT_EXTRA_TOKEN`.
 
 - De koppeling en de poort hangen aan het component in het projectbestand, niet aan een deployment.
   `test` en elke preview renderen dus dezelfde annotaties, ook al neemt een preview alleen
