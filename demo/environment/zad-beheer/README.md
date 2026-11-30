@@ -75,7 +75,9 @@ demo/environment/zad-beheer/inrichten.sh <basis> uitrol     # deployment test, r
 ```
 
 Elke stap is opnieuw te draaien en zet dan dezelfde toestand: env, geheugen, bestanden en images
-worden overschreven, wat er al staat wordt niet dubbel toegevoegd. `beheer` maakt de twee geheimen
+worden overschreven, wat er al staat wordt niet dubbel toegevoegd. Een gewijzigde bijlage of env
+komt pas binnen als de pod herstart (ZAD mount bijlagen met subPath); daarvoor zet `beheer` per
+component een revisie-bijlage met de hash van alle invoer in het mount-pad. `beheer` maakt de twee geheimen
 aan als ze er nog niet zijn, in `<basis>/fbs-beheer-geheimen/` (`GEHEIMEN`); ze komen nooit op het
 scherm. Een gewijzigd dashboard of een gewijzigde regel zet je met `beheer` opnieuw, en daarna
 `uitrol`. `uitrol` rolt `fb-bva` helemaal uit en van de diensten alleen `test`: een projectrefresh

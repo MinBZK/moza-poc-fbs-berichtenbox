@@ -18,8 +18,9 @@
 #
 # Elke stap is opnieuw te draaien en zet dan dezelfde toestand: wat ontbreekt komt erbij, wat
 # afwijkt (env, geheugen, bestanden, images) wordt overschreven. Alle mutaties gaan met
-# --no-rollout, zodat een project in één uitrol landt. `uitrol` weigert terwijl er een "Deploy ZAD"
-# of "Cleanup ZAD preview" loopt (OM vergrendelt op project); BEHEER_FORCEER=1 slaat dat over.
+# --no-rollout, zodat een project in één uitrol landt. Een gewijzigde bijlage of env herstart de pod
+# via een revisie-bijlage (zie revisie()). `diensten` en `uitrol` weigeren terwijl er een "Deploy
+# ZAD" of "Cleanup ZAD preview" loopt (OM vergrendelt op project); BEHEER_FORCEER=1 slaat dat over.
 
 set -euo pipefail
 shopt -s inherit_errexit
@@ -121,12 +122,29 @@ geheim() {
   echo "$bestand"
 }
 
-# Env-waarden uit een bestand: eerst wijzigen, en alleen als de naam nog niet bestaat toevoegen.
-# Een eerdere waarde blijft zo nooit stil staan. De waarden komen niet in de argv.
+# Env-waarden uit een bestand, per regel: eerst wijzigen, en alleen als de naam nog niet bestaat
+# toevoegen. Per regel, want `set` faalt op een nieuwe naam en `add` op een bestaande, elk voor het
+# hele verzoek. Een eerdere waarde blijft zo nooit stil staan. De waarden komen niet in de argv.
 env_zetten() {
-  local project=$1 component=$2 envbestand=$3
-  zad "$project" --no-rollout env set -c "$component" --env-file "$envbestand" --yes \
-    || zad "$project" --no-rollout env add -c "$component" --env-file "$envbestand" --yes
+  local project=$1 component=$2 envbestand=$3 regel enkel="$WERK/env-regel"
+  while IFS= read -r regel || [ -n "$regel" ]; do
+    [ -n "$regel" ] || continue
+    (umask 077 && printf '%s\n' "$regel" > "$enkel")
+    zad "$project" --no-rollout env set -c "$component" --env-file "$enkel" --yes \
+      || zad "$project" --no-rollout env add -c "$component" --env-file "$enkel" --yes
+  done < "$envbestand"
+  rm -f "$enkel"
+}
+
+# ZAD mount een bijlage met subPath uit een Secret met een vaste naam, en een uitrol met dezelfde
+# images herstart geen pod: een gewijzigde config, regel of env zou nooit binnenkomen. Een bijlage
+# met de hash van alle invoer in het mount-pad verandert het pod-template, en dan herstart de pod.
+revisie() {
+  local component=$1 hash bestand="$WERK/revisie-$1"
+  shift
+  hash=$(cat "$@" | sha256sum | cut -c1-12)
+  printf '%s\n' "$hash" > "$bestand"
+  bestand_naar "$component" "revisie-$component" "$bestand" "/etc/fbs-revisie/$hash"
 }
 
 env_uit_geheim() {
@@ -174,6 +192,14 @@ beheer() {
     bestand_naar grafana "dashboard-$(basename "$d" .json)" "$d" "/etc/fbs-dashboards/$(basename "$d")"
   done
 
+  local -a regels_bestanden=()
+  for f in "$REPO"/beheer/meldingen/*.yml; do
+    [ "$(basename "$f")" = toetsen.yml ] || regels_bestanden+=("$f")
+  done
+  revisie prometheus "$HIER/prometheus.yml" "$HIER/hartslag.yml" "$beheertoken" "${regels_bestanden[@]}"
+  revisie alertmanager "$HIER/alertmanager.yml" "$meldtoken"
+  revisie grafana "$HIER/grafana.env" "$HIER/grafana-datasource.yml" "$HIER/grafana-dashboards.yml" "$REPO"/beheer/dashboards/*.json
+
   zad "$BEHEER" --no-rollout service config set health-check -c prometheus \
     --set scheme=http --set port=9090 --set liveness-path=/-/healthy --set readiness-path=/-/ready
   zad "$BEHEER" --no-rollout service config set health-check -c alertmanager \
@@ -195,6 +221,8 @@ beheer() {
   # een andere UID ("open /prometheus/queries.active: permission denied"). Het volume is wel
   # schrijfbaar, en houdt de meetgegevens vast over een herstart heen. De omvang: zie README.md.
   zad_mag_bestaan "$BEHEER" --no-rollout service persistent-storage add tsdb -c prometheus --size 1Gi --mount-path /prometheus
+  # Om dezelfde reden voor Alertmanager: zijn stand (silences, wat al gemeld is) in /alertmanager.
+  zad_mag_bestaan "$BEHEER" --no-rollout service persistent-storage add stand -c alertmanager --size 100Mi --mount-path /alertmanager
 
   # Naar buiten: Prometheus naar elke beheerpoort, Alertmanager naar de console.
   local regels="" project component poort beheerpoort
@@ -208,6 +236,7 @@ beheer() {
 
 diensten() {
   local beheertoken d project component poort beheerpoort
+  geen_lopende_uitrol
   beheertoken=$(geheim beheerpoort-token)
 
   for d in "${DIENSTEN[@]}"; do
@@ -275,6 +304,8 @@ EOF
   # shellcheck disable=SC2046
   invullen "$BEHEER" outbound $(printf 'beheer-naar-%s ' uitvraag magazijna magazijnb stelselregister) meldingen-naar-beheerconsole
 
+  # Opnieuw: het invullen hierboven kan minuten duren, en een merge in die tijd start een uitrol.
+  geen_lopende_uitrol
   zad "$BEHEER" project refresh
   # Van de diensten alleen test: een projectrefresh zou elke preview opnieuw uitrollen.
   for project in "${!per_project[@]}"; do
