@@ -1,0 +1,22 @@
+# Alertmanager voor `test` op ZAD (project fb-bva). Er is geen mail- of chatkanaal: elke melding gaat
+# als webhook naar de beheerconsole (project fb-m6c), die ze toont onder "Meldingen". Zo gedraagt
+# de keten zich als een echt meldkanaal, inclusief herstel (`send_resolved`).
+#
+# Cluster-intern, met een cross-domain-access-regel: de publieke route van de console staat achter
+# de inlogmuur van ZAD, en daar komt een webhook van een server niet doorheen.
+route:
+  receiver: beheerconsole
+  group_by: [alertname, omgeving, magazijn]
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 4h
+
+receivers:
+  - name: beheerconsole
+    webhook_configs:
+      - url: http://test-beheerconsole.rig-prd-fb-m6c.svc.cluster.local:8093/api/v1/meldingen
+        send_resolved: true
+        http_config:
+          authorization:
+            type: Bearer
+            credentials_file: /etc/alertmanager/meldingen-token

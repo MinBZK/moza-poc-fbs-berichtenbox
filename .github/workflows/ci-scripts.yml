@@ -31,7 +31,7 @@ on:
     types: [checks_requested]
   push:
     branches: [main]
-    paths: ['.github/scripts/**', '.github/actions/**', '.claude/hooks/**', '.github/workflows/**', 'docs/architecture/**', '**/pom.xml', '.clusterfuzzlite/base/Dockerfile', 'demo/*.sh', 'demo/*.py', 'demo/environment/**', 'demo/lib/**', 'compose.yaml', 'compose.podman*.yaml', 'compose.proeftuin-*.yaml', 'charts/**', 'beheer/**', 'demo/beheer/**']
+    paths: ['.github/scripts/**', '.github/actions/**', '.claude/hooks/**', '.github/workflows/**', 'docs/architecture/**', '**/pom.xml', '.clusterfuzzlite/base/Dockerfile', 'demo/*.sh', 'demo/*.py', 'demo/environment/**', 'demo/lib/**', 'compose.yaml', 'compose.podman*.yaml', 'compose.proeftuin-*.yaml', 'charts/**', 'beheer/**', 'demo/beheer/**', 'demo/environment/zad-beheer/**']
 
 permissions:
   contents: read
@@ -172,7 +172,7 @@ jobs:
             [.github/scripts/test-demo-grens.sh]=62
             [.github/scripts/test-cross-domain-preview.sh]=67
             [.github/scripts/test-preview-klaarzetten.sh]=97
-            [.github/scripts/test-beheer-meldingen.sh]=39
+            [.github/scripts/test-beheer-meldingen.sh]=40
             [.github/scripts/test-zad-taak-lib.sh]=45
             [.github/scripts/test-zad-deployment-bestaat.sh]=29
             [.github/scripts/test-ghcr-package-bestaat.sh]=29
