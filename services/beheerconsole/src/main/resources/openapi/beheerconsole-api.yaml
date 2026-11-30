@@ -17,12 +17,21 @@ info:
     Ook een document dat de verificatie niet doorstaat, wordt getoond, met de reden: juist dan wil
     een beheerder zien wat er gepubliceerd staat. De velden zijn dan niet te vertrouwen.
 
+    ## Meldingen
+
+    De console is het meldkanaal van de alertregels uit `beheer/meldingen/`. Alertmanager stuurt elke
+    melding, ook het herstel, met `POST /meldingen` (zijn webhook-formaat) en een bearer-token;
+    `GET /meldingen` geeft de schermen de lijst. De console bewaart meldingen alleen in het geheugen:
+    na een herstart stuurt Alertmanager de lopende meldingen vanzelf opnieuw. Een opgeloste melding
+    blijft een dag in de lijst.
+
     ## Foutcodes
 
     | `type` | Status | Betekenis |
     |---|---|---|
     | `urn:fbs:fout:niet-gevonden` | 404 | Het opgevraagde pad onder `/api/v1` bestaat niet |
-    | `urn:fbs:fout:ongeldig-verzoek` | 405, 406 | Een andere methode dan `GET`, of een `Accept` die `application/json` uitsluit |
+    | `urn:fbs:fout:ongeldig-verzoek` | 400, 405, 406 | Een melding die niet aan het schema voldoet, een methode die het pad niet kent, of een `Accept` die `application/json` uitsluit |
+    | `urn:fbs:fout:geen-toegang` | 401 | `POST /meldingen` zonder geldig bearer-token |
     | `urn:fbs:fout:keten-fout` | 502 | Het stelselregister gaf geen document |
     | `urn:fbs:fout:interne-fout` | 500 | Onverwachte fout; `instance` draagt de correlatie-id |
   contact:
@@ -45,6 +54,8 @@ servers:
 tags:
   - name: Stelsel
     description: De deelnemende organisaties en de geldigheid van het stelseldocument
+  - name: Meldingen
+    description: Meldingen uit de alertregels, van Alertmanager naar de beheerschermen
 
 paths:
   /stelsel:
@@ -72,7 +83,62 @@ paths:
         '502':
           $ref: '#/components/responses/BadGateway'
 
+  /meldingen:
+    get:
+      tags: [Meldingen]
+      operationId: getMeldingen
+      summary: De lopende en recent opgeloste meldingen
+      description: |
+        Eerst de lopende meldingen, daarna de opgeloste; binnen elke groep de nieuwste eerst.
+      responses:
+        '200':
+          description: De meldingen
+          headers:
+            API-Version:
+              $ref: '#/components/headers/API-Version'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Meldingenoverzicht'
+        '406':
+          $ref: '#/components/responses/NotAcceptable'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    post:
+      tags: [Meldingen]
+      operationId: ontvangMeldingen
+      summary: Meldingen van Alertmanager ontvangen (webhook)
+      description: |
+        Het webhook-formaat van Alertmanager (`version` 4). Een melding met een bekende
+        `fingerprint` wordt bijgewerkt; `status: resolved` markeert haar als opgelost.
+      security:
+        - meldingToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AlertmanagerBericht'
+      responses:
+        '204':
+          description: De meldingen zijn verwerkt
+          headers:
+            API-Version:
+              $ref: '#/components/headers/API-Version'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
 components:
+  securitySchemes:
+    meldingToken:
+      type: http
+      scheme: bearer
+      description: Het token uit `MELDINGEN_TOKEN`, dat Alertmanager meestuurt
+
   headers:
     API-Version:
       description: De volledige versie van deze API (semver)
@@ -182,6 +248,116 @@ components:
           type: string
           format: uri-reference
 
+    AlertmanagerBericht:
+      type: object
+      description: |
+        Het webhook-bericht van Alertmanager. Velden die de console niet gebruikt (`groupLabels`,
+        `commonLabels`, `externalURL` en dergelijke) mogen erbij staan.
+      required: [version, status, alerts]
+      additionalProperties: true
+      properties:
+        version:
+          type: string
+          maxLength: 10
+        status:
+          type: string
+          enum: [firing, resolved]
+        receiver:
+          type: string
+          maxLength: 200
+        groupKey:
+          type: string
+          maxLength: 2000
+        alerts:
+          type: array
+          maxItems: 1000
+          items:
+            $ref: '#/components/schemas/AlertmanagerMelding'
+
+    AlertmanagerMelding:
+      type: object
+      required: [status, labels, startsAt, fingerprint]
+      additionalProperties: true
+      properties:
+        status:
+          type: string
+          enum: [firing, resolved]
+        labels:
+          type: object
+          maxProperties: 50
+          additionalProperties:
+            type: string
+            maxLength: 1000
+        annotations:
+          type: object
+          maxProperties: 50
+          additionalProperties:
+            type: string
+            maxLength: 4000
+        startsAt:
+          type: string
+          format: date-time
+        endsAt:
+          type: string
+          format: date-time
+          description: Bij een lopende melding het tijdstip waarop Alertmanager haar zonder nieuw bericht als opgelost zou zien
+        fingerprint:
+          type: string
+          pattern: '^[0-9a-f]{1,64}$'
+        generatorURL:
+          type: string
+          maxLength: 2000
+
+    Meldingenoverzicht:
+      type: object
+      required: [meldingen, _links]
+      properties:
+        meldingen:
+          type: array
+          items:
+            $ref: '#/components/schemas/Melding'
+        _links:
+          $ref: '#/components/schemas/Links'
+
+    Melding:
+      type: object
+      required: [id, naam, status, labels, begonnenOp, laatstOntvangenOp]
+      properties:
+        id:
+          type: string
+          description: De `fingerprint` van Alertmanager; gelijk zolang de labels gelijk zijn
+        naam:
+          type: string
+          description: De naam van de alertregel (`alertname`)
+        status:
+          type: string
+          enum: [ACTIEF, OPGELOST]
+        ernst:
+          type: string
+          description: De `severity` van de regel, `critical` of `warning`
+        samenvatting:
+          type: string
+        beschrijving:
+          type: string
+          description: Wat er aan de hand is en wat te doen
+        handleiding:
+          type: string
+          description: De sectie in de operator-handleiding (`runbook_url`)
+        labels:
+          type: object
+          description: Waar het speelt, zoals `omgeving` en `magazijn`; zonder `alertname` en `severity`
+          additionalProperties:
+            type: string
+        begonnenOp:
+          type: string
+          format: date-time
+        opgelostOp:
+          type: string
+          format: date-time
+        laatstOntvangenOp:
+          type: string
+          format: date-time
+
     Problem:
       type: object
       description: |
@@ -205,6 +381,24 @@ components:
           format: uri-reference
 
   responses:
+    BadRequest:
+      description: Het bericht voldoet niet aan het schema
+      headers:
+        API-Version:
+          $ref: '#/components/headers/API-Version'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Unauthorized:
+      description: Geen of een ongeldig bearer-token
+      headers:
+        API-Version:
+          $ref: '#/components/headers/API-Version'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
     NotAcceptable:
       description: De `Accept`-header sluit `application/json` uit
       headers:

@@ -72,6 +72,32 @@ De vingerafdruk moet gelijk zijn aan die in de
 [operator-handleiding van het stelselregister](../../../docs/operator-handleiding-stelselregister.md):
 `openssl x509 -in <bestand> -noout -fingerprint -sha256`.
 
+## 3b. Meldingen van Alertmanager
+
+De Alertmanager van `fb-bva` ([`../zad-beheer/`](../zad-beheer/README.md)) stuurt zijn meldingen naar
+`POST /api/v1/meldingen`, cluster-intern: de publieke route staat achter de inlogmuur. Twee dingen:
+
+- **Het token.** Dezelfde waarde als het bestand `meldingen-token` dat `zad-beheer/inrichten.sh`
+  aanmaakt; zonder token weigert de console elke melding (`MELDINGEN_ZONDER_TOKEN` bij de start).
+  Vanuit een `.env`-bestand, zodat de waarde niet in een argument staat:
+
+  ```bash
+  printf 'MELDINGEN_TOKEN=%s\n' "$(cat <basis>/fbs-beheer/meldingen-token)" > /tmp/meldingen.env
+  zadctl env add -c beheerconsole --env-file /tmp/meldingen.env && rm /tmp/meldingen.env
+  ```
+
+- **De netwerkregel**, inbound bij de console; de outbound-regel `meldingen-naar-beheerconsole` zet
+  `zad-beheer/inrichten.sh` al bij `fb-bva`:
+
+  ```bash
+  # PATCH …/services/cross-domain-access/config/project/inbound, zie zad-beheer/inrichten.sh (regel())
+  {"add":[{"name":"meldingen-naar-beheerconsole","to":{"component":"beheerconsole","port":8093},"from":{"project":"fb-bva","component":"alertmanager"}}]}
+  ZAD_API_KEY=… .github/scripts/cross-domain-preview.sh zet fb-m6c test inbound meldingen-naar-beheerconsole
+  ```
+
+  De PATCH is een taak: wacht tot `zadctl task status <taak>` `completed` zegt. Vult je direct
+  daarna in, dan meldt `cross-domain-preview.sh` dat de projectregel ontbreekt.
+
 ## 4. Health-check en publiek adres
 
 ```bash

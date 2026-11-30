@@ -23,6 +23,14 @@ Het stelseloverzicht (`/stelsel`) leest het stelseldocument bij een stelselregis
 | `STELSELDOCUMENT_UITGEVER_OIN` | `00000000000000001000` | De OIN van de stelselbeheerder |
 | `STELSELDOCUMENT_OMGEVING` | `lokaal` | De omgeving waarvoor de console het document accepteert |
 
+De meldingen (`/meldingen`) komen van Alertmanager, met `POST /api/v1/meldingen` (zijn
+webhook-formaat) en het bearer-token uit `MELDINGEN_TOKEN`. In dev en test mag het zonder token;
+daarbuiten weigert de console dan elke melding en logt de start `MELDINGEN_ZONDER_TOKEN`. De console
+bewaart ze in het geheugen: na een herstart stuurt Alertmanager de lopende meldingen opnieuw, en een
+opgeloste melding blijft een dag staan. Lokaal proberen kan met de Bruno-collectie
+(`bruno/beheerconsole/meldingen/`); op ZAD stuurt de Alertmanager uit
+[`demo/environment/zad-beheer/`](../../demo/environment/zad-beheer/README.md).
+
 Een stelselregister in `quarkus:dev` ondertekent met een wegwerpketen die bij elke start verandert.
 Die root is niet vooraf vast te leggen: laat `STELSELDOCUMENT_ROOT_PEM` dan leeg (`NIET_GETOETST`),
 of start het stelselregister met een eigen keystore (`docs/operator-handleiding-stelselregister.md`).
@@ -34,7 +42,7 @@ of start het stelselregister met een eigen keystore (`docs/operator-handleiding-
 | `src/main/webui/src/shell/` | Opmaak die elk beheerportaal deelt: navigatiebalk, pagina, voet. Geen FBS-begrippen. |
 | `src/main/webui/src/onderdelen/<naam>/` | De schermen van één onderdeel; `onderdeel.tsx` exporteert ze. |
 | `src/main/webui/src/main.tsx` | Voegt de onderdelen samen. |
-| `src/main/kotlin/` | De backend: security-headers, en straks de API van de schermen. |
+| `src/main/kotlin/` | De backend: security-headers en de API van de schermen, per onderdeel een package (`stelsel/`, `meldingen/`). |
 
 ## Afhankelijkheden
 

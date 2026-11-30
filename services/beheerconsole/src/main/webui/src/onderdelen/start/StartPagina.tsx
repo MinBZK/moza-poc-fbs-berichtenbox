@@ -14,7 +14,8 @@ export function StartPagina() {
           een berichtenmagazijn zijn aangesloten, en of het ondertekende stelseldocument geldig is.
         </p>
         <p>
-          Verkeer, fouten en storingen staan niet hier maar in de monitoring. Deze console toont de
+          Verkeer en fouten in de tijd staan in de dashboards van de monitoring. De meldingen die
+          daaruit voortkomen, komen hier binnen, onder Meldingen. Verder toont deze console de
           toestand van het stelsel en de beheerhandelingen.
         </p>
       </nldd-rich-text>
