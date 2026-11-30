@@ -133,4 +133,41 @@ class BeheerpoortToegangTest {
         assertEquals(profiel == "prod", BeheerpoortToegang.dichtZonderToken(emptyList(), profiel))
         assertEquals(profiel == "prod", BeheerpoortToegang.dichtZonderToken(listOf(null, " "), profiel))
     }
+
+    // --- welk token, en de minimale lengte van een eigen token --------------------------------------
+
+    @Test
+    fun `welk noemt het token dat paste, en niets bij geen`() {
+        val geheimen = listOf(token, tweede)
+
+        assertEquals(0, BeheerpoortToegang.welk(geheimen, "Bearer $token"))
+        assertEquals(1, BeheerpoortToegang.welk(geheimen, "bearer $tweede"))
+        assertEquals(null, BeheerpoortToegang.welk(geheimen, "Bearer andere"))
+        assertEquals(null, BeheerpoortToegang.welk(geheimen, null))
+        assertEquals(null, BeheerpoortToegang.welk(emptyList(), "Bearer $token"))
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = [1, 31])
+    fun `een eigen token korter dan de grens is buiten dev en test te kort`(lengte: Int) {
+        val kort = "x".repeat(lengte)
+
+        assertTrue(BeheerpoortToegang.teKort(kort, "prod"))
+        assertTrue(BeheerpoortToegang.teKort(" $kort\n", "dev,demo"))
+        assertFalse(BeheerpoortToegang.teKort(kort, "dev"))
+        assertFalse(BeheerpoortToegang.teKort(kort, "test"))
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = [32, 64])
+    fun `een eigen token vanaf de grens is lang genoeg`(lengte: Int) {
+        assertFalse(BeheerpoortToegang.teKort("x".repeat(lengte), "prod"))
+    }
+
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(strings = ["", "  "])
+    fun `geen eigen token is niet te kort`(leeg: String?) {
+        assertFalse(BeheerpoortToegang.teKort(leeg, "prod"))
+    }
 }

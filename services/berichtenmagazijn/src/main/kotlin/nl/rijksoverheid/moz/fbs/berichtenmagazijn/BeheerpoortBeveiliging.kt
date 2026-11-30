@@ -35,18 +35,38 @@ class BeheerpoortBeveiliging(
     @param:ConfigProperty(name = "quarkus.profile") private val profiel: String,
 ) {
 
-    private val geheimen = BeheerpoortToegang.ingesteld(listOf(token.orElse(null), extraToken.orElse(null)))
+    private val eigenTokenTeKort = BeheerpoortToegang.teKort(extraToken.orElse(null), profiel)
+
+    /** De geldende tokens met de naam van hun variabele, zodat de log zegt wélk token toegang gaf. */
+    private val tokens: List<Pair<String, String>> = listOfNotNull(
+        BeheerpoortToegang.ingesteld(listOf(token.orElse(null))).firstOrNull()?.let { "METRICS_AUTH_TOKEN" to it },
+        BeheerpoortToegang.ingesteld(listOf(extraToken.orElse(null))).firstOrNull()
+            ?.takeUnless { eigenTokenTeKort }
+            ?.let { "BEHEERPOORT_EXTRA_TOKEN" to it },
+    ).distinctBy { it.second }
+
+    private val geheimen = tokens.map { it.second }
 
     /**
-     * `false` bij de start en na elke weigering die in de log kwam, zodat ook het herstel na een
-     * verkeerd token zichtbaar is. Alleen na een gemelde weigering: anders bepaalt een buur die
-     * tussen de scrapes door zonder token aanklopt, hoe vaak de herstelregel verschijnt.
+     * Per token `false` bij de start en na elke weigering die in de log kwam, zodat ook het herstel
+     * na een verkeerd token zichtbaar is. Per token: met twee scrapers zou één vlag de geslaagde
+     * scrape van de ene als herstel van de andere melden. Alleen na een gemelde weigering: anders
+     * bepaalt een buur die tussen de scrapes door zonder token aanklopt, hoe vaak de regel verschijnt.
      */
-    private val toegangGemeld = AtomicBoolean(false)
+    private val toegangGemeld = tokens.associate { it.first to AtomicBoolean(false) }
 
     private val weigeringen = Meldbegrenzer(TimeUnit.MINUTES.toNanos(MELDINTERVAL_MINUTEN))
 
     fun registreer(@Observes beheer: ManagementInterface) {
+        if (eigenTokenTeKort) {
+            log.warnf(
+                "%s: BEHEERPOORT_EXTRA_TOKEN is korter dan %d tekens; de beheerpoort negeert het in profiel '%s'",
+                BeheerpoortToegang.TOKEN_TE_KORT,
+                BeheerpoortToegang.MINIMALE_LENGTE_EIGEN_TOKEN,
+                profiel,
+            )
+        }
+
         if (BeheerpoortToegang.dichtZonderToken(geheimen, profiel)) {
             log.warnf(
                 "%s: geen METRICS_AUTH_TOKEN of BEHEERPOORT_EXTRA_TOKEN in profiel '%s'; de beheerpoort weigert elk verzoek " +
@@ -62,8 +82,16 @@ class BeheerpoortBeveiliging(
     private fun bewaak(context: RoutingContext) {
         val authorization = context.request().getHeader(HttpHeaders.AUTHORIZATION)
 
-        if (BeheerpoortToegang.toegestaan(geheimen, authorization, profiel)) {
-            meldToegang()
+        if (geheimen.isEmpty() && BeheerpoortToegang.toegestaan(geheimen, authorization, profiel)) {
+            context.next()
+
+            return
+        }
+
+        val gevonden = BeheerpoortToegang.welk(geheimen, authorization)
+
+        if (gevonden != null) {
+            meldToegang(tokens[gevonden].first)
             context.next()
 
             return
@@ -78,9 +106,9 @@ class BeheerpoortBeveiliging(
 
     // Een regel bij de start en na elk gemeld herstel, als bewijs dat de scraper binnenkomt: van de
     // scrape zelf ziet de dienst verder niets.
-    private fun meldToegang() {
-        if (geheimen.isNotEmpty() && toegangGemeld.compareAndSet(false, true)) {
-            log.info("Beheerpoort: verzoek met een geldig token ontvangen (het eerste sinds de start of sinds een weigering)")
+    private fun meldToegang(naam: String) {
+        if (toegangGemeld.getValue(naam).compareAndSet(false, true)) {
+            log.infof("Beheerpoort: verzoek met een geldig token (%s) ontvangen (het eerste sinds de start of sinds een weigering)", naam)
         }
     }
 
@@ -91,7 +119,8 @@ class BeheerpoortBeveiliging(
      */
     private fun meldWeigering(context: RoutingContext) {
         weigeringen.gebeurtenis()?.let { aantal ->
-            toegangGemeld.set(false)
+            // Een weigering is aan geen token toe te schrijven: beide moeten hun herstel weer melden.
+            toegangGemeld.values.forEach { it.set(false) }
             log.warnf(
                 "%s: %d verzoek(en) op de beheerpoort zonder geldig bearer-token geweigerd sinds de vorige melding, " +
                     "laatst van %s",

@@ -36,7 +36,9 @@ De beheerpoort eist een bearer-token: `Authorization: Bearer <token>`, met het t
 `METRICS_AUTH_TOKEN` (`fbs.beheerpoort.token`) of uit `BEHEERPOORT_EXTRA_TOKEN`
 (`fbs.beheerpoort.extra-token`). Het eerste levert het platform; het tweede is voor een eigen
 Prometheus, want het token van het platform is geheim, ook voor het project. Elk van de twee geeft
-toegang. Zonder geldig token antwoordt hij met een kale
+toegang. Het eigen token is minstens 32 tekens (`openssl rand -hex 32`); korter geldt het buiten
+dev/test niet, en logt de start `BEHEERPOORT_TOKEN_TE_KORT`. De log noemt bij de eerste geslaagde
+scrape na de start of na een weigering welk token het was, nooit de waarde. Zonder geldig token antwoordt hij met een kale
 `401` en `WWW-Authenticate: Bearer`, op elk pad van de poort, ook op een pad dat er niet is.
 
 - **Zonder token geconfigureerd** is de poort alleen in de profielen `dev` en `test` open. In elk

@@ -33,6 +33,16 @@ object BeheerpoortToegang {
     /** Alert-token in de log als een verzoek zonder geldig token kwam. */
     const val GEWEIGERD = "BEHEERPOORT_GEWEIGERD"
 
+    /** Alert-token in de log als een zelfgekozen token buiten dev/test te kort is en dus niet geldt. */
+    const val TOKEN_TE_KORT = "BEHEERPOORT_TOKEN_TE_KORT"
+
+    /**
+     * Minimale lengte van een token dat het team zelf kiest (`BEHEERPOORT_EXTRA_TOKEN`). Pogingen
+     * worden niet begrensd, dus een kort token is te raden door alles wat het netwerk doorlaat. Het
+     * token van het platform valt hier buiten: dat kiest het platform, willekeurig.
+     */
+    const val MINIMALE_LENGTE_EIGEN_TOKEN = 32
+
     private const val SCHEMA = "Bearer "
 
     /**
@@ -43,6 +53,13 @@ object BeheerpoortToegang {
      */
     fun ingesteld(tokens: Collection<String?>): List<String> =
         tokens.mapNotNull { it?.trim()?.takeIf(String::isNotEmpty) }.distinct()
+
+    /** Geldt dit zelfgekozen token niet omdat het te kort is? Dan hoort [TOKEN_TE_KORT] in de log. */
+    fun teKort(eigenToken: String?, profiel: String): Boolean {
+        val token = ingesteld(listOf(eigenToken)).firstOrNull() ?: return false
+
+        return token.length < MINIMALE_LENGTE_EIGEN_TOKEN && profiel !in PROFIELEN_ZONDER_TOKEN
+    }
 
     /** Is de poort dicht omdat er geen token is? Dan hoort [TOKEN_ONTBREEKT] in de log. */
     fun dichtZonderToken(tokens: Collection<String?>, profiel: String): Boolean =
@@ -61,12 +78,22 @@ object BeheerpoortToegang {
 
         if (geheimen.isEmpty()) return profiel in PROFIELEN_ZONDER_TOKEN
 
-        val aangeboden = bearer(authorization)?.toByteArray() ?: return false
+        return welk(geheimen, authorization) != null
+    }
+
+    /**
+     * Welk van de [geheimen] (al [ingesteld]) de `Authorization`-header draagt, als index; `null`
+     * als geen. Zo kan de log zeggen wélk token toegang gaf, zonder de waarde te noemen.
+     */
+    fun welk(geheimen: List<String>, authorization: String?): Int? {
+        val aangeboden = bearer(authorization)?.toByteArray() ?: return null
 
         // Constante tijd per token, en elk token vergeleken: een vergelijking die bij het eerste
         // verschil of het eerste goede token stopt, verraadt via de looptijd hoeveel van een gok
-        // klopt.
-        return geheimen.fold(false) { goed, geheim -> MessageDigest.isEqual(aangeboden, geheim.toByteArray()) or goed }
+        // klopt, en welk token het was.
+        return geheimen.foldIndexed(null as Int?) { i, gevonden, geheim ->
+            if (MessageDigest.isEqual(aangeboden, geheim.toByteArray())) i else gevonden
+        }
     }
 
     /** Het token uit een `Authorization: Bearer <token>`-header; het schema is hoofdletterongevoelig (RFC 9110 11.1). */
