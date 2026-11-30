@@ -56,6 +56,28 @@ class MeldingenregisterTest {
         assertEquals(start.plusSeconds(60), register.laatsteHartslag)
     }
 
+    // Het register bewaart minder dan de webhook toelaat: anders houden 1000 meldingen op de maxima
+    // van de spec meer dan 100 MiB vast.
+    @Test
+    fun `het register begrenst wat het per melding bewaart`() {
+        val labels = (1..30).associate { "label$it" to "x".repeat(1000) } + ("alertname" to "X")
+        val annotaties = mapOf(
+            "summary" to "s".repeat(4000),
+            "description" to "d".repeat(4000),
+            "runbook_url" to "https://" + "h".repeat(3000),
+        )
+
+        register.ontvang(listOf(melding("a1", labels = labels, annotaties = annotaties)))
+
+        val m = register.lijst().single()
+
+        assertEquals(Meldingenregister.MAX_LABELS, m.labels.size)
+        assertTrue(m.labels.values.all { it.length == Meldingenregister.MAX_LABELWAARDE })
+        assertEquals(Meldingenregister.MAX_SAMENVATTING, m.samenvatting?.length)
+        assertEquals(Meldingenregister.MAX_BESCHRIJVING, m.beschrijving?.length)
+        assertNull(m.handleiding)
+    }
+
     @Test
     fun `leeg geeft een lege lijst`() {
         register.ontvang(emptyList())

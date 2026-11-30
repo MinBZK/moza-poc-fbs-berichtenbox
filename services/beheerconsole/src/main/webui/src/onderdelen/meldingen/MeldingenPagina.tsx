@@ -69,6 +69,12 @@ export function MeldingenPagina() {
   const onvolledig = overzicht !== undefined && Date.now() < new Date(overzicht.volledigVanaf).getTime();
   const hartslag = overzicht?.laatsteHartslag;
   const monitoringStil = hartslag !== undefined && Date.now() - new Date(hartslag).getTime() > HARTSLAG_MAX_MS;
+  // Nooit een hartslag sinds de start: na de herhaaltermijn en nog tien minuten is dat geen opstarten
+  // meer maar een keten die zwijgt (een fout token, een ontbrekende netwerkregel).
+  const nooitHartslag =
+    overzicht !== undefined &&
+    hartslag === undefined &&
+    Date.now() > new Date(overzicht.volledigVanaf).getTime() + HARTSLAG_MAX_MS;
 
   return (
     <nldd-simple-section>
@@ -92,7 +98,7 @@ export function MeldingenPagina() {
       )}
       {!fout && overzicht && !onvolledig && hartslag === undefined && (
         <nldd-banner
-          variant="neutral"
+          variant={nooitHartslag ? "critical" : "neutral"}
           text="Nog geen hartslag van de monitoring"
           supporting-text="Sinds de start kwam er geen teken van leven van Alertmanager. Zonder monitoring komen hier geen meldingen."
         />

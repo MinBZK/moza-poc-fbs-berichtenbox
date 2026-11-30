@@ -27,6 +27,8 @@ Ingericht op 2026-11-27:
   Verloopt het, dan faalt elke uitrol naar dit project, en via `uitrol-poort` elke PR;
 - component `beheerconsole`, poort 8093, geheugenlimiet 384 MiB;
 - de env-namen hieronder, de alias, de attachment met de root, de health-check en `publish-on-web`;
+- de inlogmuur (`keycloak` en `authorization-wall`, hoofdstuk 4), en het token en de netwerkregel
+  voor de meldingen (hoofdstuk 3b);
 - deployment `test`, nog zonder component: de eerste uitrol naar main zet het component erin met zijn image.
 
 Poorten zijn alleen bij het aanmaken van een component te zetten. Health staat op dezelfde poort
@@ -75,11 +77,8 @@ De vingerafdruk moet gelijk zijn aan die in de
 ## 3b. Meldingen van Alertmanager
 
 De Alertmanager van `fb-bva` ([`../zad-beheer/`](../zad-beheer/README.md)) stuurt zijn meldingen naar
-`POST /api/v1/meldingen`, cluster-intern. Zo hoeft de webhook niet langs een inlogmuur op de publieke
-route, als die er komt. **Die muur staat er nu niet**: `GET /api/v1/meldingen` toont dan aan iedereen
-welke diensten en magazijnen storing hebben. Zet hem voordat de console op `test` meldingen krijgt
-(zie het hoofdstuk over Keycloak en de authorization-wall in [`README.md`](README.md)); de controle
-onderaan, die `/api/v1/stelsel` zonder inloggen opvraagt, geeft daarna een 403. Twee dingen:
+`POST /api/v1/meldingen`, cluster-intern: de publieke route staat achter de inlogmuur (hoofdstuk 4),
+en daar komt een webhook van een server niet doorheen. Twee dingen:
 
 - **Het token.** Dezelfde waarde als het bestand `meldingen-token` dat `zad-beheer/inrichten.sh`
   aanmaakt; zonder token weigert de console elke melding (`MELDINGEN_ZONDER_TOKEN` bij de start).
@@ -112,7 +111,20 @@ zadctl service config set health-check -c beheerconsole \
 zadctl service assign publish-on-web -c beheerconsole
 ```
 
-Dezelfde probe staat in `gezondheidscontrole.sh` hiernaast.
+Dezelfde probe staat in `gezondheidscontrole.sh` hiernaast. De probes lopen binnen het cluster en
+hebben met de muur hieronder niets te maken.
+
+**De inlogmuur** (gezet op 2026-11-30). Zonder muur toont `GET /api/v1/meldingen` aan iedereen welke
+diensten en magazijnen storing hebben, en wanneer de bewaking stilligt. Iedereen met een rijksaccount
+komt binnen; een rol eisen kan later, met `restrict-access.enabled=true` en een `realm-role` (zie het
+hoofdstuk over Keycloak en de authorization-wall in [`README.md`](README.md)):
+
+```bash
+zadctl service add keycloak
+zadctl service config set keycloak --set 'restrict-access.enabled=false'
+zadctl service add authorization-wall
+zadctl service assign authorization-wall -c beheerconsole
+```
 
 ## De eerste uitrol
 
@@ -134,11 +146,12 @@ Daarna:
 
 ```bash
 U=https://beheerconsole-test-fb-m6c.rig.prd1.gn2.quattro.rijksapps.nl
-curl -s "$U/q/health/ready"
-curl -s "$U/api/v1/stelsel" | jq '{status: .verificatie.status, organisaties: (.organisaties | length)}'
+curl -s -o /dev/null -w '%{http_code}\n' "$U/api/v1/stelsel"   # 403: de muur staat
 ```
 
-De status hoort `GELDIG` te zijn, met evenveel organisaties als het stelselregister publiceert.
+Daarna in de browser, na inloggen: `$U/stelsel` hoort het stelseldocument als geldig te tonen, met
+evenveel organisaties als het stelselregister publiceert, en `$U/meldingen` de hartslag van de
+monitoring.
 
 ## Opruimen van previews
 

@@ -15,7 +15,9 @@ import java.time.Instant
  * met twee pods kreeg elke pod een deel van de meldingen.
  *
  * Een opgeloste melding blijft [BEWAREN_NA_HERSTEL] staan, zodat zichtbaar is wat er speelde;
- * daarboven begrenst [MAXIMUM] het aantal, gelijk aan het maximum per bericht in de spec.
+ * daarboven begrenst [MAXIMUM] het aantal, gelijk aan het maximum per bericht in de spec. De omvang
+ * per melding begrenst het register zelf, ruimer dan een echte melding nodig heeft: de webhook
+ * accepteert meer, want een te strenge spec weigert het hele bericht en dan valt een echte melding weg.
  */
 @ApplicationScoped
 class Meldingenregister(
@@ -89,10 +91,10 @@ class Meldingenregister(
         naam = m.labels[NAAM] ?: "onbekend",
         actief = m.actief,
         ernst = m.labels[ERNST],
-        samenvatting = m.annotaties["summary"],
-        beschrijving = m.annotaties["description"],
-        handleiding = m.annotaties["runbook_url"]?.takeIf(::isHttps),
-        labels = m.labels - NAAM - ERNST,
+        samenvatting = m.annotaties["summary"]?.take(MAX_SAMENVATTING),
+        beschrijving = m.annotaties["description"]?.take(MAX_BESCHRIJVING),
+        handleiding = m.annotaties["runbook_url"]?.takeIf { isHttps(it) && it.length <= MAX_HANDLEIDING },
+        labels = (m.labels - NAAM - ERNST).entries.take(MAX_LABELS).associate { it.key to it.value.take(MAX_LABELWAARDE) },
         begonnenOp = m.begonnenOp,
         opgelostOp = if (m.actief) null else m.geeindigdOp ?: nu,
         laatstOntvangenOp = nu,
@@ -121,6 +123,12 @@ class Meldingenregister(
     companion object {
         val BEWAREN_NA_HERSTEL: Duration = Duration.ofHours(24)
         const val MAXIMUM = 1000
+
+        const val MAX_LABELS = 20
+        const val MAX_LABELWAARDE = 256
+        const val MAX_SAMENVATTING = 500
+        const val MAX_BESCHRIJVING = 2000
+        const val MAX_HANDLEIDING = 2000
 
         /** De regel die altijd afgaat (demo/environment/zad-beheer/hartslag.yml); geen melding, een teken van leven. */
         const val HARTSLAG = "Watchdog"
