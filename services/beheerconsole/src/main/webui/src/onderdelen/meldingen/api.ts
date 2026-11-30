@@ -13,10 +13,27 @@ export interface Melding {
   laatstOntvangenOp: string;
 }
 
-export async function haalMeldingen(): Promise<Melding[]> {
-  const antwoord = await fetch(import.meta.env.BASE_URL + "api/v1/meldingen", { headers: { Accept: "application/json" } });
+export interface Meldingenoverzicht {
+  meldingen: Melding[];
+  volledigVanaf: string;
+  laatsteHartslag?: string;
+}
+
+export async function haalMeldingen(): Promise<Meldingenoverzicht> {
+  let antwoord: Response;
+
+  try {
+    antwoord = await fetch(import.meta.env.BASE_URL + "api/v1/meldingen", { headers: { Accept: "application/json" } });
+  } catch {
+    throw new Error("de console is niet bereikbaar");
+  }
 
   if (!antwoord.ok) throw new Error(`de console kon de meldingen niet ophalen (${antwoord.status})`);
 
-  return (await antwoord.json()).meldingen;
+  // Achter de inlogmuur komt na een verlopen sessie een HTML-pagina terug in plaats van JSON.
+  if (!antwoord.headers.get("Content-Type")?.includes("application/json")) {
+    throw new Error("het antwoord was geen lijst met meldingen; log mogelijk opnieuw in");
+  }
+
+  return antwoord.json();
 }

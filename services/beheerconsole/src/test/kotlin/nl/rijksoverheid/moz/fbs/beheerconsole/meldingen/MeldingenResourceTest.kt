@@ -8,6 +8,7 @@ import io.restassured.http.ContentType
 import nl.rijksoverheid.moz.fbs.beheerconsole.stelsel.StelselProfiel
 import org.hamcrest.Matchers.equalTo
 import org.hamcrest.Matchers.hasSize
+import org.hamcrest.Matchers.notNullValue
 import org.hamcrest.Matchers.nullValue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
@@ -60,7 +61,31 @@ class MeldingenResourceTest {
             .`when`().post("/api/v1/meldingen").then()
             .statusCode(401)
             .contentType("application/problem+json")
+            .header("WWW-Authenticate", equalTo("Bearer realm=\"beheerconsole\""))
             .body("type", equalTo("urn:fbs:fout:geen-toegang"))
+    }
+
+    // Het token gaat vóór de body: wie geen token heeft, krijgt geen uitspraak over het bericht.
+    @Test
+    fun `zonder token ook bij een ongeldig bericht een 401`() {
+        stuur("geen json", token = null).then().statusCode(401)
+        stuur("""{"version":"4","status":"brandt"}""", token = "fout").then().statusCode(401)
+    }
+
+    @Test
+    fun `de hartslag staat in de lijst als tijdstip, niet als melding`() {
+        val id = id()
+
+        stuur(bericht("firing", melding(id, naam = "Watchdog"))).then().statusCode(204)
+
+        given().`when`().get("/api/v1/meldingen").then()
+            .body("laatsteHartslag", notNullValue())
+            .body("meldingen.findAll { it.id == '$id' }", hasSize<Any>(0))
+    }
+
+    @Test
+    fun `de lijst zegt vanaf wanneer hij volledig is`() {
+        given().`when`().get("/api/v1/meldingen").then().statusCode(200).body("volledigVanaf", notNullValue())
     }
 
     @Test
@@ -133,21 +158,40 @@ class MeldingenResourceTest {
             """{"version":"4","status":"firing","alerts":[{"status":"firing","labels":{},"startsAt":"2026-11-30T12:00:00Z","fingerprint":"GEEN-HEX"}]}""",
             """{"version":"4","status":"firing","alerts":[{"status":"firing","labels":{},"startsAt":"gisteren","fingerprint":"ab"}]}""",
             "geen json",
+            """{"version":"4","status":"firing","alerts":[null]}""",
+            """{"version":"4","status":"firing","alerts":[{"status":"firing","labels":{"geen naam":"x"},"startsAt":"2026-11-30T12:00:00Z","fingerprint":"ab"}]}""",
+            """{"version":"4","status":"firing","alerts":[{"status":"firing","labels":{},"annotations":{"9cijfer":"x"},"startsAt":"2026-11-30T12:00:00Z","fingerprint":"ab"}]}""",
         ],
     )
     fun `een bericht buiten het schema geeft een 400`(body: String) {
         stuur(body).then().statusCode(400).contentType("application/problem+json")
     }
 
-    // Boven het maximum blijft de lijst op het maximum; de laatst ontvangen melding staat erin.
+    // Een labelnaam van 100 tekens is de grens; een langere houdt een melding bij het geheugen.
+    @Test
+    fun `een labelnaam boven de grens geeft een 400, op de grens niet`() {
+        val melding = { naam: String ->
+            """{"status":"firing","labels":{"$naam":"x"},"startsAt":"2026-11-30T12:00:00Z","fingerprint":"${id()}"}"""
+        }
+
+        stuur(bericht("firing", melding("a".repeat(100)))).then().statusCode(204)
+        stuur(bericht("firing", melding("a".repeat(101)))).then().statusCode(400)
+    }
+
+    // Boven het maximum blijft de lijst op het maximum. Eén bericht mag niet meer meldingen hebben dan
+    // het register houdt, dus twee berichten.
     @Test
     fun `de lijst blijft begrensd`() {
-        val ids = List(Meldingenregister.MAXIMUM + 1) { id() }
-
-        stuur(bericht("firing", *ids.map { melding(it) }.toTypedArray())).then().statusCode(204)
+        stuur(bericht("firing", *List(Meldingenregister.MAXIMUM) { melding(id()) }.toTypedArray())).then().statusCode(204)
+        stuur(bericht("firing", melding(id()))).then().statusCode(204)
 
         given().`when`().get("/api/v1/meldingen").then()
             .body("meldingen", hasSize<Any>(Meldingenregister.MAXIMUM))
+    }
+
+    @Test
+    fun `een bericht met meer meldingen dan het register houdt, geeft een 400`() {
+        stuur(bericht("firing", *List(Meldingenregister.MAXIMUM + 1) { melding(id()) }.toTypedArray())).then().statusCode(400)
     }
 
     companion object {

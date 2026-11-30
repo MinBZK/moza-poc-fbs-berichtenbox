@@ -1,6 +1,5 @@
 package nl.rijksoverheid.moz.fbs.beheerconsole.meldingen
 
-import io.vertx.core.http.HttpServerRequest
 import jakarta.ws.rs.core.Response
 import nl.rijksoverheid.moz.fbs.beheerconsole.api.MeldingenApi
 import nl.rijksoverheid.moz.fbs.beheerconsole.api.model.AlertmanagerBericht
@@ -13,26 +12,26 @@ import nl.rijksoverheid.moz.fbs.common.exception.FbsFoutException
 import nl.rijksoverheid.moz.fbs.common.exception.Foutcode
 import org.jboss.logging.Logger
 
-class MeldingenResource(
-    private val register: Meldingenregister,
-    private val toegang: Meldingtoegang,
-    private val verzoek: HttpServerRequest,
-) : MeldingenApi {
+/** Het token is al gecontroleerd in [MeldingenFilters], vóór het lezen van de body. */
+class MeldingenResource(private val register: Meldingenregister) : MeldingenApi {
 
     private val log = Logger.getLogger(MeldingenResource::class.java)
 
-    override fun getMeldingen(): Meldingenoverzicht = Meldingenoverzicht(register.lijst().map(::melding), LINKS)
+    override fun getMeldingen(): Meldingenoverzicht =
+        Meldingenoverzicht(register.lijst().map(::melding), register.volledigVanaf, LINKS).laatsteHartslag(register.laatsteHartslag)
 
-    // De bean-validatie van het bericht gaat vóór deze methode: een ongeldig bericht zonder token
-    // krijgt een 400, geen 401. Het schema is publiek (/openapi.json), dus dat verraadt niets.
     override fun ontvangMeldingen(bericht: AlertmanagerBericht) {
-        if (!toegang.toegestaan(verzoek.getHeader("Authorization"))) {
-            log.warnf("Meldingen geweigerd: geen geldig token, van %s", verzoek.remoteAddress()?.host() ?: "onbekend")
+        val meldingen = bericht.alerts.orEmpty()
 
-            throw FbsFoutException(Foutcode.GEEN_TOEGANG, Response.Status.UNAUTHORIZED, "Geen geldig token voor meldingen")
+        // De generator zet geen @NotNull op de elementen van de lijst.
+        if (meldingen.any { it == null }) ongeldig("Een melding in 'alerts' is leeg")
+
+        // De bean-validatie begrenst de waarden van labels en annotaties, niet hun namen.
+        if (meldingen.any { m -> (m.labels.orEmpty().keys + m.annotations.orEmpty().keys).any { !NAAM.matches(it) } }) {
+            ongeldig("Een label- of annotatienaam heeft niet de vorm van Prometheus")
         }
 
-        val binnenkomend = bericht.alerts.orEmpty().map(::binnenkomend)
+        val binnenkomend = meldingen.map(::binnenkomend)
 
         register.ontvang(binnenkomend)
         log.infof("%d melding(en) ontvangen (%s)", binnenkomend.size, bericht.status.value())
@@ -55,7 +54,13 @@ class MeldingenResource(
             .handleiding(m.handleiding)
             .opgelostOp(m.opgelostOp)
 
+    private fun ongeldig(detail: String): Nothing =
+        throw FbsFoutException(Foutcode.ONGELDIG_VERZOEK, Response.Status.BAD_REQUEST, detail)
+
     private companion object {
         val LINKS = Links(Link("/api/v1/meldingen"))
+
+        /** De vorm van een labelnaam in Prometheus, begrensd op 100 tekens. */
+        val NAAM = Regex("^[a-zA-Z_][a-zA-Z0-9_]{0,99}$")
     }
 }

@@ -22,15 +22,16 @@ info:
     De console is het meldkanaal van de alertregels uit `beheer/meldingen/`. Alertmanager stuurt elke
     melding, ook het herstel, met `POST /meldingen` (zijn webhook-formaat) en een bearer-token;
     `GET /meldingen` geeft de schermen de lijst. De console bewaart meldingen alleen in het geheugen:
-    na een herstart stuurt Alertmanager de lopende meldingen vanzelf opnieuw. Een opgeloste melding
-    blijft een dag in de lijst.
+    na een herstart stuurt Alertmanager de lopende meldingen pas bij zijn volgende herhaling
+    (`repeat_interval`) opnieuw. Tot `volledigVanaf` kan de lijst dus lopende meldingen missen. Een
+    opgeloste melding blijft een dag in de lijst.
 
     ## Foutcodes
 
     | `type` | Status | Betekenis |
     |---|---|---|
     | `urn:fbs:fout:niet-gevonden` | 404 | Het opgevraagde pad onder `/api/v1` bestaat niet |
-    | `urn:fbs:fout:ongeldig-verzoek` | 400, 405, 406 | Een melding die niet aan het schema voldoet, een methode die het pad niet kent, of een `Accept` die `application/json` uitsluit |
+    | `urn:fbs:fout:ongeldig-verzoek` | 400, 405, 406, 415 | Een melding die niet aan het schema voldoet, een methode die het pad niet kent, een `Accept` die het antwoord uitsluit, of een body die geen `application/json` is |
     | `urn:fbs:fout:geen-toegang` | 401 | `POST /meldingen` zonder geldig bearer-token |
     | `urn:fbs:fout:keten-fout` | 502 | Het stelselregister gaf geen document |
     | `urn:fbs:fout:interne-fout` | 500 | Onverwachte fout; `instance` draagt de correlatie-id |
@@ -110,7 +111,9 @@ paths:
       summary: Meldingen van Alertmanager ontvangen (webhook)
       description: |
         Het webhook-formaat van Alertmanager (`version` 4). Een melding met een bekende
-        `fingerprint` wordt bijgewerkt; `status: resolved` markeert haar als opgelost.
+        `fingerprint` wordt bijgewerkt; `status: resolved` markeert haar als opgelost. Het token wordt
+        gecontroleerd vóór de body: zonder geldig token altijd een 401. Een body boven 2 MB weigert het
+        platform met een kale 413, zonder problem+json.
       security:
         - meldingToken: []
       requestBody:
@@ -129,6 +132,10 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '406':
+          $ref: '#/components/responses/NotAcceptable'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
         '500':
           $ref: '#/components/responses/InternalServerError'
 
@@ -300,7 +307,7 @@ components:
         endsAt:
           type: string
           format: date-time
-          description: Bij een lopende melding het tijdstip waarop Alertmanager haar zonder nieuw bericht als opgelost zou zien
+          description: Bij `resolved` het eindtijdstip. Bij `firing` zonder betekenis (vaak `0001-01-01T00:00:00Z`) en genegeerd
         fingerprint:
           type: string
           pattern: '^[0-9a-f]{1,64}$'
@@ -310,12 +317,25 @@ components:
 
     Meldingenoverzicht:
       type: object
-      required: [meldingen, _links]
+      required: [meldingen, volledigVanaf, _links]
       properties:
         meldingen:
           type: array
           items:
             $ref: '#/components/schemas/Melding'
+        volledigVanaf:
+          type: string
+          format: date-time
+          description: |
+            Het moment waarop de lijst volledig is: de start van de console plus de herhaaltermijn van
+            Alertmanager. Daarvoor kan een lopende melding ontbreken; toon dan geen "niets aan de hand".
+        laatsteHartslag:
+          type: string
+          format: date-time
+          description: |
+            Wanneer de regel `Watchdog` het laatst binnenkwam. Die gaat altijd af en komt elke minuut;
+            blijft hij uit, dan staan Prometheus of Alertmanager stil en komt er geen enkele melding
+            meer. Afwezig zolang hij sinds de start niet binnenkwam. Hij staat niet in `meldingen`.
         _links:
           $ref: '#/components/schemas/Links'
 
@@ -392,6 +412,21 @@ components:
             $ref: '#/components/schemas/Problem'
     Unauthorized:
       description: Geen of een ongeldig bearer-token
+      headers:
+        API-Version:
+          $ref: '#/components/headers/API-Version'
+        WWW-Authenticate:
+          description: Het schema waarmee het wel kan (RFC 9110)
+          required: true
+          schema:
+            type: string
+            example: Bearer realm="beheerconsole"
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    UnsupportedMediaType:
+      description: De body is geen `application/json`
       headers:
         API-Version:
           $ref: '#/components/headers/API-Version'

@@ -7,11 +7,14 @@ import "@nldd/design-system/cell";
 import "@nldd/design-system/badge";
 import "@nldd/design-system/link";
 import { useEffect, useState } from "react";
-import { haalMeldingen, type Melding } from "./api";
+import { haalMeldingen, type Melding, type Meldingenoverzicht } from "./api";
 
-// Alertmanager stuurt een lopende melding elke paar uur opnieuw; nieuwe en herstelde komen binnen
-// een halve minuut. Elke halve minuut verversen houdt het scherm bij zonder het te laten knipperen.
+// Nieuwe en herstelde meldingen komen binnen een halve minuut van Alertmanager. Elke halve minuut
+// verversen houdt het scherm bij zonder het te laten knipperen.
 const VERVERSEN_MS = 30_000;
+
+// De hartslag van de monitoring komt elke minuut; tien minuten stilte is geen toeval meer.
+const HARTSLAG_MAX_MS = 10 * 60_000;
 
 const datum = (iso?: string) => {
   if (!iso) return "";
@@ -23,22 +26,31 @@ const datum = (iso?: string) => {
   return new Intl.DateTimeFormat("nl-NL", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Amsterdam" }).format(d);
 };
 
+const tijd = (iso: string) =>
+  new Intl.DateTimeFormat("nl-NL", { timeStyle: "short", timeZone: "Europe/Amsterdam" }).format(new Date(iso));
+
+// NLDD maakt `**…**` in een tekstattribuut vet; tekst van buiten hoort letterlijk te blijven. Een
+// woordscheiding zonder breedte tussen de sterretjes breekt die opmaak zonder iets te laten zien.
+const letterlijk = (tekst?: string) => tekst?.replaceAll("**", "*\u200B*");
+
 // Waar de melding speelt, in de volgorde waarin een beheerder zoekt.
 const waar = (labels: Record<string, string>) =>
   ["omgeving", "magazijn", "address", "doel", "code", "soort"]
     .filter((sleutel) => labels[sleutel])
-    .map((sleutel) => `${sleutel} ${labels[sleutel]}`)
+    .map((sleutel) => `${sleutel} ${letterlijk(labels[sleutel])}`)
     .join(", ");
 
 export function MeldingenPagina() {
-  const [meldingen, setMeldingen] = useState<Melding[]>();
+  const [overzicht, setOverzicht] = useState<Meldingenoverzicht>();
+  const [opgehaaldOm, setOpgehaaldOm] = useState<string>();
   const [fout, setFout] = useState<string>();
 
   useEffect(() => {
     const ververs = () =>
       haalMeldingen().then(
-        (m) => {
-          setMeldingen(m);
+        (o) => {
+          setOverzicht(o);
+          setOpgehaaldOm(new Date().toISOString());
           setFout(undefined);
         },
         (e: Error) => setFout(e.message),
@@ -51,19 +63,53 @@ export function MeldingenPagina() {
     return () => window.clearInterval(timer);
   }, []);
 
+  const meldingen = overzicht?.meldingen;
   const lopend = meldingen?.filter((m) => m.status === "ACTIEF").length ?? 0;
+  // Kort na een herstart van de console kan een lopende melding nog ontbreken.
+  const onvolledig = overzicht !== undefined && Date.now() < new Date(overzicht.volledigVanaf).getTime();
+  const hartslag = overzicht?.laatsteHartslag;
+  const monitoringStil = hartslag !== undefined && Date.now() - new Date(hartslag).getTime() > HARTSLAG_MAX_MS;
 
   return (
     <nldd-simple-section>
       <nldd-title size="display-2">
         <h1>Meldingen</h1>
       </nldd-title>
-      {fout && <nldd-banner variant="critical" text="Geen meldingen" supporting-text={fout} />}
-      {!fout && !meldingen && <p>De meldingen worden opgehaald.</p>}
-      {meldingen && lopend > 0 && (
+      {fout && (
+        <nldd-banner
+          variant="critical"
+          text="De meldingen zijn niet opgehaald"
+          supporting-text={opgehaaldOm ? `${fout}. Hieronder de stand van ${tijd(opgehaaldOm)}.` : fout}
+        />
+      )}
+      {!fout && !overzicht && <p>De meldingen worden opgehaald.</p>}
+      {!fout && monitoringStil && hartslag && (
+        <nldd-banner
+          variant="critical"
+          text={`De monitoring zwijgt sinds ${tijd(hartslag)}`}
+          supporting-text="Prometheus of Alertmanager staat mogelijk stil: zolang komt er van geen enkele regel een melding."
+        />
+      )}
+      {!fout && overzicht && !onvolledig && hartslag === undefined && (
+        <nldd-banner
+          variant="neutral"
+          text="Nog geen hartslag van de monitoring"
+          supporting-text="Sinds de start kwam er geen teken van leven van Alertmanager. Zonder monitoring komen hier geen meldingen."
+        />
+      )}
+      {!fout && overzicht && lopend > 0 && (
         <nldd-banner variant="warning" text={lopend === 1 ? "Er loopt een melding" : `Er lopen ${lopend} meldingen`} />
       )}
-      {meldingen && lopend === 0 && <nldd-banner variant="success" text="Er lopen geen meldingen" />}
+      {!fout && overzicht && onvolledig && (
+        <nldd-banner
+          variant="neutral"
+          text="De lijst is mogelijk nog niet volledig"
+          supporting-text={`De console is net gestart. Lopende meldingen komen uiterlijk om ${tijd(overzicht.volledigVanaf)} opnieuw binnen.`}
+        />
+      )}
+      {!fout && overzicht && !onvolledig && !monitoringStil && hartslag !== undefined && lopend === 0 && (
+        <nldd-banner variant="success" text="Er lopen geen meldingen" />
+      )}
       {meldingen && meldingen.length > 0 && <Tabel meldingen={meldingen} />}
     </nldd-simple-section>
   );
@@ -88,7 +134,12 @@ function Tabel({ meldingen }: { meldingen: Melding[] }) {
               <nldd-badge color="success" text="Opgelost" />
             )}
           </nldd-cell>
-          <nldd-text-cell row-header text={m.samenvatting ?? m.naam} supporting-text={m.beschrijving} overline={m.naam} />
+          <nldd-text-cell
+            row-header
+            text={letterlijk(m.samenvatting ?? m.naam)}
+            supporting-text={letterlijk(m.beschrijving)}
+            overline={letterlijk(m.naam)}
+          />
           <nldd-text-cell text={waar(m.labels)} />
           <nldd-text-cell
             text={datum(m.begonnenOp)}

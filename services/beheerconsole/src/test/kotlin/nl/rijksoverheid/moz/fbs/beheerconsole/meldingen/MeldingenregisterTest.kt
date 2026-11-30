@@ -15,7 +15,7 @@ class MeldingenregisterTest {
 
     private val start = Instant.parse("2026-11-30T12:00:00Z")
     private val klok = VerstelbareKlok(start)
-    private val register = Meldingenregister(klok)
+    private val register = Meldingenregister(klok, Duration.ofMinutes(5))
 
     private fun melding(
         id: String,
@@ -29,6 +29,32 @@ class MeldingenregisterTest {
             "runbook_url" to "https://github.com/x#meldingen",
         ),
     ) = Meldingenregister.Binnenkomend(id, actief, labels, annotaties, begonnen, geeindigd)
+
+    @Test
+    fun `de lijst is volledig na de herhaaltermijn van Alertmanager`() {
+        assertEquals(start.plus(Duration.ofMinutes(5)), register.volledigVanaf)
+    }
+
+    @Test
+    fun `de hartslag is geen melding, maar het tijdstip ervan`() {
+        val hartslag = melding("w1", labels = mapOf("alertname" to "Watchdog", "severity" to "none"))
+
+        assertNull(register.laatsteHartslag)
+
+        register.ontvang(listOf(hartslag, melding("a1")))
+
+        assertEquals(start, register.laatsteHartslag)
+        assertEquals(listOf("a1"), register.lijst().map { it.id })
+
+        klok.nu = start.plusSeconds(60)
+        register.ontvang(listOf(hartslag))
+        assertEquals(start.plusSeconds(60), register.laatsteHartslag)
+
+        // Een opgeloste hartslag (Prometheus valt weg) is geen teken van leven.
+        klok.nu = start.plusSeconds(120)
+        register.ontvang(listOf(hartslag.copy(actief = false)))
+        assertEquals(start.plusSeconds(60), register.laatsteHartslag)
+    }
 
     @Test
     fun `leeg geeft een lege lijst`() {

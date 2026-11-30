@@ -26,7 +26,9 @@ Het stelseloverzicht (`/stelsel`) leest het stelseldocument bij een stelselregis
 De meldingen (`/meldingen`) komen van Alertmanager, met `POST /api/v1/meldingen` (zijn
 webhook-formaat) en het bearer-token uit `MELDINGEN_TOKEN`. In dev en test mag het zonder token;
 daarbuiten weigert de console dan elke melding en logt de start `MELDINGEN_ZONDER_TOKEN`. De console
-bewaart ze in het geheugen: na een herstart stuurt Alertmanager de lopende meldingen opnieuw, en een
+bewaart ze in het geheugen, dus één replica. Na een herstart stuurt Alertmanager de lopende meldingen
+pas bij zijn volgende herhaling opnieuw (`repeat_interval`, op ZAD 5 minuten); tot dan toont het
+scherm geen "er lopen geen meldingen". Zet `MELDINGEN_HERHAALINTERVAL` gelijk aan die herhaling. Een
 opgeloste melding blijft een dag staan. Lokaal proberen kan met de Bruno-collectie
 (`bruno/beheerconsole/meldingen/`); op ZAD stuurt de Alertmanager uit
 [`demo/environment/zad-beheer/`](../../demo/environment/zad-beheer/README.md).

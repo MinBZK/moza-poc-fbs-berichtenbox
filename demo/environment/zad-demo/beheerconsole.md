@@ -75,15 +75,20 @@ De vingerafdruk moet gelijk zijn aan die in de
 ## 3b. Meldingen van Alertmanager
 
 De Alertmanager van `fb-bva` ([`../zad-beheer/`](../zad-beheer/README.md)) stuurt zijn meldingen naar
-`POST /api/v1/meldingen`, cluster-intern: de publieke route staat achter de inlogmuur. Twee dingen:
+`POST /api/v1/meldingen`, cluster-intern. Zo hoeft de webhook niet langs een inlogmuur op de publieke
+route, als die er komt. **Die muur staat er nu niet**: `GET /api/v1/meldingen` toont dan aan iedereen
+welke diensten en magazijnen storing hebben. Zet hem voordat de console op `test` meldingen krijgt
+(zie het hoofdstuk over Keycloak en de authorization-wall in [`README.md`](README.md)); de controle
+onderaan, die `/api/v1/stelsel` zonder inloggen opvraagt, geeft daarna een 403. Twee dingen:
 
 - **Het token.** Dezelfde waarde als het bestand `meldingen-token` dat `zad-beheer/inrichten.sh`
   aanmaakt; zonder token weigert de console elke melding (`MELDINGEN_ZONDER_TOKEN` bij de start).
   Vanuit een `.env`-bestand, zodat de waarde niet in een argument staat:
 
   ```bash
-  printf 'MELDINGEN_TOKEN=%s\n' "$(cat <basis>/fbs-beheer/meldingen-token)" > /tmp/meldingen.env
-  zadctl env add -c beheerconsole --env-file /tmp/meldingen.env && rm /tmp/meldingen.env
+  env=$(umask 077 && mktemp) && trap 'rm -f "$env"' EXIT
+  printf 'MELDINGEN_TOKEN=%s\n' "$(cat <basis>/fbs-beheer/meldingen-token)" > "$env"
+  zadctl env add -c beheerconsole --env-file "$env" || zadctl env set -c beheerconsole --env-file "$env"
   ```
 
 - **De netwerkregel**, inbound bij de console; de outbound-regel `meldingen-naar-beheerconsole` zet
