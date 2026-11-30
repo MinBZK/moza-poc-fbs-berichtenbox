@@ -179,6 +179,7 @@ echo nep > "$neptoken"
 
 if uitvoer=$("${CONTAINER[@]}" run --rm --pull=never -v "$ZAD_BEHEER/prometheus.yml:/etc/prometheus/prometheus.yml:ro,z" \
   -v "$MELDINGEN:/etc/prometheus/regels:ro,z" -v "$neptoken:/etc/prometheus/beheerpoort-token:ro,z" \
+  -v "$ZAD_BEHEER/hartslag.yml:/etc/prometheus/regels-zad/hartslag.yml:ro,z" \
   --entrypoint /bin/promtool "$PROMETHEUS_IMAGE" check config /etc/prometheus/prometheus.yml 2>&1); then
   ok "promtool check config: demo/environment/zad-beheer/prometheus.yml"
 else
@@ -194,7 +195,8 @@ beheer, meldingen, zad = (pathlib.Path(p) for p in sys.argv[1:])
 bestanden = {p.name for p in meldingen.glob("*.yml") if p.name != "toetsen.yml"}
 configs = {naam: yaml.safe_load((beheer / naam).read_text()) for naam in ("prometheus.yml", "prometheus-hostnet.yml")}
 for naam, cfg in [*configs.items(), ("zad-beheer/prometheus.yml", yaml.safe_load((zad / "prometheus.yml").read_text()))]:
-    genoemd = {pathlib.PurePosixPath(p).name for p in cfg.get("rule_files", [])}
+    # Alleen de regels uit beheer/meldingen/; de ZAD-config laadt daarnaast zijn eigen hartslag.
+    genoemd = {pathlib.PurePosixPath(p).name for p in cfg.get("rule_files", []) if "/regels-zad/" not in p}
     if genoemd != bestanden:
         sys.exit(f"{naam}: rule_files {sorted(genoemd)} is niet gelijk aan de regelbestanden {sorted(bestanden)}")
 for cfg in configs.values():

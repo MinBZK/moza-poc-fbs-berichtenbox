@@ -34,7 +34,7 @@ tweede bij, dan meldt `…HerstartSteeds` onterecht (zie "Aansluiten" in `beheer
 | Component | Poort | Wat |
 |---|---|---|
 | `prometheus` | 9090 | Leest de vier beheerpoorten en evalueert de regels uit `beheer/meldingen/` |
-| `alertmanager` | 9093 | Stuurt elke melding, ook het herstel, als webhook naar de beheerconsole |
+| `alertmanager` | 9093 | Stuurt elke melding, ook het herstel, als webhook naar de beheerconsole; lopende meldingen elke 5 minuten opnieuw, de hartslag elke minuut |
 | `grafana` | 3000 | De dashboards uit `beheer/dashboards/`, achter de inlogmuur, daarna anoniem alleen-lezen |
 
 ZAD staat geen startargumenten toe, dus elk component start met de command van zijn image. De
@@ -46,16 +46,27 @@ Grafana en Prometheus staan achter de `authorization-wall` met `restrict-access.
 iedereen met een rijksaccount komt binnen. Dat is een keuze voor het hele project. Prometheus is er
 voor `/targets` en `/alerts`; Alertmanager heeft geen publiek adres.
 
+**De hartslag.** `hartslag.yml` laadt een regel `Watchdog` die altijd afgaat. Alertmanager stuurt hem
+elke minuut naar de console, die hem niet als melding toont maar onthoudt wanneer hij kwam; blijft
+hij langer dan tien minuten uit, dan meldt de console dat de monitoring zwijgt. Zonder hartslag zou
+een stilgevallen Prometheus of Alertmanager zelf geen melding geven, en dan geen enkele regel meer.
+
 De TSDB staat op een volume (`persistent-storage`, 1 GiB op `/prometheus`). Zonder volume start
 Prometheus niet: de image schrijft `/prometheus` als `nobody`, en op ZAD draait de pod met een andere
 UID (`open /prometheus/queries.active: permission denied`). Het volume houdt de meetgegevens ook over
-een herstart heen vast, zodat de regels met een venster van dagen blijven werken.
+een herstart heen vast, zodat de regels met een venster van dagen blijven werken. De bewaartermijn is
+de standaard van 15 dagen: die is alleen als startargument in te stellen, en ZAD kent die niet. Of 1
+GiB genoeg is, hangt aan het aantal reeksen: zodra er data binnenkomt, toont
+`prometheus_tsdb_head_series` het aantal. Bij 30 s per scrape kost een reeks over 15 dagen ongeveer
+60 kB; boven de 12.000 reeksen wordt het krap. Een volume kan groeien maar niet krimpen; zadctl kent
+alleen toevoegen en verwijderen, dus groter maken is het volume vervangen.
 
 ## Inrichten
 
-Nodig: zadctl, een sleutel per project in `<basis>/<project>/.env.zadctl` (voor `fb-bva` in
-`<basis>/fbs-beheer`, de projectsleutel die `zadctl project create` gaf; voor de andere een
-persoonlijk projecttoken). Geen uitrol bezig (`gh run list --workflow "Deploy ZAD"`).
+Nodig: zadctl, gh en een sleutel per project in `<basis>/<project>/.env.zadctl`: voor `fb-bva` de
+projectsleutel die `zadctl project create` gaf, of een persoonlijk projecttoken, en voor de andere
+een persoonlijk projecttoken (`zad-token.sh uitgeven`). `uitrol` weigert terwijl er een "Deploy ZAD"
+of "Cleanup ZAD preview" loopt.
 
 ```bash
 demo/environment/zad-beheer/inrichten.sh <basis> beheer     # fb-bva zelf
@@ -63,9 +74,16 @@ demo/environment/zad-beheer/inrichten.sh <basis> diensten   # tweede poort, toke
 demo/environment/zad-beheer/inrichten.sh <basis> uitrol     # deployment test, regels invullen, uitrollen
 ```
 
-Elke stap is opnieuw te draaien. `beheer` maakt de twee geheimen aan als ze er nog niet zijn,
-in `<basis>/fbs-beheer/`; ze komen nooit op het scherm. Een gewijzigd dashboard of een gewijzigde
-regel zet je met `beheer` opnieuw, en daarna `uitrol`.
+Elke stap is opnieuw te draaien en zet dan dezelfde toestand: env, geheugen, bestanden en images
+worden overschreven, wat er al staat wordt niet dubbel toegevoegd. `beheer` maakt de twee geheimen
+aan als ze er nog niet zijn, in `<basis>/fbs-beheer-geheimen/` (`GEHEIMEN`); ze komen nooit op het
+scherm. Een gewijzigd dashboard of een gewijzigde regel zet je met `beheer` opnieuw, en daarna
+`uitrol`. `uitrol` rolt `fb-bva` helemaal uit en van de diensten alleen `test`: een projectrefresh
+zou elke preview opnieuw uitrollen.
+
+De console-kant (het `MELDINGEN_TOKEN` met de waarde van `meldingen-token`, en de inbound-regel
+`meldingen-naar-beheerconsole` op `fb-m6c`) staat in
+[`../zad-demo/beheerconsole.md`](../zad-demo/beheerconsole.md).
 
 ## Controleren
 

@@ -51,7 +51,9 @@ jobs:
           # prom/prometheus staat in compose.yaml (de demo-stack) en in test-beheer-meldingen.sh (de
           # promtool-toetsen); die twee horen dezelfde versie te draaien, anders toetst de CI regels
           # tegen een andere Prometheus dan de demo ze laadt.
-          for img in redis/redis-stack-server ghcr.io/shopify/toxiproxy prom/prometheus; do
+          # grafana/grafana en prom/alertmanager: ook in demo/environment/zad-beheer/inrichten.sh, dat
+          # Dependabot niet ziet.
+          for img in redis/redis-stack-server ghcr.io/shopify/toxiproxy prom/prometheus grafana/grafana prom/alertmanager; do
             # -I slaat binaire bestanden over (pins staan in tekst), zodat geen stderr-ruis;
             # stderr verder NIET dempen — een echte grep/xargs-fout moet zichtbaar zijn.
             #

@@ -4,12 +4,22 @@
 #
 # Cluster-intern, met een cross-domain-access-regel: de publieke route van de console staat achter
 # de inlogmuur van ZAD, en daar komt een webhook van een server niet doorheen.
+#
+# repeat_interval 5m: de console bewaart meldingen in het geheugen, dus na haar herstart is een lopende
+# melding pas weer te zien bij de volgende herhaling. MELDINGEN_HERHAALINTERVAL in de console hoort
+# hieraan gelijk te zijn. De hartslag (Watchdog, hartslag.yml) gaat elke minuut.
 route:
   receiver: beheerconsole
   group_by: [alertname, omgeving, magazijn]
   group_wait: 30s
   group_interval: 5m
-  repeat_interval: 4h
+  repeat_interval: 5m
+  routes:
+    - matchers: ['alertname="Watchdog"']
+      receiver: beheerconsole
+      group_wait: 0s
+      group_interval: 1m
+      repeat_interval: 1m
 
 receivers:
   - name: beheerconsole

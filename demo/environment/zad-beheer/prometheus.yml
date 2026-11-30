@@ -19,6 +19,8 @@ global:
   evaluation_interval: 30s
 
 rule_files:
+  # De hartslag van de meldketen; alleen hier, niet in beheer/meldingen/.
+  - /etc/prometheus/regels-zad/hartslag.yml
   - /etc/prometheus/regels/berichtenmagazijn.yml
   - /etc/prometheus/regels/berichtenuitvraag.yml
   - /etc/prometheus/regels/stelselregister.yml
