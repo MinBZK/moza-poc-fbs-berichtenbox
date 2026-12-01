@@ -460,7 +460,7 @@ class RechtstreeksTest {
         /** Toetst alleen de antwoorden: de foutgevallen sturen bewust een verzoek dat niet aan de spec voldoet. */
         fun valideer(oin: String): RequestSpecification = given().filter(
             OpenApiValidationFilter(
-                OpenApiInteractionValidator.createForSpecificationUrl("openapi/rechtstreeks-ophalen-api.yaml")
+                OpenApiInteractionValidator.createForSpecificationUrl("openapi/rechtstreeks/rechtstreeks-ophalen-api.yaml")
                     .withBasePathOverride(basis(oin))
                     .withLevelResolver(
                         LevelResolver.create()

@@ -294,7 +294,7 @@ Wat geen controle in het protocol tegenhoudt, is script dat al in de origin van 
      `JoseException`. De aanroeper logt de reden, nooit claims of de waarde van `ontvanger`.
 
 5. **Een eigen contract naast de magazijn-spec:
-   `services/berichtenmagazijn/src/main/resources/openapi/rechtstreeks-ophalen-api.yaml`.** Zou
+   `services/berichtenmagazijn/src/main/resources/openapi/rechtstreeks/rechtstreeks-ophalen-api.yaml`.** Zou
    de tweede ingang in `berichtenmagazijn-api.yaml` staan, dan publiceert het echte magazijn
    endpoints die het pas sprints later levert. Uit een eigen bestand genereert de simulator eerst,
    en het echte magazijn neemt het over zodra het de ingang bouwt. Beide ingangen delen

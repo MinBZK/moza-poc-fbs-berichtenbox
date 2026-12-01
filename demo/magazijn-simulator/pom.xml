@@ -186,7 +186,7 @@
                         <id>generate-rechtstreeks</id>
                         <goals><goal>generate</goal></goals>
                         <configuration>
-                            <inputSpec>${api.spec.dir}/rechtstreeks-ophalen-api.yaml</inputSpec>
+                            <inputSpec>${api.spec.dir}/rechtstreeks/rechtstreeks-ophalen-api.yaml</inputSpec>
                             <generatorName>jaxrs-spec</generatorName>
                             <output>${project.build.directory}/generated-sources/openapi</output>
                             <apiPackage>${api.base.package}.api.rechtstreeks</apiPackage>
@@ -242,7 +242,7 @@
                                     <directory>${api.spec.dir}</directory>
                                     <includes>
                                         <include>berichtenmagazijn-api.yaml</include>
-                                        <include>rechtstreeks-ophalen-api.yaml</include>
+                                        <include>rechtstreeks/rechtstreeks-ophalen-api.yaml</include>
                                     </includes>
                                 </resource>
                             </resources>

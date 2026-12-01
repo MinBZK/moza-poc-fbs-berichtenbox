@@ -335,7 +335,7 @@ class RechtstreeksBerichtenTest : MagazijnTestBasis() {
     @Test
     fun `x-payload van de berichtpaden wijst naar de schema's waartegen de payload getoetst wordt`() {
         val yaml = ObjectMapper(YAMLFactory())
-        val tweedeIngang = javaClass.classLoader.getResourceAsStream("openapi/rechtstreeks-ophalen-api.yaml").use(yaml::readTree)
+        val tweedeIngang = javaClass.classLoader.getResourceAsStream("openapi/rechtstreeks/rechtstreeks-ophalen-api.yaml").use(yaml::readTree)
         val eersteIngang = javaClass.classLoader.getResourceAsStream("openapi/berichtenmagazijn-api.yaml").use(yaml::readTree)
 
         mapOf("/berichten" to "BerichtenLijst", "/berichten/{berichtId}" to "Bericht").forEach { (pad, schema) ->
@@ -344,7 +344,7 @@ class RechtstreeksBerichtenTest : MagazijnTestBasis() {
             val getoetst = eersteIngang.path("paths").path(pad).path("get").path("responses").path("200")
                 .path("content").path("application/json").path("schema").path("\$ref").asText()
 
-            assertEquals("./berichtenmagazijn-api.yaml#/components/schemas/$schema", xPayload)
+            assertEquals("../berichtenmagazijn-api.yaml#/components/schemas/$schema", xPayload)
             assertEquals("#/components/schemas/$schema", getoetst)
         }
     }

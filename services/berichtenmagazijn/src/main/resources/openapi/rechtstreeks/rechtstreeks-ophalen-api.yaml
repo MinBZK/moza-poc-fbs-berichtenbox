@@ -228,8 +228,8 @@ paths:
         met als payload `BerichtenLijst`. De paginering en de `self` van elk bericht wijzen naar
         paden onder `/rechtstreeks`.
       parameters:
-        - $ref: './berichtenmagazijn-api.yaml#/components/parameters/PageParam'
-        - $ref: './berichtenmagazijn-api.yaml#/components/parameters/PageSizeParam'
+        - $ref: '../berichtenmagazijn-api.yaml#/components/parameters/PageParam'
+        - $ref: '../berichtenmagazijn-api.yaml#/components/parameters/PageSizeParam'
       responses:
         '200':
           description: Berichtenlijst, versleuteld met de AES-sleutel van de sessie
@@ -247,7 +247,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/CompactJwe'
               x-payload:
-                $ref: './berichtenmagazijn-api.yaml#/components/schemas/BerichtenLijst'
+                $ref: '../berichtenmagazijn-api.yaml#/components/schemas/BerichtenLijst'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -272,7 +272,7 @@ paths:
         dat pad er niet is, geeft het `404` met `urn:fbs:fout:niet-gevonden`.
       # TODO(#1215): het bijlagepad, en status bijwerken en verwijderen via deze ingang.
       parameters:
-        - $ref: './berichtenmagazijn-api.yaml#/components/parameters/BerichtIdPath'
+        - $ref: '../berichtenmagazijn-api.yaml#/components/parameters/BerichtIdPath'
       responses:
         '200':
           description: Bericht, versleuteld met de AES-sleutel van de sessie
@@ -290,7 +290,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/CompactJwe'
               x-payload:
-                $ref: './berichtenmagazijn-api.yaml#/components/schemas/Bericht'
+                $ref: '../berichtenmagazijn-api.yaml#/components/schemas/Bericht'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -533,7 +533,7 @@ components:
       content:
         application/problem+json:
           schema:
-            $ref: './berichtenmagazijn-api.yaml#/components/schemas/Problem'
+            $ref: '../berichtenmagazijn-api.yaml#/components/schemas/Problem'
     Unauthorized:
       description: |
         `sessies`: de presentatie is afgewezen, of de nonce is onbekend, verlopen of al gebruikt.
@@ -557,7 +557,7 @@ components:
       content:
         application/problem+json:
           schema:
-            $ref: './berichtenmagazijn-api.yaml#/components/schemas/Problem'
+            $ref: '../berichtenmagazijn-api.yaml#/components/schemas/Problem'
     NotFound:
       description: Het bericht bestaat niet, is verwijderd, of hoort niet bij de ontvanger van de sessie (`urn:fbs:fout:bericht-onbekend`).
       headers:
@@ -570,7 +570,7 @@ components:
       content:
         application/problem+json:
           schema:
-            $ref: './berichtenmagazijn-api.yaml#/components/schemas/Problem'
+            $ref: '../berichtenmagazijn-api.yaml#/components/schemas/Problem'
     NotAcceptable:
       description: De server kan geen antwoord leveren dat bij de `Accept`-header past (`application/jose`, of `application/problem+json` bij fouten).
       headers:
@@ -583,7 +583,7 @@ components:
       content:
         application/problem+json:
           schema:
-            $ref: './berichtenmagazijn-api.yaml#/components/schemas/Problem'
+            $ref: '../berichtenmagazijn-api.yaml#/components/schemas/Problem'
     UnsupportedMediaType:
       description: De `Content-Type` van het verzoek is niet `application/json`.
       headers:
@@ -596,7 +596,7 @@ components:
       content:
         application/problem+json:
           schema:
-            $ref: './berichtenmagazijn-api.yaml#/components/schemas/Problem'
+            $ref: '../berichtenmagazijn-api.yaml#/components/schemas/Problem'
     InternalServerError:
       description: Interne fout in het magazijn. Het antwoord bevat `instance` met de correlatie-id.
       headers:
@@ -609,7 +609,7 @@ components:
       content:
         application/problem+json:
           schema:
-            $ref: './berichtenmagazijn-api.yaml#/components/schemas/Problem'
+            $ref: '../berichtenmagazijn-api.yaml#/components/schemas/Problem'
     ServiceUnavailable:
       description: |
         Tijdelijk niet beschikbaar (`urn:fbs:fout:tijdelijk-niet-beschikbaar`), ook als er te veel
@@ -631,7 +631,7 @@ components:
       content:
         application/problem+json:
           schema:
-            $ref: './berichtenmagazijn-api.yaml#/components/schemas/Problem'
+            $ref: '../berichtenmagazijn-api.yaml#/components/schemas/Problem'
 
   securitySchemes:
     magazijnsessie:
