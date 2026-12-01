@@ -97,6 +97,15 @@ draai() {
 
 echo "== voorwaarden =="
 
+# Een te oude bash, zoals die van macOS: stoppen vóór er iets naar het cluster gaat. De databases en
+# de geheimen stonden er anders al toen mapfile ontbrak.
+for opdracht in op controleer; do
+  draai "oude-bash-$opdracht" "bash_44_of_nieuwer() { return 1; }; NS=ns; KUBE_CONTEXT=x; TAG=main-0123abc; main $opdracht"
+  gelijk "$opdracht onder een te oude bash: exit 2" 2 "$CODE"
+  bevat "$opdracht onder een te oude bash: zegt hoe het verder moet" "brew install bash" "$UIT"
+  gelijk "$opdracht onder een te oude bash: niets naar het cluster" "" "$LOG"
+done
+
 draai zonder-tag 'main op'
 gelijk "zonder TAG: exit 2" 2 "$CODE"
 bevat "zonder TAG: zegt waarom" "zet TAG" "$UIT"
@@ -225,6 +234,7 @@ echo "dienst: {}" >"$WERKMAP/extra/berichtenuitvraag.yaml"
 draai installeren "NS=ns; KUBE_CONTEXT=x; TAG=main-0123abc; BASISDOMEIN=fbs.x.nl; export PORTAAL_IMAGE=ghcr.io/x/p:t@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa; EXTRA_VALUES='$WERKMAP/extra'; installeren"
 gelijk "installeren: in orde" 0 "$CODE"
 gelijk "vijf releases" 5 "$(grep -c '^hm upgrade --install' <<<"$LOG")"
+bevat "fbs-demo: de poort van de Gateway, standaard 443" "--set httpsPoort=443" "$(grep '^hm upgrade --install fbs-demo ' <<<"$LOG")"
 uitvraag=$(grep '^hm upgrade --install berichtenuitvraag ' <<<"$LOG")
 bevat "uitvraag: extra values als laatste" "-f charts/fbs-demo/stelsel/berichtenuitvraag.yaml -f $WERKMAP/extra/berichtenuitvraag.yaml" \
   "${uitvraag//$CHARTS_PAD\//charts/}"
@@ -255,6 +265,9 @@ draai installeren-kapot-portaal "NS=ns; KUBE_CONTEXT=x; TAG=main-0123abc; BASISD
 gelijk "een onbruikbare PORTAAL_IMAGE: exit 2" 2 "$CODE"
 bevat "een onbruikbare PORTAAL_IMAGE: zegt het" "portaal-image.sh faalde" "$UIT"
 bevat_niet "een onbruikbare PORTAAL_IMAGE: niets geïnstalleerd" "upgrade --install" "$LOG"
+
+draai installeren-poort "NS=ns; KUBE_CONTEXT=x; TAG=main-0123abc; BASISDOMEIN=fbs.x.nl; HTTPS_POORT=9443; export PORTAAL_IMAGE=ghcr.io/x/p:t@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa; installeren"
+bevat "fbs-demo: een andere poort gaat naar de chart" "--set httpsPoort=9443" "$(grep '^hm upgrade --install fbs-demo ' <<<"$LOG")"
 
 draai installeren-faalt "NS=ns; KUBE_CONTEXT=x; TAG=main-0123abc; BASISDOMEIN=fbs.x.nl; export PORTAAL_IMAGE=ghcr.io/x/p:t@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa; hm() { echo \"hm \$*\" >>\"\$LOG\"; case \"\$*\" in *'install berichtenmagazijn-b '*) return 1 ;; esac; }; installeren"
 gelijk "magazijn B faalt: exit 1" 1 "$CODE"

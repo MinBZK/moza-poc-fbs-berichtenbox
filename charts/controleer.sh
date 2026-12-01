@@ -29,7 +29,7 @@ DIENSTEN=(berichtenuitvraag berichtenmagazijn stelselregister)
 # Het exacte aantal controles en een ondergrens voor de rego-tests, zodat een geschrapte controle
 # of een rego-test die niet meer laadt opvalt in plaats van een kortere, groene run op te leveren.
 # Elke wijziging van het aantal is zo een zichtbare diff.
-VERWACHTE_CONTROLES=487
+VERWACHTE_CONTROLES=497
 MINIMUM_REGO_TESTS=124
 
 for gereedschap in helm conftest kubeconform; do
@@ -708,6 +708,9 @@ toets_env "demo" "portaal naar de eigen uitvraag" KETEN_BACKEND_URL 'http://beri
 toets_env "demo" "portaal naar de eigen personadienst" KETEN_PERSONAS_URL 'http://fbs-demo-personas.fbs.svc.cluster.local:8098'
 toets_env "demo" "portaal luistert niet op de podnaam" HOSTNAME '0.0.0.0'
 toets_env "demo" "paneel opent de Berichtenbox van het portaal" BERICHTENBOX_URL "https://demo.$DEMO_DOMEIN/berichtenbox"
+# Een lokaal cluster bereikt de Gateway op een andere poort; de browser moet die in het adres zien.
+TOETS_CHART=$DEMO TOETS_RELEASE=fbs-demo toets_render "demo-poort" "${demo[@]}" --set httpsPoort=9443
+toets_env "demo-poort" "paneel opent de Berichtenbox met de poort" BERICHTENBOX_URL "https://demo.$DEMO_DOMEIN:9443/berichtenbox"
 toets_bevat "demo" "portaal tekent cookies met een eigen geheim" 'name: fbs-demo-portaal'
 toets_blok "demo" "Server Actions: portaal krijgt de host van de browser" 'location / {' 'proxy_set_header X-Forwarded-Host $http_host;'
 toets_blok "demo" "ketenstream zonder buffering" 'location /api/keten/ {' 'proxy_buffering off;'
@@ -819,6 +822,10 @@ demo_weigering "demo-set-als-register" "magazijnenregister is leeg of bevat geen
 for p in servicePoort uitvraagPoort magazijnPoort; do
   demo_weigering "demo-$p-als-tekst" "stelsel.$p is geen poortnummer" --set-string "stelsel.$p=http"
 done
+for p in 0 65536 -1; do
+  demo_weigering "demo-httpsPoort-$p" "httpsPoort $p is geen poortnummer van 1 tot 65535" --set "httpsPoort=$p"
+done
+demo_weigering "demo-httpsPoort-als-tekst" "httpsPoort https is geen poortnummer" --set-string httpsPoort=https
 # Alle fouten in één keer, niet alleen de eerste.
 demo_weigering "demo-twee-fouten" "basisdomein is verplicht" --set basisdomein= --set images.tag=
 demo_weigering "demo-twee-fouten-tweede" "images.tag is verplicht" --set basisdomein= --set images.tag=
