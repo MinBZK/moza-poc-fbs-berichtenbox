@@ -42,9 +42,11 @@ configuratie komt als attachment-bestand op het standaardpad: `prometheus.yml`,
 `alertmanager.yml`, de provisioning van Grafana, de regels en de dashboards. De twee tokens zijn ook
 attachments, op het pad dat de config noemt.
 
-Grafana en Prometheus staan achter de `authorization-wall` met `restrict-access.enabled=false`:
-iedereen met een rijksaccount komt binnen. Dat is een keuze voor het hele project. Prometheus is er
-voor `/targets` en `/alerts`; Alertmanager heeft geen publiek adres.
+Grafana staat achter de `authorization-wall` met `restrict-access.enabled=false`: iedereen met een
+rijksaccount komt binnen. Dat is een keuze voor het hele project. Prometheus en Alertmanager hebben
+geen publiek adres. Met de muur publiceert de Service van een component alleen de poort van de
+oauth2-proxy (4180); stond Prometheus achter de muur, dan bereikte Grafana `test-prometheus:9090`
+niet meer. Of een target bereikbaar is, zie je in Grafana aan `up`.
 
 **De hartslag.** `hartslag.yml` laadt een regel `Watchdog` die altijd afgaat. Alertmanager stuurt hem
 elke minuut naar de console, die hem niet als melding toont maar onthoudt wanneer hij kwam; blijft
@@ -65,8 +67,8 @@ alleen toevoegen en verwijderen, dus groter maken is het volume vervangen.
 
 Nodig: zadctl, gh en een sleutel per project in `<basis>/<project>/.env.zadctl`: voor `fb-bva` de
 projectsleutel die `zadctl project create` gaf, of een persoonlijk projecttoken, en voor de andere
-een persoonlijk projecttoken (`zad-token.sh uitgeven`). `uitrol` weigert terwijl er een "Deploy ZAD"
-of "Cleanup ZAD preview" loopt.
+een persoonlijk projecttoken (`zad-token.sh uitgeven`). `diensten` en `uitrol` weigeren terwijl er een
+"Deploy ZAD" of "Cleanup ZAD preview" loopt.
 
 ```bash
 demo/environment/zad-beheer/inrichten.sh <basis> beheer     # fb-bva zelf
@@ -92,26 +94,29 @@ De console-kant (het `MELDINGEN_TOKEN` met de waarde van `meldingen-token`, en d
 ```bash
 Z=rig.prd1.gn2.quattro.rijksapps.nl
 curl -s -o /dev/null -w '%{http_code}\n' https://grafana-test-fb-bva.$Z/       # 403: de muur staat
-curl -s -o /dev/null -w '%{http_code}\n' https://prometheus-test-fb-bva.$Z/    # 403: idem
 ```
 
 In Grafana (na inloggen): de map "Federatief Berichtenstelsel" met drie dashboards, met data van
 `omgeving=test`. Geen data, kijk dan in deze volgorde:
 
-1. De log van `prometheus` (`zadctl logs test -c prometheus`): `connection refused` of een timeout
-   is de netwerkregel of de tweede poort, `401` is het token.
+1. In Grafana (Explore): `up{job="fbs"}` per target. 0 betekent dat Prometheus de beheerpoort niet
+   kon lezen; de reden toont alleen `/targets` van Prometheus, en dat heeft geen publiek adres.
 2. De log van de dienst: `BEHEERPOORT_GEWEIGERD` met het adres van de Prometheus is het token.
 3. Het gerenderde manifest in `rig-cluster-application-test`: `test-<component>-service.yaml` hoort
    de beheerpoort als tweede poort te noemen, en er hoort een
    `test-cross-domain-access-<regel>-network-policy.yaml` te staan.
 
+**Verwijderen is handwerk.** Een dashboard of regelbestand dat uit `beheer/` verdwijnt, of een naam
+die uit `grafana.env` verdwijnt, blijft gekoppeld: ontkoppel het met `zadctl service attachments`
+of `zadctl env`. **Het token roteren** (het bestand in `GEHEIMEN` weggooien en `beheer` en
+`diensten` opnieuw) herstart Prometheus vanzelf, de diensten niet: rol `test` van de drie projecten
+daarna opnieuw uit, anders gaan de `…LevertGeenMeetgegevens` af.
+
 ## Wat er nog niet is
 
 - **Meetgegevens op `test`.** De beheerpoort en de meetwaarden komen met #494 en de PR's daarop
-  (#509, #510, #513). Tot die op `main` staan, heeft `test` geen beheerpoort: `/targets` toont dan
-  `connection refused` (de route werkt, de poort is er nog niet), en de drie
-  `…LevertGeenMeetgegevens` gaan af. Een timeout in plaats van `connection refused` betekent dat de
-  netwerkregel ontbreekt.
+  (#509, #510, #513). Tot die op `main` staan, heeft `test` geen beheerpoort: `up` is dan 0 voor elke
+  target, en de drie `…LevertGeenMeetgegevens` gaan af.
 - **Meldingen in de console.** Alertmanager stuurt al, maar de console staat nog niet op ZAD (#497)
   en heeft het onderdeel "Meldingen" nog niet. Tot dan logt Alertmanager `Notify attempt failed`.
 - **Previews.** Alleen `test`. Een preview krijgt geen eigen Prometheus.

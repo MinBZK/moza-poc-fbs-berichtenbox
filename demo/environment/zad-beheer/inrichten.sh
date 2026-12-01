@@ -128,7 +128,8 @@ geheim() {
 env_zetten() {
   local project=$1 component=$2 envbestand=$3 regel enkel="$WERK/env-regel"
   while IFS= read -r regel || [ -n "$regel" ]; do
-    [ -n "$regel" ] || continue
+    regel=${regel%$'\r'}
+    [[ $regel =~ ^[[:space:]]*(#|$) ]] && continue
     (umask 077 && printf '%s\n' "$regel" > "$enkel")
     zad "$project" --no-rollout env set -c "$component" --env-file "$enkel" --yes \
       || zad "$project" --no-rollout env add -c "$component" --env-file "$enkel" --yes
@@ -142,7 +143,9 @@ env_zetten() {
 revisie() {
   local component=$1 hash bestand="$WERK/revisie-$1"
   shift
-  hash=$(cat "$@" | sha256sum | cut -c1-12)
+  # Per bestand naam en inhoud, zodat inhoud die tussen twee bestanden verschuift ook telt; de
+  # basename, zodat de hash niet aan de checkout hangt.
+  hash=$(for f; do printf '%s\0' "${f##*/}"; sha256sum < "$f"; done | sha256sum | cut -c1-12)
   printf '%s\n' "$hash" > "$bestand"
   bestand_naar "$component" "revisie-$component" "$bestand" "/etc/fbs-revisie/$hash"
 }
@@ -207,15 +210,15 @@ beheer() {
   zad "$BEHEER" --no-rollout service config set health-check -c grafana \
     --set scheme=http --set port=3000 --set liveness-path=/api/health --set readiness-path=/api/health
 
-  # Grafana en Prometheus achter de inlogmuur van ZAD: iedereen met een rijksaccount. Prometheus voor
-  # /targets en /alerts.
+  # Grafana achter de inlogmuur van ZAD: iedereen met een rijksaccount. Prometheus níet: met de muur
+  # publiceert de Service alleen de poort van de oauth2-proxy (4180), en dan bereikt Grafana
+  # test-prometheus:9090 niet meer. Prometheus heeft dus geen publiek adres; `up` en de regels staan in
+  # Grafana.
   zad_mag_bestaan "$BEHEER" --no-rollout service add keycloak
   zad "$BEHEER" --no-rollout service config set keycloak --set 'restrict-access.enabled=false'
   zad_mag_bestaan "$BEHEER" --no-rollout service add authorization-wall
-  for f in grafana prometheus; do
-    zad_mag_bestaan "$BEHEER" --no-rollout service assign publish-on-web -c "$f"
-    zad_mag_bestaan "$BEHEER" --no-rollout service assign authorization-wall -c "$f"
-  done
+  zad_mag_bestaan "$BEHEER" --no-rollout service assign publish-on-web -c grafana
+  zad_mag_bestaan "$BEHEER" --no-rollout service assign authorization-wall -c grafana
 
   # De TSDB op een volume: de image schrijft /prometheus als `nobody`, en op ZAD draait de pod met
   # een andere UID ("open /prometheus/queries.active: permission denied"). Het volume is wel
@@ -309,6 +312,7 @@ EOF
   zad "$BEHEER" project refresh
   # Van de diensten alleen test: een projectrefresh zou elke preview opnieuw uitrollen.
   for project in "${!per_project[@]}"; do
+    geen_lopende_uitrol
     zad "$project" deployment refresh test
   done
 }
