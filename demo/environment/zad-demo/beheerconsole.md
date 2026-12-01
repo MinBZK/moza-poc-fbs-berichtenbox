@@ -154,7 +154,8 @@ Daarna:
 
 ```bash
 U=https://beheerconsole-test-fb-m6c.rig.prd1.gn2.quattro.rijksapps.nl
-curl -s -o /dev/null -w '%{http_code}\n' "$U/api/v1/stelsel"   # 403: de muur staat
+curl -s -o /dev/null -w '%{http_code}\n' "$U/"               # 403 met de inlogpagina: de muur staat
+curl -s -o /dev/null -w '%{http_code}\n' "$U/api/v1/stelsel"   # 401: de muur geeft op /api/ geen pagina
 ```
 
 Daarna in de browser, na inloggen: `$U/stelsel` hoort het stelseldocument als geldig te tonen, met
