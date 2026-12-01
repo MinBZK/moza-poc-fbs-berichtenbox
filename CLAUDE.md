@@ -160,6 +160,9 @@ docker compose up -d                                             # Redis, WireMo
 ./mvnw clean test -pl services/berichtenmagazijn -am             # Tests berichtenmagazijn (Docker vereist)
 ./mvnw clean test -pl services/stelselregister -am               # Tests stelselregister (geen Docker; testsleutels via keytool)
 ./mvnw clean verify -pl services/berichtenmagazijn -am           # Volledige suite + JaCoCo + detekt
+./mvnw clean verify -pl services/berichtenuitvraag,demo/demo-console -am -T 1C   # Modules parallel
+./mvnw clean test -pl services/berichtenuitvraag -am -Dtest='Klasse' \
+  -Dsurefire.failIfNoSpecifiedTests=false -Djacoco.skip=true     # Alleen geraakte klassen, zonder gate
 ./mvnw compile quarkus:dev -pl services/berichtenuitvraag -am    # Dev mode (poort 8086)
 ./mvnw compile quarkus:dev -pl services/berichtenmagazijn -am    # Dev mode (poort 8090)
 ```
@@ -167,6 +170,15 @@ docker compose up -d                                             # Redis, WireMo
 `compile` en `-am` horen bij `quarkus:dev`: zonder die twee draait Maven alleen het dev-goal en
 faalt de resolution van de `libraries/`-jars die nog niet in de lokale Maven-repository staan.
 De JaCoCo-90%-gate hangt aan de fase `test`, detekt aan `verify`.
+
+**Na een clusterproef ligt de keuze bij de gebruiker.** `charts/fundament-testcluster.sh` en
+`charts/lokaal-testcluster.sh` laten clusters achter die ook zonder verkeer stroom kosten: op
+batterij gemeten bijna een derde van het verbruik bij stilstand. Draaide de proef vanuit Claude,
+vraag dan na afloop of de opstelling mag blijven draaien, gepauzeerd of opgeruimd moet worden, met
+pauzeren of opruimen als aanbeveling; beslis het niet zelf. Pauzeer en hervat de Fundament-clusters
+met `k3d cluster stop`/`start` via `mise exec` in de worktree die het script noemt (`k3d` staat niet
+op het PATH), zoals Fundaments eigen `cluster-start`, nooit met `docker stop`/`start`: k3d zet bij het
+starten ook de adressen van het netwerk opnieuw in CoreDNS.
 
 ### Build- en test-warnings nalopen
 
@@ -183,8 +195,9 @@ transitieve libraries, niet uit onze code of config):
 - `sun.misc.Unsafe::objectFieldOffset is deprecated` — guava, transitief via de
   Maven-wrapper. Verdwijnt zodra de upstream-libs migreren.
 - `LogManager accessed before the "java.util.logging.manager" system property was set`
-  — initialisatie-volgorde van de JBoss LogManager in de test-bootstrap; cosmetisch,
-  geen effect op test- of runtime-gedrag.
+  — initialisatie-volgorde van de JBoss LogManager in de test-bootstrap. Geen effect op test- of
+  runtime-gedrag zolang `quarkus.bootstrap.blocking-task-runner` in de Surefire-configuratie van
+  de parent-pom staat; zonder die instelling kon hij de teststart laten vastlopen.
 - `OpenJDK 64-Bit Server VM warning: Sharing is only supported for boot loader classes because
   bootstrap classpath has been appended`, meestal direct gevolgd door `A Java agent has been loaded
   dynamically (…byte-buddy-agent…)` — MockK laadt bij zijn eerste mock de byte-buddy-agent en zet zijn
@@ -248,6 +261,8 @@ Wat je hoe dan ook moet weten:
 | `docs/operator-handleiding*.md`        | Productie-overrides per service (magazijn en uitvraag), incl. de onveilige kleppen en hun alert-tokens; voor het stelselregister de ondertekensleutel |
 | `docs/operations/`                     | Operationele notities per onderwerp: `zad-gitops.md` (deploy-debug), `statusdashboard.md` (Gatus-bewaking van `test` en de Redis-knop-aankondiging), `profiel-404-alert.md`, `redisearch-schema-bump.md` |
 | `bruno/<service-naam>/`                | Bruno-collectie per service (handmatige / exploratieve API-requests tegen de lokale dev-mode) |
+| `charts/fbs-dienst/`                   | Generieke Helm-chart voor uitvraag, magazijn en stelselregister op een cluster buiten ZAD (Fundament): values per dienst in `diensten/`, `common` gevendord van mijn-bureau-infra (niet hier wijzigen, zie `HERKOMST.md`). `charts/controleer.sh` toetst zonder cluster en draait in `ci-scripts.yml`; `charts/lokaal-testcluster.sh` is de proef op k3d |
+| `charts/fbs-demo/`                     | De demo op Fundament: berichtenbox, bedieningspaneel (achter een wachtwoord), personas, simulator, stubs, Toxiproxy en Redis als één chart, plus de values onder `stelsel/` waarmee vier releases van `fbs-dienst` erin passen. Stelselcharts verwijzen niet naar `fbs-demo`; `charts/policy/demo/` toetst de vijf releases samen |
 | `compose.yaml`                         | Lokale dev-omgeving (Redis, WireMock, PostgreSQL, magazijn-simulator). Draagt ook de enige pin van de berichtenbox uit de proeftuin; `.github/scripts/proeftuin-image.sh` leest die regel voor de deploy en het ZAD-creatiescript |
 | `compose.proeftuin-versie.yaml`         | Overlay om de berichtenbox op een andere versie te zetten dan de gepinde digest (release-tag, of nog niet gemergd werk uit hun preview-repository) |
 | `.github/workflows/`                   | CI: tests + coverage, detekt, CodeQL, Scorecard, ClusterFuzzLite, pin-consistentie, architectuursite, FSC-harness en ZAD-deploy — zie de directory voor de volledige lijst |
@@ -360,4 +375,4 @@ Bij code reviews classificeren we bevindingen op ernst (Hoog/Medium/Laag) met ee
 - **detekt (Kotlin static analysis):** `detekt-maven-plugin` aan `verify` gebonden; rulesets `complexity`, `potential-bugs`, `exceptions`, `empty-blocks` plus een curated set `style`/`naming` (zie `detekt.yml`) — de correctness-/robustness-assen die CodeQL (zwakker voor Kotlin) en JaCoCo niet borgen; overlap met CodeQL bewust geaccepteerd (extra guardrails bij AI-ondersteunde ontwikkeling). De `comments`-ruleset staat uit (botst met "comment het waarom, niet het wat"). Lokaal draaien: `./mvnw detekt:check`. Gate: `maxIssues: 0` ZONDER baseline — élke bevinding faalt de build en wordt écht opgelost; bewuste, onvermijdelijke uitzonderingen krijgen een inline `@Suppress("Rule")` met motivatie-comment (zichtbaar in review, geen verborgen debt). SARIF gaat in CI (`.github/workflows/detekt.yml`) naar het code-scanning-dashboard. Test-sources zijn uitgesloten.
 - **Coverage op PR:** `madrapps/jacoco-report` (GitHub-native, SHA-pinned in `test.yml`) plaatst de JaCoCo-coverage-diff als PR-comment uit de bestaande `jacoco.xml`-rapporten. Bewust géén Codecov (externe SaaS + upload-token + supply-chain-oppervlak). De harde 90%-gate blijft de JaCoCo `check` in de build; de comment is informatief. **Lees `target/site/jacoco/jacoco.xml`** (jacoco-maven-plugin, mét `api.**`/`common.**`-excludes — spiegelt de gate), niet `target/jacoco-report/jacoco.xml` (auto-rapport van de `quarkus-jacoco`-extensie: alleen `@QuarkusTest`-data, géén excludes → gegenereerde code drukt het cijfer kunstmatig). Pad globt op `services/*` én `libraries/*` zodat nieuwe modules automatisch meetellen. `fbs-common` heeft een eigen `jacoco-maven-plugin` (prepare-agent + report + 90%-`check`); het is een pure-JVM-library zonder `@QuarkusTest`, dus de standaard jacoco-agent op Surefire volstaat (geen `quarkus-jacoco`).
 - **CI-status volgen:** `gh pr checks <PR#>` en `gh run watch <run-id> --exit-status`. Bij falen: `gh run view <id> --log-failed`.
-- **Claude Code-automatisering** (ingecheckt in `.claude/`, dus teambreed). Hooks: vier PreToolUse-guards blokkeren een edit in `target/generated-sources`, een edit in een bestaande Flyway-migratie, een nieuw pad met witruimte erin, en een `git push` waarvan de bestemming `main` is (`FBS_HOOK_MAIN_PUSH=0` zet die laatste uit). Drie PostToolUse-hooks draaien na een Kotlin-edit de tests van de geraakte module, na een edit onder `.github/scripts/` de bijbehorende `test-*.sh`, en melden na een spec-edit welke paden nog geen Bruno-request hebben (`FBS_HOOK_TESTS=0` zet het testdeel uit). Een SessionStart-hook meldt een bezette poort 8081 — dan faalt élke `@QuarkusTest`, en de melding noemt de oorzaak niet. Subagents: `taal-en-commentaar-reviewer` (NL/EN-grens en commentaarregels), `pii-log-auditor` (BSN-lekken, en OIN juist níet maskeren), `kotlin-stijl-reviewer` (de lege-regel-conventies, die detekt niet dekt), `migratie-reviewer` (de database-conventies), `ci-workflow-reviewer` (de Actions-valkuilen die groen falen), `openapi-adr-reviewer` (wat Spectral niet dekt), `test-dekkings-reviewer` (inputvariatie en de coverage-gate), `security-reviewer` (OWASP). Skills: `/openapi-wijziging`, `/pr-klaarmaken`, `/pr-reeks` (issues zelfstandig afwerken als draft-PR's met een begrensde reviewloop), `/dev-check`, `/nieuw-issue`, `/nieuwe-migratie`, `/zad-debug`, `/demo-starten`, `/warnings-triage`. Hernoem je een module, werk dan de lijst in `.claude/hooks/geraakte-module-test.sh` bij — de vorige hook noemde één hardgecodeerd pad en verstomde stil toen dat pad verdween.
+- **Claude Code-automatisering** (ingecheckt in `.claude/`, dus teambreed). Hooks: vier PreToolUse-guards blokkeren een edit in `target/generated-sources`, een edit in een bestaande Flyway-migratie, een nieuw pad met witruimte erin, en een `git push` waarvan de bestemming `main` is (`FBS_HOOK_MAIN_PUSH=0` zet die laatste uit). Drie PostToolUse-hooks draaien na een Kotlin-edit de tests van de geraakte module, na een edit onder `.github/scripts/` de bijbehorende `test-*.sh`, en melden na een spec-edit welke paden nog geen Bruno-request hebben (`FBS_HOOK_TESTS=0` zet het testdeel uit). Subagents: `taal-en-commentaar-reviewer` (NL/EN-grens en commentaarregels), `pii-log-auditor` (BSN-lekken, en OIN juist níet maskeren), `kotlin-stijl-reviewer` (de lege-regel-conventies, die detekt niet dekt), `migratie-reviewer` (de database-conventies), `ci-workflow-reviewer` (de Actions-valkuilen die groen falen), `openapi-adr-reviewer` (wat Spectral niet dekt), `test-dekkings-reviewer` (inputvariatie en de coverage-gate), `security-reviewer` (OWASP). Skills: `/openapi-wijziging`, `/pr-klaarmaken`, `/pr-reeks` (issues zelfstandig afwerken als draft-PR's met een begrensde reviewloop), `/dev-check`, `/nieuw-issue`, `/nieuwe-migratie`, `/zad-debug`, `/demo-starten`, `/warnings-triage`. Hernoem je een module, werk dan de lijst in `.claude/hooks/geraakte-module-test.sh` bij — de vorige hook noemde één hardgecodeerd pad en verstomde stil toen dat pad verdween.
