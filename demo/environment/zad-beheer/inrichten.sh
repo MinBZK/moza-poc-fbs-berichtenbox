@@ -233,7 +233,7 @@ beheer() {
     read -r project component poort beheerpoort <<<"$d"
     regels+="{\"name\":\"beheer-naar-$component\",\"from\":{\"component\":\"prometheus\"},\"to\":{\"project\":\"$project\",\"component\":\"$component\",\"port\":$beheerpoort}},"
   done
-  regels+="{\"name\":\"meldingen-naar-beheerconsole\",\"from\":{\"component\":\"alertmanager\"},\"to\":{\"project\":\"$CONSOLE\",\"component\":\"beheerconsole\",\"port\":8093}}"
+  regels+="{\"name\":\"meldingen-naar-beheerconsole\",\"from\":{\"component\":\"alertmanager\"},\"to\":{\"project\":\"$CONSOLE\",\"component\":\"beheerconsole\",\"port\":28093}}"
   regel "$BEHEER" outbound "{\"add\":[$regels]}"
 }
 
