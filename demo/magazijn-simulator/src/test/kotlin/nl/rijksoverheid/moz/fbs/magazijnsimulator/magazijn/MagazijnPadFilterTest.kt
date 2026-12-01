@@ -166,24 +166,25 @@ class MagazijnPadFilterTest : MagazijnTestBasis() {
     /**
      * Accolades zijn geen geldige URI-tekens, maar gecodeerd is `%7Bid%7D` een pad dat elke client
      * kan sturen. Quarkus REST bouwt `UriInfo.requestUri` met een `UriBuilder` die accolades als
-     * URI-template leest, dus dit is precies het pad waarlangs een onvindbaar bericht een 500 zou
-     * kunnen worden in plaats van de 404 die een echt magazijn geeft.
+     * URI-template leest. Een ongeldig bericht-id mag langs die weg geen 500 worden; het echte
+     * magazijn geeft er een 400 op, want `{id}` is geen UUID.
      */
     @Test
-    fun `een pad met gecodeerde accolades levert 404 problem+json en geen serverfout`() {
+    fun `een pad met gecodeerde accolades levert 400 problem+json en geen serverfout`() {
         given()
             .urlEncodingEnabled(false)
             .header(ONTVANGER_HEADER, ONTVANGER)
             .`when`().get("/magazijn/$MAGAZIJN_EEN/api/v1/berichten/%7Bid%7D")
             .then()
-            .statusCode(404)
+            .statusCode(400)
             .contentType("application/problem+json")
     }
 
     /**
-     * Quarkus REST kan van zo'n pad geen URI maken en antwoordt met een 404 met een
+     * Quarkus REST kan van zo'n pad geen URI maken en gooit een 404 met een
      * `IllegalArgumentException` als oorzaak; de melding daarvan citeert het aangeboden pad. De
-     * log noemt de oorzaak, maar neemt de melding niet over.
+     * mapper maakt er een 400 van (ongeldige parameter). De log noemt de oorzaak, maar neemt de
+     * melding niet over.
      */
     @Test
     fun `een pad dat geen URI oplevert, komt niet in de log`() {
@@ -193,7 +194,7 @@ class MagazijnPadFilterTest : MagazijnTestBasis() {
                 .header(ONTVANGER_HEADER, ONTVANGER)
                 .`when`().get("/magazijn/$MAGAZIJN_EEN/api/v1/berichten/%7B999993653x%7D?afzender=999993653x")
                 .then()
-                .statusCode(404)
+                .statusCode(400)
 
             logvanger.tekst()
         }
