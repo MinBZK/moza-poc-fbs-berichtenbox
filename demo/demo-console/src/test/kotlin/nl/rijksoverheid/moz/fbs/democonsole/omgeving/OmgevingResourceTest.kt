@@ -168,14 +168,14 @@ class OmgevingResourceTest {
 
     @Test
     fun `zonder Berichten-app is het adres leeg, zodat het paneel geen knop toont`() {
-        assertEquals("", resource(null).omgeving().berichtenAppUrl)
+        assertEquals("", resource().omgeving().berichtenAppUrl)
     }
 
     @Test
     fun `een geconfigureerde Berichten-app komt ongewijzigd door`() {
         val url = "https://berichtenapp-test-mpfm-w3h.example/"
 
-        assertEquals(url, resource(null, berichtenApp = url).omgeving().berichtenAppUrl)
+        assertEquals(url, resource(berichtenApp = url).omgeving().berichtenAppUrl)
     }
 
     private companion object {
