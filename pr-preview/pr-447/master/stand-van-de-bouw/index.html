@@ -31,7 +31,7 @@
       <aside class="menu p-3">
         <p class="menu-label">General</p>
         <ul class="menu-list has-site-branding">
-          <li><a href="../" class="">Home</a><a href="../software-systems/" class="">Software Systems</a><a href="../deployment-units-logisch-vs.-fysiek/" class="">Deployment-units: logisch vs. fysiek</a><a href="../poc-afwijkingen-t.o.v.-de-doel-architectuur/" class="">PoC-afwijkingen t.o.v. de doel-architectuur</a><a href="../use-cases/" class="">Use cases</a><a href="../use-case-1-bericht-versturen-en-melden/" class="">Use case 1: Bericht versturen en melden</a><a href="../use-case-2-berichtenbox-openen/" class="">Use case 2: Berichtenbox openen</a><a href="../use-case-3-nieuwe-berichten-volgen/" class="">Use case 3: Nieuwe berichten volgen</a><a href="../use-case-4-zoeken-in-de-tekst-van-berichten-en-bijlagen/" class="">Use case 4: Zoeken in de tekst van berichten en bijlagen</a><a href="../use-case-5-bericht-lezen/" class="">Use case 5: Bericht lezen</a><a href="../use-case-6-bijlage-openen-of-downloaden/" class="">Use case 6: Bijlage openen of downloaden</a><a href="../use-case-7-bericht-verplaatsen-of-archiveren/" class="">Use case 7: Bericht verplaatsen of archiveren</a><a href="../use-case-8-bericht-verwijderen/" class="">Use case 8: Bericht verwijderen</a><a href="../use-case-9-nagaan-of-een-ontvanger-een-bericht-heeft-kunnen-zien/" class="">Use case 9: Nagaan of een ontvanger een bericht heeft kunnen zien</a><a href="../use-case-10-alle-berichten-van-een-ontvanger-wissen/" class="">Use case 10: Alle berichten van een ontvanger wissen</a><a href="../use-case-11-een-magazijn-is-langere-tijd-onbereikbaar/" class="">Use case 11: Een magazijn is langere tijd onbereikbaar</a><a href="../use-case-12-berichten-filteren-en-sorteren/" class="">Use case 12: Berichten filteren en sorteren</a><a href="./" class="is-active">Stand van de bouw</a></li>
+          <li><a href="../" class="">Home</a><a href="../software-systems/" class="">Software Systems</a><a href="../deployment-units-logisch-vs.-fysiek/" class="">Deployment-units: logisch vs. fysiek</a><a href="../poc-afwijkingen-t.o.v.-de-doel-architectuur/" class="">PoC-afwijkingen t.o.v. de doel-architectuur</a><a href="../use-cases/" class="">Use cases</a><a href="../use-case-1-bericht-versturen-en-melden/" class="">Use case 1: Bericht versturen en melden</a><a href="../use-case-2-berichtenbox-openen/" class="">Use case 2: Berichtenbox openen</a><a href="../use-case-3-nieuwe-berichten-volgen/" class="">Use case 3: Nieuwe berichten volgen</a><a href="../use-case-4-zoeken-in-de-tekst-van-berichten-en-bijlagen/" class="">Use case 4: Zoeken in de tekst van berichten en bijlagen</a><a href="../use-case-5-bericht-lezen/" class="">Use case 5: Bericht lezen</a><a href="../use-case-6-bijlage-openen-of-downloaden/" class="">Use case 6: Bijlage openen of downloaden</a><a href="../use-case-7-bericht-verplaatsen-of-archiveren/" class="">Use case 7: Bericht verplaatsen of archiveren</a><a href="../use-case-8-bericht-verwijderen/" class="">Use case 8: Bericht verwijderen</a><a href="../use-case-9-nagaan-of-een-ontvanger-een-bericht-heeft-kunnen-zien/" class="">Use case 9: Nagaan of een ontvanger een bericht heeft kunnen zien</a><a href="../use-case-10-alle-berichten-van-een-ontvanger-wissen/" class="">Use case 10: Alle berichten van een ontvanger wissen</a><a href="../use-case-11-een-magazijn-is-langere-tijd-onbereikbaar/" class="">Use case 11: Een magazijn is langere tijd onbereikbaar</a><a href="../use-case-12-berichten-filteren-en-sorteren/" class="">Use case 12: Berichten filteren en sorteren</a><a href="../use-case-13-een-organisatie-sluit-aan-op-het-stelsel/" class="">Use case 13: Een organisatie sluit aan op het stelsel</a><a href="../use-case-14-een-organisatie-stapt-uit-het-stelsel/" class="">Use case 14: Een organisatie stapt uit het stelsel</a><a href="./" class="is-active">Stand van de bouw</a></li>
         </ul>
         <p class="menu-label">Software systems</p>
         <ul class="menu-list has-site-branding">
@@ -173,6 +173,48 @@
    <td>Sessiecache-aggregatie, circuit breaker per magazijn</td>
    <td><a href="https://github.com/MinBZK/MijnOverheidZakelijk/issues/1480" target="blank">#1480</a>, <a href="https://github.com/MinBZK/MijnOverheidZakelijk/issues/1478" target="blank">#1478</a></td>
   </tr>
+  <tr>
+   <td>13, 14</td>
+   <td>Het register is configuratie, apart in uitvraag en stelselregister. In- en uitschrijven vraagt een uitrol van beide; niet te herleiden wie wat wijzigde</td>
+   <td><code>magazijnen."&lt;OIN&gt;".{url,naam,grantHash}</code> in <code>application.properties</code> van uitvraag en stelselregister; <code>ConfigMagazijnregister</code> valideert bij het opstarten, <code>MagazijnClientFactory</code> bouwt de clients eenmalig</td>
+   <td><a href="https://github.com/MinBZK/MijnOverheidZakelijk/issues/1484" target="blank">#1484</a>, <a href="https://github.com/MinBZK/MijnOverheidZakelijk/issues/1485" target="blank">#1485</a></td>
+  </tr>
+  <tr>
+   <td>13</td>
+   <td>Geen zicht op de ingeschreven magazijnen, en geen controle dat uitvraag en stelselregister dezelfde lijst hebben</td>
+   <td>–</td>
+   <td><a href="https://github.com/MinBZK/MijnOverheidZakelijk/issues/1483" target="blank">#1483</a></td>
+  </tr>
+  <tr>
+   <td>13</td>
+   <td>Een magazijn neerzetten en aanmelden is handwerk: database, <code>MAGAZIJN_OIN</code>, downstream-URL's, grant-hashes, registerregel</td>
+   <td>Plug-in op Fundament in beproeving</td>
+   <td><a href="https://github.com/MinBZK/MijnOverheidZakelijk/issues/1538" target="blank">#1538</a></td>
+  </tr>
+  <tr>
+   <td>13</td>
+   <td>De Profiel Service kent geen lijst van deelnemende organisaties; een voorkeur noemt alleen een OIN</td>
+   <td><code>ProfielVoorkeuren.optedInAfzenderOinStrings</code></td>
+   <td>– (open vraag)</td>
+  </tr>
+  <tr>
+   <td>14</td>
+   <td>Een magazijn kan niet op een datum stoppen met aannemen terwijl ophalen en beheren doorgaan</td>
+   <td>Magazijn-API</td>
+   <td><a href="https://github.com/MinBZK/MijnOverheidZakelijk/issues/1683" target="blank">#1683</a></td>
+  </tr>
+  <tr>
+   <td>14</td>
+   <td>Geen melding aan alle ontvangers van een magazijn; de Publicatie Stream meldt alleen per bericht</td>
+   <td><code>PublicatieOutbox</code>, <code>CloudEventBuilder</code></td>
+   <td><a href="https://github.com/MinBZK/MijnOverheidZakelijk/issues/1684" target="blank">#1684</a></td>
+  </tr>
+  <tr>
+   <td>14</td>
+   <td>Een vervallen voorkeur haalt ook eerder rechtmatig gestuurde berichten uit de berichtenbox</td>
+   <td><code>ProfielMagazijnResolver</code>: alleen actuele voorkeuren</td>
+   <td><a href="https://github.com/MinBZK/MijnOverheidZakelijk/issues/1413" target="blank">#1413</a></td>
+  </tr>
  </tbody>
 </table>
 <h2>Wanneer het logboek vastlegt</h2>
@@ -228,6 +270,10 @@
   <tr>
    <td>8</td>
    <td>Uitvraag <code>DELETE /api/v1/berichten/{berichtId}?magazijnId=</code>; magazijn <code>DELETE /api/v1/berichten/{berichtId}</code> (soft-delete); <code>HardDeleteJob</code> dagelijks 03:00 Europe/Amsterdam</td>
+  </tr>
+  <tr>
+   <td>13, 14</td>
+   <td>Geen API: registerregels <code>magazijnen."&lt;OIN&gt;".{url,naam}</code> in uitvraag en stelselregister; stelselregister <code>GET /api/v1/stelseldocument</code>; per magazijn <code>MAGAZIJN_OIN</code>, <code>AANMELD_URL</code>, <code>NOTIFICATIE_URL</code> en de grant-hashes voor FSC</td>
   </tr>
  </tbody>
 </table></div>
