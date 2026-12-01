@@ -7,9 +7,7 @@ import io.restassured.RestAssured.given
 import io.restassured.response.ExtractableResponse
 import io.restassured.response.Response
 import jakarta.inject.Inject
-import nl.rijksoverheid.moz.fbs.magazijnsimulator.Logvanger
 import nl.rijksoverheid.moz.fbs.magazijnsimulator.MagazijnTestBasis
-import nl.rijksoverheid.moz.fbs.magazijnsimulator.herkenbareDelen
 import nl.rijksoverheid.moz.fbs.magazijnsimulator.VasteKlokProducer
 import nl.rijksoverheid.moz.fbs.magazijnsimulator.rechtstreeks.RechtstreeksBerichtenTest.Companion.ONGELDIG_TOKEN
 import nl.rijksoverheid.moz.fbs.magazijnsimulator.rechtstreeks.RechtstreeksBerichtenTest.Companion.ONTVANGER
@@ -18,6 +16,8 @@ import nl.rijksoverheid.moz.fbs.magazijnsimulator.rechtstreeks.RechtstreeksTest.
 import nl.rijksoverheid.moz.fbs.magazijnsimulator.rechtstreeks.RechtstreeksTest.Companion.MAGAZIJN_A
 import nl.rijksoverheid.moz.fbs.magazijnsimulator.rechtstreeks.RechtstreeksTest.Companion.basis
 import nl.rijksoverheid.moz.fbs.magazijnsimulator.rechtstreeks.RechtstreeksTest.Companion.valideer
+import nl.rijksoverheid.moz.fbs.testhulp.Logvanger
+import nl.rijksoverheid.moz.fbs.testhulp.herkenbareDelen
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse

@@ -5,6 +5,7 @@ import jakarta.ws.rs.container.ContainerRequestFilter
 import jakarta.ws.rs.container.PreMatching
 import jakarta.ws.rs.core.Response
 import jakarta.ws.rs.ext.Provider
+import nl.rijksoverheid.moz.fbs.kern.exception.Foutspoor
 import nl.rijksoverheid.moz.fbs.magazijnsimulator.fout.problemResponse
 import org.jboss.logging.Logger
 import java.net.URI
@@ -84,9 +85,9 @@ class MagazijnPadFilter(
      * Dat laatste is geen theoretisch geval en het is de reden dat dit in een `try` staat: een pad
      * met accolades erin — `/berichten/{id}` — is door elke client te sturen, en Quarkus REST bouwt
      * `UriInfo.requestUri` met een `UriBuilder` die accolades als URI-template leest. Het opvragen
-     * van die URI gooit dan al, nog vóór wij eraan rekenen. Een echt magazijn geeft op zo'n pad een
-     * 404 omdat `{id}` geen UUID is; hier hoort hetzelfde uit te komen, niet een 500 die de demo-log
-     * volschrijft met "onverwachte fout".
+     * van die URI gooit dan al, nog vóór wij eraan rekenen. Een echt magazijn wijst zo'n pad af als
+     * clientfout; hier hoort ook een clientfout uit te komen, niet een 500 die de demo-log volschrijft
+     * met "onverwachte fout".
      *
      * Herkennen gebeurt op het gedecodeerde pad, herschrijven op het onbewerkte; waarom dat veilig
      * is, staat bij [MagazijnPad].
@@ -96,12 +97,13 @@ class MagazijnPadFilter(
     } catch (ex: IllegalArgumentException) {
         // Op info en niet hoger: dit is invoer van een aanroeper, geen storing. Wél zichtbaar zonder
         // debug aan te zetten, want de 404 die hieruit volgt verrast iemand die een pad stuurt dat
-        // er van buiten correct uitziet.
-        log.infof(ex, "Pad niet te herschrijven tot een geldige URI")
+        // er van buiten correct uitziet. Het spoor en niet de exceptie: de melding citeert de hele
+        // aangeboden URI, met de query erbij.
+        log.infof(Foutspoor.van(ex), "Pad niet te herschrijven tot een geldige URI (magazijn=%s)", oin)
 
         null
     } catch (ex: URISyntaxException) {
-        log.infof(ex, "Pad niet te herschrijven tot een geldige URI")
+        log.infof(Foutspoor.van(ex), "Pad niet te herschrijven tot een geldige URI (magazijn=%s)", oin)
 
         null
     }

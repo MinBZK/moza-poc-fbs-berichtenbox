@@ -415,7 +415,8 @@ class RechtstreeksTest {
         // Validatie gaat vóór de sessie: ook zonder token een 400.
         valideer(MAGAZIJN_A).queryParam("pageSize", 0).get(berichten).then().statusCode(400)
         valideer(MAGAZIJN_A).header("Authorization", "Bearer $token").queryParam("pageSize", 0).get(berichten).then().statusCode(400)
-        valideer(MAGAZIJN_A).header("Authorization", "Bearer $token").get("$berichten/geen-uuid").then().statusCode(404)
+        // Een id dat geen UUID is, is een ongeldige parameter en geen onbekend bericht.
+        valideer(MAGAZIJN_A).header("Authorization", "Bearer $token").get("$berichten/geen-uuid").then().statusCode(400)
         valideer(MAGAZIJN_A).header("Authorization", "Bearer onbekend").get("$berichten/$BERICHT_ID").then().statusCode(401)
     }
 

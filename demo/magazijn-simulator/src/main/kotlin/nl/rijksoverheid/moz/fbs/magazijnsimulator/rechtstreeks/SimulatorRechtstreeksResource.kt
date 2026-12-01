@@ -2,9 +2,7 @@ package nl.rijksoverheid.moz.fbs.magazijnsimulator.rechtstreeks
 
 import com.fasterxml.jackson.databind.ObjectMapper
 import io.quarkus.vertx.http.runtime.CurrentVertxRequest
-import jakarta.ws.rs.core.Context
 import jakarta.ws.rs.core.UriBuilder
-import jakarta.ws.rs.core.UriInfo
 import nl.rijksoverheid.moz.fbs.kern.identificatie.Identificatienummer
 import nl.rijksoverheid.moz.fbs.magazijnsimulator.api.rechtstreeks.RechtstreeksOphalenApi
 import nl.rijksoverheid.moz.fbs.magazijnsimulator.api.rechtstreeks.model.MagazijnsessieVerzoek
@@ -36,7 +34,6 @@ class SimulatorRechtstreeksResource(
     private val berichten: BerichtService,
     private val json: ObjectMapper,
     private val verzoek: CurrentVertxRequest,
-    @param:Context private val uriInfo: UriInfo,
 ) : RechtstreeksOphalenApi {
 
     override fun maakChallenge(): String = verifier().maakChallenge(client())
@@ -77,7 +74,7 @@ class SimulatorRechtstreeksResource(
     }
 
     /** De links in de payload wijzen naar de paden van deze ingang. */
-    private fun basis(): UriBuilder = MagazijnPad.basisUri(uriInfo, context.magazijn.oin).path(RECHTSTREEKS)
+    private fun basis(): UriBuilder = MagazijnPad.basisUri(context.magazijn.oin).path(RECHTSTREEKS)
 
     private fun client(): String {
         val request = verzoek.current?.request()

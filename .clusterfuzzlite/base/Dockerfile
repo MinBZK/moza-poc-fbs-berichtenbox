@@ -27,6 +27,7 @@ COPY .mvn .mvn
 COPY mvnw mvnw
 COPY pom.xml pom.xml
 COPY libraries/fbs-kern/pom.xml libraries/fbs-kern/pom.xml
+COPY libraries/fbs-testhulp/pom.xml libraries/fbs-testhulp/pom.xml
 COPY libraries/fbs-common/pom.xml libraries/fbs-common/pom.xml
 COPY libraries/fbs-magazijnregister/pom.xml libraries/fbs-magazijnregister/pom.xml
 COPY libraries/fbs-berichtensessiecache/pom.xml libraries/fbs-berichtensessiecache/pom.xml
@@ -41,6 +42,12 @@ COPY demo/berichten-app/pom.xml demo/berichten-app/pom.xml
 COPY demo/magazijn-simulator/pom.xml demo/magazijn-simulator/pom.xml
 
 RUN chmod +x mvnw
+
+# Dezelfde Central-mirror als de CI-jobs (zie .github/actions/maven-cache): het vullen van de
+# repository hieronder is één grote piek vanaf een gedeeld runner-adres, en die beantwoordt Central
+# met 429. De wrapper haalt ook de distributie via de mirror; mvnw toetst daarbij de sha256.
+COPY .github/actions/maven-cache/settings.xml /root/.m2/settings.xml
+ENV MVNW_REPOURL=https://maven-central-eu.storage-download.googleapis.com/maven2
 
 # De COPY-lijst hierboven is handwerk, de pom-hash die dit image tagt is dat niet. Een nieuwe
 # module die niet meegekopieerd wordt, laat `go-offline` struikelen op iets heel anders dan de

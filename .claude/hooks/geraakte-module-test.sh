@@ -45,6 +45,7 @@ module=""
 
 for kandidaat in \
     libraries/fbs-kern \
+    libraries/fbs-testhulp \
     libraries/fbs-common \
     libraries/fbs-magazijnregister \
     libraries/fbs-berichtensessiecache \
@@ -73,7 +74,7 @@ fi
 # Deze vier booten geen Quarkus en hebben geen container nodig: enkele seconden, dus we draaien ze.
 snel=false
 
-if [[ "$module" == "libraries/fbs-kern" || "$module" == "libraries/fbs-common" || "$module" == "libraries/fbs-magazijnregister" || "$module" == "libraries/fbs-rechtstreeks" ]]; then
+if [[ "$module" == "libraries/fbs-kern" || "$module" == "libraries/fbs-testhulp" || "$module" == "libraries/fbs-common" || "$module" == "libraries/fbs-magazijnregister" || "$module" == "libraries/fbs-rechtstreeks" ]]; then
     snel=true
 fi
 
