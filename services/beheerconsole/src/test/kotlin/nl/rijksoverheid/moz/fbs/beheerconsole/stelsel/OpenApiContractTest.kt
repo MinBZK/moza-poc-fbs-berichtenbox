@@ -84,36 +84,9 @@ class OpenApiContractTest {
         given().filter(alleenAntwoord).accept("application/xml").`when`().get("/api/v1/stelsel").then().statusCode(406)
     }
 
-    // De meldingen: het antwoord van het scherm, en een webhook-bericht zoals Alertmanager het stuurt.
+    // De meldingen: het antwoord van het scherm (de webhook staat op de beheerpoort, niet in de spec).
     @Test
     fun `de lijst met meldingen volgt de spec`() {
         given().filter(filter).`when`().get("/api/v1/meldingen").then().statusCode(200)
-    }
-
-    @Test
-    fun `een webhook-bericht van Alertmanager volgt de spec`() {
-        val bericht = """{"version":"4","groupKey":"{}:{alertname=\"X\"}","truncatedAlerts":0,"status":"firing","receiver":"beheerconsole",""" +
-            """"groupLabels":{"alertname":"X"},"commonLabels":{"alertname":"X"},"commonAnnotations":{},"externalURL":"http://am:9093",""" +
-            """"alerts":[{"status":"firing","labels":{"alertname":"X","severity":"warning"},"annotations":{"summary":"s"},""" +
-            """"startsAt":"2026-11-30T12:00:00.123Z","endsAt":"0001-01-01T00:00:00Z","generatorURL":"http://p:9090/graph","fingerprint":"0a1b2c3d4e5f6071"}]}"""
-
-        given().filter(filter).contentType("application/json").header("Authorization", "Bearer test").body(bericht)
-            .`when`().post("/api/v1/meldingen").then().statusCode(204)
-
-        given().filter(filter).`when`().get("/api/v1/meldingen").then().statusCode(200)
-    }
-
-    @Test
-    fun `een ongeldig webhook-bericht geeft een 400 volgens de spec`() {
-        // Het verzoek is bewust ongeldig; alleen het antwoord telt.
-        val alleenHetAntwoord = OpenApiValidationFilter(
-            OpenApiInteractionValidator.createForSpecificationUrl(specPad)
-                .withLevelResolver(LevelResolver.create().withLevel("validation.request", ValidationReport.Level.IGNORE).build())
-                .build(),
-        )
-
-        given().filter(alleenHetAntwoord).contentType("application/json").header("Authorization", "Bearer test")
-            .body("""{"version":"4","status":"firing"}""")
-            .`when`().post("/api/v1/meldingen").then().statusCode(400)
     }
 }

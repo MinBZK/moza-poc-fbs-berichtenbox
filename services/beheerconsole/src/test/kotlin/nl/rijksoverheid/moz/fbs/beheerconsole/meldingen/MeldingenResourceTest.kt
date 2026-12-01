@@ -1,5 +1,6 @@
 package nl.rijksoverheid.moz.fbs.beheerconsole.meldingen
 
+import io.quarkus.test.common.http.TestHTTPResource
 import io.quarkus.test.junit.QuarkusTest
 import io.quarkus.test.junit.QuarkusTestProfile
 import io.quarkus.test.junit.TestProfile
@@ -14,6 +15,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.NullSource
 import org.junit.jupiter.params.provider.ValueSource
+import java.net.URL
 import java.time.Instant
 import java.time.temporal.ChronoUnit
 import java.util.UUID
@@ -47,10 +49,14 @@ class MeldingenResourceTest {
         """"annotations":{"summary":"Magazijn weg","description":"Kijk of het draait.","runbook_url":"$runbook"},""" +
         """"startsAt":"$startsAt","endsAt":"$endsAt","generatorURL":"http://test-prometheus:9090/graph","fingerprint":"$fingerprint"}"""
 
+    // De webhook op de beheerpoort: <root>/meldingen, dus /q/meldingen.
+    @TestHTTPResource(value = "/meldingen", management = true)
+    lateinit var webhook: URL
+
     private fun stuur(body: String, token: String? = TOKEN) =
         given().contentType(ContentType.JSON).body(body)
             .apply { if (token != null) header("Authorization", "Bearer $token") }
-            .`when`().post("/api/v1/meldingen")
+            .`when`().post(webhook)
 
     @ParameterizedTest
     @NullSource
@@ -58,7 +64,7 @@ class MeldingenResourceTest {
     fun `zonder geldig token een 401 als problem`(authorization: String?) {
         given().contentType(ContentType.JSON).body(bericht("firing", melding(id())))
             .apply { if (authorization != null) header("Authorization", authorization) }
-            .`when`().post("/api/v1/meldingen").then()
+            .`when`().post(webhook).then()
             .statusCode(401)
             .contentType("application/problem+json")
             .header("WWW-Authenticate", equalTo("Bearer realm=\"beheerconsole\""))
@@ -81,6 +87,19 @@ class MeldingenResourceTest {
         given().`when`().get("/api/v1/meldingen").then()
             .body("laatsteHartslag", notNullValue())
             .body("meldingen.findAll { it.id == '$id' }", hasSize<Any>(0))
+    }
+
+    @Test
+    fun `een body die geen json is geeft een 415`() {
+        given().contentType("text/plain").header("Authorization", "Bearer $TOKEN").body("tekst")
+            .`when`().post(webhook).then().statusCode(415).contentType("application/problem+json")
+    }
+
+    // De publieke API kent geen POST meer: Alertmanager gaat via de beheerpoort.
+    @Test
+    fun `op de publieke API kan niemand meldingen plaatsen`() {
+        given().contentType(ContentType.JSON).header("Authorization", "Bearer $TOKEN").body(bericht("firing", melding(id())))
+            .`when`().post("/api/v1/meldingen").then().statusCode(405)
     }
 
     @Test

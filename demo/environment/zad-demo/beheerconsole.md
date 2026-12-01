@@ -77,8 +77,16 @@ De vingerafdruk moet gelijk zijn aan die in de
 ## 3b. Meldingen van Alertmanager
 
 De Alertmanager van `fb-bva` ([`../zad-beheer/`](../zad-beheer/README.md)) stuurt zijn meldingen naar
-`POST /api/v1/meldingen`, cluster-intern: de publieke route staat achter de inlogmuur (hoofdstuk 4),
-en daar komt een webhook van een server niet doorheen. Twee dingen:
+`POST /q/meldingen` op de beheerpoort (28093), cluster-intern. Niet via de publieke API: die staat
+achter de inlogmuur (hoofdstuk 4), en met die muur publiceert de Service alleen de oauth2-proxy
+(4180). Een tweede poort van het component komt wel langs de muur, zonder publieke route. Drie dingen:
+
+- **De beheerpoort als tweede poort**, de app-poort eerst (alleen die krijgt de publieke route):
+
+  ```bash
+  zadctl component update beheerconsole --ports 8093 --ports 28093
+  ```
+
 
 - **Het token.** Dezelfde waarde als het bestand `meldingen-token` dat `zad-beheer/inrichten.sh`
   aanmaakt; zonder token weigert de console elke melding (`MELDINGEN_ZONDER_TOKEN` bij de start).
@@ -95,7 +103,7 @@ en daar komt een webhook van een server niet doorheen. Twee dingen:
 
   ```bash
   # PATCH …/services/cross-domain-access/config/project/inbound, zie zad-beheer/inrichten.sh (regel())
-  {"add":[{"name":"meldingen-naar-beheerconsole","to":{"component":"beheerconsole","port":8093},"from":{"project":"fb-bva","component":"alertmanager"}}]}
+  {"add":[{"name":"meldingen-naar-beheerconsole","to":{"component":"beheerconsole","port":28093},"from":{"project":"fb-bva","component":"alertmanager"}}]}
   ZAD_API_KEY=… .github/scripts/cross-domain-preview.sh zet fb-m6c test inbound meldingen-naar-beheerconsole
   ```
 

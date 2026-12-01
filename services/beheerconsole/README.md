@@ -23,7 +23,7 @@ Het stelseloverzicht (`/stelsel`) leest het stelseldocument bij een stelselregis
 | `STELSELDOCUMENT_UITGEVER_OIN` | `00000000000000001000` | De OIN van de stelselbeheerder |
 | `STELSELDOCUMENT_OMGEVING` | `lokaal` | De omgeving waarvoor de console het document accepteert |
 
-De meldingen (`/meldingen`) komen van Alertmanager, met `POST /api/v1/meldingen` (zijn
+De meldingen (`/meldingen`) komen van Alertmanager, met `POST /q/meldingen` op de beheerpoort (28093, zijn
 webhook-formaat) en het bearer-token uit `MELDINGEN_TOKEN`. In dev en test mag het zonder token;
 daarbuiten weigert de console dan elke melding en logt de start `MELDINGEN_ZONDER_TOKEN`. De console
 bewaart ze in het geheugen, dus één replica. Na een herstart stuurt Alertmanager de lopende meldingen

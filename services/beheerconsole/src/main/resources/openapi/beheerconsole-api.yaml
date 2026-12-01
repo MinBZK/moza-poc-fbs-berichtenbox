@@ -20,8 +20,10 @@ info:
     ## Meldingen
 
     De console is het meldkanaal van de alertregels uit `beheer/meldingen/`. Alertmanager stuurt elke
-    melding, ook het herstel, met `POST /meldingen` (zijn webhook-formaat) en een bearer-token;
-    `GET /meldingen` geeft de schermen de lijst. De console bewaart meldingen alleen in het geheugen:
+    melding, ook het herstel, als webhook naar de beheerpoort van de console (`POST /q/meldingen` op
+    poort `2<http-poort>`, met een bearer-token), niet naar deze API: die staat achter een inlogmuur,
+    de beheerpoort is alleen binnen het cluster bereikbaar. Het formaat is `AlertmanagerBericht`
+    hieronder. `GET /meldingen` geeft de schermen de lijst. De console bewaart meldingen alleen in het geheugen:
     na een herstart stuurt Alertmanager de lopende meldingen pas bij zijn volgende herhaling
     (`repeat_interval`) opnieuw. Tot `volledigVanaf` kan de lijst dus lopende meldingen missen. Een
     opgeloste melding blijft een dag in de lijst.
@@ -31,8 +33,7 @@ info:
     | `type` | Status | Betekenis |
     |---|---|---|
     | `urn:fbs:fout:niet-gevonden` | 404 | Het opgevraagde pad onder `/api/v1` bestaat niet |
-    | `urn:fbs:fout:ongeldig-verzoek` | 400, 405, 406, 415 | Een melding die niet aan het schema voldoet, een methode die het pad niet kent, een `Accept` die het antwoord uitsluit, of een body die geen `application/json` is |
-    | `urn:fbs:fout:geen-toegang` | 401 | `POST /meldingen` zonder geldig bearer-token |
+    | `urn:fbs:fout:ongeldig-verzoek` | 405, 406 | Een methode die het pad niet kent, of een `Accept` die `application/json` uitsluit |
     | `urn:fbs:fout:keten-fout` | 502 | Het stelselregister gaf geen document |
     | `urn:fbs:fout:interne-fout` | 500 | Onverwachte fout; `instance` draagt de correlatie-id |
   contact:
@@ -105,47 +106,8 @@ paths:
           $ref: '#/components/responses/NotAcceptable'
         '500':
           $ref: '#/components/responses/InternalServerError'
-    post:
-      tags: [Meldingen]
-      operationId: ontvangMeldingen
-      summary: Meldingen van Alertmanager ontvangen (webhook)
-      description: |
-        Het webhook-formaat van Alertmanager (`version` 4). Een melding met een bekende
-        `fingerprint` wordt bijgewerkt; `status: resolved` markeert haar als opgelost. Het token wordt
-        gecontroleerd vóór de body: zonder geldig token altijd een 401. Een body boven 2 MB weigert het
-        platform met een kale 413, zonder problem+json.
-      security:
-        - meldingToken: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/AlertmanagerBericht'
-      responses:
-        '204':
-          description: De meldingen zijn verwerkt
-          headers:
-            API-Version:
-              $ref: '#/components/headers/API-Version'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '406':
-          $ref: '#/components/responses/NotAcceptable'
-        '415':
-          $ref: '#/components/responses/UnsupportedMediaType'
-        '500':
-          $ref: '#/components/responses/InternalServerError'
 
 components:
-  securitySchemes:
-    meldingToken:
-      type: http
-      scheme: bearer
-      description: Het token uit `MELDINGEN_TOKEN`, dat Alertmanager meestuurt
-
   headers:
     API-Version:
       description: De volledige versie van deze API (semver)
@@ -401,39 +363,6 @@ components:
           format: uri-reference
 
   responses:
-    BadRequest:
-      description: Het bericht voldoet niet aan het schema
-      headers:
-        API-Version:
-          $ref: '#/components/headers/API-Version'
-      content:
-        application/problem+json:
-          schema:
-            $ref: '#/components/schemas/Problem'
-    Unauthorized:
-      description: Geen of een ongeldig bearer-token
-      headers:
-        API-Version:
-          $ref: '#/components/headers/API-Version'
-        WWW-Authenticate:
-          description: Het schema waarmee het wel kan (RFC 9110)
-          required: true
-          schema:
-            type: string
-            example: Bearer realm="beheerconsole"
-      content:
-        application/problem+json:
-          schema:
-            $ref: '#/components/schemas/Problem'
-    UnsupportedMediaType:
-      description: De body is geen `application/json`
-      headers:
-        API-Version:
-          $ref: '#/components/headers/API-Version'
-      content:
-        application/problem+json:
-          schema:
-            $ref: '#/components/schemas/Problem'
     NotAcceptable:
       description: De `Accept`-header sluit `application/json` uit
       headers:
