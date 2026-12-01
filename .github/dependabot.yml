@@ -23,6 +23,15 @@ updates:
       # https://github.com/atlassian/openapi-request-validator/pull/24
       - dependency-name: "com.networknt:json-schema-validator"
         update-types: ["version-update:semver-major"]
+      # Quarkus 4 vervangt Jackson 2 door 3, Vert.x 4 door 5 en Hibernate ORM 7 door 8; de bump
+      # alleen breekt de compilatie in vrijwel elke module. Die overstap is eigen werk, geen
+      # Dependabot-PR. Beide namen, want ze delen `quarkus.platform.version` en Dependabot kan
+      # de bump onder elk van de twee aanbieden.
+      # TODO(MinBZK/MijnOverheidZakelijk#1744): weghalen bij de overstap naar Quarkus 4.
+      - dependency-name: "io.quarkus.platform:quarkus-bom"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "io.quarkus:quarkus-maven-plugin"
+        update-types: ["version-update:semver-major"]
   # Wekelijks: de ADR-linter draait alleen op een ontwikkelmachine en leest uitsluitend onze eigen
   # specs. Een nieuwe versie brengt soms een nieuwe ADR-versie met strengere regels mee; die PR is
   # dus ook het moment om `npm run lint` in tools/adr-lint opnieuw te draaien.
