@@ -66,17 +66,21 @@ class VolgenPlafondTest {
         sessiecache.volgFout = null
         wachtTotOpenStreams(0)
 
-        val eerste = open(A)
-        val tweede = open(C)
+        val streams = mutableListOf<HttpURLConnection>()
 
         try {
-            assertEquals(200, eerste.responseCode, "na de test hoort het hele pod-plafond vrij te zijn")
-            assertWeigering(open(A))
-            assertEquals(200, tweede.responseCode, "na de test hoort het hele pod-plafond vrij te zijn")
-            assertWeigering(open(B))
+            val a = open(A).also { streams += it }
+
+            assertEquals(200, a.responseCode, "na de test hoort het hele pod-plafond vrij te zijn")
+            // Eerst de tweede A, terwijl de pod nog ruimte heeft: zo weigert het plafond per ontvanger.
+            assertWeigering(open(A), "een plek per ontvanger kwam dubbel terug")
+
+            val c = open(C).also { streams += it }
+
+            assertEquals(200, c.responseCode, "na de test hoort het hele pod-plafond vrij te zijn")
+            assertWeigering(open(B), "een plek op de pod kwam dubbel terug: het pod-plafond is groter geworden")
         } finally {
-            eerste.disconnect()
-            tweede.disconnect()
+            streams.forEach { it.disconnect() }
         }
 
         wachtTotOpenStreams(0)
@@ -157,9 +161,9 @@ class VolgenPlafondTest {
             .untilAsserted { assertEquals(aantal, sessiecache.volgAfgegeven.get() - geannuleerd.get()) }
     }
 
-    private fun assertWeigering(connection: HttpURLConnection) {
+    private fun assertWeigering(connection: HttpURLConnection, waarom: String? = null) {
         try {
-            assertEquals(503, connection.responseCode)
+            assertEquals(503, connection.responseCode, waarom)
             assertEquals("30", connection.getHeaderField("Retry-After"))
             assertTrue(connection.contentType.startsWith("application/problem+json"))
             // Een eigen kenmerk, niet dat van een storing: anders verbindt een afnemer steeds opnieuw
