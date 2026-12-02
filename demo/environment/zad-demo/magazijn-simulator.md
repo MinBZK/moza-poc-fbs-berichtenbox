@@ -176,6 +176,10 @@ zadctl env add -c magazijnsimulator \
   SMALLRYE_CONFIG_LOCATIONS=/config/magazijn-simulator.properties
 ```
 
+Sinds FSC voor Burgers staat er een tweede locatie achter, met de sleutel van de App Manager
+(`fsc-voor-burgers.md`, hoofdstuk 4). Zet je de variabele opnieuw, neem die dan mee; anders weigert
+elk gesimuleerd magazijn de credentials van de Berichten-app.
+
 Het volgnummer bepaalt het gedrag van elk magazijn — traag, haperend, onbereikbaar. Die verdeling
 zit in de simulator zelf en is deterministisch, dus de gedeelde omgeving gedraagt zich hetzelfde als
 een laptop. Dat is de bedoeling: een demo die je thuis oefent moet daar hetzelfde doen.

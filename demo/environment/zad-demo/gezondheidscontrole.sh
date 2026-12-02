@@ -209,6 +209,8 @@ KOTLIN=(
     "mpfm-w3h|test|magazijna|http|8090|/q/health/live|/q/health/ready"
     "mpfm-w3h|test|magazijnb|http|8090|/q/health/live|/q/health/ready"
     "mpfm-w3h|test|magazijnsimulator|http|8092|/q/health/live|/q/health/ready"
+    "mpfm-w3h|test|appmanager|http|8093|/q/health/live|/q/health/ready"
+    "mpfm-w3h|test|berichtenapp|http|8099|/q/health/live|/q/health/ready"
     "mpfb-8wh|test|uitvraag|http|8086|/q/health/live|/q/health/ready"
     "mpfs-rab|test|stelselregister|http|8094|/q/health/live|/q/health/ready"
 )

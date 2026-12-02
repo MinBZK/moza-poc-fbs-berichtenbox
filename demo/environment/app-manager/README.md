@@ -5,9 +5,10 @@ credentials ondertekent, en de regels waarmee het stelselregister hem in het ste
 
 | Pad | Inhoud |
 |---|---|
-| [`pki/maak-sleutel.sh`](pki/maak-sleutel.sh) | maakt een P-256-sleutel als die er nog niet is, en elke keer de properties voor het stelselregister |
+| [`pki/maak-sleutel.sh`](pki/maak-sleutel.sh) | maakt een P-256-sleutel als die er nog niet is, en elke keer de properties voor het stelselregister en de magazijn-simulator |
 | `pki/out/app-manager/sleutel.pem` | private en publieke sleutel voor de App Manager; buiten git en alleen voor de eigenaar leesbaar |
 | `pki/out/stelselregister/app-managers.properties` | alleen de publieke coördinaten, voor `SMALLRYE_CONFIG_LOCATIONS` van het stelselregister; buiten git |
+| `pki/out/magazijn-simulator/app-managers.properties` | dezelfde coördinaten onder `simulator.rechtstreeks.app-managers`, zodat de gesimuleerde magazijnen een credential van deze App Manager aannemen; buiten git |
 
 `demo/up.sh` roept het script zelf aan, en compose mount alleen `pki/out/stelselregister/` in het
 stelselregister. Wie de stack met de hand start, draait het script één keer vooraf. Zonder dat
@@ -34,5 +35,5 @@ en geldigheid in het script zijn de defaults van de App Manager. Zet je die bij 
 anders, dan wijst het document niet meer naar zijn sleutel.
 
 De demo-App Manager authenticeert niemand. Hij hoort daarom alleen in een document met
-`STELSELDOCUMENT_OMGEVING=demo`, zoals compose dat zet. Op ZAD draait geen App Manager, en daar
-blijft de lijst leeg.
+`STELSELDOCUMENT_OMGEVING=demo`, zoals compose dat zet en het stelselregister op ZAD ook. Hoe hij
+daar draait, met welke sleutel, staat in [`../zad-demo/fsc-voor-burgers.md`](../zad-demo/fsc-voor-burgers.md).

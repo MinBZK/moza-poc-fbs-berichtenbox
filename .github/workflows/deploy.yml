@@ -134,7 +134,7 @@ env:
       "stelselregister": ["fbs-stelselregister"],
       "externe-stubs": ["fbs-externe-stubs", "fbs-demo-profiel"],
       "contract-bootstrap": ["fbs-fsc-contract-bootstrap"],
-      "demo-images": ["fbs-demo-console", "fbs-demo-personas", "fbs-magazijn-simulator"]
+      "demo-images": ["fbs-demo-console", "fbs-demo-personas", "fbs-magazijn-simulator", "fbs-demo-app-manager", "fbs-demo-berichten-app"]
     }
   PROJECT_UITVRAAG: mpfb-8wh
   PROJECT_EXTERNE_STUBS: mpfpsm-lcl
@@ -421,13 +421,16 @@ jobs:
 
           magazijnen=$(jq -nc --arg magazijn "$(eigen fbs-berichtenmagazijn)" \
             --arg console "$(eigen fbs-demo-console)" --arg simulator "$(eigen fbs-magazijn-simulator)" \
-            --arg personas "$(eigen fbs-demo-personas)" --arg berichtenbox "$BERICHTENBOX" '[
+            --arg personas "$(eigen fbs-demo-personas)" --arg berichtenbox "$BERICHTENBOX" \
+            --arg appmanager "$(eigen fbs-demo-app-manager)" --arg berichtenapp "$(eigen fbs-demo-berichten-app)" '[
               {name: "magazijna", image: $magazijn},
               {name: "magazijnb", image: $magazijn},
               {name: "democonsole", image: $console},
               {name: "magazijnsimulator", image: $simulator},
               {name: "demopersonas", image: $personas},
-              {name: "proeftuin", image: $berichtenbox}
+              {name: "proeftuin", image: $berichtenbox},
+              {name: "appmanager", image: $appmanager},
+              {name: "berichtenapp", image: $berichtenapp}
             ]')
 
           stelselregister=$(jq -nc --arg stelselregister "$(eigen fbs-stelselregister)" '[
@@ -681,15 +684,15 @@ jobs:
           read -ra namen <<<"$NAMEN"
           .github/scripts/images-gepubliceerd.sh "$REGISTRY/$OWNER" "$TAG" "${namen[@]}"
 
-  # De drie demo-modules met een eigen image: het bedieningspaneel, de personadienst en de
-  # magazijn-simulator. Alle drie componenten van `test` in het magazijnen-project, dus ze rollen
-  # mee met de rest van de keten,
+  # De demo-modules met een eigen image: het bedieningspaneel, de personadienst, de
+  # magazijn-simulator, en voor FSC voor Burgers de App Manager en de Berichten-app. Allemaal
+  # componenten van `test` in het magazijnen-project, dus ze rollen mee met de rest van de keten,
   # previews inbegrepen. De job hangt aan `run` en niet aan `deploy`: `run` is de ruimere uitkomst
   # van de twee, dus een PR die de uitrol niet raakt bouwt de images tóch en laat een kapotte
   # jib-configuratie vallen vóór de merge. Omdat `deploy=true` altijd `run=true` impliceert, is deze
   # job er ook wanneer deploy-*-magazijnen hem nodig heeft.
   #
-  # Eén job en één Maven-aanroep voor alle drie: ze delen hun afhankelijkheden, dus een tweede runner
+  # Eén job en één Maven-aanroep voor allemaal: ze delen hun afhankelijkheden, dus een tweede runner
   # zou vooral dezelfde boom nog een keer ophalen.
   build-demo-images:
     # Niet in de merge queue: een entry die uit de rij valt of faalt, liet hier `main-<sha>`-images
@@ -727,7 +730,7 @@ jobs:
           QUARKUS_CONTAINER_IMAGE_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
         run: |
           ./mvnw -B package -DskipTests \
-            -pl demo/demo-console,demo/demo-personas,demo/magazijn-simulator -am \
+            -pl demo/demo-console,demo/demo-personas,demo/magazijn-simulator,demo/app-manager,demo/berichten-app -am \
             -Dquarkus.container-image.build=true \
             -Dquarkus.container-image.push=true \
             -Dquarkus.container-image.registry="$REGISTRY" \
@@ -1494,7 +1497,9 @@ jobs:
               {"name": "democonsole", "image": "${{ env.REGISTRY }}/${{ needs.meta.outputs.owner }}/fbs-demo-console:${{ needs.meta.outputs.tag }}"},
               {"name": "magazijnsimulator", "image": "${{ env.REGISTRY }}/${{ needs.meta.outputs.owner }}/fbs-magazijn-simulator:${{ needs.meta.outputs.tag }}"},
               {"name": "demopersonas", "image": "${{ env.REGISTRY }}/${{ needs.meta.outputs.owner }}/fbs-demo-personas:${{ needs.meta.outputs.tag }}"},
-              {"name": "proeftuin", "image": "${{ needs.meta.outputs.proeftuin_image }}"}
+              {"name": "proeftuin", "image": "${{ needs.meta.outputs.proeftuin_image }}"},
+              {"name": "appmanager", "image": "${{ env.REGISTRY }}/${{ needs.meta.outputs.owner }}/fbs-demo-app-manager:${{ needs.meta.outputs.tag }}"},
+              {"name": "berichtenapp", "image": "${{ env.REGISTRY }}/${{ needs.meta.outputs.owner }}/fbs-demo-berichten-app:${{ needs.meta.outputs.tag }}"}
             ]
 
       # De FSC-peer draait in een EIGEN deployment `fsc-magazijna` binnen hetzelfde project, niet in

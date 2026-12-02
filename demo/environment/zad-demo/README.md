@@ -11,6 +11,9 @@ De magazijn-simulator heeft een eigen runbook met een eigen status: `magazijn-si
 Dat bestand is de bron voor wat er van de simulator wél en niet staat; dit bestand doet daar geen
 uitspraak over.
 
+FSC voor Burgers (App Manager en Berichten-app, componenten `appmanager` en `berichtenapp`) heeft er
+ook een: `fsc-voor-burgers.md`.
+
 Waarom de console in `mpfm-w3h` woont en niet in een eigen deployment staat in
 `docs/plans/2026-08-26-demo-op-zad-design.md`. Kort: `postgresql-database` is deployment-gebonden,
 dus alleen een component ín dezelfde deployment als de magazijnen erft hun database-secret — en dat
@@ -882,6 +885,8 @@ wanneer hij netjes staat te wachten — de controle maakt dan de storing die ze 
 | `democonsole` | `mpfm-w3h` | `http` | 8095 | `/q/health/live` · `/q/health/ready` |
 | `demopersonas` | `mpfm-w3h` | `http` | 8098 | `/q/health/live` · `/q/health/ready` |
 | `magazijnsimulator` | `mpfm-w3h` | `http` | 8092 | `/q/health/live` · `/q/health/ready` |
+| `appmanager` | `mpfm-w3h` | `http` | 8093 | `/q/health/live` · `/q/health/ready` |
+| `berichtenapp` | `mpfm-w3h` | `http` | 8099 | `/q/health/live` · `/q/health/ready` |
 | `toxiproxy-aanmeld`, `-redis` | `mpfb-8wh` | `http` | 8474 | `/version` · `/version` |
 | `toxiproxy-profiel`, `-notificatie` | `mpfpsm-lcl` | `http` | 8474 | `/version` · `/version` |
 | `profiel`, `notificatie` | `mpfpsm-lcl` | `tcp` | 8080 | — |

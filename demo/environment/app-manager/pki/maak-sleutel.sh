@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Maakt de sleutel waarmee de demo-App Manager credentials ondertekent, en de regels waarmee het
-# stelselregister die App Manager in het stelseldocument zet.
+# Maakt de sleutel waarmee de demo-App Manager credentials ondertekent, de regels waarmee het
+# stelselregister die App Manager in het stelseldocument zet, en de regels waarmee de
+# magazijn-simulator zijn credentials aanneemt.
 #
 #   ./maak-sleutel.sh    maakt een sleutel als die er nog niet is; de properties elke keer opnieuw
 #
@@ -9,6 +10,9 @@
 #                                                 APP_MANAGER_SLEUTEL_PAD; alleen voor de eigenaar
 #   out/stelselregister/app-managers.properties   alleen de publieke coördinaten, voor
 #                                                 SMALLRYE_CONFIG_LOCATIONS van het stelselregister
+#   out/magazijn-simulator/app-managers.properties
+#                                                 dezelfde coördinaten onder de prefix van de
+#                                                 simulator, voor diens SMALLRYE_CONFIG_LOCATIONS
 #
 # OIN, kid en geldigheid zijn de defaults van de App Manager, zodat die alleen het pad nodig heeft.
 # Een bestaande sleutel blijft staan: document en App Manager houden zo na elke start dezelfde. Voor
@@ -24,12 +28,13 @@ GELDIG_TOT="2099-01-01T00:00:00Z"
 
 SLEUTEL=out/app-manager/sleutel.pem
 PROPERTIES=out/stelselregister/app-managers.properties
+SIMULATOR=out/magazijn-simulator/app-managers.properties
 
 command -v openssl >/dev/null || { echo "openssl ontbreekt" >&2; exit 1; }
 command -v python3 >/dev/null || { echo "python3 ontbreekt" >&2; exit 1; }
 
 umask 077
-mkdir -p out/app-manager out/stelselregister
+mkdir -p out/app-manager out/stelselregister out/magazijn-simulator
 
 tijdelijk=()
 trap 'rm -f "${tijdelijk[@]+"${tijdelijk[@]}"}"' EXIT
@@ -67,10 +72,23 @@ print(b64url(der[27:59]), b64url(der[59:91]))
 ')"
 read -r X Y <<<"$coordinaten"
 
-nieuw="$(mktemp out/stelselregister/.properties.XXXXXX)"
-tijdelijk+=("$nieuw")
+# Elk bestand pas op zijn plek als het compleet is. De containers van stelselregister en simulator
+# draaien onder een eigen gebruiker en lezen de map via een bind-mount; de coördinaten zijn publiek.
+# De map van de App Manager blijft alleen voor de eigenaar.
+publiceer() {
+    local doel="$1" nieuw
 
-cat > "$nieuw" <<PROPERTIES
+    nieuw="$(mktemp "$(dirname "$doel")/.properties.XXXXXX")"
+    tijdelijk+=("$nieuw")
+    cat > "$nieuw"
+    chmod 644 "$nieuw"
+    mv "$nieuw" "$doel"
+    chmod 755 "$(dirname "$doel")"
+}
+
+chmod 755 out
+
+publiceer "$PROPERTIES" <<PROPERTIES
 # Gemaakt door demo/environment/app-manager/pki/maak-sleutel.sh, uit out/app-manager/sleutel.pem.
 stelseldocument.app-managers."${OIN}".naam=${NAAM}
 stelseldocument.app-managers."${OIN}".sleutels."${KID}".x=${X}
@@ -78,12 +96,16 @@ stelseldocument.app-managers."${OIN}".sleutels."${KID}".y=${Y}
 stelseldocument.app-managers."${OIN}".sleutels."${KID}".geldig-tot=${GELDIG_TOT}
 PROPERTIES
 
-# De container van het stelselregister draait onder een eigen gebruiker en leest de map via een
-# bind-mount; de coördinaten zijn publiek. De map van de App Manager blijft alleen voor de eigenaar.
-chmod 644 "$nieuw"
-mv "$nieuw" "$PROPERTIES"
-chmod 755 out out/stelselregister
+# Dezelfde sleutel, want de simulator leest het stelseldocument nog niet (TODO(#1215) in
+# RechtstreeksConfig). Zonder deze regels neemt geen gesimuleerd magazijn een credential aan.
+publiceer "$SIMULATOR" <<PROPERTIES
+# Gemaakt door demo/environment/app-manager/pki/maak-sleutel.sh, uit out/app-manager/sleutel.pem.
+simulator.rechtstreeks.app-managers."${OIN}".sleutels."${KID}".x=${X}
+simulator.rechtstreeks.app-managers."${OIN}".sleutels."${KID}".y=${Y}
+simulator.rechtstreeks.app-managers."${OIN}".sleutels."${KID}".geldig-tot=${GELDIG_TOT}
+PROPERTIES
 
 echo "sleutel van de App Manager: $(pwd)/$SLEUTEL"
 echo "voor het stelselregister:   $(pwd)/$PROPERTIES"
+echo "voor de magazijn-simulator: $(pwd)/$SIMULATOR"
 echo "  ${OIN} kid=${KID} x=${X} y=${Y}"
