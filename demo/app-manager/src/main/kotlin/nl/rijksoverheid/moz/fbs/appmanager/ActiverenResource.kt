@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
 import io.netty.util.NetUtil
 import io.vertx.core.http.HttpServerRequest
+import io.vertx.ext.web.RoutingContext
 import jakarta.ws.rs.Consumes
 import jakarta.ws.rs.CookieParam
 import jakarta.ws.rs.GET
@@ -88,7 +89,11 @@ class ActiverenResource(
     @GET
     @Path("register_app")
     @Produces(MediaType.TEXT_HTML)
-    fun registreer(@QueryParam("session_token") sessieToken: String?, @CookieParam(COOKIE) koppeling: String?): Response {
+    fun registreer(
+        @QueryParam("session_token") sessieToken: String?,
+        @CookieParam(COOKIE) koppeling: String?,
+        @Context context: RoutingContext,
+    ): Response {
         if (sessieToken != null) {
             val (sessie, _) = appSessie(sessieToken)
             val id = registraties.koppel(sessieToken, sessie.verlooptOp) ?: throw ActivatieAfgewezen(Activatiefout.SESSIE_TOKEN_HERGEBRUIKT)
@@ -99,6 +104,9 @@ class ActiverenResource(
         }
 
         appSessie(koppeling?.let(registraties::sessieToken) ?: throw ActivatieAfgewezen(Activatiefout.KOPPELING_ONBEKEND))
+
+        // Kan hier: deze URL draagt geen token meer, en same-origin geeft niets door aan een andere origin.
+        ReferrerPolicyFilter.eigenOrigin(context)
 
         return Response.ok(Keuzepagina.html(personas.alle()))
             .header("Content-Security-Policy", Keuzepagina.csp(origin(config.terugUrl())))

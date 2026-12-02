@@ -309,17 +309,39 @@ class ActiverenTest {
     }
 
     @Test
-    fun `de keuzepagina laadt niets van buiten en geeft geen Referer door`() {
+    fun `de keuzepagina laadt niets van buiten en geeft alleen aan de eigen origin een Referer door`() {
         val koppeling = App().maakSessie().koppel()
 
-        given().cookie(ActiverenResource.COOKIE, koppeling).get("/register_app")
+        val antwoord = given().cookie(ActiverenResource.COOKIE, koppeling).get("/register_app")
             .then().statusCode(200)
             .header("Content-Security-Policy", "default-src 'none'; form-action 'self' https://app.test; frame-ancestors 'none'; base-uri 'none'")
-            .header("Referrer-Policy", "no-referrer")
             .header("X-Frame-Options", "DENY")
             .header("X-Content-Type-Options", "nosniff")
             .header("Cache-Control", "no-store")
             .body(containsString("Garage Van Dijk B.V."))
+            .extract()
+
+        // Met no-referrer zet een browser `Origin: null` op het formulier, en weigert de keuze elke
+        // persona. Eén waarde: bij twee headers neemt de browser de laatste geldige.
+        assertEquals(listOf("same-origin"), antwoord.headers().getValues("Referrer-Policy"))
+    }
+
+    @Test
+    fun `elk ander antwoord geeft geen Referer door`() {
+        val app = App().maakSessie()
+        val koppeling = app.koppel()
+
+        val antwoorden = listOf(
+            given().redirects().follow(false).queryParam("session_token", App().maakSessie().sessieToken).get("/register_app"),
+            given().get("/register_app"),
+            keuze(koppeling).formParam("persona", "bestaat-niet").post("/register_app/kies"),
+            keuze(koppeling).formParam("persona", "vandijk").post("/register_app/kies"),
+            given().post("/v1/challenge"),
+        )
+
+        antwoorden.forEach { antwoord ->
+            assertEquals(listOf("no-referrer"), antwoord.headers.getValues("Referrer-Policy"), antwoord.statusLine)
+        }
     }
 
     @Test
@@ -344,7 +366,8 @@ class ActiverenTest {
     fun `een keuze die niet van de eigen keuzepagina komt, wordt geweigerd en laat de koppeling staan`() {
         val koppeling = App().maakSessie().koppel()
 
-        listOf(null, "https://app.test", "https://ander.app-manager.test", "http://app-manager.test").forEach { origin ->
+        // "null" (de string) is wat een browser stuurt als de referrer policy de origin verbergt.
+        listOf(null, "null", "https://app.test", "https://ander.app-manager.test", "http://app-manager.test").forEach { origin ->
             keuze(koppeling, origin).formParam("persona", "vandijk").post("/register_app/kies").then().statusCode(401)
         }
 
