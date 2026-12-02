@@ -185,7 +185,7 @@ Daarna, via het publieke adres:
 U=https://stelselregister-test-mpfs-rab.rig.prd1.gn2.quattro.rijksapps.nl
 
 curl -s "$U/q/health/ready"
-# De payload is base64url zonder opvulling; `base64 -d` leest dat niet.
+# De payload is base64url zonder padding; `base64 -d` leest dat niet.
 payload() { python3 -c 'import base64,sys; p=sys.stdin.read().split(".")[1]; sys.stdout.buffer.write(base64.urlsafe_b64decode(p+"="*(-len(p)%4)))'; }
 curl -s "$U/api/v1/stelseldocument" | payload | jq '{iss, environment, aantal: (.organizations | length)}'
 curl -sI "$U/.well-known/security.txt" | grep -i '^location'

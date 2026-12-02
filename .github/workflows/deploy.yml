@@ -685,9 +685,10 @@ jobs:
           .github/scripts/images-gepubliceerd.sh "$REGISTRY/$OWNER" "$TAG" "${namen[@]}"
 
   # De demo-modules met een eigen image (`-pl` hieronder) zijn allemaal componenten van `test` in
-  # het magazijnen-project, dus ze rollen mee met de rest van de keten, previews inbegrepen. De job hangt aan `run` en niet aan `deploy`: `run` is de ruimere uitkomst
-  # van de twee, dus een PR die de uitrol niet raakt bouwt de images tóch en laat een kapotte
-  # jib-configuratie vallen vóór de merge. Omdat `deploy=true` altijd `run=true` impliceert, is deze
+  # het magazijnen-project, dus ze rollen mee met de rest van de keten, previews inbegrepen.
+  # De job hangt aan `run` en niet aan `deploy`: `run` is de ruimere uitkomst van de twee, dus een
+  # PR die de uitrol niet raakt bouwt de images tóch en laat een kapotte jib-configuratie vallen
+  # vóór de merge. Omdat `deploy=true` altijd `run=true` impliceert, is deze
   # job er ook wanneer deploy-*-magazijnen hem nodig heeft.
   #
   # Eén job en één Maven-aanroep voor allemaal: ze delen hun afhankelijkheden, dus een tweede runner

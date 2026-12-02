@@ -17,8 +17,9 @@
 #                                                 simulator, voor diens SMALLRYE_CONFIG_LOCATIONS
 #
 # OIN, kid en geldigheid zijn de defaults van de App Manager, zodat die alleen het pad nodig heeft.
-# Een bestaande sleutel blijft staan: document en App Manager houden zo na elke start dezelfde. Voor
-# een nieuwe sleutel: gooi out/ weg, draai dit script en start beide diensten opnieuw.
+# Een bestaande sleutel blijft staan: App Manager, stelseldocument en simulator houden zo na elke
+# start dezelfde. Voor een nieuwe sleutel: gooi de uitvoermap weg, draai dit script en start App
+# Manager, stelselregister en simulator opnieuw.
 set -euo pipefail
 
 UIT="${1:-out}"
@@ -41,6 +42,11 @@ SIMULATOR="$UIT/magazijn-simulator/app-managers.properties"
 
 command -v openssl >/dev/null || { echo "openssl ontbreekt" >&2; exit 1; }
 command -v python3 >/dev/null || { echo "python3 ontbreekt" >&2; exit 1; }
+
+# Alleen een map die dit script zelf maakt, of de eigen out/, gaat hieronder open voor anderen: een
+# bestaande map die iemand opgeeft, zoals de homedir, houdt zijn rechten.
+eigen_map=false
+[[ "$UIT" == out || ! -e "$UIT" ]] && eigen_map=true
 
 umask 077
 mkdir -p "$UIT/app-manager" "$UIT/stelselregister" "$UIT/magazijn-simulator"
@@ -95,7 +101,9 @@ publiceer() {
     chmod 755 "$(dirname "$doel")"
 }
 
-chmod 755 "$UIT"
+if [[ "$eigen_map" == true ]]; then
+    chmod 755 "$UIT"
+fi
 
 publiceer "$PROPERTIES" <<PROPERTIES
 # Gemaakt door demo/environment/app-manager/pki/maak-sleutel.sh, uit app-manager/sleutel.pem ernaast.

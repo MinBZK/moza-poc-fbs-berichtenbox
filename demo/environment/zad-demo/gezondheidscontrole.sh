@@ -24,10 +24,10 @@
 #     het iets weggooit, dus `--yes` hoort erbij in een reeks over alle componenten.
 #   - `service assign` is idempotent (een component dat de dienst al draagt houdt zijn configuratie)
 #     en selecteert de dienst meteen op projectniveau, zodat een losse `service add` niet nodig is.
-#   - Beide rollen standaard meteen uit naar de cluster. Dat zou twee uitrollen per component betekenen, met tussen
-#     het binden en het instellen van elk component een moment waarop het de dienst draagt zonder
-#     configuratie. `--no-rollout` schuift dat op; één `project refresh` per project aan het eind
-#     laat alles in één keer landen.
+#   - Beide rollen standaard meteen uit naar de cluster. Dat zou twee uitrollen per component
+#     betekenen, met tussen het binden en het instellen van elk component een moment waarop het
+#     de dienst draagt zonder configuratie. `--no-rollout` schuift dat op; één `project refresh`
+#     per project aan het eind laat alles in één keer landen.
 #
 # De configuratielaag hangt aan het COMPONENT binnen het project (`components[*]/services{health-
 # check}`), niet aan een deployment. Elke deployment die het component draait — `test` en elke
@@ -590,9 +590,9 @@ for r in "${SELECTIE[@]}"; do
     echo "== [$MODE] $project/$deployment $component -> $scheme ${poort:+:$poort}" \
          "${liveness:-(geen paden)} ${readiness:-}"
 
-    # `--no-rollout`: elke aanroep zou anders meteen naar de cluster rollen, dus twee uitrollen per component én een
-    # moment per component waarop het de dienst draagt zonder configuratie. Aan het eind rolt één
-    # `project refresh` per project alles in één keer uit.
+    # `--no-rollout`: elke aanroep zou anders meteen naar de cluster rollen, dus twee uitrollen per
+    # component én een moment per component waarop het de dienst draagt zonder configuratie. Aan
+    # het eind rolt één `project refresh` per project alles in één keer uit.
     #
     # `--strict` staat op béide aanroepen, zodat een waarschuwing niet als succes langskomt — een
     # geweigerde approval bijvoorbeeld. Bij het binden levert dat één verwachte uitzondering op:
@@ -695,7 +695,8 @@ if [ "$MODE" = "plan" ]; then
 fi
 
 # Alles staat opgeslagen maar nog niet uitgerold. Eén refresh per project laat het in één keer
-# landen, in plaats van twee losse uitrollen per component op projecten waarop OM project-breed vergrendelt.
+# landen, in plaats van twee losse uitrollen per component op projecten waarop OM project-breed
+# vergrendelt.
 GEPROBEERD=()
 
 for paar in "${PAREN[@]}"; do
