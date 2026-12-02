@@ -118,6 +118,12 @@ zadctl env add -c stelselregister \
   SMALLRYE_CONFIG_LOCATIONS=/config/magazijnen-register.properties
 ```
 
+Voor FSC voor Burgers komt er een tweede locatie achter, met de demo-App Manager
+(`fsc-voor-burgers.md`, hoofdstuk 5): per preview, tot elke deployment hier de code van #410 draait,
+en daarna op het component. Zet je de variabele opnieuw, neem die dan mee; anders verdwijnt de App
+Manager uit het document. Zet die tweede locatie nooit op het component zolang een deployment een
+stelselregister zonder `stelseldocument.app-managers` draait: daar start de dienst dan niet.
+
 Het bestand draagt `${MAGAZIJN_SIMULATOR_URL}` in elk adres; daarom eerst de alias, dan het
 bestand. Wordt het register bij de uitvraag vervangen, vervang het dan ook hier
 (`zadctl attachment update magazijnen-register ...`): niets bewaakt dat de twee gelijk blijven.
@@ -181,7 +187,9 @@ Daarna, via het publieke adres:
 U=https://stelselregister-test-mpfs-rab.rig.prd1.gn2.quattro.rijksapps.nl
 
 curl -s "$U/q/health/ready"
-curl -s "$U/api/v1/stelseldocument" | cut -d. -f2 | base64 -d 2>/dev/null | jq '{iss, environment, aantal: (.organizations | length)}'
+# De payload is base64url zonder padding; `base64 -d` leest dat niet.
+payload() { python3 -c 'import base64,sys; p=sys.stdin.read().split(".")[1]; sys.stdout.buffer.write(base64.urlsafe_b64decode(p+"="*(-len(p)%4)))'; }
+curl -s "$U/api/v1/stelseldocument" | payload | jq '{iss, environment, aantal: (.organizations | length)}'
 curl -sI "$U/.well-known/security.txt" | grep -i '^location'
 curl -sv --tlsv1.3 -o /dev/null "$U/api/v1/stelseldocument" 2>&1 | grep -i 'SSL connection'
 ```

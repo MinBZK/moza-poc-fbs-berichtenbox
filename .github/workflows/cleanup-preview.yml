@@ -545,7 +545,7 @@ jobs:
           #
           # Alleen onze eigen images: `proeftuin` draait op een image uit MinBZK/moza-poc, dat een
           # ander project bouwt en opruimt. Dat hier meenemen zou hun tags wissen.
-          for pkg in fbs-berichtenuitvraag fbs-berichtenmagazijn fbs-stelselregister fbs-externe-stubs fbs-demo-profiel fbs-fsc-contract-bootstrap fbs-demo-console fbs-demo-personas fbs-magazijn-simulator; do
+          for pkg in fbs-berichtenuitvraag fbs-berichtenmagazijn fbs-stelselregister fbs-externe-stubs fbs-demo-profiel fbs-fsc-contract-bootstrap fbs-demo-console fbs-demo-personas fbs-magazijn-simulator fbs-demo-app-manager fbs-demo-berichten-app; do
             if ! versions=$(gh api --paginate "orgs/$ORG/packages/container/$pkg/versions?per_page=100" 2>"$RUNNER_TEMP/fout"); then
               # Een package dat nog nooit gepusht is (een nieuw image waarvan de eerste build nog
               # niet draaide), is een geldige toestand en hoort geen rode job op te leveren. Een

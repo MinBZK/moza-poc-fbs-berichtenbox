@@ -8,6 +8,7 @@ import jakarta.ws.rs.ext.Provider
 import nl.rijksoverheid.moz.fbs.kern.exception.Foutspoor
 import nl.rijksoverheid.moz.fbs.kern.exception.FrameworkfoutDetail
 import nl.rijksoverheid.moz.fbs.magazijnsimulator.api.model.Problem
+import nl.rijksoverheid.moz.fbs.magazijnsimulator.magazijn.MagazijnContext
 import org.jboss.logging.Logger
 import java.util.UUID
 
@@ -26,7 +27,7 @@ import java.util.UUID
  * zelf logt. Een 500 zonder logregel is in een demo met honderd magazijnen niet te herleiden.
  */
 @Provider
-class ProblemExceptionMapper : ExceptionMapper<WebApplicationException> {
+class ProblemExceptionMapper(private val context: MagazijnContext) : ExceptionMapper<WebApplicationException> {
 
     private val log = Logger.getLogger(ProblemExceptionMapper::class.java)
 
@@ -62,17 +63,21 @@ class ProblemExceptionMapper : ExceptionMapper<WebApplicationException> {
         // id dat nergens in de log staat is geen correlatie maar een sierletter. De melding blijft
         // eruit om dezelfde reden als hierboven: die kan invoer dragen. Quarkus pakt een kapotte of
         // niet-passende body in als 400 met de Jackson-fout als cause; daarvan gaan type, veld en
-        // positie mee.
+        // positie mee. Foutcode en magazijn ook: zonder access-log is de OIN het enige dat een 404 en
+        // een 401 bij hetzelfde magazijn met elkaar verbindt, en de OIN is publiek. Het beheerpad kiest
+        // geen magazijn.
         val jsonFout = exception.cause as? JsonProcessingException
 
         log.infof(
-            "Clientfout %d (foutId=%s, type=%s, oorzaak=%s, veld=%s, positie=%s)",
+            "Clientfout %d (foutId=%s, type=%s, oorzaak=%s, veld=%s, positie=%s, foutcode=%s, magazijn=%s)",
             status,
             foutId,
             exception.javaClass.name,
             exception.cause?.javaClass?.name ?: "geen",
             jsonFout?.let(::jsonVeld) ?: "geen",
             jsonFout?.let(::jsonPositie) ?: "onbekend",
+            foutcode.code,
+            context.magazijnOfNiets?.oin ?: "geen",
         )
 
         return problemResponse(

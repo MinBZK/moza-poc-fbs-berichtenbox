@@ -2,6 +2,7 @@ package nl.rijksoverheid.moz.fbs.magazijnsimulator.fout
 
 import com.fasterxml.jackson.core.JsonGenerationException
 import jakarta.ws.rs.WebApplicationException
+import nl.rijksoverheid.moz.fbs.magazijnsimulator.magazijn.MagazijnContext
 import nl.rijksoverheid.moz.fbs.testhulp.Logvanger
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -30,7 +31,7 @@ class ServerfoutLogTest {
 
     @Test
     fun `een 5xx van elders logt de typen van de keten, geen melding`() {
-        val log = metLog { ProblemExceptionMapper().toResponse(WebApplicationException("BSN 999993653", keten, 503)) }
+        val log = metLog { ProblemExceptionMapper(MagazijnContext()).toResponse(WebApplicationException("BSN 999993653", keten, 503)) }
 
         assertAlleenTypen(log, WebApplicationException::class.java.name, SQLException::class.java.name)
     }
