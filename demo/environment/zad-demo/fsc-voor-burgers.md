@@ -19,9 +19,10 @@ Zet in elke map eerst `K="$HOME/fbs-zad-app-manager"`: de uitvoermap van hoofdst
 
 ## Wat er staat
 
-Op 2026-12-02 is hoofdstuk 1 tot en met 5 uitgevoerd, met een eigen sleutel voor ZAD. Hoofdstuk 5
-staat daarbij alleen op deployment `pr-410`, en hoort pas op het component zodra #410 op main staat
-(zie de volgorde hieronder). Op `pr-410` noemt het stelseldocument de sleutel, en neemt de simulator
+Op 2026-12-02 is hoofdstuk 1 tot en met 5 uitgevoerd, met een eigen sleutel voor ZAD. De tweede
+locatie uit hoofdstuk 5 staat daarbij alleen op deployment `pr-410`, en hoort pas op het component
+als ook de previews de code van #410 draaien (zie de volgorde hieronder); het attachment staat al
+op het component. Op `pr-410` noemt het stelseldocument de sleutel, en neemt de simulator
 een credential aan dat met die sleutel lokaal is ondertekend. Op `test` draait de simulator nog het
 image van main, zonder de tweede ingang; hij leest de sleutel bij de eerste uitrol naar `test`.
 
@@ -41,8 +42,9 @@ uitrol op een PR naar main die de componenten noemt.
 3. **Bij het stelselregister eerst de code op main, dan de configuratie op het component.** Een
    stelselregister van vóór #410 kent `stelseldocument.app-managers` niet, en SmallRye weigert een
    onbekende sleutel onder die prefix: zo'n dienst start niet meer. Een waarde op het component
-   geldt voor `test` en voor de preview van elke andere PR. Zet hoofdstuk 5 daarom per deployment
-   zolang #410 niet op main staat. De simulator heeft dat probleem niet: zijn regels staan onder
+   geldt voor `test` en voor de preview van elke andere PR, ook een die vóór de merge van #410 is
+   gebouwd. Zet de tweede locatie uit hoofdstuk 5 daarom per deployment, tot elke deployment in
+   `mpfs-rab` de code van #410 draait. De simulator heeft dat probleem niet: zijn regels staan onder
    een prefix die de code van main niet leest.
 
 ## Waarom geen muur
@@ -75,8 +77,8 @@ Dat levert in die map:
 - `magazijn-simulator/app-managers.properties`: dezelfde coördinaten, voor de simulator.
 
 Na het uploaden in hoofdstuk 2, 4 en 5 hoeft de map niet te blijven; gooi hem weg. Voor een nieuwe
-sleutel draai je hoofdstuk 1 opnieuw op een map die niet bestaat: in een bestaande map laat het
-script de oude sleutel staan. Werk daarna de drie attachments bij
+sleutel gooi je `$K` weg als hij nog bestaat en draai je hoofdstuk 1 opnieuw: in een bestaande map
+laat het script de oude sleutel staan. Werk daarna de drie attachments bij
 (`zadctl attachment update <id> --from-file ...`). Werk alle drie in één keer bij: een App Manager
 met een nieuwe sleutel tegenover een simulator met de oude levert bij elk ophalen een geweigerd
 credential op.
@@ -228,8 +230,19 @@ zadctl env add -c stelselregister --deployment pr-<n> \
   SMALLRYE_CONFIG_LOCATIONS=/config/magazijnen-register.properties,/config/app-managers.properties
 ```
 
-Staat #410 op main en is `test` daarmee uitgerold, zet hem dan op het component en haal de waarden
-per deployment weg (`zadctl env unset -c stelselregister --deployment pr-<n> SMALLRYE_CONFIG_LOCATIONS`):
+Staat #410 op main, is `test` daarmee uitgerold, en is elke andere deployment in `mpfs-rab` sindsdien
+opnieuw uitgerold, zet hem dan op het component. Een preview die dat nog niet is, draait een
+stelselregister van vóór #410: push er opnieuw naar, merge main erin, of ruim hem op. `gh run rerun`
+helpt niet, want die bouwt dezelfde merge-commit. Welk image elke deployment draait:
+
+```bash
+zadctl deployment list
+gh api repos/RijksICTGilde/rig-cluster-application-test/contents/odcn-production/mpfs-rab/<d>/stelselregister-deployment.yaml \
+  --jq '.content' | base64 -d | grep 'image:'
+```
+
+Haal daarna de waarden per deployment weg
+(`zadctl env unset -c stelselregister --deployment pr-<n> SMALLRYE_CONFIG_LOCATIONS`) en zet:
 
 ```bash
 zadctl env set -c stelselregister \

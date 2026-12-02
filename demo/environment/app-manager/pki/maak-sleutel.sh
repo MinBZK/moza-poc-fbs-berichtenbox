@@ -51,7 +51,7 @@ eigen_map=false
 
 if [[ ! -e "$UIT" ]]; then
     eigen_map=true
-elif [[ "$(cd "$UIT" && pwd -P)" == "$(pwd -P)/out" ]]; then
+elif [[ "$(CDPATH='' cd -- "$UIT" && pwd -P)" == "$(pwd -P)/out" ]]; then
     eigen_map=true
 fi
 
