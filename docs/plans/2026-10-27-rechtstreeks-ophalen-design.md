@@ -1,4 +1,4 @@
-# Rechtstreeks ophalen via de Blauwe Knop: ontwerp
+# Rechtstreeks ophalen via FSC voor Burgers: ontwerp
 
 **Status:** Concept
 
@@ -6,7 +6,7 @@ Issues: MinBZK/MijnOverheidZakelijk#1213, #1214, #1215, #1216, onder #947.
 
 ## Context
 
-In de beproeving **Berichten via de Blauwe Knop** haalt een app in de browser de berichten van
+In de beproeving **Berichten via FSC voor Burgers** haalt een app in de browser de berichten van
 een ondernemer zelf bij elk magazijn op, zonder uitvraagsysteem ertussen. Dat volgt het model van
 VORijk: een App Manager bevestigt de identiteit en bindt die aan een sleutel die de app niet kan
 kopiëren, en elk magazijn controleert dat bewijs zelf. In de architectuur heet deze route

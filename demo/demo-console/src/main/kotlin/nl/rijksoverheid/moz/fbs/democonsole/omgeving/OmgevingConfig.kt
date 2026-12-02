@@ -16,8 +16,8 @@ interface OmgevingConfig {
     fun berichtenboxUrl(): Optional<String>
 
     /**
-     * Het adres van de Berichten-app zoals de browser het opent, voor de knop die de route via de
-     * Blauwe Knop start. Leeg laten betekent "deze omgeving heeft geen Berichten-app": dan toont het
+     * Het adres van de Berichten-app zoals de browser het opent, voor de knop die de route via
+     * FSC voor Burgers start. Leeg laten betekent "deze omgeving heeft geen Berichten-app": dan toont het
      * paneel de knop niet, want een knop naar een adres dat niet bestaat faalt gegarandeerd.
      */
     fun berichtenAppUrl(): Optional<String>
