@@ -158,6 +158,9 @@ het ophalen tegen twee gesimuleerde magazijnen en een onbekend magazijn.
 Het bedieningspaneel heeft in het tabblad Demo de knop **Berichten-app openen** zodra
 `BERICHTEN_APP_URL` gezet is; in ontwikkelmodus wijst hij naar `http://localhost:8099/`.
 
+Op ZAD draaien App Manager en Berichten-app als componenten in het magazijnen-project. Hoe de
+keten daar is ingericht, staat in `demo/environment/zad-demo/fsc-voor-burgers.md`.
+
 ## Kwaliteitsgates
 
 Er zijn twee gates, elk gebonden aan een andere Maven-fase:
