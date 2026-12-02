@@ -16,7 +16,7 @@ ruimt de opruiming een ánder project op en verifieert ze daar: zolang dat proje
 run groen en blijft de preview staan):**
 `berichtenuitvraag` = `mpfb-8wh` (`redis`, `uitvraag`, `toxiproxy-aanmeld`, `toxiproxy-redis`),
 `magazijnen` = `mpfm-w3h` (`magazijna`, `magazijnb`, `democonsole`, `demopersonas`,
-`magazijnsimulator`, `proeftuin`), `externe-stubs` = `mpfpsm-lcl` (`profiel`, `notificatie`,
+`magazijnsimulator`, `proeftuin`, `appmanager`, `berichtenapp`), `externe-stubs` = `mpfpsm-lcl` (`profiel`, `notificatie`,
 `toxiproxy-profiel`, `toxiproxy-notificatie`), `stelselregister` = `mpfs-rab` (`stelselregister`).
 Deployment-namen: `test` (baseline, push→main) en `pr-<n>` (previews, clone-from `test`).
 Een draft-PR krijgt geen preview; die rolt uit zodra de PR ready for review is. Previews worden

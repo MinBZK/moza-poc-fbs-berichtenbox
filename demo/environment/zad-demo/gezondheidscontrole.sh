@@ -21,10 +21,10 @@
 #   - `service config set` schrijft het HELE document: een veld dat je niet noemt wordt verwijderd,
 #     niet met rust gelaten. Daarom mag een tcp- of none-regel gewoon zijn paden weglaten; ze
 #     verdwijnen dan bij een component dat ze eerder wél had. Het commando vraagt bevestiging vóór
-#     het iets weggooit, dus `--yes` hoort erbij in een reeks van zevenentwintig.
+#     het iets weggooit, dus `--yes` hoort erbij in een reeks over alle componenten.
 #   - `service assign` is idempotent (een component dat de dienst al draagt houdt zijn configuratie)
 #     en selecteert de dienst meteen op projectniveau, zodat een losse `service add` niet nodig is.
-#   - Beide rollen standaard meteen uit naar de cluster. Dat zou 54 uitrollen betekenen, met tussen
+#   - Beide rollen standaard meteen uit naar de cluster. Dat zou twee uitrollen per component betekenen, met tussen
 #     het binden en het instellen van elk component een moment waarop het de dienst draagt zonder
 #     configuratie. `--no-rollout` schuift dat op; één `project refresh` per project aan het eind
 #     laat alles in één keer landen.
@@ -127,7 +127,7 @@ trap 'rm -rf "$SLEUTELMAP"' EXIT
 
 # De ZAD_API_KEY van de aanroeper blijft er bewust uit. Zou hij meekomen, dan levert een
 # `project use` die de key niet herschrijft stilzwijgend de key van het verkeerde project op — en
-# dat komt pas als 401 boven, halverwege een reeks van zevenentwintig.
+# dat komt pas als 401 boven, halverwege de reeks.
 #
 # `mktemp -d` maakt de map al 0700, maar het bestand erft de umask van de aanroeper; met de gangbare
 # 022 zou een bestand mét SSO-sessie 0644 worden.
@@ -590,7 +590,7 @@ for r in "${SELECTIE[@]}"; do
     echo "== [$MODE] $project/$deployment $component -> $scheme ${poort:+:$poort}" \
          "${liveness:-(geen paden)} ${readiness:-}"
 
-    # `--no-rollout`: elke aanroep zou anders meteen naar de cluster rollen, dus 54 uitrollen én een
+    # `--no-rollout`: elke aanroep zou anders meteen naar de cluster rollen, dus twee uitrollen per component én een
     # moment per component waarop het de dienst draagt zonder configuratie. Aan het eind rolt één
     # `project refresh` per project alles in één keer uit.
     #
@@ -653,7 +653,7 @@ for r in "${SELECTIE[@]}"; do
 
     # `--yes`: `service config set` schrijft het hele document en vraagt bevestiging vóór het een
     # veld weggooit. Bij een regel die van http naar tcp gaat zou de reeks daar op stdin blijven
-    # hangen, halverwege zevenentwintig componenten.
+    # hangen, halverwege de componenten.
     status=0
     ZAD_API_KEY="${SLEUTELS[$project]}" \
         "${ZAD[@]}" service config set health-check -c "$component" --yes \
@@ -695,7 +695,7 @@ if [ "$MODE" = "plan" ]; then
 fi
 
 # Alles staat opgeslagen maar nog niet uitgerold. Eén refresh per project laat het in één keer
-# landen, in plaats van 54 losse uitrollen op projecten waarop OM project-breed vergrendelt.
+# landen, in plaats van twee losse uitrollen per component op projecten waarop OM project-breed vergrendelt.
 GEPROBEERD=()
 
 for paar in "${PAREN[@]}"; do

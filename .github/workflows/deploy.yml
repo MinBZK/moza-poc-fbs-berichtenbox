@@ -684,10 +684,8 @@ jobs:
           read -ra namen <<<"$NAMEN"
           .github/scripts/images-gepubliceerd.sh "$REGISTRY/$OWNER" "$TAG" "${namen[@]}"
 
-  # De demo-modules met een eigen image: het bedieningspaneel, de personadienst, de
-  # magazijn-simulator, en voor FSC voor Burgers de App Manager en de Berichten-app. Allemaal
-  # componenten van `test` in het magazijnen-project, dus ze rollen mee met de rest van de keten,
-  # previews inbegrepen. De job hangt aan `run` en niet aan `deploy`: `run` is de ruimere uitkomst
+  # De demo-modules met een eigen image (`-pl` hieronder) zijn allemaal componenten van `test` in
+  # het magazijnen-project, dus ze rollen mee met de rest van de keten, previews inbegrepen. De job hangt aan `run` en niet aan `deploy`: `run` is de ruimere uitkomst
   # van de twee, dus een PR die de uitrol niet raakt bouwt de images tóch en laat een kapotte
   # jib-configuratie vallen vóór de merge. Omdat `deploy=true` altijd `run=true` impliceert, is deze
   # job er ook wanneer deploy-*-magazijnen hem nodig heeft.
@@ -1490,17 +1488,8 @@ jobs:
           api-key: ${{ secrets.ZAD_API_KEY_MAGAZIJNEN }}
           project-id: ${{ env.PROJECT_MAGAZIJNEN }}
           deployment-name: test
-          components: |
-            [
-              {"name": "magazijna", "image": "${{ env.REGISTRY }}/${{ needs.meta.outputs.owner }}/fbs-berichtenmagazijn:${{ needs.meta.outputs.tag }}"},
-              {"name": "magazijnb", "image": "${{ env.REGISTRY }}/${{ needs.meta.outputs.owner }}/fbs-berichtenmagazijn:${{ needs.meta.outputs.tag }}"},
-              {"name": "democonsole", "image": "${{ env.REGISTRY }}/${{ needs.meta.outputs.owner }}/fbs-demo-console:${{ needs.meta.outputs.tag }}"},
-              {"name": "magazijnsimulator", "image": "${{ env.REGISTRY }}/${{ needs.meta.outputs.owner }}/fbs-magazijn-simulator:${{ needs.meta.outputs.tag }}"},
-              {"name": "demopersonas", "image": "${{ env.REGISTRY }}/${{ needs.meta.outputs.owner }}/fbs-demo-personas:${{ needs.meta.outputs.tag }}"},
-              {"name": "proeftuin", "image": "${{ needs.meta.outputs.proeftuin_image }}"},
-              {"name": "appmanager", "image": "${{ env.REGISTRY }}/${{ needs.meta.outputs.owner }}/fbs-demo-app-manager:${{ needs.meta.outputs.tag }}"},
-              {"name": "berichtenapp", "image": "${{ env.REGISTRY }}/${{ needs.meta.outputs.owner }}/fbs-demo-berichten-app:${{ needs.meta.outputs.tag }}"}
-            ]
+          # Dezelfde lijst als de previews, zodat een nieuw component niet op één van beide ontbreekt.
+          components: ${{ needs.meta.outputs.componenten-magazijnen }}
 
       # De FSC-peer draait in een EIGEN deployment `fsc-magazijna` binnen hetzelfde project, niet in
       # `test`. Previews klonen met `clone-from: test`; een gekloonde peer zou zich met dezelfde

@@ -10,13 +10,18 @@ Wat de diensten doen, staat in `docs/plans/2026-10-27-rechtstreeks-ophalen-desig
 is de eenmalige inrichting, plus wat je na de eerste uitrol controleert.
 
 **Doe dit niet terwijl er een uitrol loopt** (`gh run list --workflow "Deploy ZAD"`): Operations
-Manager vergrendelt op project. Werk per project vanuit een eigen map met een eigen `.env.zadctl`;
-`zadctl project use` wist de sleutel van het vorige project.
+Manager vergrendelt op project.
+
+**Eén map per project.** `zadctl project use` wist de API-key van het vorige project uit
+`.env.zadctl`. Werk daarom voor `mpfm-w3h` en voor `mpfs-rab` elk vanuit een eigen map, en verwijs
+naar bestanden met een absoluut pad. De commando's hieronder noemen per blok in welke map ze horen.
 
 ## Wat er staat
 
-Op 2026-12-02 is hoofdstuk 1 tot en met 5 uitgevoerd. Hoofdstuk 6 staat alleen op `pr-410`:
-`test` krijgt de knop pas als hij een Berichten-app heeft. Hoofdstuk 7 volgt bij de eerste uitrol.
+Op 2026-12-02 is hoofdstuk 1 tot en met 5 uitgevoerd, met een eigen sleutel voor ZAD. Hoofdstuk 6
+staat alleen op deployment `pr-410`, vooruitlopend op de uitrol van de componenten daar: tot die
+uitrol leidt de knop naar een adres zonder dienst. `test` krijgt de knop pas als hij zelf een
+Berichten-app heeft. Hoofdstuk 7 volgt bij de eerste uitrol.
 
 ## De volgorde die ertoe doet
 
@@ -43,29 +48,42 @@ nooit echte persoonsgegevens achter.
 
 ## 1. De sleutel
 
-Eén keer, op de machine van wie de inrichting doet:
+ZAD krijgt een eigen sleutel, niet die van de demo op je eigen machine. Wie de sleutel heeft,
+ondertekent credentials voor elke ontvanger, en elke simulator die hem vertrouwt, neemt ze aan. Maak
+hem daarom in een map buiten de repository:
 
 ```bash
-demo/environment/app-manager/pki/maak-sleutel.sh
+demo/environment/app-manager/pki/maak-sleutel.sh "$HOME/fbs-zad-app-manager"
+K="$HOME/fbs-zad-app-manager"
 ```
 
-Dat levert onder `demo/environment/app-manager/pki/out/`:
+Dat levert in die map:
 
-- `app-manager/sleutel.pem`: de private key van de App Manager, als attachment naar `appmanager`;
+- `app-manager/sleutel.pem`: de private key, als attachment naar `appmanager`;
 - `stelselregister/app-managers.properties`: de publieke coördinaten, voor het stelselregister;
 - `magazijn-simulator/app-managers.properties`: dezelfde coördinaten, voor de simulator.
 
-De sleutel hoeft na het uploaden nergens anders te blijven. Raakt hij kwijt of moet hij vervangen
-worden, gooi dan `out/` weg, draai het script opnieuw en werk alle drie attachments bij
-(`zadctl attachment update <id> --from-file ...`). Herstart daarna `appmanager`, `magazijnsimulator`
-en `stelselregister`: alle drie lezen de sleutel alleen bij de start. Een App Manager met een
-nieuwe sleutel tegenover een simulator met de oude, levert bij elk ophalen een geweigerd credential op.
+Na het uploaden in hoofdstuk 2, 4 en 5 hoeft de map niet te blijven; gooi hem weg. Voor een nieuwe
+sleutel maak je een nieuwe map en werk je de drie attachments bij
+(`zadctl attachment update <id> --from-file ...`). Werk alle drie in één keer bij: een App Manager
+met een nieuwe sleutel tegenover een simulator met de oude levert bij elk ophalen een geweigerd
+credential op.
+
+De diensten lezen de sleutel alleen bij de start, en een update herstart niet elke deployment. Op
+2026-12-02 herstartten de componenten van `pr-410` na elke update, die van `test` alleen bij de
+eerste, die de mount toevoegde. Controleer het daarom aan het stelseldocument: de `x` onder
+`app_managers` moet die van de nieuwe sleutel zijn (hoofdstuk 7). Een herstart forceer je met
+`zadctl deployment update-image` met een andere schrijfwijze van hetzelfde image, bijvoorbeeld de
+digest in plaats van de tag; dezelfde referentie start geen nieuwe pod.
+
+De sleutel geldt voor het component, dus voor `test` en voor elke preview, ook voor die van een PR
+met andere code. Op ZAD levert hij alleen demodata op.
 
 ## 2. De App Manager
 
-```bash
-zadctl project use mpfm-w3h
+In de map van `mpfm-w3h`:
 
+```bash
 zadctl component add appmanager \
   --port 8093 \
   --service publish-on-web \
@@ -80,30 +98,39 @@ zadctl service config set health-check -c appmanager \
   --set liveness-path=/q/health/live --set readiness-path=/q/health/ready
 
 zadctl attachment assign app-manager-sleutel -c appmanager \
-  --from-file demo/environment/app-manager/pki/out/app-manager/sleutel.pem \
+  --from-file "$K/app-manager/sleutel.pem" \
   --provide-as file --mount-path /etc/app-manager/sleutel.pem
 
 zadctl env add -c appmanager \
   APP_MANAGER_SLEUTEL_PAD=/etc/app-manager/sleutel.pem \
-  APP_MANAGER_SESSIES_PER_CLIENT=100
+  APP_MANAGER_SESSIES_PER_CLIENT=100 \
+  APP_MANAGER_REGISTRATIE_GELDIG=PT1H
 ```
 
 Beide adressen zijn aliassen: alleen een alias kent `$DEPLOYMENT_NAME`, en zo wijst elke preview naar
 zijn eigen Berichten-app. Een uitgerolde build start niet zonder de sleutel en niet met een
 `http`-adres.
 
-**Het quotum telt per routeradres.** De App Manager telt self-signed sessies per client-adres (standaard
-twintig). Achter de ingress van ZAD is dat het adres van de router, voor iedereen hetzelfde. Het
-adres uit `X-Forwarded-For` lezen (`APP_MANAGER_PROXY_FORWARDING`) gaat hier niet: de router vult een
-meegestuurde header aan in plaats van hem te vervangen, en Quarkus neemt de linkse waarde, die de
-client zelf kiest. Daarom honderd in plaats van twintig: genoeg voor een zaal, en één adres vult er
-de opslag nog niet mee. Voor de simulator geldt hetzelfde; zijn `SIMULATOR_VERTROUWDE_PROXIES`
-blijft leeg.
+**De App Manager telt per routeradres.** Achter de ingress van ZAD heeft iedereen het adres van de
+router. Het adres uit `X-Forwarded-For` lezen (`APP_MANAGER_PROXY_FORWARDING`) gaat hier niet: de
+router vult een meegestuurde header aan in plaats van hem te vervangen, en Quarkus neemt de linkse
+waarde, die de client zelf kiest. Alle bezoekers delen dus twee grenzen:
+
+- **Self-signed sessies**, tien minuten geldig: honderd tegelijk in plaats van de standaard twintig.
+  Activeren en **Bewijs vernieuwen** kosten er elk één.
+- **Registraties**: hooguit vijftig, vast in de code. Een registratie leeft hier een uur in plaats
+  van een dag. Activeren meer dan vijftig mensen binnen het uur, dan krijgt de rest een 503 tot de
+  oudste verlopen. Na dat uur werkt **Bewijs vernieuwen** niet meer; activeer dan opnieuw.
+
+Een script haalt die grenzen sneller dan een zaal. Dat legt de demo plat, niet meer: er is niets
+anders te halen dan demodata.
 
 **Eén replica.** De App Manager houdt registraties in het geheugen. Na een herstart, en dus na elke
 uitrol, werkt **Bewijs vernieuwen** niet meer en activeer je opnieuw.
 
 ## 3. De Berichten-app
+
+In de map van `mpfm-w3h`:
 
 ```bash
 zadctl component add berichtenapp \
@@ -124,34 +151,44 @@ zadctl service config set health-check -c berichtenapp \
 `BERICHTEN_APP_MAGAZIJNEN` gaat letterlijk in de `connect-src` van de CSP. Er staan dezelfde drie
 origins in als in het stelseldocument (`stelselregister.md`, hoofdstuk 4): wat het document noemt en
 hier ontbreekt, blokkeert de browser zonder dat de app weet waarom. `magazijna` en `magazijnb`
-hebben de tweede ingang nog niet; de app meldt ze als magazijnen die niet antwoordden. Dat hoort zo,
-en het laat zien hoe de app een magazijn zonder antwoord toont.
+hebben de tweede ingang niet; de app meldt ze als magazijnen die niet antwoordden.
 
 Het stelselregister van dezelfde deployment staat in een ander project. Een preview heeft er wel
 een, want `deploy.yml` maakt in alle vier projecten een `pr-<n>`.
 
 ## 4. De simulator vertrouwt de App Manager
 
+In de map van `mpfm-w3h`:
+
 ```bash
 zadctl attachment assign app-managers-simulator -c magazijnsimulator \
-  --from-file demo/environment/app-manager/pki/out/magazijn-simulator/app-managers.properties \
+  --from-file "$K/magazijn-simulator/app-managers.properties" \
   --provide-as file --mount-path /config/app-managers.properties
 
 zadctl env set -c magazijnsimulator \
   SMALLRYE_CONFIG_LOCATIONS=/config/magazijn-simulator.properties,/config/app-managers.properties
+
+zadctl env add -c magazijnsimulator \
+  SIMULATOR_VERTROUWDE_PROXIES=10.0.0.0/8,172.16.0.0/12,192.168.0.0/16
 ```
 
 De eerste locatie is de set uit `magazijn-simulator.md` (hoofdstuk 2); `env set` vervangt de waarde,
 dus die moet erin blijven staan. Zonder deze regels weigert elk gesimuleerd magazijn het credential.
-Op `test` doet het niets zolang daar geen App Manager draait.
+
+**De simulator kan wel per bezoeker tellen.** Anders dan de App Manager leest hij `X-Forwarded-For`
+van achteren, en alleen als het verzoek van een vertrouwd netwerk komt: de waarde die de router zelf
+achteraan zet. Welk adres de router hier heeft, staat nergens vast. Daarom vertrouwt hij de drie
+private netwerken. Valt de router erbuiten, dan telt de simulator per routeradres, zoals zonder de
+instelling. Dan delen alle bezoekers samen 2000 open sessies van een kwartier, en een ophaalronde
+voor een persona met honderd organisaties opent er honderd.
 
 ## 5. Het stelseldocument noemt de App Manager
 
-```bash
-zadctl project use mpfs-rab
+In de map van `mpfs-rab`:
 
+```bash
 zadctl attachment assign app-managers -c stelselregister \
-  --from-file demo/environment/app-manager/pki/out/stelselregister/app-managers.properties \
+  --from-file "$K/stelselregister/app-managers.properties" \
   --provide-as file --mount-path /config/app-managers.properties
 
 zadctl env set -c stelselregister \
@@ -164,15 +201,14 @@ stelselregister op ZAD (`stelselregister.md`, hoofdstuk 3).
 
 ## 6. De knop in het bedieningspaneel
 
-Met `BERICHTEN_APP_URL` krijgt het tabblad Demo de knop **Berichten-app openen**. Zet hem pas op een
-deployment die een Berichten-app heeft. Een knop naar een adres zonder dienst faalt gegarandeerd,
-en het paneel toetst het adres niet vooraf.
+Met `BERICHTEN_APP_URL` krijgt het tabblad Demo de knop **Berichten-app openen**. Het paneel toetst
+het adres niet vooraf, dus een knop naar een adres zonder dienst faalt gegarandeerd. Zet hem daarom
+alleen op een deployment die een Berichten-app heeft, of krijgt.
 
 Zolang alleen een preview de app heeft, zet je de knop op die deployment, met het adres voluit.
-Een waarde per deployment kent `$DEPLOYMENT_NAME` niet:
+Een waarde per deployment kent `$DEPLOYMENT_NAME` niet. In de map van `mpfm-w3h`:
 
 ```bash
-zadctl project use mpfm-w3h
 zadctl env add -c democonsole --deployment pr-<n> \
   BERICHTEN_APP_URL=https://berichtenapp-pr-<n>-mpfm-w3h.rig.prd1.gn2.quattro.rijksapps.nl/
 ```
@@ -187,25 +223,31 @@ zadctl alias add -c democonsole \
 
 ## 7. De eerste uitrol
 
-Een gestapelde of draft-PR rolt niet uit. De images `fbs-demo-app-manager` en
-`fbs-demo-berichten-app` bestaan dus pas na de eerste run van `deploy.yml` op een PR naar main die
-ze noemt. Loop dan na:
+Een gestapelde of draft-PR rolt niet uit. De componenten draaien dus pas na de eerste run van
+`deploy.yml` op een PR naar main die ze noemt. Loop dan na:
 
-- **De twee ghcr-pakketten moeten publiek zijn**, net als de andere images. Een nieuw pakket kan
-  privé beginnen, en dan kan ZAD het niet trekken. Operations Manager zet een component na een
-  mislukte pull uit; dat heft `zadctl deployment update-image` met dezelfde tag op, zodra het pakket
-  publiek is.
-- **Krijgt een `pr-<n>` de aliassen, env en attachments van het component?** Bij de simulator en het
-  stelselregister wel.
+- **Het ghcr-pakket `fbs-demo-app-manager` moet publiek zijn**, net als de andere images. Een nieuw
+  pakket kan privé beginnen, en dan kan ZAD het niet trekken; de publicatiecontrole in `deploy.yml`
+  ziet dat niet, want die kijkt ingelogd. Operations Manager zet een component na een mislukte pull
+  uit; dat heft `zadctl deployment update-image` met dezelfde tag op, zodra het pakket publiek is.
+  `fbs-demo-berichten-app` bestaat al en is publiek: de build van de simulator neemt die module via
+  `-am` mee.
+- **`gezondheidscontrole.sh` hiernaast** noemt beide componenten op `test`, en stopt voor
+  `mpfm-w3h` zolang ze daar nog niet staan. Draai hem voor dat project pas na de eerste uitrol naar
+  `test`. De health-check van de twee componenten staat al (hoofdstuk 2 en 3).
+- **Geheugen.** Het component krijgt de projectdefault. Laat de eerste uitrol een dag draaien en stel
+  de limiet bij op gemeten gebruik (`zadctl resource tune --dry-run`), zoals bij de andere
+  componenten.
 
 Daarna, voor een deployment `<d>`:
 
 ```bash
 Z=rig.prd1.gn2.quattro.rijksapps.nl
+payload() { python3 -c 'import base64,sys; p=sys.stdin.read().split(".")[1]; sys.stdout.buffer.write(base64.urlsafe_b64decode(p+"="*(-len(p)%4)))'; }
+
 curl -s "https://appmanager-<d>-mpfm-w3h.$Z/q/health/ready"
 curl -s "https://berichtenapp-<d>-mpfm-w3h.$Z/config.json"
-curl -s "https://stelselregister-<d>-mpfs-rab.$Z/api/v1/stelseldocument" \
-  | cut -d. -f2 | base64 -d 2>/dev/null | jq '.app_managers'
+curl -s "https://stelselregister-<d>-mpfs-rab.$Z/api/v1/stelseldocument" | payload | jq '.app_managers'
 ```
 
 Het document hoort de App Manager te noemen met OIN `00000000000000001100` en de `x` en `y` die
