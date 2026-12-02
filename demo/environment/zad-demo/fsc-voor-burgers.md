@@ -19,12 +19,15 @@ Zet in elke map eerst `K="$HOME/fbs-zad-app-manager"`: de uitvoermap van hoofdst
 
 ## Wat er staat
 
-Op 2026-12-02 is hoofdstuk 1 tot en met 5 uitgevoerd, met een eigen sleutel voor ZAD. Op `pr-410`
-noemt het stelseldocument die sleutel, en neemt de simulator er een credential mee aan. `test` draait
-nog het image van main, zonder de tweede ingang, en zijn stelselregister is niet herstart sinds de
-configuratie compleet is; beide lezen de sleutel bij de eerste uitrol naar `test`. Hoofdstuk 6 staat
-alleen op deployment `pr-410`, vooruitlopend op de uitrol van de componenten daar: tot die uitrol
-leidt de knop naar een adres zonder dienst. Hoofdstuk 7 volgt bij de eerste uitrol.
+Op 2026-12-02 is hoofdstuk 1 tot en met 5 uitgevoerd, met een eigen sleutel voor ZAD. Hoofdstuk 5
+staat daarbij alleen op deployment `pr-410`, en hoort pas op het component zodra #410 op main staat
+(zie de volgorde hieronder). Op `pr-410` noemt het stelseldocument de sleutel, en neemt de simulator
+een credential aan dat met die sleutel lokaal is ondertekend. Op `test` draait de simulator nog het
+image van main, zonder de tweede ingang; hij leest de sleutel bij de eerste uitrol naar `test`.
+
+Hoofdstuk 6 staat alleen op deployment `pr-410`, vooruitlopend op de uitrol van de componenten
+daar: tot die uitrol leidt de knop naar een adres zonder dienst. Hoofdstuk 7 volgt bij de eerste
+uitrol op een PR naar main die de componenten noemt.
 
 ## De volgorde die ertoe doet
 
@@ -35,6 +38,12 @@ leidt de knop naar een adres zonder dienst. Hoofdstuk 7 volgt bij de eerste uitr
 2. **Eerst het attachment, dan `SMALLRYE_CONFIG_LOCATIONS`.** Wijst die variabele naar een bestand
    dat er niet is, dan start de dienst niet. Bij de simulator en het stelselregister ligt dan de
    rest van de demo mee plat.
+3. **Bij het stelselregister eerst de code op main, dan de configuratie op het component.** Een
+   stelselregister van vóór #410 kent `stelseldocument.app-managers` niet, en SmallRye weigert een
+   onbekende sleutel onder die prefix: zo'n dienst start niet meer. Een waarde op het component
+   geldt voor `test` en voor de preview van elke andere PR. Zet hoofdstuk 5 daarom per deployment
+   zolang #410 niet op main staat. De simulator heeft dat probleem niet: zijn regels staan onder
+   een prefix die de code van main niet leest.
 
 ## Waarom geen muur
 
@@ -66,7 +75,8 @@ Dat levert in die map:
 - `magazijn-simulator/app-managers.properties`: dezelfde coördinaten, voor de simulator.
 
 Na het uploaden in hoofdstuk 2, 4 en 5 hoeft de map niet te blijven; gooi hem weg. Voor een nieuwe
-sleutel maak je een nieuwe map en werk je de drie attachments bij
+sleutel draai je hoofdstuk 1 opnieuw op een map die niet bestaat: in een bestaande map laat het
+script de oude sleutel staan. Werk daarna de drie attachments bij
 (`zadctl attachment update <id> --from-file ...`). Werk alle drie in één keer bij: een App Manager
 met een nieuwe sleutel tegenover een simulator met de oude levert bij elk ophalen een geweigerd
 credential op.
@@ -76,15 +86,17 @@ De diensten lezen de sleutel alleen bij de start, en een update herstart niet el
 eerste, die de mount toevoegde. Forceer daarom na een nieuwe sleutel per deployment een herstart van
 alle drie: `zadctl deployment update-image` met een andere schrijfwijze van hetzelfde image,
 bijvoorbeeld de digest in plaats van de tag; dezelfde referentie start geen nieuwe pod. Controleer
-het daarna per dienst, want elk kan op de oude sleutel blijven staan:
+het daarna per dienst, want elk kan op de oude sleutel blijven staan. Vergelijk met de `x` die
+`maak-sleutel.sh` op zijn laatste regel afdrukte:
 
 - het stelselregister: de `x` onder `app_managers` in het stelseldocument (hoofdstuk 7);
 - de App Manager: de `x` in zijn startregel;
-- de simulator: die logt geen coördinaten, dus alleen een ophaalronde zonder geweigerd credential
-  bewijst het.
+- de simulator: die logt geen coördinaten, dus alleen een aangenomen credential bewijst het. Activeer
+  daarvoor opnieuw, in een privévenster, en haal dan op. Een credential van vóór de wissel blijft een
+  uur in de browser staan, en slaagt juist bij een simulator met de oude sleutel.
 
-De sleutel geldt voor het component, dus voor `test` en voor elke preview, ook voor die van een PR
-met andere code. Op ZAD levert hij alleen demodata op.
+De attachments hangen aan de componenten, niet aan een deployment: de sleutel geldt dus voor `test`
+en voor elke preview, ook voor die van een PR met andere code. Op ZAD levert hij alleen demodata op.
 
 ## 2. De App Manager
 
@@ -199,13 +211,27 @@ organisaties vraagt er honderd. Daarna de sessies: 2000 van een kwartier.
 
 ## 5. Het stelseldocument noemt de App Manager
 
-In de map van `mpfs-rab`:
+In de map van `mpfs-rab`. Het attachment kan op het component: zonder verwijzing in
+`SMALLRYE_CONFIG_LOCATIONS` leest geen dienst het.
 
 ```bash
 zadctl attachment assign app-managers -c stelselregister \
   --from-file "$K/stelselregister/app-managers.properties" \
   --provide-as file --mount-path /config/app-managers.properties
+```
 
+Zolang #410 niet op main staat, zet je de tweede locatie per deployment, alleen op een preview met
+die code (de volgorde, punt 3):
+
+```bash
+zadctl env add -c stelselregister --deployment pr-<n> \
+  SMALLRYE_CONFIG_LOCATIONS=/config/magazijnen-register.properties,/config/app-managers.properties
+```
+
+Staat #410 op main en is `test` daarmee uitgerold, zet hem dan op het component en haal de waarden
+per deployment weg (`zadctl env unset -c stelselregister --deployment pr-<n> SMALLRYE_CONFIG_LOCATIONS`):
+
+```bash
 zadctl env set -c stelselregister \
   SMALLRYE_CONFIG_LOCATIONS=/config/magazijnen-register.properties,/config/app-managers.properties
 ```
@@ -248,9 +274,9 @@ Een gestapelde of draft-PR rolt niet uit. De componenten draaien dus pas na de e
   `fbs-demo-berichten-app` bestaat al en is publiek: de build van de simulator neemt die module via
   `-am` mee.
 - **`gezondheidscontrole.sh` hiernaast** noemt beide componenten op `test`. Zolang ze daar nog niet
-  staan, stopt een run zonder filter of op `mpfm-w3h` vóór hij iets wijzigt. Draai hem tot die
-  uitrol per ander project, bijvoorbeeld `apply mpfb-8wh`. De health-check van de twee componenten
-  staat al (hoofdstuk 2 en 3).
+  staan, stopt een run zonder filter, op `test` of op `mpfm-w3h` vóór hij iets wijzigt. Draai hem
+  tot de eerste uitrol naar `test` (na de merge naar main) per ander project, bijvoorbeeld
+  `apply mpfb-8wh`. De health-check van de twee componenten staat al (hoofdstuk 2 en 3).
 - **Geheugen.** `appmanager` en `berichtenapp` krijgen de projectdefault. Laat de eerste uitrol een dag draaien en stel
   de limiet bij op gemeten gebruik (`zadctl resource tune --dry-run`), zoals bij de andere
   componenten.

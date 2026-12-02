@@ -43,10 +43,17 @@ SIMULATOR="$UIT/magazijn-simulator/app-managers.properties"
 command -v openssl >/dev/null || { echo "openssl ontbreekt" >&2; exit 1; }
 command -v python3 >/dev/null || { echo "python3 ontbreekt" >&2; exit 1; }
 
-# Alleen een map die dit script zelf maakt, of de eigen out/, gaat hieronder open voor anderen: een
-# bestaande map die iemand opgeeft, zoals de homedir, houdt zijn rechten.
+# Alleen een map die dit script zelf maakt, of de eigen out/ (ook als absoluut pad opgegeven), gaat
+# hieronder open voor anderen: een bestaande map die iemand opgeeft, zoals de homedir, houdt zijn
+# rechten. Faalt de eerste run in een nieuwe map halverwege, gooi die map dan weg; anders blijft hij
+# dicht.
 eigen_map=false
-[[ "$UIT" == out || ! -e "$UIT" ]] && eigen_map=true
+
+if [[ ! -e "$UIT" ]]; then
+    eigen_map=true
+elif [[ "$(cd "$UIT" && pwd -P)" == "$(pwd -P)/out" ]]; then
+    eigen_map=true
+fi
 
 umask 077
 mkdir -p "$UIT/app-manager" "$UIT/stelselregister" "$UIT/magazijn-simulator"

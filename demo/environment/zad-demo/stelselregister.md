@@ -118,9 +118,10 @@ zadctl env add -c stelselregister \
   SMALLRYE_CONFIG_LOCATIONS=/config/magazijnen-register.properties
 ```
 
-Sinds FSC voor Burgers staat er een tweede locatie achter, met de demo-App Manager
-(`fsc-voor-burgers.md`, hoofdstuk 5). Zet je de variabele opnieuw, neem die dan mee; anders verdwijnt
-de App Manager uit het document.
+Voor FSC voor Burgers komt er een tweede locatie achter, met de demo-App Manager
+(`fsc-voor-burgers.md`, hoofdstuk 5): per preview zolang #410 niet op main staat, daarna op het
+component. Zet je de variabele opnieuw, neem die dan mee; anders verdwijnt de App Manager uit het
+document. Zet hem nooit op het component zolang main hem niet kent: dan start de dienst niet.
 
 Het bestand draagt `${MAGAZIJN_SIMULATOR_URL}` in elk adres; daarom eerst de alias, dan het
 bestand. Wordt het register bij de uitvraag vervangen, vervang het dan ook hier
