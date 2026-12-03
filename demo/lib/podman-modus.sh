@@ -605,22 +605,26 @@ modus_bepalen() {
     echo "  → $MODUS"
 }
 
-# modus_past_op_engine: weigert een opgegeven modus die op deze engine of dit OS niet kan werken.
+# modus_past_op_engine [<bestand> <start-commando>]: weigert een modus die op deze engine of dit OS
+# niet kan werken. Een geweigerde modus uit het bestand komt van een start op een andere engine of
+# machine; een andere MODUS kiezen helpt dan niet (modus_teruglezen weigert die), dus wijst de
+# melding naar het bestand.
 modus_past_op_engine() {
+    local bestand="${1:-}" start="${2:-}"
+
     case "$MODUS" in
         docker)
             if [ "$PODMAN_RUNTIME" -eq 1 ]; then
                 echo "FOUT: MODUS=docker, maar compose landt op podman ($DOCKER_HOST)." >&2
-                echo "      Zonder de podman-overlay (keep-id, SELinux-labels, image-namen) start de stack daar niet;" >&2
-                echo "      kies bridge of hostnet." >&2
-                exit 2
+                modus_weigeren "$bestand" "$start" \
+                    "Zonder de podman-overlay (keep-id, SELinux-labels, image-namen) start de stack daar niet;" \
+                    "kies bridge of hostnet."
             fi
             ;;
         bridge|hostnet)
             if [ "$PODMAN_RUNTIME" -eq 0 ] && [ "${MODUS_DOCKER_TOEGESTAAN:-0}" -eq 1 ]; then
                 echo "FOUT: MODUS=$MODUS is een podman-modus, maar compose landt op Docker." >&2
-                echo "      Kies MODUS=docker, of laat MODUS weg." >&2
-                exit 2
+                modus_weigeren "$bestand" "$start" "Kies MODUS=docker, of laat MODUS weg."
             fi
             ;;
     esac
@@ -628,8 +632,25 @@ modus_past_op_engine() {
     if [ "$MODUS" = "hostnet" ] && [ "$(uname -s)" != "Linux" ]; then
         echo "FOUT: MODUS=hostnet werkt alleen op Linux; elders draait podman in een VM en deelt de" >&2
         echo "      stack de netns van die VM, niet die van deze machine." >&2
-        exit 2
+        modus_weigeren "$bestand" "$start"
     fi
+}
+
+# modus_weigeren <bestand> <start-commando> [<advies>…]: sluit een weigering van
+# modus_past_op_engine af. Zonder bestand geldt het advies van de aanroeper.
+modus_weigeren() {
+    local bestand="$1" start="$2"
+    shift 2
+
+    if [ -n "$bestand" ]; then
+        echo "      Die modus is vastgelegd bij de vorige start ($bestand), op een andere engine of machine." >&2
+        echo "      Draait die stack nog, breek hem dan af met \`$start down\`, op die machine en met" >&2
+        echo "      DOCKER_HOST naar die engine. Draait hij niet meer, verwijder dan $bestand." >&2
+    elif [ "$#" -gt 0 ]; then
+        printf '      %s\n' "$@" >&2
+    fi
+
+    exit 2
 }
 
 # modus_render_controleren <compose-commando met alle -f's…>: rendert de merge en eist dat hij in
@@ -786,7 +807,7 @@ modus_teruglezen() {
 
     modus_geldig "$vastgelegd" "$@"
     MODUS="$vastgelegd"
-    modus_past_op_engine
+    modus_past_op_engine "$bestand" "$start"
 }
 
 # modus_voor_start <bestand> <start-commando> <toegestane modus…>: de modus voor `up`. Is er al een
