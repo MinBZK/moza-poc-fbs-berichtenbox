@@ -167,6 +167,11 @@ gebruiker.
 | H | Geen blijvende registratie | Tegengehouden | Zo sterk als de inlog | Inloggen per bezoek | Alles |
 | J | Web via het portaal | Tegengehouden | Zo sterk als de inlog | Inloggen per bezoek | Alles |
 
+"Per bezoek" is één keer per gebruiksperiode, niet per verzoek: de gebruiker opent de app, doet de
+handeling één keer, en daarna haalt de app zonder verdere handeling op bij alle magazijnen en
+vernieuwt zij het bewijs. De periode eindigt na 15 minuten inactiviteit, na een vast maximum, bij
+uitloggen en bij het sluiten van het tabblad.
+
 Elke cel "tegengehouden" geldt na de staart. D, E, F en G laten een registratie bestaan die de
 inlogsessie overleeft; of dat na DigiD mag, is vraag 5.
 
