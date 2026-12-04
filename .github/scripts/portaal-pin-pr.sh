@@ -12,9 +12,9 @@
 #   REGEL    — de complete compose-regel die gezet moet worden (alleen bij `verouderd`)
 #   TAG      — de commit-tag van hun main (`main-<sha7>`), voor de PR-tekst
 #   HUIDIG   — de referentie die er nu staat, voor de PR-tekst
-#   GH_TOKEN — PAT met Contents: write en Pull requests: write (FUZZ_PIN_TOKEN, gedeeld met
-#              fuzz-base-image.yml); dekt alleen de gh-aanroepen, de git push leunt op de
-#              credentials die de checkout in .git/config achterlaat
+#   GH_TOKEN — PAT met Contents: write en Pull requests: write (FUZZ_PIN_TOKEN); dekt alleen de
+#              gh-aanroepen, de git push leunt op de credentials die de checkout in .git/config
+#              achterlaat
 #   COMPOSE / BRANCH — te wijzigen bestand en de branch waarop de pin wordt aangeboden; alleen de
 #              suite zet deze
 set -euo pipefail
@@ -210,7 +210,8 @@ bied_pin_aan() {
 main() {
   # Kaal, zonder `|| return 1`: dat zou `errexit` in de hele functie uitzetten, en dan zou een fout
   # in een zwaardere controle die hier ooit bij komt stilzwijgend doorlopen.
-  pin_pr_vereis_token "$SECRET"
+  pin_pr_vereis_token "$SECRET" \
+    "Zet de repo-secret (fine-grained PAT met Contents: write en Pull requests: write)."
 
   if [ ! -r "$COMPOSE" ]; then
     echo "::error::$COMPOSE is niet te lezen — de pin is niet aan te bieden."
