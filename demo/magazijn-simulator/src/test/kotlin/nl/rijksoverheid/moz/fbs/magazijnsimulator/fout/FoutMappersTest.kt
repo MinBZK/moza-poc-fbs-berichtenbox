@@ -5,10 +5,17 @@ import com.fasterxml.jackson.core.exc.StreamConstraintsException
 import jakarta.validation.ConstraintViolation
 import jakarta.validation.ConstraintViolationException
 import jakarta.validation.Path
+import jakarta.ws.rs.BadRequestException
+import jakarta.ws.rs.NotAcceptableException
+import jakarta.ws.rs.NotAllowedException
 import jakarta.ws.rs.NotFoundException
+import jakarta.ws.rs.NotSupportedException
 import jakarta.ws.rs.WebApplicationException
 import jakarta.ws.rs.core.Response
+import nl.rijksoverheid.moz.fbs.kern.exception.FrameworkfoutDetail
 import nl.rijksoverheid.moz.fbs.magazijnsimulator.api.model.Problem
+import nl.rijksoverheid.moz.fbs.testhulp.Logvanger
+import nl.rijksoverheid.moz.fbs.testhulp.herkenbareDelen
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
@@ -16,6 +23,8 @@ import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.Arguments
+import org.junit.jupiter.params.provider.MethodSource
 import org.junit.jupiter.params.provider.ValueSource
 
 /**
@@ -39,18 +48,65 @@ class FoutMappersTest {
 
     @Test
     fun `een exception van elders krijgt alsnog een problem-body met dezelfde status`() {
-        val uitkomst = ProblemExceptionMapper().toResponse(NotFoundException("Bericht bestaat niet"))
+        val uitkomst = ProblemExceptionMapper().toResponse(BadRequestException("Header X-Ontvanger ontbreekt"))
 
-        assertEquals(404, uitkomst.status)
+        assertEquals(400, uitkomst.status)
         assertEquals(PROBLEM_JSON, uitkomst.mediaType.toString())
 
         val problem = uitkomst.entity as Problem
 
-        assertEquals("Not Found", problem.title)
-        assertEquals(404, problem.status)
+        assertEquals("Bad Request", problem.title)
+        assertEquals(400, problem.status)
         // Bij een 4xx is de melding juist nuttig: dat is wat de aanroeper nodig heeft om te zien wat
         // er mis is.
-        assertEquals("Bericht bestaat niet", problem.detail)
+        assertEquals("Header X-Ontvanger ontbreekt", problem.detail)
+    }
+
+    /**
+     * Een 404, 405, 406 of 415 komt meestal uit het framework, en diens melding beschrijft zijn eigen
+     * werking. Die gaat niet mee; het antwoord krijgt de vaste tekst die het echte magazijn ook geeft.
+     */
+    @ParameterizedTest
+    @MethodSource("frameworkfouten")
+    fun `een frameworkfout krijgt de vaste tekst in plaats van zijn eigen melding`(
+        exception: WebApplicationException,
+        verwacht: String,
+    ) {
+        val problem = ProblemExceptionMapper().toResponse(exception).entity as Problem
+
+        assertEquals(verwacht, problem.detail)
+    }
+
+    /**
+     * Dezelfde status van elders, zoals een 415 die een dienst van een andere dienst doorgeeft,
+     * zegt niets over het verzoek van de afnemer. Die krijgt de vaste tekst dus niet.
+     */
+    @Test
+    fun `een gewone WebApplicationException met een frameworkstatus houdt zijn melding`() {
+        val problem = ProblemExceptionMapper().toResponse(WebApplicationException("magazijn weigerde (415)", 415)).entity as Problem
+
+        assertEquals("magazijn weigerde (415)", problem.detail)
+    }
+
+    @Test
+    fun `een parameter die niet te converteren is wordt een 400 met de vaste tekst`() {
+        val respons = ProblemExceptionMapper().toResponse(NotFoundException(NumberFormatException("abc")))
+        val problem = respons.entity as Problem
+
+        assertEquals(400, respons.status)
+        assertEquals(400, problem.status)
+        assertEquals("Bad Request", problem.title)
+        assertEquals(Foutcode.ONGELDIG_VERZOEK.uri, problem.type)
+        assertEquals(FrameworkfoutDetail.PARAMETER_ONGELDIG, problem.detail)
+    }
+
+    @Test
+    fun `een eigen 404 houdt zijn melding`() {
+        val fout = SimulatorFout(Foutcode.NIET_GEVONDEN, Response.Status.NOT_FOUND, "Geen gesimuleerd magazijn met OIN 1")
+
+        val problem = ProblemExceptionMapper().toResponse(fout).entity as Problem
+
+        assertEquals("Geen gesimuleerd magazijn met OIN 1", problem.detail)
     }
 
     /**
@@ -67,7 +123,7 @@ class FoutMappersTest {
         ],
     )
     fun `een melding die naar interne toestand ruikt blijft weg`(melding: String) {
-        val problem = ProblemExceptionMapper().toResponse(NotFoundException(melding)).entity as Problem
+        val problem = ProblemExceptionMapper().toResponse(BadRequestException(melding)).entity as Problem
 
         assertNull(problem.detail)
     }
@@ -279,40 +335,87 @@ class FoutMappersTest {
         assertNull((ConstraintViolationExceptionMapper().toResponse(schendingen()).entity as Problem).detail)
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = ["BSN:99999365", "BSN:99999365x", "BSN:999993654"])
+    fun `de log noemt pad en aantal van een schending, nooit de waarde of de melding`(waarde: String) {
+        val schending = VasteSchending("xOntvanger", "waarde '$waarde' past niet", waarde)
+
+        val (problem, log) = Logvanger().use { logvanger ->
+            (ConstraintViolationExceptionMapper().toResponse(ConstraintViolationException(setOf(schending))).entity as Problem) to
+                logvanger.tekst()
+        }
+
+        assertTrue(log.contains("1 schending(en)"), log)
+        assertTrue(log.contains("schendingen=xOntvanger (onbekend)"), log)
+        assertTrue(log.contains(problem.instance!!.removePrefix("urn:uuid:")), log)
+        herkenbareDelen(waarde.removePrefix("BSN:")).forEach { deel -> assertFalse(log.contains(deel), "'$deel' in de log: $log") }
+    }
+
+    @Test
+    fun `een segment dat op invoer lijkt, komt als vraagteken in de log`() {
+        val log = Logvanger().use { logvanger ->
+            ConstraintViolationExceptionMapper().toResponse(schendingen("999993653" to "ongeldig"))
+            logvanger.tekst()
+        }
+
+        assertTrue(log.contains("schendingen=? (onbekend)"), log)
+        assertFalse(log.contains("99999"), log)
+    }
+
+    /** Ook een sleutel die op een veldnaam lijkt, zoals een naam: een map-sleutel is altijd invoer. */
+    @ParameterizedTest
+    @ValueSource(strings = ["999993653", "JanJansen"])
+    fun `de sleutel van een element in een map komt als vraagteken in de log`(sleutel: String) {
+        val schending = VasteSchending("waarde", "ongeldig", sleutelInMap = sleutel)
+
+        val log = Logvanger().use { logvanger ->
+            ConstraintViolationExceptionMapper().toResponse(ConstraintViolationException(setOf(schending)))
+            logvanger.tekst()
+        }
+
+        assertTrue(log.contains("schendingen=?.waarde (onbekend)"), log)
+        assertFalse(log.contains(sleutel), log)
+    }
+
     private fun schendingen(vararg velden: Pair<String, String>): ConstraintViolationException =
         ConstraintViolationException(velden.map { (naam, melding) -> VasteSchending(naam, melding) }.toSet())
 
     /**
-     * Een minimale [ConstraintViolation]: alleen `propertyPath` en `message` worden gelezen. Met een
-     * mock zou dit twintig `every {}`-regels kosten voor twee waardes.
+     * Een minimale [ConstraintViolation]: `propertyPath` en `message` voor het antwoord, en een
+     * [ongeldig]e waarde die ook in `toString` staat, zoals een eigen melding met
+     * `${validatedValue}` haar zou noemen. Met een mock zou dit twintig `every {}`-regels kosten.
      */
     private class VasteSchending(
         private val naam: String,
         private val melding: String,
+        private val ongeldig: Any? = null,
+        private val sleutelInMap: Any? = null,
     ) : ConstraintViolation<Any> {
+        override fun toString(): String = "ConstraintViolationImpl{interpolatedMessage='$melding', propertyPath=$naam, invalidValue=$ongeldig}"
         override fun getMessage(): String = melding
-        override fun getPropertyPath(): Path = VastPad(naam)
+        override fun getPropertyPath(): Path = VastPad(naam, sleutelInMap)
         override fun getMessageTemplate(): String = melding
         override fun getRootBean(): Any? = null
         override fun getRootBeanClass(): Class<Any>? = null
         override fun getLeafBean(): Any? = null
         override fun getExecutableParameters(): Array<Any>? = null
         override fun getExecutableReturnValue(): Any? = null
-        override fun getInvalidValue(): Any? = null
+        override fun getInvalidValue(): Any? = ongeldig
         override fun getConstraintDescriptor(): jakarta.validation.metadata.ConstraintDescriptor<*>? = null
         override fun <U : Any?> unwrap(type: Class<U>?): U = throw UnsupportedOperationException()
     }
 
-    private class VastPad(private val naam: String) : Path {
-        override fun iterator(): MutableIterator<Path.Node> = mutableListOf<Path.Node>(VasteNode(naam)).iterator()
-        override fun toString(): String = naam
+    private class VastPad(private val naam: String, private val sleutel: Any?) : Path {
+        override fun iterator(): MutableIterator<Path.Node> = mutableListOf<Path.Node>(VasteNode(naam, sleutel)).iterator()
+        override fun toString(): String = if (sleutel == null) naam else "[$sleutel].$naam"
     }
 
-    private class VasteNode(private val naam: String) : Path.Node {
+    /** Met een [sleutel]: een element in een map, zoals Hibernate Validator het aanlevert. */
+    private class VasteNode(private val naam: String, private val sleutel: Any?) : Path.Node {
         override fun getName(): String = naam
-        override fun isInIterable(): Boolean = false
+        override fun isInIterable(): Boolean = sleutel != null
         override fun getIndex(): Int? = null
-        override fun getKey(): Any? = null
+        override fun getKey(): Any? = sleutel
         override fun getKind(): jakarta.validation.ElementKind = jakarta.validation.ElementKind.PARAMETER
         override fun <T : Path.Node?> `as`(nodeType: Class<T>?): T = throw UnsupportedOperationException()
     }
@@ -320,5 +423,27 @@ class FoutMappersTest {
     private companion object {
         const val PROBLEM_JSON = "application/problem+json"
         const val MAX_DETAIL = 500
+
+        /** De exceptions zoals Quarkus REST ze gooit, met de tekst die het antwoord hoort te krijgen. */
+        @JvmStatic
+        fun frameworkfouten(): List<Arguments> = listOf(
+            Arguments.of(
+                NotFoundException("Unable to find matching target resource method"),
+                FrameworkfoutDetail.PAD_ONBEKEND,
+            ),
+            Arguments.of(
+                NotFoundException(NumberFormatException("For input string: \"abc\"")),
+                FrameworkfoutDetail.PARAMETER_ONGELDIG,
+            ),
+            Arguments.of(NotAllowedException("GET"), FrameworkfoutDetail.METHODE_NIET_TOEGESTAAN),
+            Arguments.of(
+                NotAcceptableException("The accept header value did not match the value in @Produces"),
+                FrameworkfoutDetail.ACCEPT_NIET_TE_LEVEREN,
+            ),
+            Arguments.of(
+                NotSupportedException("The content-type header value did not match the value in @Consumes"),
+                FrameworkfoutDetail.MEDIATYPE_NIET_ONDERSTEUND,
+            ),
+        )
     }
 }
