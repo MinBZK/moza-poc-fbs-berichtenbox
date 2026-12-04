@@ -16,6 +16,7 @@ maar werkt op elk cluster met Gateway API of een Ingress-controller. Het ontwerp
 | `controleer.sh` | controle zonder cluster |
 | `lokaal-testcluster.sh` | de drie diensten op een k3d-cluster achter Envoy Gateway |
 | `fundament-testcluster.sh` | de drie diensten op een sandbox van Fundament, met de echte plug-ins |
+| `sandbox-relay.sh` | die opstelling bereikbaar maken vanuit de claude-sandbox |
 | `voorbeelden/` | values voor een opzet die niet bij elke installatie hoort, zoals een database uit CloudNativePG |
 | `fbs-demo/` | de demo (berichtenbox, bedieningspaneel, simulator, stubs) naast de drie diensten; zie [`fbs-demo/README.md`](fbs-demo/README.md) |
 | `demo-op-fundament.sh` | de demo installeren en controleren op een cluster van Fundament; zie [`fbs-demo/README.md`](fbs-demo/README.md) |
@@ -250,6 +251,7 @@ via de echte plugin-controller, zoals op het fieldlab. Het ontwerp staat in
 TAG=main-<sha7> charts/fundament-testcluster.sh op       # opzetten, installeren, controleren
 TAG=main-<sha7> charts/fundament-testcluster.sh op --rol projectlid
 TAG=main-<sha7> charts/fundament-testcluster.sh demo      # daarna: de hele demo (fbs-demo)
+charts/fundament-testcluster.sh plugin <repo> <commit> <config>   # een eigen plug-in erbij
 charts/fundament-testcluster.sh controleer                # alleen controleren
 charts/fundament-testcluster.sh af                        # sandbox weg; het platform blijft
 charts/fundament-testcluster.sh af --met-platform         # ook het platform
@@ -423,8 +425,10 @@ git -C "${FUNDAMENT_REPO:-$HOME/dev/fundament}" worktree remove --force \
 Zet de opstelling daarna opnieuw op met `TAG=main-<sha7> charts/fundament-testcluster.sh op`; de
 eerste keer bouwt dat weer alle images van Fundament.
 
-Het vereist Docker met minstens 16 GiB, `mise`, `git`, `kubectl`, `helm`, `jq`, `curl` (7.76 of nieuwer), `ss` (op
-macOS `lsof`), `openssl` en `mkcert` met een geïnstalleerde CA. Instelbaar:
+Het vereist Docker met minstens 16 GiB, `mise`, `git`, `kubectl`, `helm` (3 of 4), `jq`, `curl` (7.76 of nieuwer), `ss` (op
+macOS `lsof`), `openssl` en `mkcert` met een geïnstalleerde CA. `demo` vraagt daarnaast bash 4.4 of nieuwer en
+weigert vooraf als die ontbreekt. De bash van macOS is 3.2; installeer dan eerst een nieuwere met `brew install bash`.
+Instelbaar:
 - `HTTPS_POORT` (standaard 9443);
 - `REPLICAS` (standaard 2): pods per dienst. Twee toetst ook wat één pod verbergt: een tweede pod
   die niet start, en twee pods die tegelijk migreren. Het stelselregister blijft op één: zijn
@@ -442,3 +446,82 @@ Fundament (`.dev/kubeconfig`): daar zetten hun recipes de contexten van beide cl
 `~/.kube/config` en je huidige context blijven onaangeroerd. Het zet daarom `FUNDAMENT_TEST_ENV`
 uit en weigert in hun test-VM: daar schrijven hun recipes wel in `~/.kube/config`. Een kale
 `kubectl` of `helm` in het script breekt het af.
+
+### Een eigen plug-in
+
+`plugin` bouwt een plug-in uit een eigen repo, zoals
+[fundament-fbs-magazijn](https://code.digitaledienst.overheid.nl/moza/fundament-fbs-magazijn), en
+installeert hem op de sandbox zoals een organisatie dat op het fieldlab doet:
+
+```bash
+charts/fundament-testcluster.sh plugin ~/dev/moza/fundament-fbs-magazijn <commit> magazijn-c.env
+```
+
+- **Uit een vaste commit** (`git archive`), niet uit de werkmap. De versie wordt
+  `<metadata.version>-<sha7>`: versies zijn create-only, zo krijgt elke commit de zijne, en een
+  tweede run van dezelfde commit vindt hem in de catalogus terug.
+- **Image en publicatie** zoals de first-party plug-ins: `linux/amd64` zonder attestaties naar
+  `localhost:5112`, gepubliceerd als organisatie `system`, ingediend en goedgekeurd.
+- **Configuratie** uit een bestand met regels `SLEUTEL=waarde` (zonder `FUNP_`), als `spec.config`
+  van de `PluginInstallation`. Een regel in een andere vorm of een dubbele sleutel is een fout.
+- **Wat op het fieldlab een beheerder regelt:** een Role op HTTPRoutes voor ServiceAccount `plugin`
+  in `plugin-system--<naam>`, Gateway `web` die routes uit die namespace toelaat (alleen bij
+  `GATEWAY_NAAM=web` en `GATEWAY_NAMESPACE=tnt-fbs--fbs`), en met `TRUSTSTORE_SECRET` een kopie
+  van die Secret uit `tnt-fbs--fbs` (sleutel `jssecacerts`; `gateway-ca` maakt `demo`). Een nieuwe
+  versie is verwijderen en opnieuw installeren (`definitionRef` is onveranderlijk): de namespace
+  komt opnieuw, zonder de database en het magazijn van de vorige versie. Het script wacht tot de
+  oude weg is en zet alles in de nieuwe.
+- `op` zet de Gateway terug op alleen `tnt-fbs--fbs`: draai `plugin` daarna opnieuw.
+
+Binnen het cluster wijzen `*.fbs.localhost` na `demo` via CoreDNS naar de Gateway, op 443. Een
+plug-in kan dus `https://aanmelding.fbs.localhost/api/v1/aanmeldingen` gebruiken, zoals magazijn A
+en B.
+
+**Via de console** gaat het installeren ook, zoals een organisatie dat op het fieldlab doet; het
+script publiceert dan alleen (de versie staat daarna goedgekeurd in de catalogus):
+
+1. Lokaal is er geen Gardener: `cluster-worker` zet het seed-cluster `acme-cluster` op `lost`, en de
+   console installeert alleen op een cluster dat draait. Fundaments `just plugin-sandbox-kubeconfig`
+   zet het op `ready`; alleen dat deel:
+   ```bash
+   kubectl --kubeconfig "$KC" --context k3d-fundament -n fundament exec db-1 -c postgres -- \
+     psql -U postgres -d fundament -qtAc "UPDATE tenant.clusters SET shoot_status = 'ready', shoot_status_updated = now() WHERE deleted IS NULL"
+   ```
+   De volgende controle van `cluster-worker` (binnen 30 minuten) zet het terug; een geïnstalleerde
+   plug-in draait gewoon door.
+2. Log in op https://console.fundament.localhost:8443 als `alice@acme-corp.com` (wachtwoord
+   `password`, een openbaar seed-account), en installeer de plug-in op `acme-cluster`. Elk
+   cluster-id gaat lokaal naar de sandbox, dus de installatie komt daar.
+3. Daarna als beheerder van het cluster, in `plugin-system--<naam>`, wat `plugin` anders zelf doet:
+   de Role `httproutes` voor ServiceAccount `plugin`, de uitzondering in `allowedRoutes` van Gateway
+   `web`, en met `TRUSTSTORE_SECRET` een kopie van `gateway-ca`. Die laatste is alleen lokaal nodig:
+   de diensten van de demo hebben een certificaat van de lokale CA. Op het fieldlab blijft
+   `TRUSTSTORE_SECRET` leeg. Zolang de kopie ontbreekt, start het magazijn niet
+   (`secret "gateway-ca" not found`); daarna vanzelf.
+
+### Vanuit de claude-sandbox
+
+De opstelling luistert alleen op `127.0.0.1` van de host, en de claude-sandbox (een container)
+bereikt dat niet. `sandbox-relay.sh` zet er een relay tussen: een socat-container op het netwerk
+van de sandbox en op `k3d-fundament-plugin`, die alleen de Gateway van FBS doorzet, op dezelfde
+poort als op de host (9443). De hostnamen van die Gateway wijzen in de sandbox naar de relay.
+
+```bash
+charts/sandbox-relay.sh op        # starten; opnieuw na nieuwe HTTPRoutes
+charts/sandbox-relay.sh status
+charts/sandbox-relay.sh af        # ook na fundament-testcluster.sh af --met-platform
+```
+
+- **Niet het platform, niet de API-server.** Anders dan op het fieldlab geeft een projectrol hier
+  geen grens: de lokale kube-api-proxy van Fundament draait in mock-modus en stuurt verzoeken van
+  gebruikers met de admin-gegevens van de sandbox-cluster door. Met het seed-account (openbaar
+  wachtwoord) is dan iedereen die authn bereikt cluster-admin, en de nodes van k3d zijn privileged
+  containers op de Docker van de host: root op de machine. `functl` en `kubectl` blijven daarom
+  op de host.
+- **Niet de sandbox op een k3d-netwerk.** Daar staan ook `registry.localhost` en
+  `plugin-registry.localhost`, die zonder authenticatie images aannemen die het platform draait.
+- **curl** wijst `*.localhost` altijd naar `127.0.0.1`, zonder DNS. Geef in de sandbox
+  `--resolve <host>:9443:<ip van de relay>` mee; `getent hosts demo.fbs.localhost` geeft dat ip.
+- De sandbox moet de lokale CA van de Gateway vertrouwen (Secret `web-tls`, `ca.crt`): alleen het
+  certificaat. De sleutel staat in Secret `lokale-ca` in `tnt-fbs--fbs`; vertrouw die CA daarom
+  niet op de host zelf.

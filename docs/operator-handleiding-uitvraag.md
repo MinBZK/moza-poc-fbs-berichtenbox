@@ -422,8 +422,8 @@ een vangnet, en mogen niet vóór die van het portaal verlopen:
   blijven de bron, en de berichtenbox haalt na het inloggen alles opnieuw op. Een berichthash van
   vóór de overgang staat niet in de `:sleutels`-set van zijn ontvanger, dus het opruimen bij
   uitloggen of verlopen vindt hem niet en hij blijft staan tot zijn oude TTL afloopt.
-- **Volgorde:** de PR in `moza-poc` (de berichtenbox die sessies start) wordt eerst gemerged; pas
-  daarna gaat de gepinde berichtenbox in `compose.yaml` mee. Een berichtenbox zonder sessies krijgt
+- **Volgorde:** de Berichtenbox die sessies start (het portaal, MinBZK/moza-portaal#303) wordt eerst
+  gemerged; pas daarna gaat de gepinde Berichtenbox in `compose.yaml` mee. Een berichtenbox zonder sessies krijgt
   `401` op elk pad onder `/berichten`.
 - **Redis standalone of Sentinel, geen Cluster.** De sessiescripts wissen sleutels van één
   ontvanger die niet als `KEYS` worden meegegeven en dus over hash-slots heen kunnen liggen.
@@ -497,6 +497,19 @@ oplost, is geen herstel; zet bij een bewust opgeheven of hernoemde omgeving een 
 
 ## Aandachtspunten in bedrijf
 
+- **Persoonsgegevens in de applicatielog.** BSN, RSIN en KvK horen er niet in (AVG art. 5 lid 1c,
+  BIO 12.4.1). DEBUG op `nl.rijksoverheid.moz` mag: de eigen code logt een exceptie als `Foutspoor`
+  (types en stack, geen meldingen) en een veld als `Veldpad`. Bibliotheken citeren de invoer wel.
+  Deze categorieën staan daarom vast, met `level` én `min-level` in `application.properties`, zodat
+  ook een lager niveau op precies die categorie niets opent:
+  `org.jboss.resteasy.reactive.server.handlers.RequestDeserializeHandler`,
+  `org.jboss.resteasy.reactive.server.handlers.ParameterHandler`,
+  `org.jboss.resteasy.reactive.common.core.AbstractResteasyReactiveContext` en `WebApplicationException`
+  op INFO, en `org.jboss.resteasy.reactive.client.logging` op WARN: de REST-client logt verzoek en
+  antwoord met body op INFO, en de Profiel-aanvraag draagt het BSN. Het verkeer van de client is
+  daardoor niet in de log te krijgen, ook niet met `quarkus.rest-client.logging.scope`. Zet de root niet op DEBUG: andere bibliotheken zijn niet nagelopen. Een `415`
+  noemt de reden niet: die staat op DEBUG in `RequestDeserializeHandler`, en die categorie is bewust
+  niet open te zetten.
 - **Meetgegevens** staan op de beheerpoort (28086), niet via het publieke adres:
   [`operations/meetgegevens.md`](operations/meetgegevens.md).
 - **Een 404 van de Profiel-service** heeft een eigen runbook:
