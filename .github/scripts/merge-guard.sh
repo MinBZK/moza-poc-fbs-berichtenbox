@@ -111,6 +111,12 @@ bind_mist=$(jq -r '.services | to_entries[] | . as $s
     elif ($img | test("toxiproxy")) then
       (if ($cmd | test("-host=127\\.")) then empty
        else "\($s.key): toxiproxy zonder `-host=127.x` (image-default is elke interface)" end)
+    elif ($img | test("grafana")) then
+      (if (($env.GF_SERVER_HTTP_ADDR // "") | tostring | test("^127\\.")) then empty
+       else "\($s.key): GF_SERVER_HTTP_ADDR=\($env.GF_SERVER_HTTP_ADDR // "<niet gezet>") staat niet op 127.x (image-default is elke interface)" end)
+    elif ($img | test("prometheus")) then
+      (if ($cmd | test("--web.listen-address=127\\.")) then empty
+       else "\($s.key): prometheus zonder `--web.listen-address=127.x` (image-default is elke interface)" end)
     elif ($img | test("(^|/)fbs-")) then
       # Op de image-familie en niet op `has("QUARKUS_HTTP_HOST")`: die gate maakte de tak leeg voor
       # precies het geval waarvoor hij bestaat — een ONTBREKENDE variabele viel dan door naar
