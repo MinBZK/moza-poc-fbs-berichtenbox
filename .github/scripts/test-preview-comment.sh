@@ -148,7 +148,7 @@ readonly GEEN='[]'
 # De fixtures staan bewust NIET op alfabetische volgorde: anders kan geen enkele assertie
 # "de volgorde van de aanroep" onderscheiden van "gesorteerd".
 readonly UITVRAAG_URLS='{"uitvraag":"https://uitvraag-pr-9.example","redis":"https://redis-pr-9.example"}'
-readonly DEMO_URLS='{"proeftuin":"https://proeftuin-pr-9.example","democonsole":"https://democonsole-pr-9.example"}'
+readonly DEMO_URLS='{"portaal":"https://portaal-pr-9.example","democonsole":"https://democonsole-pr-9.example"}'
 
 # --- de body ------------------------------------------------------------------------------------
 
@@ -171,7 +171,7 @@ bevat "de console van de demo staat er met URL in" \
   '- **democonsole:** https://democonsole-pr-9.example' "$BODY"
 
 bevat "de berichtenbox van de demo staat er met URL in" \
-  '- **proeftuin:** https://proeftuin-pr-9.example' "$BODY"
+  '- **portaal:** https://portaal-pr-9.example' "$BODY"
 
 bevat "een component van de uitvraag staat er met URL in" \
   '- **uitvraag:** https://uitvraag-pr-9.example' "$BODY"
@@ -195,7 +195,7 @@ regels_van_sectie() {
 
 # Ook binnen een sectie is de volgorde die van de map, niet gesorteerd.
 gelijk "de componenten staan in de volgorde van de map" \
-  '- **proeftuin:** https://proeftuin-pr-9.example
+  '- **portaal:** https://portaal-pr-9.example
 - **democonsole:** https://democonsole-pr-9.example' \
   "$(regels_van_sectie Demo "$BODY")"
 
@@ -246,10 +246,10 @@ draai "$GEEN" 0 0 9 "Demo=$DEMO_URLS"
 gelijk "één sectie volstaat" 0 "$RC"
 bevat_niet "dan staat de andere sectie er niet in" '### Berichtenuitvraag' "$BODY"
 
-draai "$GEEN" 0 0 9 'Demo={"proeftuin":"https://proeftuin-pr-9.example"}'
+draai "$GEEN" 0 0 9 'Demo={"portaal":"https://portaal-pr-9.example"}'
 
 gelijk "een sectie met één component" 0 "$RC"
-bevat "die ene component staat erin" '- **proeftuin:** https://proeftuin-pr-9.example' "$BODY"
+bevat "die ene component staat erin" '- **portaal:** https://portaal-pr-9.example' "$BODY"
 
 # Een lege map betekent dat de deploy-action de URL's niet opleverde. Stil weglaten zou lezen als
 # "dat project hoort niet bij deze preview".
@@ -263,7 +263,7 @@ draai "$GEEN" 0 0 9 'Demo=geen-json'
 
 gelijk "een sectie die geen JSON is, faalt" 1 "$RC"
 
-draai "$GEEN" 0 0 9 'Demo=["proeftuin"]'
+draai "$GEEN" 0 0 9 'Demo=["portaal"]'
 
 gelijk "een JSON-lijst in plaats van een map faalt" 1 "$RC"
 
@@ -286,7 +286,7 @@ done
 
 # Een component zonder publiek adres komt als null of leeg terug. Een regel die naar niets wijst
 # oogt compleet en is dat niet.
-for waardeloos in '{"proeftuin":null}' '{"proeftuin":""}' '{"proeftuin":{"host":"x"}}' '{"proeftuin":false}'; do
+for waardeloos in '{"portaal":null}' '{"portaal":""}' '{"portaal":{"host":"x"}}' '{"portaal":false}'; do
   draai "$GEEN" 0 0 9 "Demo=$waardeloos"
 
   gelijk "een component zonder URL-string faalt" 1 "$RC"
@@ -584,13 +584,16 @@ bestand_bevat "de sectie van het stelselregister hangt aan het slagen van zijn e
 
 # Beide deploy-jobs moeten hun URL's als job-output publiceren; de comment staat in een derde job
 # en kan niet bij hun steps. Valt zo'n `outputs`-blok of step-id weg, dan komt de env leeg binnen —
-# dat faalt luid, maar pas tijdens de deploy van de volgende PR.
-for job in deploy-preview-uitvraag deploy-preview-magazijnen deploy-preview-stelselregister; do
+# dat faalt luid, maar pas tijdens de deploy van de volgende PR. De uitvraag geeft ze door via de
+# stap `oordeel`, die ook een rode deploy beoordeelt (uitvraag-preview-uitrol.sh).
+for job_stap in deploy-preview-uitvraag:oordeel deploy-preview-magazijnen:deploy deploy-preview-stelselregister:deploy; do
+  job=${job_stap%%:*}
+  stap=${job_stap#*:}
   BLOK=$(awk -v job="  $job:" '$0 == job { in_job = 1; next } in_job && /^  [a-z]/ { exit } in_job { print }' "$DEPLOY_YML")
 
   niet_leeg "de job $job is in deploy.yml te vinden" "$BLOK"
-  bevat "$job publiceert zijn URL's als job-output" 'urls: ${{ steps.deploy.outputs.urls }}' "$BLOK"
-  bevat "en zijn deploy-stap draagt de id waar die output naar kijkt" 'id: deploy' "$BLOK"
+  bevat "$job publiceert zijn URL's als job-output" "urls: \${{ steps.$stap.outputs.urls }}" "$BLOK"
+  bevat "en de stap draagt de id waar die output naar kijkt" "id: $stap" "$BLOK"
 done
 
 # Het blok van de job die de comment plaatst, zodat de eisen eronder niet ergens anders in het
