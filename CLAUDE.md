@@ -227,12 +227,12 @@ Wat je hoe dan ook moet weten:
   `prune: true`, dus een directe `kubectl`- of live-OM-wijziging aan een draaiende deployment wordt
   teruggedraaid. Reactiveren en schalen gaat via OM, dat commit naar de Git-repo die Argo volgt.
 - **Projecten (project-id = OM-project):** `berichtenuitvraag` = `mpfb-8wh`,
-  `magazijnen` = `mpfm-w3h`, `externe-stubs` = `mpfpsm-lcl`, `stelselregister` = `mpfs-rab`. Deployment-namen: `test` (baseline,
+  `magazijnen` = `mpfm-w3h`, `externe-stubs` = `mpfpsm-lcl`, `stelselregister` = `mpfs-rab`; de monitoring van `test` staat in `fbs-beheer` = `fb-bva` (`demo/environment/zad-beheer/`, zonder previews). Deployment-namen: `test` (baseline,
   push→main) en `pr-<n>` (previews). Een id wijzigen moet in `.github/workflows/deploy.yml`, in de
   matrix van `.github/workflows/cleanup-preview.yml`, in de `zad`-matrix van
-  `.github/workflows/preview-resten.yml` (`test-preview-resten.sh` eist dat die laatste twee gelijk zijn)
-  én in de tabel van `.github/scripts/meetgegevens-scraper.sh` (`test-meetgegevens-scraper.sh` legt hem
-  naast `deploy.yml`).
+  `.github/workflows/preview-resten.yml` (`test-preview-resten.sh` eist dat die laatste twee gelijk zijn),
+  in de tabel van `.github/scripts/meetgegevens-scraper.sh` (`test-meetgegevens-scraper.sh` legt hem
+  naast `deploy.yml`), en voor de monitoring in `demo/environment/zad-beheer/prometheus.yml` en `inrichten.sh`.
 - **`DELETE /api/v2/projects/{p}/{d}` is DESTRUCTIEF.** Het draait Argo `prune`+`Delete` en, voor
   projecten met de `postgresql-database`-service, `database_cleanup` → DB-data weg (geverifieerd
   2026-07-02 op magazijnen `mpfm-w3h`). Doe het nooit zonder de gids erbij — en niet om een door
@@ -268,6 +268,7 @@ Wat je hoe dan ook moet weten:
 | `docs/demo-runbook.md`                 | De demo opzetten en spelen: images bouwen (jib), stub-artefacten genereren, stack starten, poorten, persona's, bedieningspaneel, scenario's en valkuilen |
 | `docs/operator-handleiding*.md`        | Productie-overrides per service (magazijn en uitvraag), incl. de onveilige kleppen en hun alert-tokens; voor het stelselregister de ondertekensleutel |
 | `docs/operations/`                     | Operationele notities per onderwerp: `zad-gitops.md` (deploy-debug), `statusdashboard.md` (Gatus-bewaking van `test` en de Redis-knop-aankondiging), `meetgegevens.md` (beheerpoort en `/q/metrics`), `profiel-404-alert.md`, `redisearch-schema-bump.md` |
+| `beheer/`                              | Grafana-dashboards (`dashboards/`) en Prometheus-alertregels (`meldingen/`) per dienst, onderdeel van het product. Ze kiezen op de labels `dienst`, `omgeving` en (magazijn) `magazijn` die `Meetfilters` op elke reeks zet; `BeheerbestandenTest` per dienst eist dat elke genoemde meetwaarde met zijn labels bestaat, en leest de `expr` van een alertregel per tekstregel (dus kaal op één regel). `.github/scripts/test-beheer-meldingen.sh` draait de promtool-toetsen in `beheer/meldingen/toetsen.yml` |
 | `bruno/<service-naam>/`                | Bruno-collectie per service (handmatige / exploratieve API-requests tegen de lokale dev-mode) |
 | `charts/fbs-dienst/`                   | Generieke Helm-chart voor uitvraag, magazijn en stelselregister op een cluster buiten ZAD (Fundament): values per dienst in `diensten/`, `common` gevendord van mijn-bureau-infra (niet hier wijzigen, zie `HERKOMST.md`). `charts/controleer.sh` toetst zonder cluster en draait in `ci-scripts.yml`; `charts/lokaal-testcluster.sh` is de proef op k3d |
 | `charts/fbs-demo/`                     | De demo op Fundament: berichtenbox, bedieningspaneel (achter een wachtwoord), personas, simulator, stubs, Toxiproxy en Redis als één chart, plus de values onder `stelsel/` waarmee vier releases van `fbs-dienst` erin passen. Stelselcharts verwijzen niet naar `fbs-demo`; `charts/policy/demo/` toetst de vijf releases samen |
@@ -306,6 +307,7 @@ Wat je hoe dan ook moet weten:
 | `NOTIFICATIE_GRANT_HASH` | leeg    | Grant-hash van het valide FSC-contract voor de notificatiedienst; leeg = geen `Fsc-Grant-Hash`-header, de push gaat dan direct/zonder outway. Samen zetten met `NOTIFICATIE_URL`: alleen de hash stuurt FSC-headers naar de oude bestemming en schakelt daar de SSRF-controle uit, alleen de URL levert `service not found` |
 | `METRICS_AUTH_TOKEN`   | leeg    | Bearer-token dat de beheerpoort (`/q/metrics`) eist; op ZAD levert de dienst `metrics-scraper` het, en dezelfde waarde aan de Prometheus van het cluster. Leeg = poort open in `dev`/`test`, elders dicht (`BEHEERPOORT_ZONDER_TOKEN` bij de start) |
 | `BEHEERPOORT_EXTRA_TOKEN` | leeg | Tweede bearer-token voor de beheerpoort, voor een eigen Prometheus naast die van het platform (het token van ZAD is geheim, ook voor het project). Elk van de twee geeft toegang. Minstens 32 tekens; korter geldt buiten dev/test niet (`BEHEERPOORT_TOKEN_TE_KORT`) |
+| `FBS_MEETGEGEVENS_OMGEVING` | `DEPLOYMENT_NAME`, anders `onbekend` (`lokaal` in dev/test) | Het label `omgeving` op elke reeks; de alertregels in `beheer/` tellen per omgeving en sluiten `pr-*` uit. Zet hem buiten ZAD per omgeving |
 
 ## Plannen
 
