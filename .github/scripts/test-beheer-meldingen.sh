@@ -171,16 +171,32 @@ for cfg in prometheus.yml prometheus-hostnet.yml; do
   fi
 done
 
-# Beide configuraties noemen elk regelbestand, en verschillen alleen in hun targets: de hostnet-variant
-# ziet de diensten op 127.0.0.1.
-if uitvoer=$(python3 - "$DEMO_BEHEER" "$MELDINGEN" 2>&1 <<'PY'
+# De Prometheus van `test` op ZAD (demo/environment/zad-beheer): eigen paden en een tokenbestand, dat
+# hier een nep-waarde krijgt.
+readonly ZAD_BEHEER="$REPO_ROOT/demo/environment/zad-beheer"
+neptoken=$(mktemp -p "$WERK")
+echo nep > "$neptoken"
+
+if uitvoer=$("${CONTAINER[@]}" run --rm --pull=never -v "$ZAD_BEHEER/prometheus.yml:/etc/prometheus/prometheus.yml:ro,z" \
+  -v "$MELDINGEN:/etc/prometheus/regels:ro,z" -v "$neptoken:/etc/prometheus/beheerpoort-token:ro,z" \
+  -v "$ZAD_BEHEER/hartslag.yml:/etc/prometheus/regels-zad/hartslag.yml:ro,z" \
+  --entrypoint /bin/promtool "$PROMETHEUS_IMAGE" check config /etc/prometheus/prometheus.yml 2>&1); then
+  ok "promtool check config: demo/environment/zad-beheer/prometheus.yml"
+else
+  fout "promtool check config faalt op demo/environment/zad-beheer/prometheus.yml: $(grep -v '^[[:space:]]*$' <<<"$uitvoer" | head -c 300)"
+fi
+
+# De drie configuraties noemen elk regelbestand; de twee van de demo verschillen alleen in hun targets
+# (de hostnet-variant ziet de diensten op 127.0.0.1).
+if uitvoer=$(python3 - "$DEMO_BEHEER" "$MELDINGEN" "$ZAD_BEHEER" 2>&1 <<'PY'
 import pathlib, sys, yaml
 
-beheer, meldingen = (pathlib.Path(p) for p in sys.argv[1:])
+beheer, meldingen, zad = (pathlib.Path(p) for p in sys.argv[1:])
 bestanden = {p.name for p in meldingen.glob("*.yml") if p.name != "toetsen.yml"}
 configs = {naam: yaml.safe_load((beheer / naam).read_text()) for naam in ("prometheus.yml", "prometheus-hostnet.yml")}
-for naam, cfg in configs.items():
-    genoemd = {pathlib.PurePosixPath(p).name for p in cfg.get("rule_files", [])}
+for naam, cfg in [*configs.items(), ("zad-beheer/prometheus.yml", yaml.safe_load((zad / "prometheus.yml").read_text()))]:
+    # Alleen de regels uit beheer/meldingen/; de ZAD-config laadt daarnaast zijn eigen hartslag.
+    genoemd = {pathlib.PurePosixPath(p).name for p in cfg.get("rule_files", []) if "/regels-zad/" not in p}
     if genoemd != bestanden:
         sys.exit(f"{naam}: rule_files {sorted(genoemd)} is niet gelijk aan de regelbestanden {sorted(bestanden)}")
 for cfg in configs.values():
@@ -190,7 +206,7 @@ if configs["prometheus.yml"] != configs["prometheus-hostnet.yml"]:
     sys.exit("prometheus.yml en prometheus-hostnet.yml verschillen buiten hun targets")
 PY
 ); then
-  ok "de demo-configuraties noemen elk regelbestand en verschillen alleen in hun targets"
+  ok "de Prometheus-configuraties noemen elk regelbestand; die van de demo verschillen alleen in hun targets"
 else
   fout "$uitvoer"
 fi
