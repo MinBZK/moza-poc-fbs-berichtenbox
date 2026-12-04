@@ -508,3 +508,14 @@ Bij de uitvoering op 2026-12-04:
   `test-preview-comment.sh` 137 en `test-uitrol-poort.sh` 106.
 - **B, #506 tegen #515:** de responses `406` en `500` stonden in het conflictblok na het
   gedeelde stuk; `/meldingen` kreeg ze weer, zodat beide paden hun volledige responses houden.
+- **C:** het eerste conflict in `docs/operator-handleiding.md` was geen keuze tussen twee teksten:
+  #509 vulde de sectie "Meetgegevens" aan en #514 zette er "Meldingen" achter. Beide staan er, in die
+  volgorde.
+- **D, #505:** `manifest()` van `main` geeft het manifest op stdout en draait dus in een subshell;
+  de foutmelding van de laatste poging, waarop de anonieme controle "privé" van "niet bereikt"
+  onderscheidt, gaat daarom naar een bestand in een werkmap die ook de lege docker-configuratie
+  bevat. Een anoniem opgehaald image krijgt ook de vormcontrole. `test-images-gepubliceerd.sh`
+  meet 70; drie mutaties (melding niet bewaard, privé niet herkend, vorm niet getoetst) vallen op.
+- **D, #503:** naast de merge één testcorrectie. `SpecificatieResourceTest` verwachtte paden met
+  `/api/v1` erin, zoals het gescande skelet ze gaf; de geschreven spec noemt ze zonder, met
+  `/api/v1` in `servers`. De test toetst dat nu zoals die van het magazijn.
