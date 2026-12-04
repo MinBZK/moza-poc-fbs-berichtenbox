@@ -1,0 +1,19 @@
+meta {
+  name: 3. Melding zonder token (401 buiten dev en test)
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{beheerpoortBeheerconsole}}/q/meldingen
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "version": "4",
+    "status": "firing",
+    "alerts": []
+  }
+}
