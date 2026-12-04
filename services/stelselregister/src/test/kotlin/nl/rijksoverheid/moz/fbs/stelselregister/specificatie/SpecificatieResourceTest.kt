@@ -75,8 +75,9 @@ class SpecificatieResourceTest {
             .then()
             .statusCode(200)
             .body("info.version", equalTo(ApiInfo.SPEC_VERSION))
-            .body("paths", hasKey("/api/v1/stelseldocument"))
-            .body("paths", hasKey("/api/v1/openapi.json"))
+            .body("servers[0].url", equalTo("/api/v1"))
+            .body("paths", hasKey("/stelseldocument"))
+            .body("paths", hasKey("/openapi.json"))
     }
 
     @Test
