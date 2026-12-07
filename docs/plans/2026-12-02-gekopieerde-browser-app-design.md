@@ -575,3 +575,25 @@ Voor VORijk en de auteurs van FSC voor Burgers:
   [passkeys.dev](https://passkeys.dev/device-support/),
   [Corbado over PRF](https://www.corbado.com/blog/passkeys-prf-webauthn),
   [Bitwarden-pin offline geraden](https://ambiso.github.io/bitwarden-pin).
+
+## Samenvattende conclusie
+
+Het uitgangspunt: het moet in een browser, het moet landelijk werken (dus in elke browser), en een
+kopie van het profiel is onbruikbaar zonder wedstrijd.
+
+- **Voor het web blijft één combinatie over:** ophalen met een inlog per bezoek (advies 1), en lezen
+  uit een versleutelde cache met de sleutel bij een server (advies 6).
+- **Die haalt twee van de drie eigenschappen van de brievenbus:** rechtstreeks, en bij de gebruiker.
+  Zelf openen zonder server kan in een browser niet veilig, want dan staat de sleutel op het
+  apparaat. Meer is op het web niet veilig te doen.
+- **Een kopie werkt daarna nog minuten:** de looptijd van een bewijs plus een magazijnsessie. Een
+  korte registratie met rotatie ligt op dezelfde schaal, met een venster van uren, en valt daarom af.
+- **Een passkey is een optionele verbetering** voor wie er een heeft, niet de basis. Als sleutel van
+  de cache geeft hij alle drie de eigenschappen. Als inlog bij terugkeer kan hij alleen als Logius
+  dat toestaat (vraag 6); we verwachten van niet.
+- **Een mobiele app haalt alles**, maar is evenmin landelijk: er blijven mensen zonder smartphone.
+  App en web vullen elkaar aan.
+
+Nog open: het antwoord van Logius op criterium D2, en de vier voorwaarden waaronder inloggen per
+bezoek de eis haalt. Niets is in een browser getest, en het deel over de brievenbus en de cache is
+niet gereviewd.
