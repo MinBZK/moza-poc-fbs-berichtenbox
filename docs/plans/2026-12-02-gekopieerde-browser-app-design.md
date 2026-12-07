@@ -49,7 +49,6 @@ hardware. Op het web is daarom de portaalmaat haalbaar, niet de eis.
 | Binnen criterium D2 van DigiD | Open (vraag 6): de staart, de koppeling, de cache | Ja |
 | De webstandaard (RFC 10017) | Token-mediating backend: alleen als een BFF niet kan. Een bewuste afwijking | BFF: "strongly recommended" voor persoonsgegevens |
 | Het idee van de brievenbus | Twee van de drie eigenschappen met cache, anders één | Geen |
-| Bouw | Middelgroot tot groot, met een nieuwe sleuteldienst | Bestaat |
 
 DBSC (Device Bound Session Credentials) bindt een sessiecookie aan het apparaat; zie optie F. Criterium
 D2 van DigiD verbiedt gebruik van gegevens uit een DigiD-inlog na die sessie; zie "Normen die
@@ -75,7 +74,7 @@ Voor het team:
 1. **Voor de beproeving H+ naast J?** Voorstel: ja.
 2. **Voor productie op het web: J, of H+?** H+ is rechtstreeks en houdt de berichten bij de gebruiker,
    tegen een bewuste afwijking van RFC 10017 en het restrisico van XSS in de Berichten-app. J volgt de
-   standaard en bestaat al.
+   standaard, maar is geen brievenbus van de gebruiker.
 3. **Welke waarden?** Het portaal is de klok van de sessie; de 15 minuten inactiviteit zijn het
    plafond van DigiD. Te kiezen: een vast maximum dat we van het portaal eisen, en, bij H+, een eigen
    plafond bij de App Manager en de looptijd van het bewijs. Voorstel: 1 uur, 1 uur, 5 minuten.
@@ -482,7 +481,7 @@ Zonder deze koppeling is de staart het plafond van de App Manager, niet de loopt
   laten vervallen. Dat geldt voor het hele portaal.
 - **In de demo is er geen portaalinlog:** de persona-keuze is geen authenticatie. De demo toont het
   verloop, niet de bescherming.
-- **Kosten in de bouw: middelgroot tot groot.** De koppeling, een eigen origin voor de Berichten-app,
+- **Wat er gebouwd moet worden:** de koppeling, een eigen origin voor de Berichten-app,
   de sleutel in het geheugen in plaats van in IndexedDB, het bewijs van 5 minuten met de wijzigingen
   uit c, het plafond en het volgen van de sessie (g), logging, en de cache.
 
