@@ -18,89 +18,114 @@ mobiele app werkt dat. Deze notitie zoekt of het in een browser ook kan.
 profiel kopieert, heeft een tweede app die uren tot dagen blijft werken.
 
 **De uitgangspunten.** Het moet in een browser, en landelijk werken, dus in elke browser. De
-gebruiker logt in op het portaal, en de Berichten-app is daar een onderdeel van; een losstaande
-webapp is niet voorzien. Een kopie van het profiel is onbruikbaar, wat de echte gebruiker ook doet:
-ook als diens laptop uit staat.
+gebruiker logt in op het portaal (MijnOverheid Zakelijk), en de Berichten-app is daar een onderdeel
+van; een losstaande webapp is niet voorzien.
+
+**Twee maten.**
+
+- **De eis:** een kopie van het profiel is onbruikbaar, wat de echte gebruiker ook doet, ook als
+  diens laptop uit staat.
+- **De portaalmaat:** een kopie van *na* de sessie is onbruikbaar, wat de echte gebruiker ook doet.
+  Een kopie van *tijdens* een sessie werkt in elk portaal tot die sessie eindigt, ook bij een bank.
+  Strenger dan het portaal kan de Berichten-app niet zijn, behalve met een eigen inlog bij elk bezoek
+  aan de berichten.
 
 **De kern.** Het model van FSC voor Burgers (één keer inloggen, daarna stil vernieuwen) is veilig
 met een sleutel in hardware, zoals in een mobiele app. In een browser is de sleutel te kopiëren, en
 geen enkele onderzochte dienst lost dat op zonder handeling van de gebruiker of binding aan
-hardware.
+hardware. Op het web is daarom de portaalmaat haalbaar, niet de eis.
 
-**Het voorstel.**
+**Twee wegen op het web.** Beide halen de portaalmaat. Ze verschillen in wie de berichten ziet en hoe
+ze zich verhouden tot de standaard:
 
-- **Ophalen: de portaalsessie als anker.** De inlog op het portaal is de inlog per bezoek. De app
-  bewaart geen sleutel, token of bewijs; zij maakt op elke pagina een sleutel in het geheugen en
-  krijgt op de portaalsessie een bewijs van minuten.
-- **Bewaren: een versleutelde cache van berichten**, met de sleutel bij een server, die hem
-  vrijgeeft op de portaalsessie. De gebruiker leest zijn berichten terug zolang hij is ingelogd. Dat
-  haalt twee van de drie eigenschappen van de brievenbus: rechtstreeks, en bij de gebruiker.
-- **Zelf openen zonder server** haalt in een browser alleen een passkey, en niet overal. Dat is een
-  optionele verbetering, geen basis.
-- **Een mobiele app haalt technisch alles**, maar is evenmin landelijk: er blijven mensen zonder
-  smartphone. App en web vullen elkaar aan.
-- **De bestaande route via de berichtenuitvraag** is even veilig tegen een kopie, maar haalt het idee
-  niet.
+| | H. Rechtstreeks, op de portaalsessie | J. Via de berichtenuitvraag |
+|---|---|---|
+| Wie haalt op | De browser, met een bewijs van minuten dat hij op de portaalsessie krijgt | De berichtenuitvraag, op de server |
+| Wie kan de berichten zien | De browser. Het portaal kan dat niet zelf, maar kan wel een bewijs laten uitgeven en zo ophalen | De berichtenuitvraag, tijdens de sessie |
+| Berichten bij de gebruiker | Kan, met een versleutelde cache | Nee |
+| Kopie van tijdens een sessie | Werkt tot de sessie eindigt; met een cache leest zij die bovendien blijvend | Werkt tot de sessie eindigt |
+| XSS ergens in het portaal | Krijgt een bewijs, en daarmee ophalen buiten het apparaat | Werkt alleen in de browser zelf |
+| De webstandaard (RFC 10017) | "Token-mediating backend": alleen als een BFF niet kan | "Backend for frontend" (BFF): "strongly recommended" voor persoonsgegevens |
+| Het idee van de brievenbus | Twee van de drie eigenschappen | Geen |
 
-**Wat het kost.**
+Dat is de hoofdvraag voor het team (vraag 1). De notitie geeft daar geen advies over.
 
-- **Een kopie van na de sessie is onbruikbaar; een kopie van tijdens een sessie niet.** Die werkt tot
-  de sessie eindigt. Dat is het niveau van het hele portaal en van een bank; het is iets minder
-  streng dan de eis. DBSC dicht dat venster waar het bestaat.
-- **De berichten staan op de laptop.** Versleuteld, maar wie tijdens een sessie kopieert of één keer
-  het geheugen meeleest, heeft daarna de hele cache.
+**Verder.** Zelf openen zonder server haalt in een browser alleen een passkey, en niet overal. Een
+mobiele app haalt technisch alles, maar is evenmin landelijk: er blijven mensen zonder smartphone.
 
-**Nog open.** Of een registratie, een cache of een passkey na DigiD mag (vraag 5, voor Logius). Dat
-geldt ook voor een mobiele app.
+**Nog open.** Of een registratie, een cache of een passkey na DigiD mag, en of de korte staart van een
+bewijs na de sessie mag (vraag 5, voor Logius). Dat geldt ook voor een mobiele app.
 
 ## Te besluiten
 
 Voor het team:
 
-1. Nemen we de portaalsessie als anker voor de Berichten-app (optie H)? Dan werkt een kopie die
-   tijdens een sessie is genomen tot die sessie eindigt, net als voor de rest van het portaal.
-2. Welke waarden voor die sessie? Voorstel: 15 minuten inactiviteit, een vast maximum van 1 uur, en
-   een bewijs van 5 minuten. Het vaste maximum is het venster van een kopie.
-3. Accepteren we voor het web twee van de drie eigenschappen van de brievenbus, met een cache waarvan
-   de sleutel bij een server staat? Komt die sleutel vrij op de portaalsessie, of alleen direct na de
-   inlog? En wie draait de sleuteldienst?
-4. Hoe hangt de portaalinlog aan de App Manager: geeft de App Manager een bewijs uit op de
-   portaalsessie, of is het portaal zelf de App Manager?
+1. **H of J op het web?**
+   - *H* is rechtstreeks en maakt de berichten bij de gebruiker mogelijk. Daar staat tegenover dat
+     het portaal de macht krijgt om bij alle magazijnen op te halen, dat elke XSS in het portaal een
+     bewijs krijgt, en dat de webstandaard dit patroon alleen aanraadt als een BFF niet kan.
+   - *J* volgt de standaard en bestaat al, maar is geen brievenbus van de gebruiker.
+   - Rechtstreeks ophalen als brievenbus blijft in beide gevallen mogelijk in een mobiele app.
+2. **Welke waarden?** Het portaal is de klok van de sessie; de 15 minuten inactiviteit zijn het
+   plafond van DigiD. Te kiezen: een vast maximum dat we van het portaal eisen, een eigen plafond dat
+   de App Manager daarnaast aanhoudt, en de looptijd van het bewijs. Voorstel: 1 uur, 1 uur, 5
+   minuten.
+
+Alleen bij H:
+
+3. **Een cache van berichten?** Mag een cache volgens Logius (vraag 5), komt de sleutel dan vrij op de
+   portaalsessie of alleen direct na de inlog? En wie draait de sleuteldienst? Voorstel: op de
+   sessie, met als prijs dat een kopie van tijdens een sessie de hele cache blijvend leest.
+4. **Hoe hangt de portaalinlog aan de App Manager?** Drie vormen (zie H): het portaal vraagt het
+   bewijs aan, server tot server; het portaal geeft de app een eenmalige code; of het portaal is zelf
+   de App Manager. Dit hangt mede af van vraag 7.
 
 Voorstel om te parkeren: rotatie van het `registration_token` (optie A), tot een registratie die de
-inlog overleeft is toegestaan.
+sessie overleeft is toegestaan.
 
 Voor Logius:
 
 5. Vallen het `registration_token`, het bewijs en een versleutelde cache van berichten onder criterium
-   D2 van de Checklist aansluiten? Telt een passkey of DBSC als nieuwe authenticatie? Is er ruimte voor
-   apps volgens FSC voor Burgers, ook mobiele? Geldt er iets vergelijkbaars voor eHerkenning?
+   D2 van de Checklist aansluiten? Mag een bewijs met het BSN tot 5 minuten na het einde van de sessie
+   gelden? Is het doorgeven van de identiteit aan de App Manager en de magazijnen tijdens de sessie
+   "propagatie" in de zin van D2? Telt een passkey of DBSC als nieuwe authenticatie? Is er ruimte voor
+   apps volgens FSC voor Burgers, ook mobiele? En voor eHerkenning: mag de machtiging voor het portaal
+   gelden als bevoegdheid bij elk magazijn?
 
 Voor de opdrachtgever:
 
-6. Welk betrouwbaarheidsniveau vraagt inzage in berichten? De portaalinlog houdt een kopie van na de
-   sessie alleen tegen met een factor buiten de browser; dat is een eis aan het inlogmiddel.
+6. Welk betrouwbaarheidsniveau vraagt inzage in berichten? Een kopie van na de sessie houdt de inlog
+   alleen tegen met een factor buiten de browser; dat is een eis aan het inlogmiddel.
 
 Voor VORijk en de auteurs van FSC voor Burgers:
 
 7. Hoe verhoudt het hergebruik van het `registration_token` (4.4.1) zich tot criterium D2 en de
-   sessieregels van DigiD? Hoort er voor een webapp in een portaal een profiel bij waarin de inlog van
-   het portaal de activering is?
+   sessieregels van DigiD? Mag een portaal de identiteitsbron van de App Manager zijn (§2.3 noemt het
+   niet)? Welke claims draagt een bewijs voor een ondernemer, die met eHerkenning inlogt? Hoort er
+   voor een webapp in een portaal een profiel bij zonder registratie die de sessie overleeft?
 
 ## Advies
 
-1. **De portaalsessie als anker (H)**, onder de drie voorwaarden uit "De aanbevolen opzet". De
-   eigenlijke maatregel is een korte levensduur op de server plus een inlog met een factor buiten de
-   browser.
-2. **De sessiecookie van het portaal zo sterk als kan:** korte looptijden, en gebonden aan het
+Over H of J geeft deze notitie geen advies (vraag 1). Voor beide geldt:
+
+1. **Niets bruikbaars op schijf na de sessie.** Geen sleutel, token of bewijs in het profiel; een
+   sessie die op de server sterft.
+2. **Een inlog met een factor buiten de browser, elke keer**, zonder SSO bij de inlogdienst, en
+   gecontroleerd door de hele keten (zie H, voorwaarde 1).
+3. **De sessiecookie van het portaal zo sterk als kan:** zonder `Expires` of `Max-Age`, met
+   `__Host-`, `Secure`, `HttpOnly` en `SameSite=Strict` (RFC 10017 §6.1.3.2), en gebonden aan het
    apparaat met DBSC waar dat bestaat.
-3. **Een versleutelde cache van berichten**, met de sleutel bij een server, vrijgegeven op de
-   portaalsessie. Een sleutel uit een passkey als optionele verbetering.
-4. **Een registratie die de inlog overleeft pas na het antwoord van Logius.** Een pin niet als enige
-   handeling.
-5. **De sleutel van de app niet bij een server (K), en het web niet via de berichtenuitvraag (J)** als
-   het idee van de brievenbus telt.
-6. **Bij elke keuze:** een kort bewijs, een overzicht van activeringen met intrekken, en logging.
+4. **Een overzicht van sessies met uitloggen, en logging** (zie "Bij elke optie").
+
+Kiest het team H:
+
+5. **De koppeling server tot server** (vorm 1 bij vraag 4), met een eigen plafond bij de App Manager,
+   en de Berichten-app op een eigen origin.
+6. **Een cache pas na het antwoord van Logius**, met de sleutel bij een server en de gebruiker onder
+   een pseudoniem.
+
+Verder: een registratie die de sessie overleeft pas na het antwoord van Logius; een pin niet als enige
+handeling; de sleutel van de app niet bij een server (K).
 
 ## Aanleiding
 
@@ -141,9 +166,16 @@ registratie voor de kopie blijft gelden.
 
 ## De eis en de dreiging
 
-Een kopie van het profiel moet onbruikbaar zijn, **wat de echte gebruiker ook doet**. Het mag er
-dus niet van afhangen wie het eerst vernieuwt, de echte app of de kopie. En het moet ook gelden als de
-laptop van het slachtoffer uit staat: dan kan de echte app niets merken en niets tegenhouden.
+**De eis.** Een kopie van het profiel moet onbruikbaar zijn, **wat de echte gebruiker ook doet**.
+Het mag er dus niet van afhangen wie het eerst vernieuwt, de echte app of de kopie. En het moet ook
+gelden als de laptop van het slachtoffer uit staat: dan kan de echte app niets merken en niets
+tegenhouden.
+
+**De portaalmaat.** De gebruiker is ingelogd op het portaal, en die sessie staat als cookie in het
+profiel. Een kopie die tijdens een sessie is genomen, werkt in het hele portaal tot de sessie
+eindigt; dat geldt voor elk portaal. Voor de Berichten-app in het portaal is de haalbare maat daarom:
+een kopie van na de sessie is onbruikbaar, wat de echte gebruiker ook doet. DBSC verkort het venster
+van een kopie van tijdens de sessie; een eigen inlog bij elk bezoek aan de berichten sluit het.
 
 Drie soorten aanvaller, oplopend:
 
@@ -152,18 +184,11 @@ Drie soorten aanvaller, oplopend:
 2. **Een kopie plus wat één keer is meegelezen.** Malware die eenmaal draait, leest ook
    toetsaanslagen, opgeslagen wachtwoorden, cookies en het geheugen van de browser, en gebruikt dat
    later.
-3. **Malware die blijft draaien, wie in het profiel kan schrijven, of iemand achter de ontgrendelde
-   laptop.** Die kijkt mee met elke sessie. Geen enkele optie houdt dat tegen; wel bepaalt de optie
-   hoe lang de toegang daarna nog duurt.
+3. **Malware die blijft draaien, script in het portaal (XSS), wie in het profiel kan schrijven, of
+   iemand achter de ontgrendelde laptop.** Die kijkt mee met elke sessie. Geen enkele optie houdt dat
+   tegen; wel bepaalt de optie hoe lang de toegang daarna nog duurt, en hoe ver die reikt.
 
 De opties zijn beoordeeld op niveau 1 en 2.
-
-**In een portaal.** De gebruiker is ingelogd op het portaal, en die sessie staat als cookie in het
-profiel. Een kopie die tijdens een sessie is genomen, werkt in het hele portaal tot de sessie
-eindigt; dat geldt voor elk portaal, ook voor een bank. Voor de Berichten-app in het portaal is de eis
-daarom: een kopie van na de sessie is onbruikbaar, wat de echte gebruiker ook doet.
-Strenger dan het portaal zelf kan alleen met DBSC, of met een aparte inlog bij elk bezoek aan de
-berichten.
 
 ## Het idee: de brievenbus van de gebruiker
 
@@ -182,8 +207,9 @@ De derde eigenschap botst in een browser met de eis: wat zonder server te openen
 sleutel op het apparaat, en wat op het apparaat staat, is te kopiëren.
 
 In een browser geldt bij alle drie een voorbehoud: de server die de app levert, kan bij elk bezoek
-andere code leveren en zo meelezen. Hier is dat het portaal. Een mobiele app heeft dat niet per
-bezoek.
+andere code leveren en zo meelezen. Hier is dat het portaal. En wie voor de identiteit instaat, kan
+een bewijs laten uitgeven en zelf ophalen; bij H is dat ook het portaal. Een mobiele app heeft het
+eerste niet per bezoek.
 
 ## Het principe
 
@@ -211,7 +237,7 @@ bewijs. Niets trekt ze in. De looptijd van het bewijs is dus de staart.
 | Te kopiëren? | Nee; de sleutel verlaat de chip niet | Ja, in Chromium en Firefox |
 | Wat een aanvaller nodig heeft | Het toestel zelf, ontgrendeld | Eén keer leestoegang tot de schijf |
 | Lang blijven werken na één inlog | Technisch veilig: vernieuwen kan alleen op dat toestel | Onveilig: de kopie vernieuwt ook |
-| Handeling per gebruik | Via het toestel: vingerafdruk, gezicht of pin | Moet de app zelf regelen |
+| Handeling per gebruik | Via het toestel: vingerafdruk, gezicht of pin | De inlog op het portaal |
 | Berichten bewaren | In de afgeschermde opslag van de app | In IndexedDB; leesbaar voor wie het profiel kopieert, tenzij versleuteld met een sleutel van elders |
 
 De eigenschappen van de mobiele app komen uit algemene kennis (R); ze gelden alleen als de App
@@ -232,62 +258,126 @@ mobiele app die met DigiD werkt (vraag 5).
 
 In andere browsers vertrouwt Google op detectie achteraf, net als Microsoft buiten geregistreerde
 apparaten (P). Google zegt zelf dat software alleen het stelen van cookies niet kan voorkomen (P).
-Geen van de onderzochte diensten haalt onze eis in een willekeurige browser zonder handeling van de
+Geen van de onderzochte diensten haalt de eis in een willekeurige browser zonder handeling van de
 gebruiker.
 
-## De aanbevolen opzet
+## Twee wegen op het web
 
-### Ophalen: de portaalsessie als anker (optie H)
+### H. Rechtstreeks, op de portaalsessie
 
-De gebruiker logt in op het portaal; dat is de inlog per bezoek. De Berichten-app bewaart geen
-sleutel, token of bewijs. Op elke pagina maakt zij een sleutel in het geheugen, en zij krijgt daarop
-een bewijs van minuten zolang de portaalsessie loopt. Daarmee haalt zij zonder verdere inlog op bij
-alle magazijnen. Er is geen registratie die de sessie overleeft (R).
+De gebruiker logt in op het portaal. De Berichten-app bewaart geen sleutel, token of bewijs. Op elke
+pagina maakt zij een sleutel in het geheugen, en zij krijgt daarop een bewijs van minuten zolang de
+portaalsessie loopt. Daarmee haalt zij zonder verdere inlog op bij alle magazijnen. Er is geen
+registratie die de sessie overleeft.
+
+In de webstandaard heet dit een "token-mediating backend" (RFC 10017 §6.2): een backend regelt het
+token, de browser roept de diensten zelf aan. De standaard raadt dat alleen aan als een BFF niet kan
+(§6.2.4.4), en noemt als restrisico precies de diefstal van het token en code die de app nabootst
+(P). H wijkt daar bewust van af, omdat de berichten rechtstreeks moeten gaan.
 
 Wat een kopie dan kan:
 
 | Kopie genomen | Wat zij kan |
 |---|---|
-| Na de sessie | Niets: er staat geen sleutel, token of bewijs op schijf, en de cookie is verlopen |
-| Tijdens een sessie | Alles wat de gebruiker in het portaal kan, ook een bewijs op een eigen sleutel. Tot de sessie eindigt: na 15 minuten inactiviteit, of bij het vaste maximum als de kopie zelf actief blijft |
+| Na de sessie | Niets uit het profiel: er staat geen sleutel, token of bewijs, en de sessie is op de server beëindigd. De cookie zelf kan nog in het profiel staan |
+| Tijdens een sessie | Alles wat de gebruiker in het portaal kan, ook een bewijs op een eigen sleutel, en met een cache de hele cache, blijvend. Tot de sessie eindigt (uitloggen, 15 minuten inactiviteit, of het vaste maximum zolang de kopie of de echte gebruiker actief blijft), plus de staart van het bewijs |
 
-Dit haalt de eis voor het portaal onder drie voorwaarden:
+Van een kopie van de hele schijf kan na de sessie ook de sleutel van een cache in het wisselbestand
+staan, en gedownloade bijlagen staan buiten het profiel. Versleuteling van de schijf is daarom een
+voorwaarde aan het apparaat (R).
+
+H haalt de portaalmaat onder drie voorwaarden:
 
 1. **De inlog vraagt een factor buiten de browser, elke keer.** Met alleen een wachtwoord logt
-   malware die het wachtwoord heeft, daarna zelf in. Het portaal dwingt een nieuwe authenticatie af;
-   anders logt een kopie in met de cookies van de inlogdienst.
-2. **Het bewijs geldt minuten, en nooit langer dan de sessie.** Voorstel: 5 minuten. Na het einde
-   van de sessie blijft er dan een staart van hooguit die minuten.
-3. **De sessie sterft op de server** bij uitloggen, na 15 minuten inactiviteit, en na een vast
-   maximum. Voorstel voor dat maximum: 1 uur. Het is het venster van een kopie die tijdens een sessie
-   is genomen, dus korter is veiliger en kost vaker inloggen.
+   malware die het wachtwoord heeft, daarna zelf in. Het portaal registreert zijn dienst zonder SSO
+   (bij eHerkenning: GVDV art. 17.2) en vraagt bij elke sessie een nieuwe authenticatie
+   (`ForceAuthn` of `prompt=login`), door de hele keten heen. Bij terugkomst controleert het dat het
+   tijdstip van de inlog ná het verzoek ligt en dat het niveau voldoet; anders geen sessie. EH2+ heeft
+   twee factoren (sms of token), maar die zijn niet bestand tegen phishing (P).
+2. **Het bewijs geldt minuten, en nooit voorbij het vaste maximum.** Voorstel: 5 minuten. Eindigt de
+   sessie eerder, door uitloggen of inactiviteit, dan blijft er een staart van hooguit die minuten.
+   Bij uitloggen trekt de App Manager de bewijzen van die sessie in (Token Status List, §4.5.1).
+3. **De sessie sterft op de server**, en de App Manager houdt een eigen plafond aan. Het portaal is
+   de klok van de sessie: het verlengt en beëindigt haar, en de timers van FBS zijn alleen vangnet
+   (bij de berichtenuitvraag nu 12 uur). De App Manager krijgt daarom bij de koppeling het tijdstip
+   van de inlog en het plafond van de portaalsessie mee, en geeft daarna geen bewijs meer uit, wat het
+   portaal ook doet. Voorstel: 1 uur. Dat plafond is het venster van een kopie van tijdens een sessie.
 
-Wat erbij hoort:
+**De koppeling tussen portaal en App Manager** (vraag 4). De App Manager geeft nu alleen een bewijs
+uit na een eigen activering. Drie vormen:
 
-- **De koppeling tussen portaal en App Manager** (vraag 4). De App Manager geeft nu alleen een bewijs
-  uit na een eigen activering. Twee vormen: het portaal en de App Manager delen de sessie, of het
-  portaal geeft de app een eenmalige code waarmee zij bij de App Manager een bewijs haalt. De eerste
-  vraagt dat ze op dezelfde site staan, anders blokkeren Safari en Firefox de cookie. In beide wordt
-  het portaal de partij die voor de identiteit instaat.
-- **De binding aan één sleutel vervalt.** `/credential` weigert nu een andere sleutel dan die van de
-  registratie. Straks krijgt elke sleutel een bewijs zolang de sessie geldt; de sessie is dan het
-  enige dat telt.
-- **DBSC past hier wel.** De portaalsessie is een cookie, en die is waar DBSC bestaat aan het
-  apparaat te binden. Een kopie van tijdens de sessie werkt dan ook niet.
+1. *Het portaal vraagt het bewijs aan, server tot server.* De pagina geeft het portaal haar publieke
+   sleutel, ondertekend. De backend van het portaal vraagt bij de App Manager een bewijs op die
+   sleutel, met client-authenticatie (`private_key_jwt`) en een verklaring over de ingelogde
+   gebruiker: tijdstip van inloggen, niveau, plafond. Dat is token exchange (RFC 8693); OIDC NL GOV
+   §7.1 beveelt token exchange aan, maar een NL GOV-profiel ervoor bestaat niet (OAuth NL 1.1.0 §2.1)
+   (P). Geen cookie en geen code in de browser, en de App Manager mag op een eigen site staan.
+2. *Een eenmalige code via de browser.* Dat is in feite een OAuth authorization code. Dan horen erbij:
+   PKCE, binding aan de sleutel van de pagina (zoals `dpop_jkt` in RFC 9449), een code die seconden
+   leeft en niet via een URL gaat, een vaste terug-URL, en inwisselen via het back-channel. Anders
+   levert een onderschepte code een bewijs op elke sleutel, of ziet het slachtoffer de berichten van
+   de aanvaller (login-CSRF) (R).
+3. *Het portaal is zelf de App Manager.* Het portaal staat dan als uitgever in het stelseldocument, en
+   heeft zelf de plichten van FSC voor Burgers §2.2.7.
+
+Een gedeelde sessiecookie tussen portaal en App Manager valt af: die vraagt het `Domain`-attribuut,
+wat RFC 10017 §6.1.3.2 afraadt, en is SSO tussen twee systemen (P).
+
+In vorm 1 en 2 blijft de App Manager de uitgever en legalisator (§2.2.7), en is het portaal zijn
+identiteitsbron. De App Manager toetst de verklaring van het portaal zoals een ID-token: handtekening,
+`iss`, `aud`, `exp`, eenmalig, niveau en tijdstip van inloggen. FSC voor Burgers noemt een portaal
+niet als identiteitscontrole (§2.3); dat hoort bij vraag 7.
+
+Wat er verder bij hoort:
+
+- **Het portaal krijgt de macht die bij K een bezwaar is.** Wie voor de identiteit instaat, kan voor
+  elke ontvanger een bewijs laten uitgeven en zelf bij alle magazijnen ophalen. Een lek bij het
+  portaal is dan een lek van alle brievenbussen. Met de portaalsessie als anker verschillen H en K
+  vooral in waar de sleutel van de app staat (R).
+- **XSS in het portaal krijgt meer dan nu.** Nu kan script alleen op de pagina van de Berichten-app de
+  niet-exporteerbare sleutel gebruiken, en `/credential` weigert een andere sleutel dan die van de
+  registratie. Bij H krijgt elke XSS ergens in het portaal een bewijs op een eigen sleutel, en haalt
+  daarmee minuten lang op, buiten het apparaat. Daarom: de Berichten-app en het uitgifte-endpoint op
+  een eigen origin, met een `__Host-`-cookie, een strikte CSP en Trusted Types, en een controle op
+  `Origin` en `Sec-Fetch-Site` (R).
+- **"Dezelfde site" beschermt op een gedeeld hostingdomein niet.** `rijksapps.nl` staat niet op de
+  Public Suffix List, dus op ZAD is elk project dezelfde site (P). Cookies krijgen `__Host-`; CORS met
+  credentials alleen voor een vaste lijst van origins, nooit `*`.
+- **DBSC verkort het venster, het sluit het niet.** Waar DBSC bestaat, werkt een kopie van tijdens de
+  sessie nog tot de kortlevende cookie verloopt, plus de staart. DBSC bindt alleen cookies van de site
+  waar de sessie is geregistreerd; het uitgifte-endpoint moet achter die cookie zitten. Het helpt niet
+  tegen XSS.
+- **Het bewijs past niet op ondernemers.** FSC voor Burgers geeft het bewijs de claims `bsn`,
+  `given_name` en `family_name` (§4.3.1) (P). eHerkenning levert een onderneming (KvK-nummer of
+  RSIN), een handelende persoon (pseudoniem) en een machtiging. Daar kent de standaard geen claims
+  voor (vraag 7). Het betrouwbaarheidsniveau staat ook niet in het bewijs: een magazijn kan het niet
+  toetsen.
+- **Binnen criterium D2 op de staart na.** Het bewijs wordt tijdens de sessie uitgegeven, maar geldt
+  tot 5 minuten na een time-out door inactiviteit, en het bevat het BSN. Of die staart mag, is vraag 5.
 - **De server ziet het sluiten van een tabblad niet**, terwijl de regels van DigiD de sessie dan
   laten vervallen. Dat geldt voor het hele portaal.
-- **Past zonder uitleg binnen criterium D2:** het bewijs wordt tijdens de sessie uitgegeven en
-  gebruikt.
 - **In de demo is er geen portaalinlog:** de persona-keuze is geen authenticatie. De demo toont het
   verloop, niet de bescherming.
 - **Kosten in de bouw: middelgroot.** De koppeling met het portaal, de sleutel per pagina in plaats
-  van in IndexedDB, het korte bewijs, en afmelden bij het uitloggen.
+  van in IndexedDB, het korte bewijs met het plafond, en intrekken bij het uitloggen.
 
-Voor een losstaande webapp zou de inlog in een tweede venster kunnen lopen, zodat er ook tijdens een
-sessie niets op schijf staat. Die is niet voorzien, en in een portaal zou het een inlogvenster bij
-elke terugkeer naar de berichten betekenen.
+### J. Via de berichtenuitvraag
 
-### Bewaren: een versleutelde cache van berichten
+De bestaande route: de gebruiker logt in op het portaal, en de berichtenuitvraag haalt de berichten
+op. In de browser staat geen sleutel en geen bewijs, alleen de portaalsessie.
+
+- **Volgt de webstandaard.** Dit is een "backend for frontend" (BFF): alle tokens blijven op de
+  server, en de browser praat alleen met de eigen backend. RFC 10017 §6.1.4.3: "strongly recommended
+  for business applications, sensitive applications, and applications that handle personal data"
+  (P).
+- **Haalt de portaalmaat**, en past zonder uitleg binnen criterium D2: er is geen bewijs in de browser,
+  en dus geen staart.
+- **XSS in het portaal** werkt alleen zolang het script in de browser draait, en kan niet buiten het
+  apparaat ophalen.
+- **Geen brievenbus van de gebruiker.** De berichtenuitvraag leest de berichten en bewaart ze tijdens
+  de sessie. Berichten op het apparaat van de gebruiker horen daar niet bij.
+
+### Bij H: een versleutelde cache van berichten
 
 De app bewaart nu geen berichten. Voor het idee van de brievenbus zou zij ze bewaren in IndexedDB,
 versleuteld. De vraag is waar de sleutel van die cache staat:
@@ -296,7 +386,8 @@ versleuteld. De vraag is waar de sleutel van die cache staat:
 |---|---|---|---|
 | In het profiel, zoals de sleutel van de app nu | Leest alles | Ja | Alles |
 | Afgeleid van een pin | Offline te raden | Ja | Alles |
-| Bij een server, vrijgegeven op de portaalsessie | Alleen versleutelde tekst; tijdens een sessie alles | Nee | Alles |
+| Bij een server, vrijgegeven op de portaalsessie | Alleen versleutelde tekst; een kopie van tijdens een sessie leest alles | Nee | Alles |
+| Bij een server, alleen direct na de inlog | Alleen versleutelde tekst | Nee | Hangt af van de bouw van het portaal |
 | Afgeleid van een passkey (PRF-extensie) | Alleen versleutelde tekst, waar de passkey zelf een kopie tegenhoudt | Ja, met een gebaar, maar niet overal | Ongelijk |
 
 **De sleutel bij een server** is de vorm die overal werkt. De server heeft de sleutel maar niet de
@@ -309,17 +400,21 @@ eigenschap 1 en 2, niet 3. Wat erbij hoort (R):
     dan de rest van het portaal, waar een kopie alleen ziet wat zij tijdens de sessie opvraagt.
   - *Alleen direct na de inlog:* een kopie krijgt de sleutel niet. Maar de sleutel staat alleen in
     het geheugen, en is weg zodra de gebruiker naar een andere pagina gaat.
-  - Het voorstel is de sessie, met een sessie die kort leeft. Proton doet het ook zo: de versleutelde
-    gegevens lokaal, de sleutel bij de server, vrijgegeven op de bewaarde sessie (P). Die sessie leeft
-    daar weken, en daarom werkt een profielkopie bij Proton.
-- **De sleutel alleen in het geheugen.** Hij komt als ruwe bytes binnen; de app importeert hem
-  meteen als niet-exporteerbaar en wist de buffer, zoals zij nu met de sessiesleutel doet. Een kopie
-  van de hele schijf kan hem nog in het wisselbestand vinden.
+  - Proton doet het op de sessie: de versleutelde gegevens lokaal, de sleutel bij de server,
+    vrijgegeven op de bewaarde sessie (P). Die sessie leeft daar weken, en daarom werkt een
+    profielkopie bij Proton.
+- **De sleutel komt nooit als leesbare bytes in de pagina.** De server pakt hem in met een sleutel die
+  de pagina in het geheugen maakt, en de pagina importeert hem met `unwrapKey` als niet-exporteerbaar.
+  Anders leest XSS hem uit. Een kopie van de hele schijf kan hem nog in het wisselbestand vinden.
 - **Ook de metadata versleuteld:** afzender, onderwerp, datum, status. Dus geen indexen op leesbare
   velden; de app bouwt de lijst na het ontsleutelen in het geheugen. Aantal en grootte blijven
   zichtbaar.
 - **Eén sleutel per cache, niet per gebruiker**, met een willekeurig id in het profiel. De vrijgave
   hangt aan de ingelogde identiteit, niet aan dat id.
+- **De sleuteldienst kent de gebruiker onder een pseudoniem**, niet onder het BSN: het
+  BSNk-pseudoniem per dienst, of bij eHerkenning het pseudoniem van de handelende persoon. Bewaart hij
+  toch een identificerend nummer na de sessie, dan valt hij onder D1 en D2 van de Checklist
+  aansluiten, en geldt het DigiD-assessment ook voor hem.
 - **De sleuteldienst is één doelwit**, net als bij K, maar zijn sleutels zijn alleen bruikbaar samen
   met een kopie van de laptop. Wie hem draait, het portaal of de App Manager, is vraag 3. Elke
   vrijgave wordt gelogd.
@@ -372,12 +467,12 @@ De letters volgen de volgorde waarin de opties zijn onderzocht.
 | E | Passkey bij de App Manager | Tegengehouden, niet overal | Deels | Gebaar per bezoek | Ja | Breed |
 | F | DBSC | Tegengehouden na de cookie | Deels | Geen | Ja | Chrome en Edge met TPM of Secure Enclave |
 | G | Mobiele app | Tegengehouden | Tegengehouden | Via het toestel | Ja | iOS, Android |
-| H | De portaalsessie als anker | Tegengehouden na de sessie | Zo sterk als de inlog | Inloggen per bezoek | Ja | Alles |
-| J | Web via de berichtenuitvraag | Tegengehouden na de sessie | Zo sterk als de inlog | Inloggen per bezoek | Nee | Alles |
-| K | De sleutel bij een server | Tegengehouden na de sessie | Zo sterk als de inlog | Inloggen per bezoek | In de praktijk | Alles |
+| H | Rechtstreeks, op de portaalsessie | Tegengehouden na de sessie | Zo sterk als de inlog | De portaalinlog | Ja, maar het portaal kan zelf ophalen | Alles |
+| J | Via de berichtenuitvraag | Tegengehouden na de sessie | Zo sterk als de inlog | De portaalinlog | Nee | Alles |
+| K | De sleutel van de app bij een server | Tegengehouden na de sessie | Zo sterk als de inlog | De portaalinlog | Ja, maar het component kan zelf ophalen | Alles |
 
 Elke cel "tegengehouden" geldt na de staart. D, E, F, G en K laten een registratie bestaan die de
-inlog overleeft; of dat na DigiD mag, is vraag 5.
+sessie overleeft; of dat na DigiD mag, is vraag 5.
 
 **D. Pin, getoetst door de App Manager.** De gebruiker kiest bij het activeren een pin; de App
 Manager toetst hem en trekt de registratie in na vijf fouten (dezelfde grens als PSD2, RTS art.
@@ -409,8 +504,10 @@ omdat de passkey zelf erbuiten staat:
   heeft ook de pin van Wachtwoordbeheer nodig (P, broncode).
 - Een passkey afdwingen die aan het apparaat vastzit, vraagt attestation met een lijst van toegestane
   authenticators. Dat kost dekking en privacy.
-- De sterkste vorm is de passkey als inlog op het portaal, bovenop H: er blijft dan niets op schijf. Het ontwerp noemde een passkey al
-  als mogelijke vervanging van DigiD bij herregistratie.
+- De sterkste vorm is de passkey als inlog op het portaal, bovenop H of J: dan is voorwaarde 1 overal
+  gehaald, ook zonder DigiD-middel buiten de browser. Of een eigen middel na DigiD mag, is vraag 5.
+  Het ontwerp noemde een passkey al als inlog bij de App Manager, in plaats van DigiD bij
+  herregistratie.
 
 **F. Device Bound Session Credentials (DBSC).** De browser maakt een sleutel in de TPM of Secure
 Enclave; de server geeft alleen een nieuwe kortlevende cookie als de browser bewijst dat hij die
@@ -421,16 +518,7 @@ sleutel heeft.
   cookies (P). De specificatie is een First Public Working Draft van augustus 2025.
 - Stil: wie achter de ontgrendelde laptop zit, is binnen. De cookie zelf staat op schijf en werkt tot
   hij verloopt.
-- DBSC beschermt een cookie; `/credential` werkt nu met een token in een header, cross-origin.
-  Cross-site hangt het aan third-party cookies (R).
-- De App Manager moet bij het activeren vastleggen dat een registratie gebonden is; anders vraagt de
-  kopie om de terugval zonder binding.
-
-**J. Het web via de berichtenuitvraag.** De bestaande route: de gebruiker logt in op het portaal, en
-de berichtenuitvraag haalt de berichten op. In de browser staat dan geen sleutel en geen bewijs,
-alleen de portaalsessie. Tegen een kopie is dat even sterk als H, en het past ook zonder uitleg binnen
-criterium D2. Maar de berichtenuitvraag leest de berichten en bewaart ze tijdens de sessie: het is geen
-brievenbus van de gebruiker.
+- Als laag onder H of J bindt DBSC de portaalsessie aan het apparaat (zie H).
 
 **K. De sleutel van de app bij een server.** Een centraal component bewaart de sleutel en de
 registratie, en ondertekent namens de gebruiker. De browser kiest de sessiesleutel zelf, dus de
@@ -438,8 +526,9 @@ berichten gaan rechtstreeks en versleuteld van het magazijn naar de browser (R).
 
 - In het profiel staat geen sleutel, en het component ziet elke ophaalronde.
 - Het component zou zelf kunnen ophalen: de handtekening op de challenge is niet aan de sessiesleutel
-  van de browser gebonden. Dat kan de App Manager als uitgever in elke optie ook. K zet er een tweede
-  partij met die macht bij, met een voorraad sleutels die bij een lek direct bruikbaar is.
+  van de browser gebonden. Dat kan de uitgever van het bewijs in elke optie ook. K zet er een partij
+  met die macht bij, met een voorraad sleutels die bij een lek direct bruikbaar is. Bij H heeft het
+  portaal die macht ook; het verschil is dat de sleutel van de app daar in de browser blijft.
 - De sessie bij het component is een cookie in het profiel: een kopie gebruikt het component als
   ondertekenaar tot die sessie vervalt.
 - Het component ziet welke magazijnen de gebruiker bevraagt, en valt het uit, dan kan niemand ophalen.
@@ -450,7 +539,7 @@ berichten gaan rechtstreeks en versleuteld van het magazijn naar de browser (R).
 - **A. Een nieuw `registration_token` bij elke vernieuwing.** Het oude vervalt; biedt iemand met de
   juiste sleutel een vervallen token aan, dan zijn er twee kopieën en wordt de registratie
   ingetrokken. Dan hangt het ervan af wie het eerst vernieuwt: staat het origineel uit, dan vernieuwt
-  alleen de kopie, en valt er niets op. Wel nodig zodra een registratie de inlog overleeft; de NL
+  alleen de kopie, en valt er niets op. Wel nodig zodra een registratie de sessie overleeft; de NL
   GOV-profielen vragen het bij public clients. Een eerste opzet is gebouwd en stilgelegd (branch
   `feature/registratie-token-rotatie`, nog niet gepusht).
 - **B. Het netwerkadres.** Het adres van de echte gebruiker wisselt vaak, malware kan via de laptop
@@ -461,41 +550,58 @@ berichten gaan rechtstreeks en versleuteld van het magazijn naar de browser (R).
 
 ## Normen die meewegen
 
-- **Geen afgeleide of verlengde toegang na DigiD.** De persoonsgegevens uit het Besluit digitale
-  overheid (art. 6 en 7) die na een DigiD-authenticatie beschikbaar komen, mogen alleen tijdens die
-  sessie gebruikt worden. Later hergebruik, ook in afgeleide vorm, vraagt een nieuwe authenticatie op
-  ten minste hetzelfde niveau én een systeem dat aan de beveiligingsrichtlijnen van DigiD voldoet (P,
-  Checklist aansluiten op DigiD en DigiD Machtigen v1.0, criterium D2; bindend via de
-  Aansluitvoorwaarden, art. 4.7 en 5.2; voor aansluitingen vanaf 1 december 2022). Onze lezing (R):
-  token, bewijs en cache zijn zo'n afgeleide vorm, in de browser én in een mobiele app. Voor
-  eHerkenning is geen vergelijkbare regel gevonden.
+- **Geen propagatie of afgeleide of verlengde toegang na DigiD.** De persoonsgegevens uit het
+  Besluit digitale overheid (art. 6 en 7) die na een DigiD-authenticatie beschikbaar komen, mogen
+  alleen tijdens die sessie gebruikt worden. Later hergebruik, ook in afgeleide vorm, vraagt een
+  nieuwe authenticatie op ten minste hetzelfde niveau én een systeem dat aan de
+  beveiligingsrichtlijnen van DigiD voldoet (P, Checklist aansluiten op DigiD en DigiD Machtigen
+  v1.0, criterium D2; bindend via de Aansluitvoorwaarden, art. 4.7 en 5.2; voor aansluitingen vanaf
+  1 december 2022). Onze lezing (R): token, bewijs en cache zijn zo'n afgeleide vorm, in de browser
+  én in een mobiele app.
 - **Sessieduur bij DigiD.** Hooguit 15 minuten inactiviteit; de sessie vervalt ook bij uitloggen en
   als alle browserschermen of de app gesloten worden (P, dezelfde checklist, T10 voor web en A4 voor
-  apps). Dezelfde 15 minuten gelden voor eHerkenning en eIDAS bij aansluiting via TVS (P).
+  apps). Dezelfde 15 minuten gelden voor eHerkenning en eIDAS bij aansluiting via TVS, en TVS biedt
+  geen SSO (P).
+- **eHerkenning.** Een regel zoals D2 is niet gevonden; het doelbindingsartikel in de
+  gebruiksvoorwaarden voor dienstverleners (GVDV 1.24, art. 22) richt zich op de deelnemers, niet op
+  de dienstverlener. SSO is een keuze per dienst (art. 17), nooit bij niveau 4, en eist de
+  dienstverlener een nieuwe authenticatie, dan moet de lopende worden beëindigd (P, afsprakenstelsel
+  eToegang).
 - **Betrouwbaarheidsniveau.** eIDAS (2015/1502, bijlage 2.2.1) eist voor "substantieel" twee
   factoren uit verschillende categorieën, en voor "hoog" bescherming tegen duplicatie (P). Een
   kopieerbare sleutel is één factor (R). De Berichtenbox voor bedrijven vraagt eHerkenning 2+ (P);
-  dat is eIDAS-niveau laag (P).
+  dat is eIDAS-niveau laag, met twee factoren (P).
+- **Webstandaard.** RFC 10017 (OAuth 2.0 for Browser-Based Applications, BCP 212, augustus 2026)
+  beveelt voor applicaties met persoonsgegevens een BFF "strongly" aan (§6.1.4.3), en een
+  token-mediating backend alleen als een BFF niet kan (§6.2.4.4) (P). OIDC NL GOV 1.0.1 §4.1.2: een
+  browser-app "SHOULD follow" deze BCP (P).
 - **NL GOV-profielen**, naar analogie, want de App Manager is geen OpenID Provider. OIDC NL GOV 1.0.1
   §7.2: refresh tokens bij public clients "SHOULD be avoided when possible"; anders roterend. §5.2.8:
-  eenmalig of aan de afzender gebonden, verlopen bij inactiviteit, hooguit 6 uur. OAuth NL 1.1.0
-  §3.4: bij voorkeur een refresh token van hooguit 24 uur en, voor public clients, een access token
-  van hooguit 15 minuten (P).
-- **FSC voor Burgers** (werkversie 12 november 2026). §2.2.7: de legalisator MOET de gebruiker inzage
-  geven, laten intrekken, en zelf intrekken bij gegronde signalen van misbruik. §4.5.1 beschrijft
-  revocatie met een Token Status List (P). Als inlogmiddel noemt de standaard alleen DigiD, en de
-  gebruiker is een natuurlijk persoon; eHerkenning komt er niet in voor.
+  eenmalig of aan de afzender gebonden, verlopen bij inactiviteit, hooguit 6 uur. §7.1: token
+  exchange voor tokens met een minimale scope. OAuth NL 1.1.0 §3.4: bij voorkeur een refresh token
+  van hooguit 24 uur en, voor public clients, een access token van hooguit 15 minuten (P).
+- **FSC voor Burgers** (werkversie 12 november 2026). §2.2.7: de legalisator MOET de identiteit van
+  de gebruiker controleren, de gebruiker inzage geven, laten intrekken, en zelf intrekken bij gegronde
+  signalen van misbruik. §2.3 noemt als identiteitscontrole DigiD, een digitale identiteit en
+  controle in persoon. §4.3.1: het bewijs draagt `bsn`, `given_name` en `family_name`. §4.5.1
+  beschrijft revocatie met een Token Status List (P). De gebruiker is een natuurlijk persoon;
+  eHerkenning komt er niet in voor.
 - **NCSC, U/WA.08:** sessies hebben een beperkte levensduur, en de server bewaakt de time-out (P).
   Voor een afnemer van DigiD is deze richtlijn verplicht (checklist, D1).
 
 ## Bij elke optie
 
-- **Een overzicht van activeringen, met intrekken**, na inloggen bij de App Manager
-  (FSC voor Burgers §2.2.7), en afmelden bij de App Manager wanneer de gebruiker de activering wist.
-- **Logging.** De App Manager legt elke activering, uitgifte en intrekking vast, met de thumbprint
-  en een id van het bewijs. De magazijnen leggen dat id per ophaalactie vast in het Logboek
-  Dataverwerkingen. Nu is na een vastgestelde kopie niet te zeggen welke berichten de kopie ophaalde.
-- **Een melding aan de gebruiker bij elke activering**, buiten de browser om.
+- **Een overzicht van sessies, met uitloggen elders**, in het portaal. Dat is de invulling van inzage
+  en intrekken uit §2.2.7 zolang er geen registratie de sessie overleeft; uitloggen trekt de
+  openstaande bewijzen in. Bij opties met een registratie: een overzicht van activeringen.
+- **Logging.** De uitgever legt elke uitgifte en intrekking vast, met de thumbprint, een id van het
+  bewijs, en een afgeleid id van de portaalsessie waarbij het hoort. De magazijnen leggen het id van
+  het bewijs per ophaalactie vast in het Logboek Dataverwerkingen. Nu is na een vastgestelde kopie
+  niet te zeggen welke berichten de kopie ophaalde.
+- **Een melding aan de gebruiker bij een inlog vanaf een nieuw apparaat**, buiten de browser om.
+- **Het betrouwbaarheidsniveau in het bewijs.** FSC voor Burgers kent er geen claim voor. De uitgever
+  geeft geen bewijs uit onder het niveau dat het stelseldocument eist, en het bewijs krijgt een `acr`
+  (zoals OIDC NL GOV §5.2.5), zodat een magazijn een hoger niveau kan eisen.
 - **Intrekken heeft een reactietijd:** de looptijd van een bewijs. Revocatie met een Token Status
   List (§4.5.1) verkort die.
 - **Bij het verlaten van de pagina wist de app geheugen en scherm**, en de app stuurt
@@ -503,10 +609,16 @@ berichten gaan rechtstreeks en versleuteld van het magazijn naar de browser (R).
 
 ## Privacy
 
-- **De cache en de sleuteldienst zijn nieuwe verwerkingen.** De bewaartermijn vastleggen en afdwingen
-  door de sleutel te vernietigen, de pre-scan voor een DPIA bijwerken, en vastleggen wie
-  verantwoordelijk is voor berichten op het apparaat van de gebruiker. Berichten kunnen gegevens van
-  derden bevatten, zoals werknemers van de ondernemer.
+- **De cache en de sleuteldienst zijn nieuwe verwerkingen, waarvoor een DPIA naar verwachting
+  verplicht is:** grote schaal, nieuwe technologie, en berichten van meerdere magazijnen in één
+  overzicht (R). Toetsen aan de AP-lijst van verplichte DPIA's, met het Model DPIA Rijksdienst.
+- **Verwerkingsverantwoordelijke** voor de cache op het apparaat en voor de sleuteldienst is de
+  organisatie die het portaal levert, omdat zij versleuteling, synchronisatie en wissen bepaalt (R).
+  Draait een andere organisatie de App Manager of de sleuteldienst, dan is een regeling volgens AVG
+  art. 26 nodig. De magazijnen blijven verantwoordelijk voor de berichten bij de bron.
+- **Bewaartermijn** vastleggen en afdwingen door de sleutel te vernietigen. Berichten kunnen gegevens
+  van derden bevatten, zoals werknemers van de ondernemer. Opslag op het apparaat ook toetsen aan
+  Telecommunicatiewet art. 11.7a.
 - **Een vastgestelde kopie is mogelijk een datalek** (AVG art. 4 lid 12 en art. 33: melden binnen 72
   uur; art. 34 voor de betrokkene). Vast te leggen: wie beoordeelt, en wie meldt.
 - **Passkey:** de App Manager krijgt geen biometrische gegevens, alleen een publieke sleutel, een
@@ -514,23 +626,23 @@ berichten gaan rechtstreeks en versleuteld van het magazijn naar de browser (R).
 
 ## Toegankelijkheid en gebruikers
 
-- **Einde van een periode:** waarschuwen en laten verlengen (WCAG, succescriterium 2.2.1). Het vaste
-  maximum is niet te verlengen.
+- **Einde van de sessie:** waarschuwen en laten verlengen (WCAG, succescriterium 2.2.1); dat doet het
+  portaal. Het vaste maximum is niet te verlengen.
 - **Pin:** een pin onthouden is een cognitieve functietest (WCAG 2.2, succescriterium 3.3.8, nog niet
   wettelijk verplicht). Het pinveld moet dan werken met een wachtwoordmanager; dat botst met het doel
   van de pin.
-- **Nog niet onderzocht bij ondernemers:** hoe vaak en met wie zij de app gebruiken. Denk aan gedeeld
-  gebruik binnen een onderneming, een passkey in het privé-account van een medewerker die vertrekt, en
-  kantoor-pc's zonder TPM.
+- **Nog niet onderzocht bij ondernemers:** hoe vaak en met wie zij het portaal gebruiken. Denk aan
+  gedeeld gebruik binnen een onderneming, een passkey in het privé-account van een medewerker die
+  vertrekt, en kantoor-pc's zonder TPM.
 
 ## Niet uitgezocht
 
 - Of een profielkopie op een andere machine werkt, per browser en besturingssysteem.
-- De regels van het eHerkenning-stelsel over sessies en afgeleide toegang, en of eHerkenning 2+ een
-  tweede factor omvat.
 - Welke gegevens criterium D2 precies dekt (Besluit digitale overheid, art. 6 en 7).
-- Hoe het doelportaal is gebouwd (één pagina of meerdere), en hoe de portaalinlog aan de App Manager
-  gekoppeld wordt.
+- Of DigiD en eHerkenning een gevraagde nieuwe authenticatie (`ForceAuthn`) door de hele keten
+  honoreren.
+- Hoe het doelportaal is gebouwd (één pagina of meerdere); dat bepaalt of vrijgave van de
+  cachesleutel "alleen direct na de inlog" werkbaar is.
 - Hoe ING en de DigiD-app het precies doen.
 - Het aandeel ondernemers met Chrome of Edge op hardware met een TPM.
 - De Nederlandse teksten van eIDAS, PSD2 en AVG: gelezen is de Engelse tekst zoals aangenomen.
@@ -551,16 +663,21 @@ berichten gaan rechtstreeks en versleuteld van het magazijn naar de browser (R).
   [Aansluitvoorwaarden v1.0](https://www.logius.nl/onze-dienstverlening/toegang/digid/documentatie/aansluitvoorwaarden-digid-en-digid-machtigen),
   [Functionele beschrijving TVS v1.1](https://www.dictu.nl/sites/default/files/2025-06/Functionele-beschrijving-TVS-v1.1.pdf),
   [Checklist Testen TVS 2.1](https://www.dictu.nl/sites/default/files/2025-10/Checklist-Testen-TVS-2.1.pdf).
+- eHerkenning: [Afsprakenstelsel eToegang](https://afsprakenstelsel.etoegang.nl/) (GVDV 1.24, use
+  cases Single Sign-On),
+  [eHerkenning, betrouwbaarheidsniveaus](https://www.eherkenning.nl/en/service-providers/clients-in-europe-eidas).
 - Niveaus: [eIDAS 2015/1502](https://eur-lex.europa.eu/eli/reg_impl/2015/1502/oj),
-  [niveautabel eHerkenning](https://www.eherkenning.nl/en/service-providers/clients-in-europe-eidas),
   [Berichtenbox voor bedrijven](https://ondernemersplein.overheid.nl/berichtenbox-voor-bedrijven/berichtenbox-voor-bedrijven-aanmaken/).
-- Standaarden: [OAuth NL 1.1.0](https://gitdocumentatie.logius.nl/publicatie/api/oauth/),
+- Standaarden: [RFC 10017 (OAuth 2.0 for Browser-Based Applications)](https://www.rfc-editor.org/rfc/rfc10017.txt),
+  [RFC 8693 (Token Exchange)](https://www.rfc-editor.org/rfc/rfc8693.txt),
+  [OAuth NL 1.1.0](https://gitdocumentatie.logius.nl/publicatie/api/oauth/),
   [OIDC NL GOV 1.0.1](https://gitdocumentatie.logius.nl/publicatie/api/oidc/),
   [FSC voor Burgers](https://docs.fsc4b.nl/specs/protocol/),
   [RFC 9449 (DPoP)](https://www.rfc-editor.org/rfc/rfc9449.txt),
   [NCSC, ICT-beveiligingsrichtlijnen voor webapplicaties](https://www.ncsc.nl/api/media/sites/default/files/Richtlijn%20ICT%20beveiligingsrichtlijnen%20webapplicaties%2007-24_0.pdf),
   [WCAG 2.2, 3.3.8](https://www.w3.org/WAI/WCAG22/Understanding/accessible-authentication-minimum.html),
-  [WCAG 2.2, 2.2.1](https://www.w3.org/WAI/WCAG22/Understanding/timing-adjustable.html).
+  [WCAG 2.2, 2.2.1](https://www.w3.org/WAI/WCAG22/Understanding/timing-adjustable.html),
+  [Public Suffix List](https://publicsuffix.org/list/public_suffix_list.dat).
 - Token Binding:
   [Edge-policy `AllowTokenBindingForUrls`](https://learn.microsoft.com/en-us/deployedge/microsoft-edge-policies/allowtokenbindingforurls),
   [InfoQ, "The DPoP Storage Paradox"](https://www.infoq.com/articles/dpop-key-storage-unsolved-problem/).
