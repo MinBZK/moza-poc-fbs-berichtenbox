@@ -7,6 +7,9 @@ Ontwerpnotitie, nog zonder code. Hoort bij rechtstreeks ophalen
 
 ## Kort
 
+- **Het idee.** Rechtstreeks ophalen maakt de app de brievenbus van de gebruiker: de berichten gaan
+  zonder uitvraagsysteem ertussen naar de gebruiker, en die heeft ze bij zich. Met een mobiele app
+  werkt dat. Deze notitie zoekt of het in een browser ook kan.
 - **Het probleem.** De Berichten-app bewaart haar sleutel en tokens in het browserprofiel. Wie dat
   profiel kopieert, heeft een tweede app die uren tot dagen blijft werken.
 - **De eis.** Een kopie is onbruikbaar zonder wedstrijd, ook als de laptop van het slachtoffer uit
@@ -15,11 +18,12 @@ Ontwerpnotitie, nog zonder code. Hoort bij rechtstreeks ophalen
   met een sleutel in hardware, zoals in een mobiele app. In een browser is de sleutel te kopiëren, en
   geen enkele onderzochte dienst lost dat op zonder handeling van de gebruiker of binding aan
   hardware.
-- **Het advies.** In de browser geen blijvende registratie: inloggen per bezoek, alles kort
-  geldig. Dat is wat banken op het web doen, en het enige dat zonder uitleg past bij de
-  aansluitvoorwaarden van DigiD.
-- **Te besluiten.** Nemen we dat als basis (vraag 1), en blijft de browser rechtstreeks ophalen of
-  gaat het web via het portaal (vraag 3)?
+- **Het advies.** Ophalen: in de browser geen blijvende registratie, dus inloggen per bezoek en
+  alles kort geldig. Dat is wat banken op het web doen, en het enige dat zonder uitleg past bij de
+  aansluitvoorwaarden van DigiD. Bewaren: een versleutelde cache van berichten, met de sleutel
+  buiten het profiel. De route via het portaal is veilig, maar haalt het idee niet.
+- **Te besluiten.** Nemen we dat als basis (vraag 1), en wat moet "de berichten bij de gebruiker"
+  in een browser betekenen (vraag 5)?
 
 Achter beweringen uit onderzoek staat hoe zeker ze zijn: **(P)** primaire bron gelezen, **(S)**
 secundaire bron, **(R)** eigen redenering. Niets is in een browser getest.
@@ -75,6 +79,24 @@ Drie soorten aanvaller, oplopend:
    duurt.
 
 De opties hieronder zijn beoordeeld op niveau 1 en 2.
+
+## Het idee: de brievenbus van de gebruiker
+
+Bij de route via het portaal haalt de berichtenuitvraag de berichten op en toont het portaal ze; de
+berichten staan dan even bij een centrale dienst. Rechtstreeks ophalen draait dat om. Wij lezen het
+idee als drie eigenschappen (R, onze uitwerking van de opdracht):
+
+1. **Rechtstreeks.** De berichten gaan van het magazijn naar de gebruiker. Geen centraal component
+   leest of bewaart ze.
+2. **Bij de gebruiker.** De gebruiker heeft zijn berichten op zijn eigen apparaat en kan ze
+   teruglezen, ook als een magazijn niet antwoordt.
+3. **Zelf te openen.** De gebruiker kan zijn berichten lezen zonder dat een centrale dienst daaraan
+   meewerkt.
+
+Een mobiele app haalt alle drie. De Berichten-app in de browser haalt nu alleen de eerste: zij
+bewaart geen berichten. De derde eigenschap botst in een browser met de eis: wat zonder server te
+openen is, heeft zijn sleutel op het apparaat, en wat op het apparaat staat, is te kopiëren. Of de
+derde eigenschap erbij hoort, is vraag 5.
 
 ## Normen die meewegen
 
@@ -133,6 +155,7 @@ bewijs bepaalt hoe lang die is.
 | Wat een aanvaller nodig heeft | Het toestel zelf, ontgrendeld | Eén keer leestoegang tot de schijf |
 | Lang geactiveerd blijven | Technisch veilig: vernieuwen kan alleen op dat toestel | Onveilig: de kopie vernieuwt ook |
 | Handeling per gebruik | Via het toestel: vingerafdruk, gezicht of pin | Moet de app zelf regelen |
+| Berichten bewaren | In de afgeschermde opslag van de app | In IndexedDB; leesbaar voor wie het profiel kopieert, tenzij versleuteld met een sleutel van elders |
 
 De eigenschappen van de mobiele app komen uit algemene kennis (R). De tabel verklaart waarom de
 standaard geen maatregel tegen kopiëren heeft: de OpenID4VCI-variant gaat uit van een sleutel die aan
@@ -344,6 +367,63 @@ tweede reviewronde en niet gereviewd (R).
 De derde route bij H (een korte sessie bij de App Manager) geeft het meeste hiervan, zonder dat een
 server sleutels van gebruikers beheert.
 
+## Haalt een optie het idee?
+
+Toegevoegd na de tweede reviewronde en niet gereviewd (R).
+
+Het idee hangt aan twee keuzes die los van elkaar staan: langs welke route de berichten komen, en of
+en hoe de app ze bewaart.
+
+**De route.**
+
+| Optie | Rechtstreeks? |
+|---|---|
+| D, E, F, H | Ja: de berichten gaan van het magazijn naar de browser |
+| G, mobiele app | Ja |
+| K, sleutel bij de server | In de praktijk wel; het component kan met de sleutel zelf ophalen |
+| J, via het portaal | Nee: de berichtenuitvraag leest de berichten en bewaart ze tijdens de sessie |
+
+J is dus veilig tegen een kopie, maar het is geen brievenbus van de gebruiker. Het is de route die er
+al is.
+
+**Het bewaren.** De app bewaart de berichten in IndexedDB, versleuteld. De vraag is waar de sleutel
+van die cache staat:
+
+| Waar de sleutel staat | Kopie van het profiel | Zelf te openen, zonder server? | Dekking |
+|---|---|---|---|
+| In het profiel, zoals de sleutel van de app nu | Leest alles | Ja | Alles |
+| Afgeleid van een pin | Offline te raden | Ja | Alles |
+| Bij een server, vrijgegeven na de inlog | Alleen versleutelde tekst | Nee | Alles |
+| Afgeleid van een passkey (PRF-extensie) | Alleen versleutelde tekst, waar de passkey zelf een kopie tegenhoudt (zie E) | Ja, met een gebaar | Ongelijk (S) |
+| Mobiele app, sleutel in hardware | Niet te kopiëren | Ja | iOS, Android |
+
+- **Sleutel bij een server.** De server heeft de sleutel maar niet de berichten; de laptop de
+  berichten maar niet de sleutel. Proton doet dat zo met de sleutel van de mailbox. Lezen kan alleen
+  online en na de inlog: eigenschap 1 en 2, niet 3.
+- **Sleutel uit een passkey.** Geen server heeft de sleutel. De gebruiker opent zijn berichten met
+  een gebaar, ook zonder verbinding: alle drie de eigenschappen. Nieuwe berichten ophalen vraagt nog
+  steeds een inlog. Dit komt in een browser het dichtst bij een mobiele app, maar werkt niet overal:
+  de PRF-extensie heeft ongelijke dekking, en een passkey houdt een kopie niet op elk platform tegen.
+
+Voor elke vorm van bewaren geldt:
+
+- **Het vergroot de schade van meegelezen geheugen.** Wie één keer de sleutel uit het geheugen
+  leest en de cache kopieert, leest de hele geschiedenis, ook later. Zonder cache krijgt hij alleen
+  wat hij in dat venster zelf ophaalt. Een nieuwe sleutel per bezoek beperkt dat, tegen de prijs
+  van opnieuw versleutelen.
+- **Een browser garandeert geen blijvende opslag.** Safari wist de opslag na zeven dagen zonder
+  bezoek, andere browsers bij ruimtegebrek, en de gebruiker kan sitegegevens wissen. De magazijnen
+  blijven de bron; de app haalt alles opnieuw op als de cache weg is. In een mobiele app is de
+  opslag wel blijvend.
+- **Verwijderen moet doorwerken:** een bericht dat bij het magazijn is verwijderd, moet ook uit de
+  cache.
+- **Gedeelde computers:** de cache blijft staan voor de volgende gebruiker. Er hoort een keuze bij
+  om op dit apparaat niets te bewaren.
+- **Het is een andere lijn dan de sessiecache van de berichtenuitvraag**, die berichten wist bij het
+  uitloggen. Deze cache staat op het apparaat van de gebruiker zelf, zoals bij een mailprogramma.
+- **Het is nieuwe functionaliteit:** opslag, synchroniseren en verwijderen, en bij de eerste vorm een
+  sleuteldienst. De app bewaart nu geen berichten.
+
 ## Voor D en E, als slot op een registratie die blijft
 
 - **De gebruiksperiode hangt aan iets dat alleen in het geheugen van het tabblad bestaat**, niet aan
@@ -370,33 +450,6 @@ helpt alleen een korte periode.
 - **Een melding aan de gebruiker bij elke activering**, buiten de browser om.
 - **Intrekken heeft een reactietijd:** de looptijd van een bewijs. Revocatie met een Token Status
   List (§4.5.1) verkort die.
-
-## Berichten lokaal bewaren
-
-Los van de eis: de app kan berichten bewaren in IndexedDB, versleuteld met een sleutel die de server
-bewaart en pas na de inlog vrijgeeft. De server heeft dan de sleutel maar niet de berichten; de
-laptop de berichten maar niet de sleutel. Proton doet dat zo met de sleutel van de mailbox. Eigen
-redenering, toegevoegd na de tweede reviewronde en niet gereviewd (R).
-
-- **Wat het oplevert:** een kopie van het profiel bevat alleen versleutelde tekst, en de sleutel is
-  niet offline te raden. De app haalt alleen op wat nieuw is, in plaats van elke keer alles bij
-  honderd magazijnen, en toont berichten ook als een magazijn niet antwoordt. Offline lezen kan niet:
-  zonder de server is er geen sleutel.
-- **Het vergroot de schade van meegelezen geheugen.** Wie één keer de sleutel uit het geheugen
-  leest en de cache kopieert, leest de hele geschiedenis, ook later. Zonder cache krijgt hij alleen
-  wat hij in dat venster zelf ophaalt. Een nieuwe sleutel per bezoek beperkt dat, tegen de prijs
-  van opnieuw versleutelen.
-- **Het is geen blijvende opslag.** Safari wist de opslag na zeven dagen zonder bezoek, andere
-  browsers bij ruimtegebrek, en de gebruiker kan sitegegevens wissen. De magazijnen blijven de bron.
-- **Verwijderen moet doorwerken:** een bericht dat bij het magazijn is verwijderd, moet ook uit de
-  cache.
-- **Gedeelde computers:** de cache blijft staan voor de volgende gebruiker. Er hoort een keuze bij
-  om op dit apparaat niets te bewaren.
-- **Het is een andere lijn dan elders in het project.** De sessiecache van de berichtenuitvraag wist
-  berichten bij het uitloggen. Deze cache staat wel op het apparaat van de gebruiker zelf, zoals bij
-  een mailprogramma.
-- **Het is nieuwe functionaliteit**, geen beveiligingsmaatregel: opslag, synchroniseren, verwijderen
-  en een sleuteldienst. De app bewaart nu geen berichten.
 
 ## Privacy
 
@@ -428,9 +481,15 @@ redenering, toegevoegd na de tweede reviewronde en niet gereviewd (R).
    inlog bij terugkeer, bovenop H. DBSC kan een stille extra laag zijn, geen vervanging van de inlog.
 3. **Een pin niet als enige handeling**, hooguit als terugval waar een passkey niet kan.
 4. **Bij elke keuze:** het bewijs korter, het overzicht met intrekken, en de logging.
-5. **De sleutel niet bij de server (K).** Dat ruilt het kopieerrisico in voor een centraal component
-   dat iedereen kan nadoen. Een cache van berichten is een aparte afweging tussen snelheid en wat er
-   op de laptop achterblijft.
+5. **De sleutel van de app niet bij de server (K).** Dat ruilt het kopieerrisico in voor een centraal
+   component dat iedereen kan nadoen.
+6. **Voor het idee van de brievenbus: een versleutelde cache van berichten.** Als basis met de
+   sleutel van de cache bij een server; dat werkt in elke browser en houdt een kopie tegen. Waar het
+   kan, met de sleutel uit een passkey; dan opent de gebruiker zijn berichten zelf. De route via het
+   portaal (J) haalt het idee niet en is alleen een terugval.
+
+Punt 1 en 6 samen: ophalen met een inlog, lezen uit de eigen cache. Dat haalt in elke browser twee
+van de drie eigenschappen, en met een passkey alle drie.
 
 ## Vragen
 
@@ -440,10 +499,12 @@ Voor het team:
    prototype bij ondernemers?
 2. Welke route voor de navigatie: een popup, kort op schijf met een korte levensduur op de server, of
    een korte sessie bij de App Manager?
-3. Blijft de browser rechtstreeks ophalen (H), gaat het web via het portaal (J) en is rechtstreeks
-   ophalen er voor mobiele apps, of komt de sleutel bij een server (K)?
+3. Blijft de browser rechtstreeks ophalen (H)? De route via het portaal (J) haalt het idee van de
+   brievenbus niet; de sleutel bij een server (K) maar half.
 4. Bouwen we rotatie (A) nu af, of pas als er een registratie blijft bestaan?
-5. Willen we dat de app berichten lokaal bewaart, versleuteld met een sleutel bij de server?
+5. Wat moet "de berichten bij de gebruiker" in een browser betekenen? Is teruglezen na een inlog
+   genoeg, of moet de gebruiker zijn berichten ook zonder server kunnen openen? Daarvan hangt af waar
+   de sleutel van de cache mag staan.
 
 Voor Logius:
 
