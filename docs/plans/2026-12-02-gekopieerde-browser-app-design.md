@@ -10,16 +10,17 @@ secundaire bron, **(R)** eigen redenering. Niets is in een browser getest.
 
 ## Kort
 
-**Het idee.** Rechtstreeks ophalen maakt de app de brievenbus van de gebruiker: de berichten gaan
-zonder uitvraagsysteem ertussen naar de gebruiker, en die heeft ze bij zich. Met een mobiele app
-werkt dat. Deze notitie zoekt of het in een browser ook kan.
+**Het idee.** Rechtstreeks ophalen maakt de Berichten-app de brievenbus van de gebruiker: de
+berichten gaan zonder uitvraagsysteem ertussen naar de gebruiker, en die heeft ze bij zich. Met een
+mobiele app werkt dat. Deze notitie zoekt of het in een browser ook kan.
 
 **Het probleem.** De Berichten-app bewaart haar sleutel en tokens in het browserprofiel. Wie dat
 profiel kopieert, heeft een tweede app die uren tot dagen blijft werken.
 
-**De uitgangspunten.** Het moet in een browser. Het moet landelijk werken, dus in elke browser. En
-een kopie van het profiel is onbruikbaar zonder wedstrijd, ook als de laptop van het slachtoffer uit
-staat.
+**De uitgangspunten.** Het moet in een browser, en landelijk werken, dus in elke browser. De
+gebruiker logt in op het portaal, en de Berichten-app is daar een onderdeel van; een losstaande
+webapp is niet voorzien. Een kopie van het profiel is onbruikbaar zonder wedstrijd, ook als de laptop
+van het slachtoffer uit staat.
 
 **De kern.** Het model van FSC voor Burgers (één keer inloggen, daarna stil vernieuwen) is veilig
 met een sleutel in hardware, zoals in een mobiele app. In een browser is de sleutel te kopiëren, en
@@ -28,70 +29,77 @@ hardware.
 
 **Het voorstel.**
 
-- **Ophalen: inloggen per bezoek.** Geen registratie die de inlog overleeft. Sleutel, token en
-  bewijs staan alleen in het geheugen, en het bewijs geldt minuten. Een kopie van het profiel bevat
-  dan niets bruikbaars.
-- **Bewaren: een versleutelde cache van berichten**, met de sleutel bij een server, die hem alleen
-  direct na een inlog vrijgeeft. De gebruiker leest zijn berichten terug na de inlog. Dat haalt
-  twee van de drie eigenschappen van de brievenbus: rechtstreeks, en bij de gebruiker.
+- **Ophalen: de portaalsessie als anker.** De inlog op het portaal is de inlog per bezoek. De app
+  bewaart geen sleutel, token of bewijs; zij maakt op elke pagina een sleutel in het geheugen en
+  krijgt op de portaalsessie een bewijs van minuten.
+- **Bewaren: een versleutelde cache van berichten**, met de sleutel bij een server, die hem
+  vrijgeeft op de portaalsessie. De gebruiker leest zijn berichten terug zolang hij is ingelogd. Dat
+  haalt twee van de drie eigenschappen van de brievenbus: rechtstreeks, en bij de gebruiker.
 - **Zelf openen zonder server** haalt in een browser alleen een passkey, en niet overal. Dat is een
   optionele verbetering, geen basis.
 - **Een mobiele app haalt technisch alles**, maar is evenmin landelijk: er blijven mensen zonder
   smartphone. App en web vullen elkaar aan.
-- **De route via het portaal** is veilig tegen een kopie, maar haalt het idee niet.
+- **De bestaande route via de berichtenuitvraag** is even veilig tegen een kopie, maar haalt het idee
+  niet.
 
-**Wat het kost.** Inloggen bij elk bezoek, ook na herladen. De berichten staan op de laptop;
-versleuteld, maar wie één keer het geheugen meeleest, heeft daarna alles.
+**Wat het kost.**
 
-**Nog open.** Of een registratie, een cache of een passkey na DigiD mag (vraag 4, voor Logius). Dat
+- **Een kopie van na de sessie is onbruikbaar; een kopie van tijdens een sessie niet.** Die werkt tot
+  de sessie eindigt. Dat is het niveau van het hele portaal en van een bank; het is iets minder
+  streng dan de eis. DBSC dicht dat venster waar het bestaat.
+- **De berichten staan op de laptop.** Versleuteld, maar wie tijdens een sessie kopieert of één keer
+  het geheugen meeleest, heeft daarna de hele cache.
+
+**Nog open.** Of een registratie, een cache of een passkey na DigiD mag (vraag 5, voor Logius). Dat
 geldt ook voor een mobiele app.
 
 ## Te besluiten
 
 Voor het team:
 
-1. Nemen we inloggen per bezoek (optie H) als basis voor de Berichten-app in de browser, en toetsen we
-   dat met een prototype bij ondernemers?
-2. Welke route voor de navigatie naar de inlog? Voorstel: de popup. De andere twee routes sparen een
-   inlog na herladen, maar laten een kopie werken tot het einde van de gebruiksperiode. En welke
-   waarden: voorstel 15 minuten inactiviteit, een vast maximum van 1 uur, en een bewijs van 5 minuten.
+1. Nemen we de portaalsessie als anker voor de Berichten-app (optie H)? Dan werkt een kopie die
+   tijdens een sessie is genomen tot die sessie eindigt, net als voor de rest van het portaal.
+2. Welke waarden voor die sessie? Voorstel: 15 minuten inactiviteit, een vast maximum van 1 uur, en
+   een bewijs van 5 minuten. Het vaste maximum is het venster van een kopie.
 3. Accepteren we voor het web twee van de drie eigenschappen van de brievenbus, met een cache waarvan
-   de sleutel bij een server staat? En wie draait die sleuteldienst? Voorstel: de App Manager.
+   de sleutel bij een server staat? Komt die sleutel vrij op de portaalsessie, of alleen direct na de
+   inlog? En wie draait de sleuteldienst?
+4. Hoe hangt de portaalinlog aan de App Manager: geeft de App Manager een bewijs uit op de
+   portaalsessie, of is het portaal zelf de App Manager?
 
 Voorstel om te parkeren: rotatie van het `registration_token` (optie A), tot een registratie die de
 inlog overleeft is toegestaan.
 
 Voor Logius:
 
-4. Vallen het `registration_token`, het bewijs en een versleutelde cache van berichten onder criterium
+5. Vallen het `registration_token`, het bewijs en een versleutelde cache van berichten onder criterium
    D2 van de Checklist aansluiten? Telt een passkey of DBSC als nieuwe authenticatie? Is er ruimte voor
    apps volgens FSC voor Burgers, ook mobiele? Geldt er iets vergelijkbaars voor eHerkenning?
 
 Voor de opdrachtgever:
 
-5. Welk betrouwbaarheidsniveau vraagt inzage in berichten? Inloggen per bezoek houdt een kopie alleen
-   tegen met een factor buiten de browser; dat is een eis aan het inlogmiddel.
+6. Welk betrouwbaarheidsniveau vraagt inzage in berichten? De portaalinlog houdt een kopie van na de
+   sessie alleen tegen met een factor buiten de browser; dat is een eis aan het inlogmiddel.
 
 Voor VORijk en de auteurs van FSC voor Burgers:
 
-6. Hoe verhoudt het hergebruik van het `registration_token` (4.4.1) zich tot criterium D2 en de
-   sessieregels van DigiD? Hoort er voor een webapp een profiel bij zonder registratie die de inlog
-   overleeft?
+7. Hoe verhoudt het hergebruik van het `registration_token` (4.4.1) zich tot criterium D2 en de
+   sessieregels van DigiD? Hoort er voor een webapp in een portaal een profiel bij waarin de inlog van
+   het portaal de activering is?
 
 ## Advies
 
-1. **Ophalen met een inlog per bezoek (H)**, onder de vier voorwaarden uit "De aanbevolen opzet". De
+1. **De portaalsessie als anker (H)**, onder de drie voorwaarden uit "De aanbevolen opzet". De
    eigenlijke maatregel is een korte levensduur op de server plus een inlog met een factor buiten de
    browser.
-2. **De popup-route voor de navigatie.** Alleen die route laat tijdens een gebruiksperiode niets
-   bruikbaars op schijf.
-3. **Een versleutelde cache van berichten**, met de sleutel bij de App Manager, vrijgegeven alleen
-   direct na een inlog. Een sleutel uit een passkey als optionele verbetering.
-4. **Een registratie die de inlog overleeft pas na het antwoord van Logius.** Mag het, dan een passkey
-   als inlog bij terugkeer. DBSC kan een stille extra laag zijn, geen vervanging van de inlog. Een pin
-   niet als enige handeling.
-5. **De sleutel van de app niet bij een server (K), en het web niet via het portaal (J)** als het idee
-   van de brievenbus telt.
+2. **De sessiecookie van het portaal zo sterk als kan:** korte looptijden, en gebonden aan het
+   apparaat met DBSC waar dat bestaat.
+3. **Een versleutelde cache van berichten**, met de sleutel bij een server, vrijgegeven op de
+   portaalsessie. Een sleutel uit een passkey als optionele verbetering.
+4. **Een registratie die de inlog overleeft pas na het antwoord van Logius.** Een pin niet als enige
+   handeling.
+5. **De sleutel van de app niet bij een server (K), en het web niet via de berichtenuitvraag (J)** als
+   het idee van de brievenbus telt.
 6. **Bij elke keuze:** een kort bewijs, een overzicht van activeringen met intrekken, en logging.
 
 ## Aanleiding
@@ -105,7 +113,8 @@ De Berichten-app bewaart in IndexedDB:
   sessie. Breekt het activeren af, dan blijven die staan. Het sessietoken staat dan ook in
   sessionStorage.
 
-Berichten bewaart de app niet; die staan alleen op het scherm.
+Berichten bewaart de app niet; die staan alleen op het scherm. In de demo is de Berichten-app een
+losse pagina; in de doelsituatie is zij een onderdeel van het portaal.
 
 "Niet-exporteerbaar" betekent alleen dat script de sleutel niet kan uitlezen. Chromium en Firefox
 schrijven hem zonder inpakken naar het profiel op schijf (P, broncode). Een project dat het testte,
@@ -148,9 +157,16 @@ Drie soorten aanvaller, oplopend:
 
 De opties zijn beoordeeld op niveau 1 en 2.
 
+**In een portaal.** De gebruiker is ingelogd op het portaal, en die sessie staat als cookie in het
+profiel. Een kopie die tijdens een sessie is genomen, werkt in het hele portaal tot de sessie
+eindigt; dat geldt voor elk portaal, ook voor een bank. Voor de Berichten-app in het portaal is de eis
+daarom: een kopie van na de sessie is onbruikbaar, zonder wedstrijd en ook als de laptop uit staat.
+Strenger dan het portaal zelf kan alleen met DBSC, of met een aparte inlog bij elk bezoek aan de
+berichten.
+
 ## Het idee: de brievenbus van de gebruiker
 
-Bij de route via het portaal haalt de berichtenuitvraag de berichten op en toont het portaal ze; de
+Bij de bestaande route haalt de berichtenuitvraag de berichten op en toont het portaal ze; de
 berichten staan dan tijdens de sessie bij een centrale dienst. Rechtstreeks ophalen draait dat om. Wij
 lezen het idee als drie eigenschappen (R, onze uitwerking van de opdracht):
 
@@ -165,7 +181,8 @@ De derde eigenschap botst in een browser met de eis: wat zonder server te openen
 sleutel op het apparaat, en wat op het apparaat staat, is te kopiëren.
 
 In een browser geldt bij alle drie een voorbehoud: de server die de app levert, kan bij elk bezoek
-andere code leveren en zo meelezen. Een mobiele app heeft dat niet per bezoek.
+andere code leveren en zo meelezen. Hier is dat het portaal. Een mobiele app heeft dat niet per
+bezoek.
 
 ## Het principe
 
@@ -202,7 +219,7 @@ geen maatregel tegen kopiëren heeft: de OpenID4VCI-variant gaat uit van een sle
 gebonden is (4.4.2, stap 21); de variant die de demo volgt (4.4.1), zegt niets over de opslag.
 
 Technisch veilig is nog niet toegestaan: criterium D2 en de sessieregel A4 gelden ook voor een
-mobiele app die met DigiD werkt (vraag 4).
+mobiele app die met DigiD werkt (vraag 5).
 
 **Hoe anderen het doen.**
 
@@ -219,53 +236,55 @@ gebruiker.
 
 ## De aanbevolen opzet
 
-### Ophalen: inloggen per bezoek (optie H)
+### Ophalen: de portaalsessie als anker (optie H)
 
-Elk bezoek begint met inloggen. De registratie leeft op de server één gebruiksperiode, en het bewijs
-minuten. Een gebruiksperiode is één keer de app gebruiken: de gebruiker logt één keer in, en daarna
-haalt de app zonder verdere inlog op bij alle magazijnen.
+De gebruiker logt in op het portaal; dat is de inlog per bezoek. De Berichten-app bewaart geen
+sleutel, token of bewijs. Op elke pagina maakt zij een sleutel in het geheugen, en zij krijgt daarop
+een bewijs van minuten zolang de portaalsessie loopt. Daarmee haalt zij zonder verdere inlog op bij
+alle magazijnen. Er is geen registratie die de sessie overleeft (R).
 
-H verplaatst de eis naar de inlog en naar de server. Hij haalt de eis onder vier voorwaarden:
+Wat een kopie dan kan:
+
+| Kopie genomen | Wat zij kan |
+|---|---|
+| Na de sessie | Niets: er staat geen sleutel, token of bewijs op schijf, en de cookie is verlopen |
+| Tijdens een sessie | Alles wat de gebruiker in het portaal kan, ook een bewijs op een eigen sleutel. Tot de sessie eindigt: na 15 minuten inactiviteit, of bij het vaste maximum als de kopie zelf actief blijft |
+
+Dit haalt de eis voor het portaal onder drie voorwaarden:
 
 1. **De inlog vraagt een factor buiten de browser, elke keer.** Met alleen een wachtwoord logt
-   malware die het wachtwoord heeft, daarna zelf in. De App Manager toetst het niveau en dwingt een
-   nieuwe authenticatie af; anders activeert een kopie met de cookies van de inlogdienst.
-2. **Het bewijs geldt minuten, en nooit langer dan de periode.** Voorstel: 5 minuten. Dat is ook de
-   enige manier waarop de App Manager inactiviteit ziet: hij merkt alleen het vernieuwen van het
-   bewijs, want het ophalen gaat rechtstreeks naar de magazijnen. De app vernieuwt daarom alleen bij
-   activiteit van de gebruiker, niet op een timer.
-3. **De registratie sterft op de server** bij uitloggen, na 15 minuten zonder vernieuwing, en na een
-   vast maximum. Voorstel voor dat maximum: 1 uur.
-4. **De navigatie naar de inlog is opgelost.** Het activeren verlaat de pagina en komt terug als
-   nieuw document; het geheugen is dan leeg. De app overbrugt dat nu met sessionStorage en IndexedDB.
+   malware die het wachtwoord heeft, daarna zelf in. Het portaal dwingt een nieuwe authenticatie af;
+   anders logt een kopie in met de cookies van de inlogdienst.
+2. **Het bewijs geldt minuten, en nooit langer dan de sessie.** Voorstel: 5 minuten. Na het einde
+   van de sessie blijft er dan een staart van hooguit die minuten.
+3. **De sessie sterft op de server** bij uitloggen, na 15 minuten inactiviteit, en na een vast
+   maximum. Voorstel voor dat maximum: 1 uur. Het is het venster van een kopie die tijdens een sessie
+   is genomen, dus korter is veiliger en kost vaker inloggen.
 
-Voor voorwaarde 4 zijn er drie routes (R):
+Wat erbij hoort:
 
-| Route | Na herladen | Een kopie, genomen tijdens een gebruiksperiode | Een kopie van daarna |
-|---|---|---|---|
-| **Popup.** De inlog loopt in een popup, die het resultaat via een `BroadcastChannel` doorgeeft aan het tabblad dat de sleutel vasthoudt | Opnieuw inloggen | Bevat niets bruikbaars: sleutel, token en bewijs stonden alleen in het geheugen | Werkt niet |
-| **Kort op schijf.** De sleutel en het token blijven tijdens de periode in IndexedDB, zoals nu | Geen inlog | Werkt tot het vaste maximum, want de kopie vernieuwt zelf en houdt de periode zo levend | Werkt niet |
-| **Een sessie bij de App Manager.** Een cookie, waarmee de App Manager na herladen een bewijs uitgeeft op een nieuwe sleutel | Geen inlog | Werkt tot het vaste maximum, tenzij DBSC de cookie bindt | Werkt niet |
+- **De koppeling tussen portaal en App Manager** (vraag 4). De App Manager geeft nu alleen een bewijs
+  uit na een eigen activering. Twee vormen: het portaal en de App Manager delen de sessie, of het
+  portaal geeft de app een eenmalige code waarmee zij bij de App Manager een bewijs haalt. De eerste
+  vraagt dat ze op dezelfde site staan, anders blokkeren Safari en Firefox de cookie. In beide wordt
+  het portaal de partij die voor de identiteit instaat.
+- **De binding aan één sleutel vervalt.** `/credential` weigert nu een andere sleutel dan die van de
+  registratie. Straks krijgt elke sleutel een bewijs zolang de sessie geldt; de sessie is dan het
+  enige dat telt.
+- **DBSC past hier wel.** De portaalsessie is een cookie, en die is waar DBSC bestaat aan het
+  apparaat te binden. Een kopie van tijdens de sessie werkt dan ook niet.
+- **De server ziet het sluiten van een tabblad niet**, terwijl de regels van DigiD de sessie dan
+  laten vervallen. Dat geldt voor het hele portaal.
+- **Past zonder uitleg binnen criterium D2:** het bewijs wordt tijdens de sessie uitgegeven en
+  gebruikt.
+- **In de demo is er geen portaalinlog:** de persona-keuze is geen authenticatie. De demo toont het
+  verloop, niet de bescherming.
+- **Kosten in de bouw: middelgroot.** De koppeling met het portaal, de sleutel per pagina in plaats
+  van in IndexedDB, het korte bewijs, en afmelden bij het uitloggen.
 
-- **Alleen de popup haalt de eis helemaal.** Bij de andere twee is het vaste maximum het venster
-  van een kopie, en hoort het korter dan een uur.
-- **De popup kost** een inlog na herladen en in een nieuw tabblad, en botst met popup-blokkers. Een
-  iframe kan niet: de App Manager verbiedt framen, en DigiD naar verwachting ook.
-- **De sessie bij de App Manager kost meer dan een cookie.** `/credential` weigert nu een andere
-  sleutel dan die van de registratie; die binding vervalt, want wie de cookie heeft, krijgt een bewijs
-  op een eigen sleutel. App en App Manager moeten op dezelfde site staan, anders blokkeren Safari en
-  Firefox de cookie. CORS moet van elke origin naar een vaste lijst. En de server ziet het sluiten
-  van een tabblad niet, terwijl de regels van DigiD de sessie dan laten vervallen.
-
-Verder:
-
-- **De enige rechtstreekse route die zonder uitleg binnen criterium D2 past**, en zonder nieuw
-  inlogmiddel.
-- **In de demo houdt H een kopie niet tegen:** de persona-keuze is geen authenticatie. De demo toont
-  het verloop, niet de bescherming.
-- **Kosten in de bouw: middelgroot.** Naast de navigatie: afmelden bij de App Manager (4.4.1.2), de
-  time-out, en het bewijs begrensd op de registratie. Op ZAD ook het quotum: elk bezoek maakt een
-  nieuwe registratie, en alle bezoekers delen daar 50 registraties tegelijk.
+Voor een losstaande webapp zou de inlog in een tweede venster kunnen lopen, zodat er ook tijdens een
+sessie niets op schijf staat. Die is niet voorzien, en in een portaal zou het een inlogvenster bij
+elke terugkeer naar de berichten betekenen.
 
 ### Bewaren: een versleutelde cache van berichten
 
@@ -276,18 +295,22 @@ versleuteld. De vraag is waar de sleutel van die cache staat:
 |---|---|---|---|
 | In het profiel, zoals de sleutel van de app nu | Leest alles | Ja | Alles |
 | Afgeleid van een pin | Offline te raden | Ja | Alles |
-| Bij een server, vrijgegeven direct na een inlog | Alleen versleutelde tekst | Nee | Alles |
+| Bij een server, vrijgegeven op de portaalsessie | Alleen versleutelde tekst; tijdens een sessie alles | Nee | Alles |
 | Afgeleid van een passkey (PRF-extensie) | Alleen versleutelde tekst, waar de passkey zelf een kopie tegenhoudt | Ja, met een gebaar, maar niet overal | Ongelijk |
 
 **De sleutel bij een server** is de vorm die overal werkt. De server heeft de sleutel maar niet de
 berichten; de laptop de berichten maar niet de sleutel. Lezen kan alleen online en na de inlog:
 eigenschap 1 en 2, niet 3. Wat erbij hoort (R):
 
-- **Vrijgave alleen direct na een inlog, niet op een sessie.** Geeft de server de sleutel ook vrij op
-  een cookie of een token dat in het profiel staat, dan haalt een kopie hem op en leest zij de hele
-  cache, blijvend. Zo werkt Proton: de versleutelde gegevens lokaal, de sleutel bij de server (P),
-  maar vrijgegeven op de bewaarde sessie; daarom werkt een profielkopie daar. Dit past alleen bij de
-  popup-route.
+- **Vrijgave op de portaalsessie, of alleen direct na de inlog** (vraag 3).
+  - *Op de sessie:* de cache is op elke pagina te lezen zolang de gebruiker is ingelogd. Een kopie
+    van tijdens een sessie haalt de sleutel ook op en leest de hele cache, blijvend. Dat gaat verder
+    dan de rest van het portaal, waar een kopie alleen ziet wat zij tijdens de sessie opvraagt.
+  - *Alleen direct na de inlog:* een kopie krijgt de sleutel niet. Maar de sleutel staat alleen in
+    het geheugen, en is weg zodra de gebruiker naar een andere pagina gaat.
+  - Het voorstel is de sessie, met een sessie die kort leeft. Proton doet het ook zo: de versleutelde
+    gegevens lokaal, de sleutel bij de server, vrijgegeven op de bewaarde sessie (P). Die sessie leeft
+    daar weken, en daarom werkt een profielkopie bij Proton.
 - **De sleutel alleen in het geheugen.** Hij komt als ruwe bytes binnen; de app importeert hem
   meteen als niet-exporteerbaar en wist de buffer, zoals zij nu met de sessiesleutel doet. Een kopie
   van de hele schijf kan hem nog in het wisselbestand vinden.
@@ -297,7 +320,7 @@ eigenschap 1 en 2, niet 3. Wat erbij hoort (R):
 - **Eén sleutel per cache, niet per gebruiker**, met een willekeurig id in het profiel. De vrijgave
   hangt aan de ingelogde identiteit, niet aan dat id.
 - **De sleuteldienst is één doelwit**, net als bij K, maar zijn sleutels zijn alleen bruikbaar samen
-  met een kopie van de laptop. Voorstel: de App Manager, die de gebruiker na de inlog al kent. Elke
+  met een kopie van de laptop. Wie hem draait, het portaal of de App Manager, is vraag 3. Elke
   vrijgave wordt gelogd.
 - **De server kan de sleutel vernietigen.** Dat geeft een bewaartermijn, wissen op afstand na een
   vastgestelde kopie, en een uitweg voor een gedeelde computer.
@@ -315,7 +338,7 @@ inlog. De voorbehouden:
   kan met het profiel meegaan (zie E).
 - **Niet in te trekken en niet te wisselen.** Wie de sleutel één keer uit het geheugen leest, houdt
   hem.
-- **Of het na DigiD mag,** is dezelfde vraag 4.
+- **Of het na DigiD mag,** is dezelfde vraag 5.
 
 Voor elke vorm van bewaren geldt:
 
@@ -348,12 +371,12 @@ De letters volgen de volgorde waarin de opties zijn onderzocht.
 | E | Passkey bij de App Manager | Tegengehouden, niet overal | Deels | Gebaar per bezoek | Ja | Breed |
 | F | DBSC | Tegengehouden na de cookie | Deels | Geen | Ja | Chrome en Edge met TPM of Secure Enclave |
 | G | Mobiele app | Tegengehouden | Tegengehouden | Via het toestel | Ja | iOS, Android |
-| H | Inloggen per bezoek | Tegengehouden, bij de popup | Zo sterk als de inlog | Inloggen per bezoek | Ja | Alles |
-| J | Web via het portaal | Tegengehouden | Zo sterk als de inlog | Inloggen per bezoek | Nee | Alles |
+| H | De portaalsessie als anker | Tegengehouden na de sessie | Zo sterk als de inlog | Inloggen per bezoek | Ja | Alles |
+| J | Web via de berichtenuitvraag | Tegengehouden na de sessie | Zo sterk als de inlog | Inloggen per bezoek | Nee | Alles |
 | K | De sleutel bij een server | Tegengehouden na de sessie | Zo sterk als de inlog | Inloggen per bezoek | In de praktijk | Alles |
 
 Elke cel "tegengehouden" geldt na de staart. D, E, F, G en K laten een registratie bestaan die de
-inlog overleeft; of dat na DigiD mag, is vraag 4.
+inlog overleeft; of dat na DigiD mag, is vraag 5.
 
 **D. Pin, getoetst door de App Manager.** De gebruiker kiest bij het activeren een pin; de App
 Manager toetst hem en trekt de registratie in na vijf fouten (dezelfde grens als PSD2, RTS art.
@@ -385,8 +408,7 @@ omdat de passkey zelf erbuiten staat:
   heeft ook de pin van Wachtwoordbeheer nodig (P, broncode).
 - Een passkey afdwingen die aan het apparaat vastzit, vraagt attestation met een lijst van toegestane
   authenticators. Dat kost dekking en privacy.
-- De sterkste vorm is de passkey als inlog bij terugkeer, bovenop H: er blijft dan niets op schijf, en
-  de passkey wordt gevraagd op de pagina van de App Manager zelf. Het ontwerp noemde een passkey al
+- De sterkste vorm is de passkey als inlog op het portaal, bovenop H: er blijft dan niets op schijf. Het ontwerp noemde een passkey al
   als mogelijke vervanging van DigiD bij herregistratie.
 
 **F. Device Bound Session Credentials (DBSC).** De browser maakt een sleutel in de TPM of Secure
@@ -403,10 +425,10 @@ sleutel heeft.
 - De App Manager moet bij het activeren vastleggen dat een registratie gebonden is; anders vraagt de
   kopie om de terugval zonder binding.
 
-**J. Het web via het portaal.** De bestaande route: de gebruiker logt in bij het portaal, en de
-berichtenuitvraag haalt de berichten op. In de browser staat dan geen sleutel en geen bewijs, alleen
-een sessie van minuten. Dat haalt de eis zoals een bank, en past ook zonder uitleg binnen criterium
-D2. Maar de berichtenuitvraag leest de berichten en bewaart ze tijdens de sessie: het is geen
+**J. Het web via de berichtenuitvraag.** De bestaande route: de gebruiker logt in op het portaal, en
+de berichtenuitvraag haalt de berichten op. In de browser staat dan geen sleutel en geen bewijs,
+alleen de portaalsessie. Tegen een kopie is dat even sterk als H, en het past ook zonder uitleg binnen
+criterium D2. Maar de berichtenuitvraag leest de berichten en bewaart ze tijdens de sessie: het is geen
 brievenbus van de gebruiker.
 
 **K. De sleutel van de app bij een server.** Een centraal component bewaart de sleutel en de
@@ -491,8 +513,6 @@ berichten gaan rechtstreeks en versleuteld van het magazijn naar de browser (R).
 
 ## Toegankelijkheid en gebruikers
 
-- **Popup:** een popup moet met het toetsenbord en een schermlezer te volgen zijn, en werkt niet als
-  de browser hem blokkeert.
 - **Einde van een periode:** waarschuwen en laten verlengen (WCAG, succescriterium 2.2.1). Het vaste
   maximum is niet te verlengen.
 - **Pin:** een pin onthouden is een cognitieve functietest (WCAG 2.2, succescriterium 3.3.8, nog niet
@@ -508,7 +528,8 @@ berichten gaan rechtstreeks en versleuteld van het magazijn naar de browser (R).
 - De regels van het eHerkenning-stelsel over sessies en afgeleide toegang, en of eHerkenning 2+ een
   tweede factor omvat.
 - Welke gegevens criterium D2 precies dekt (Besluit digitale overheid, art. 6 en 7).
-- Of de popup-route werkt met de `Cross-Origin-Opener-Policy` van de app en met DigiD.
+- Hoe het doelportaal is gebouwd (één pagina of meerdere), en hoe de portaalinlog aan de App Manager
+  gekoppeld wordt.
 - Hoe ING en de DigiD-app het precies doen.
 - Het aandeel ondernemers met Chrome of Edge op hardware met een TPM.
 - De Nederlandse teksten van eIDAS, PSD2 en AVG: gelezen is de Engelse tekst zoals aangenomen.
