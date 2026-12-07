@@ -166,6 +166,7 @@ gebruiker.
 | G | Mobiele app | Tegengehouden | Tegengehouden | Via het toestel | iOS, Android |
 | H | Geen blijvende registratie | Tegengehouden | Zo sterk als de inlog | Inloggen per bezoek | Alles |
 | J | Web via het portaal | Tegengehouden | Zo sterk als de inlog | Inloggen per bezoek | Alles |
+| K | De sleutel bij de server | Tegengehouden | Zo sterk als de inlog | Inloggen per bezoek | Alles |
 
 "Per bezoek" is één keer per gebruiksperiode, niet per verzoek: de gebruiker opent de app, doet de
 handeling één keer, en daarna haalt de app zonder verdere handeling op bij alle magazijnen en
@@ -173,7 +174,8 @@ vernieuwt zij het bewijs. De periode eindigt na 15 minuten inactiviteit, na een 
 uitloggen en bij het sluiten van het tabblad.
 
 Elke cel "tegengehouden" geldt na de staart. D, E, F en G laten een registratie bestaan die de
-inlogsessie overleeft; of dat na DigiD mag, is vraag 5.
+inlogsessie overleeft; of dat na DigiD mag, is vraag 6. Bij K blijft de registratie op de server, en
+vraagt elk gebruik een inlog.
 
 **Afgevallen:**
 
@@ -275,8 +277,8 @@ H verplaatst de eis naar de inlog en naar de server. Hij haalt de eis onder vier
 
 1. **De inlog vraagt een factor buiten de browser, elke keer.** Met alleen een wachtwoord (DigiD
    Basis) logt malware die het wachtwoord heeft, daarna zelf in. De App Manager toetst het niveau,
-   dwingt een nieuwe authenticatie af en houdt zelf geen inlogsessie; anders activeert een kopie met
-   de cookies van de inlogdienst.
+   dwingt een nieuwe authenticatie af en houdt zelf geen inlogsessie die langer leeft dan de
+   gebruiksperiode; anders activeert een kopie met de cookies van de inlogdienst.
 2. **Het bewijs geldt minuten, en nooit langer dan de periode.** Voorstel: 5 minuten. Dat is ook de
    enige manier waarop de App Manager inactiviteit ziet: hij merkt alleen het vernieuwen van het
    bewijs, want het ophalen gaat rechtstreeks naar de magazijnen. De app vernieuwt dan alleen na een
@@ -285,12 +287,18 @@ H verplaatst de eis naar de inlog en naar de server. Hij haalt de eis onder vier
    vast maximum.
 4. **De navigatie naar de inlog is opgelost.** Het activeren verlaat de pagina en komt terug als
    nieuw document; het geheugen is dan leeg. De app overbrugt dat nu met sessionStorage en IndexedDB.
-   Twee routes:
+   Drie routes:
    - de inlog in een popup, die het resultaat via een `BroadcastChannel` doorgeeft aan het tabblad
      dat de sleutel vasthoudt. Een iframe kan niet: de App Manager verbiedt framen, en DigiD naar
      verwachting ook (R);
    - de overbrugging kort op schijf laten staan. Dat is alleen onschadelijk doordat de registratie
-     op de server kort leeft; de eis rust dan op voorwaarde 2 en 3, niet op "niets op schijf".
+     op de server kort leeft; de eis rust dan op voorwaarde 2 en 3, niet op "niets op schijf";
+   - een korte sessie bij de App Manager zelf: een cookie die op de server vervalt na 15 minuten
+     inactiviteit en na een vast maximum. Na de inlog, en na herladen, maakt de app een nieuwe
+     sleutel in het geheugen, en de App Manager geeft daar zonder nieuwe inlog een bewijs op uit. Er
+     staat dan geen sleutel op schijf, wel een cookie die minuten werkt: het model van een bank. Waar
+     DBSC bestaat, is die cookie aan het apparaat te binden. `/credential` moet dan met een cookie
+     werken, en dat doet het nu niet (zie F) (R).
 
 Verder:
 
@@ -311,6 +319,30 @@ ophalen blijft dan voor apps met een sleutel in hardware.
 - **Haalt de eis** op dezelfde manier als een bank, en bestaat al, met een logboek per ophaalactie.
 - **Kost het rechtstreekse karakter in de browser:** de uitvraag ziet de berichten, en dat wil
   rechtstreeks ophalen juist vermijden.
+
+### K. De sleutel bij de server
+
+Een centraal component bewaart de sleutel en de registratie van de gebruiker, en ondertekent namens
+hem. De browser logt per bezoek in bij dat component en vraagt bij elk magazijn om de handtekening op
+de challenge. De sessiesleutel voor de berichten kiest de browser zelf, dus de berichten gaan
+rechtstreeks en versleuteld van het magazijn naar de browser. Eigen redenering, toegevoegd na de
+tweede reviewronde en niet gereviewd (R).
+
+- **Wat het oplevert:** in het profiel staat niets om te kopiëren, en de registratie kan lang blijven
+  bestaan zonder dat ze kopieerbaar is. Het component ziet elke ophaalronde, dus inactiviteit,
+  logging en intrekken zijn eenvoudig. Herladen kost geen nieuwe inlog.
+- **Vertrouwen:** het component leest de berichten niet, maar zou het wel kunnen. Met de sleutel kan
+  het zelf een sessie bij een magazijn openen: het protocol bindt de handtekening op de challenge
+  niet aan de sessiesleutel van de browser.
+- **Eén doelwit** met de sleutels van alle gebruikers.
+- **Afwijking van FSC voor Burgers**, waar de sleutel bij de app hoort.
+- **Elke ophaalronde loopt langs het component:** honderd handtekeningen per ronde, en valt het uit,
+  dan kan niemand ophalen.
+- **De inlog per bezoek blijft.** Het component kan de toegang alleen bewaken als het weet dat de
+  echte gebruiker er zit.
+
+De derde route bij H (een korte sessie bij de App Manager) geeft het meeste hiervan, zonder dat een
+server sleutels van gebruikers beheert.
 
 ## Voor D en E, als slot op een registratie die blijft
 
@@ -339,6 +371,33 @@ helpt alleen een korte periode.
 - **Intrekken heeft een reactietijd:** de looptijd van een bewijs. Revocatie met een Token Status
   List (§4.5.1) verkort die.
 
+## Berichten lokaal bewaren
+
+Los van de eis: de app kan berichten bewaren in IndexedDB, versleuteld met een sleutel die de server
+bewaart en pas na de inlog vrijgeeft. De server heeft dan de sleutel maar niet de berichten; de
+laptop de berichten maar niet de sleutel. Proton doet dat zo met de sleutel van de mailbox. Eigen
+redenering, toegevoegd na de tweede reviewronde en niet gereviewd (R).
+
+- **Wat het oplevert:** een kopie van het profiel bevat alleen versleutelde tekst, en de sleutel is
+  niet offline te raden. De app haalt alleen op wat nieuw is, in plaats van elke keer alles bij
+  honderd magazijnen, en toont berichten ook als een magazijn niet antwoordt. Offline lezen kan niet:
+  zonder de server is er geen sleutel.
+- **Het vergroot de schade van meegelezen geheugen.** Wie één keer de sleutel uit het geheugen
+  leest en de cache kopieert, leest de hele geschiedenis, ook later. Zonder cache krijgt hij alleen
+  wat hij in dat venster zelf ophaalt. Een nieuwe sleutel per bezoek beperkt dat, tegen de prijs
+  van opnieuw versleutelen.
+- **Het is geen blijvende opslag.** Safari wist de opslag na zeven dagen zonder bezoek, andere
+  browsers bij ruimtegebrek, en de gebruiker kan sitegegevens wissen. De magazijnen blijven de bron.
+- **Verwijderen moet doorwerken:** een bericht dat bij het magazijn is verwijderd, moet ook uit de
+  cache.
+- **Gedeelde computers:** de cache blijft staan voor de volgende gebruiker. Er hoort een keuze bij
+  om op dit apparaat niets te bewaren.
+- **Het is een andere lijn dan elders in het project.** De sessiecache van de berichtenuitvraag wist
+  berichten bij het uitloggen. Deze cache staat wel op het apparaat van de gebruiker zelf, zoals bij
+  een mailprogramma.
+- **Het is nieuwe functionaliteit**, geen beveiligingsmaatregel: opslag, synchroniseren, verwijderen
+  en een sleuteldienst. De app bewaart nu geen berichten.
+
 ## Privacy
 
 - **Passkey:** de App Manager krijgt geen biometrische gegevens, alleen een publieke sleutel, een
@@ -365,10 +424,13 @@ helpt alleen een korte periode.
 1. **In de browser geen blijvende registratie (H), onder de vier voorwaarden.** De eigenlijke
    maatregel is een korte levensduur op de server plus een inlog met een factor buiten de browser.
    "Niets op schijf" komt daarna.
-2. **Geactiveerd blijven pas na het antwoord van Logius op vraag 5.** Mag het, dan een passkey als
+2. **Geactiveerd blijven pas na het antwoord van Logius op vraag 6.** Mag het, dan een passkey als
    inlog bij terugkeer, bovenop H. DBSC kan een stille extra laag zijn, geen vervanging van de inlog.
 3. **Een pin niet als enige handeling**, hooguit als terugval waar een passkey niet kan.
 4. **Bij elke keuze:** het bewijs korter, het overzicht met intrekken, en de logging.
+5. **De sleutel niet bij de server (K).** Dat ruilt het kopieerrisico in voor een centraal component
+   dat iedereen kan nadoen. Een cache van berichten is een aparte afweging tussen snelheid en wat er
+   op de laptop achterblijft.
 
 ## Vragen
 
@@ -376,25 +438,27 @@ Voor het team:
 
 1. Nemen we H als basis voor de Berichten-app in de browser, en toetsen we inloggen per bezoek met een
    prototype bij ondernemers?
-2. Welke route voor de navigatie: een popup, of kort op schijf met een korte levensduur op de server?
-3. Blijft de browser rechtstreeks ophalen (H), of gaat het web via het portaal (J) en is rechtstreeks
-   ophalen er voor mobiele apps?
+2. Welke route voor de navigatie: een popup, kort op schijf met een korte levensduur op de server, of
+   een korte sessie bij de App Manager?
+3. Blijft de browser rechtstreeks ophalen (H), gaat het web via het portaal (J) en is rechtstreeks
+   ophalen er voor mobiele apps, of komt de sleutel bij een server (K)?
 4. Bouwen we rotatie (A) nu af, of pas als er een registratie blijft bestaan?
+5. Willen we dat de app berichten lokaal bewaart, versleuteld met een sleutel bij de server?
 
 Voor Logius:
 
-5. Vallen het `registration_token` en het bewijs uit FSC voor Burgers onder criterium D2? Zo ja: is
+6. Vallen het `registration_token` en het bewijs uit FSC voor Burgers onder criterium D2? Zo ja: is
    er ruimte voor apps volgens FSC voor Burgers, en telt een passkey of DBSC als nieuwe authenticatie?
-   Geldt er iets vergelijkbaars voor eHerkenning?
+   Valt een versleutelde cache van berichten eronder? Geldt er iets vergelijkbaars voor eHerkenning?
 
 Voor de opdrachtgever:
 
-6. Welk betrouwbaarheidsniveau vraagt inzage in berichten, en moet dat na het activeren behouden
+7. Welk betrouwbaarheidsniveau vraagt inzage in berichten, en moet dat na het activeren behouden
    blijven?
 
 Voor VORijk en de auteurs van FSC voor Burgers:
 
-7. Hoe verhoudt het hergebruik van het `registration_token` (4.4.1) zich tot criterium D2 en de
+8. Hoe verhoudt het hergebruik van het `registration_token` (4.4.1) zich tot criterium D2 en de
    sessieregels van DigiD? Hoort er voor een webapp een profiel bij zonder blijvende registratie?
 
 ## Niet uitgezocht
