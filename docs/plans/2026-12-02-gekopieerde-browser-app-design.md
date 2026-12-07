@@ -19,8 +19,8 @@ profiel kopieert, heeft een tweede app die uren tot dagen blijft werken.
 
 **De uitgangspunten.** Het moet in een browser, en landelijk werken, dus in elke browser. De
 gebruiker logt in op het portaal, en de Berichten-app is daar een onderdeel van; een losstaande
-webapp is niet voorzien. Een kopie van het profiel is onbruikbaar zonder wedstrijd, ook als de laptop
-van het slachtoffer uit staat.
+webapp is niet voorzien. Een kopie van het profiel is onbruikbaar, wat de echte gebruiker ook doet:
+ook als diens laptop uit staat.
 
 **De kern.** Het model van FSC voor Burgers (één keer inloggen, daarna stil vernieuwen) is veilig
 met een sleutel in hardware, zoals in een mobiele app. In een browser is de sleutel te kopiëren, en
@@ -141,8 +141,9 @@ registratie voor de kopie blijft gelden.
 
 ## De eis en de dreiging
 
-Een kopie moet onbruikbaar zijn **zonder wedstrijd**: niet "wie het eerst vernieuwt, wint", en ook
-niet als de laptop van het slachtoffer uit staat.
+Een kopie van het profiel moet onbruikbaar zijn, **wat de echte gebruiker ook doet**. Het mag er
+dus niet van afhangen wie het eerst vernieuwt, de echte app of de kopie. En het moet ook gelden als de
+laptop van het slachtoffer uit staat: dan kan de echte app niets merken en niets tegenhouden.
 
 Drie soorten aanvaller, oplopend:
 
@@ -160,7 +161,7 @@ De opties zijn beoordeeld op niveau 1 en 2.
 **In een portaal.** De gebruiker is ingelogd op het portaal, en die sessie staat als cookie in het
 profiel. Een kopie die tijdens een sessie is genomen, werkt in het hele portaal tot de sessie
 eindigt; dat geldt voor elk portaal, ook voor een bank. Voor de Berichten-app in het portaal is de eis
-daarom: een kopie van na de sessie is onbruikbaar, zonder wedstrijd en ook als de laptop uit staat.
+daarom: een kopie van na de sessie is onbruikbaar, wat de echte gebruiker ook doet.
 Strenger dan het portaal zelf kan alleen met DBSC, of met een aparte inlog bij elk bezoek aan de
 berichten.
 
@@ -448,7 +449,8 @@ berichten gaan rechtstreeks en versleuteld van het magazijn naar de browser (R).
 
 - **A. Een nieuw `registration_token` bij elke vernieuwing.** Het oude vervalt; biedt iemand met de
   juiste sleutel een vervallen token aan, dan zijn er twee kopieën en wordt de registratie
-  ingetrokken. Dat is een wedstrijd: staat het origineel uit, dan vernieuwt alleen de kopie. Wel nodig
+  ingetrokken. Dan hangt het ervan af wie het eerst vernieuwt: staat het origineel uit, dan vernieuwt
+  alleen de kopie, en valt er niets op. Wel nodig
   zodra een registratie de inlog overleeft; de NL GOV-profielen vragen het bij public clients. Een
   eerste opzet is gebouwd en stilgelegd (branch `feature/registratie-token-rotatie`, nog niet
   gepusht).
