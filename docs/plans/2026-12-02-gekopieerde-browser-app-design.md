@@ -450,10 +450,9 @@ berichten gaan rechtstreeks en versleuteld van het magazijn naar de browser (R).
 - **A. Een nieuw `registration_token` bij elke vernieuwing.** Het oude vervalt; biedt iemand met de
   juiste sleutel een vervallen token aan, dan zijn er twee kopieën en wordt de registratie
   ingetrokken. Dan hangt het ervan af wie het eerst vernieuwt: staat het origineel uit, dan vernieuwt
-  alleen de kopie, en valt er niets op. Wel nodig
-  zodra een registratie de inlog overleeft; de NL GOV-profielen vragen het bij public clients. Een
-  eerste opzet is gebouwd en stilgelegd (branch `feature/registratie-token-rotatie`, nog niet
-  gepusht).
+  alleen de kopie, en valt er niets op. Wel nodig zodra een registratie de inlog overleeft; de NL
+  GOV-profielen vragen het bij public clients. Een eerste opzet is gebouwd en stilgelegd (branch
+  `feature/registratie-token-rotatie`, nog niet gepusht).
 - **B. Het netwerkadres.** Het adres van de echte gebruiker wisselt vaak, malware kan via de laptop
   van het slachtoffer naar buiten, en op ZAD ziet de App Manager alleen het adres van de router.
 - **C. Een korte registratie.** Laat een venster van uren, in plaats van minuten.
