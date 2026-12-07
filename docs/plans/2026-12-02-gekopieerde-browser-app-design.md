@@ -344,6 +344,27 @@ uitgifte-endpoint controleert `Origin` en `Sec-Fetch-Site`, en CORS met credenti
 ene origin. Zo bereikt een XSS in de rest van het portaal niets. Omdat het één pagina is, blijft de
 sleutel in het geheugen zolang het tabblad openstaat.
 
+- *Eén portaal voor de gebruiker.* Een eigen site gaat niet in tegen het idee van een portaal, zolang
+  het portaal één ervaring is en niet één applicatie (R). De Berichten-app gebruikt hetzelfde
+  designsysteem, dezelfde kop en navigatie, en een subdomein van hetzelfde domein, en vraagt geen
+  tweede inlog. Dat laatste kan volgens Stelsel Toegang SAML alleen binnen één dienstverlener, dus
+  als portaal en Berichten-app van dezelfde organisatie zijn (vraag 5). Dit past bij platformdenken
+  (Platformland, Common Ground): een dienst samengesteld uit bouwstenen met duidelijke grenzen,
+  zoals GOV.UK veel diensten op een eigen adres draait met één designsysteem en één inlog. De grens
+  van de bouwsteen is hier ook de veiligheidsgrens. Wringen doet het alleen als het portaal alles in
+  één applicatie op één origin bouwt, bijvoorbeeld met micro-frontends: dan gaat de afscherming
+  verloren.
+- *Niet in een iframe* (R). Technisch kan het, en op een subdomein van het portaal werken cookies,
+  opslag en DBSC dan ook. Maar de Berichten-app moet dan framen door een andere origin toestaan, en
+  dit project staat alleen framen door de eigen origin toe (NCSC U/PW.03-04; een benoemde andere
+  origin haalt de toets van internet.nl niet). Script van het portaal kan de iframe niet lezen, maar
+  wel vervangen, laten navigeren of overdekken. En krijgt de iframe iets van het portaal om in te
+  loggen, via `postMessage`, dan kan een XSS in het portaal dat vervangen door een eigen sleutel,
+  en heeft het portaal de macht terug die deze maatregel weghaalt. Op een andere site komt daar bij
+  dat Safari en Firefox de cookies in de iframe blokkeren en de opslag per site scheiden. Moet het
+  toch een iframe zijn: een subdomein van het portaal, een koppeling die niet via de pagina van het
+  portaal loopt, en een onderbouwde afwijking van de framenorm.
+
 **c. Een bewijs van 5 minuten, robuust gemaakt.** Uit de code (P) en een rekenmodel (R):
 
 - Een magazijn eist 60 seconden resterende geldigheid (`Credential.kt`); van 2 minuten blijft dus
