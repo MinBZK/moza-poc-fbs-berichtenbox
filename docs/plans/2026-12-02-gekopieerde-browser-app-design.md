@@ -5,6 +5,10 @@
 Ontwerpnotitie, nog zonder code. Hoort bij rechtstreeks ophalen
 ([ontwerp](2026-10-27-rechtstreeks-ophalen-design.md), MinBZK/MijnOverheidZakelijk#1213).
 
+Deze notitie is gegenereerd met AI (Claude, van Anthropic): het onderzoek, de reviews en de tekst.
+De opdrachtgever heeft de richting en de keuzes bepaald. Bronnen zijn grotendeels door AI-agents
+gelezen; "(P)" betekent dat een agent de primaire bron las, niet dat een mens die heeft nagekeken.
+
 Achter beweringen uit onderzoek staat hoe zeker ze zijn: **(P)** primaire bron gelezen, **(S)**
 secundaire bron, **(R)** eigen redenering. Niets is in een browser getest.
 
