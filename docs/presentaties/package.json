@@ -1,0 +1,17 @@
+{
+  "name": "fbs-presentaties",
+  "private": true,
+  "type": "module",
+  "description": "Bouwt een presentatie met de layout nldd-deck tot één zelfstandig HTML-bestand.",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "controle": "node controle.mjs eherkenning-machtigingen",
+    "bouw": "node controle.mjs eherkenning-machtigingen && node bouw.mjs eherkenning-machtigingen",
+    "test": "node --test"
+  },
+  "devDependencies": {
+    "@nldd/design-system": "0.24.0"
+  }
+}

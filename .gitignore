@@ -30,6 +30,9 @@ node_modules/
 docs/architecture/.structurizr/
 docs/architecture/workspace.json
 
+# Gebouwde presentaties
+docs/presentaties/_uit/
+
 # Dependencies
 node_modules/
 /docs/architecture/workspace.json

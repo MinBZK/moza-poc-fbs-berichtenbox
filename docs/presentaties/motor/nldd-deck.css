@@ -1,0 +1,557 @@
+/* Bron: https://github.com/MinBZK/moza-site (assets/css/nldd-deck.css), EUPL-1.2.
+   Ongewijzigd overgenomen; zie HERKOMST.md. */
+
+/* Opmaak van NLDD-presentaties (layout documenten/presentaties/nldd-deck).
+   Ook gebruikt voor de offline versie van dezelfde presentatie. */
+
+:root {
+  /* De presentatie ziet er altijd hetzelfde uit, ook in dark mode */
+  color-scheme: light;
+  --ink: var(--primitives-color-coolgray-0);
+  --ink-85: color-mix(in srgb, var(--ink) 85%, transparent);
+  --ink-72: color-mix(in srgb, var(--ink) 72%, transparent);
+  /* Onder 65% haalt tekst de contrasteis niet op het lichtste deel van het
+     verloop; --ink-55 is daarom alleen voor lijnen en vlakken. */
+  --ink-65: color-mix(in srgb, var(--ink) 65%, transparent);
+  --ink-55: color-mix(in srgb, var(--ink) 55%, transparent);
+  --ink-35: color-mix(in srgb, var(--ink) 35%, transparent);
+  --ink-18: color-mix(in srgb, var(--ink) 18%, transparent);
+  --ink-10: color-mix(in srgb, var(--ink) 10%, transparent);
+  --ink-06: color-mix(in srgb, var(--ink) 6%, transparent);
+  --bg-start: var(--primitives-color-lintblauw-750);
+  --bg-end: var(--primitives-color-lintblauw-850);
+  --accent: var(--primitives-color-donkergeel-200);
+  /* De dia is in verhouding opgemaakt (cqw): alleen een bredere dia maakt de
+     tekst groter. Bij .stage is de groei afgetopt op de dia zelf. */
+  --tekstgroei: max(0px, calc(160rem - 2560px));
+}
+
+* { box-sizing: border-box; }
+
+html, body { height: 100%; }
+
+/* Zonder eigen achtergrond tonen afgeronde schermhoeken in volledig scherm wit */
+html, ::backdrop { background: var(--bg-end); }
+
+body {
+  margin: 0;
+  background: linear-gradient(160deg, var(--bg-start) 0%, var(--bg-end) 100%);
+  color: var(--ink);
+  --context-content-color: currentColor;
+  --context-background-color: var(--bg-start);
+  font-family: var(--primitives-font-family-sans-serif);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Iconen: nldd-icon vult zijn container, de container schaalt mee met de dia */
+.ic { display: inline-block; flex: none; width: 1em; height: 1em; color: var(--accent); }
+.ic nldd-icon { display: block; width: 100%; height: 100%; }
+
+/* ---------- Toneel: 16:9, alles schaalt met de breedte (cqw) ---------- */
+
+/* Horizontaal vegen is voor bladeren, zolang er niets te schuiven valt; verticaal
+   schuiven en inzoomen blijven van de browser. Met `safe` blijft de linkerbovenhoek
+   bereikbaar zodra de dia groter is dan het venster. */
+.deck { min-height: 100%; display: grid; place-items: safe center; touch-action: pan-x pan-y pinch-zoom; }
+/* Focusbaar gemaakt via tabindex in nldd-deck.html. */
+.deck:focus { outline: none; }
+
+.stage {
+  --toneel: min(100%, 177.78vh);
+  position: relative;
+  width: calc(var(--toneel) + min(var(--tekstgroei), var(--toneel)));
+  aspect-ratio: 16 / 9;
+  container-type: inline-size;
+}
+
+/* Zonder `safe` valt inhoud die niet past boven de rand, buiten bereik. */
+.slide {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: safe center;
+  padding: 4cqw 6cqw 6cqw;
+}
+
+.slide[hidden] { display: none; }
+
+/* Tot het script de dia's verdeelt, staan ze allemaal over elkaar en weet de pagina nog
+   niet welke dia (#/n) en welke stap aan de beurt is. Toon dan niets, en daarna de juiste
+   dia met een korte fade. Laadt het script niet, dan verschijnt na 3 seconden toch de
+   eerste dia. */
+@keyframes deck-vangnet { to { visibility: visible; } }
+html.js:not(.deck-ready) .stage { visibility: hidden; animation: deck-vangnet 0s 3s forwards; }
+html.js:not(.deck-ready) .slide:not(:first-child) { visibility: hidden; }
+html.deck-ready .stage { animation: deck-in 0.25s ease-out; }
+
+.overline {
+  margin: 0 0 1.2cqw;
+  font-size: 1.15cqw;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.title {
+  margin: 0;
+  font-weight: 700;
+  font-size: 4cqw;
+  line-height: 1.06;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+
+.lead {
+  margin: 1.6cqw 0 0;
+  max-width: 62cqw;
+  font-size: 1.75cqw;
+  line-height: 1.4;
+  text-wrap: pretty;
+}
+
+strong { font-weight: 700; color: var(--ink); }
+.footnote a { color: var(--ink); text-underline-offset: 0.2em; }
+.footnote a:focus-visible { outline: 0.2cqw solid var(--accent); outline-offset: 0.2cqw; }
+
+/* ---------- Titeldia ---------- */
+
+.title-hero { font-size: 6cqw; max-width: 70cqw; }
+.lead-hero { font-weight: 400; font-size: 2.4cqw; max-width: 70cqw; }
+
+
+/* ---------- Statementdia ---------- */
+
+
+.statement { font-size: 4.2cqw; display: flex; flex-direction: column; gap: 1.4cqw; font-weight: 400; padding: 0; list-style: none; }
+.statement strong { font-weight: 700; color: var(--accent); }
+
+.footnote {
+  margin: 3.5cqw 0 0;
+  padding-left: 1.4cqw;
+  border-left: 0.3cqw solid var(--accent);
+  max-width: 60cqw;
+  font-size: 1.5cqw;
+  line-height: 1.4;
+}
+
+/* ---------- Twee kaarten naast elkaar ---------- */
+
+.compare { display: grid; grid-template-columns: 1fr auto 1fr; gap: 2cqw; align-items: stretch; margin-top: 3cqw; }
+
+.card { padding: 2.2cqw 2.4cqw; border: 0.1cqw solid var(--ink-18); border-radius: 1.2cqw; background: var(--ink-06); }
+.card-head { display: flex; align-items: center; gap: 1cqw; margin-bottom: 1cqw; }
+.card-head .ic { font-size: 2.6cqw; }
+.card h3 { margin: 0; font-size: 1.9cqw; font-weight: 700; }
+.card p { margin: 0; font-size: 1.55cqw; line-height: 1.45; }
+.card-label { font-size: 1cqw; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-85); font-weight: 600; }
+.card-now { background: transparent; border-style: dashed; }
+.card-now .ic { color: var(--ink-72); }
+.card-new { border-color: var(--accent); background: var(--ink-10); }
+.compare-arrow { align-self: center; font-size: 3cqw; }
+
+/* ---------- Flow: stappen in een rij ---------- */
+
+.flow {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 3.2cqw;
+  margin: 3cqw 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.flow-step {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.8cqw;
+  padding: 1.8cqw 1.8cqw 2cqw;
+  border: 0.1cqw solid var(--ink-18);
+  border-radius: 1.2cqw;
+  background: var(--ink-06);
+}
+
+/* Pijl naar de volgende stap, midden in de tussenruimte */
+.flow-arrow { position: absolute; top: 50%; right: -2.9cqw; font-size: 2.6cqw; color: var(--ink-55); transform: translateY(-50%); }
+
+.flow-top { display: flex; align-items: center; justify-content: space-between; }
+.flow-top .ic { font-size: 3cqw; }
+.flow-num {
+  display: grid;
+  place-items: center;
+  width: 2.2cqw;
+  height: 2.2cqw;
+  border-radius: 50%;
+  border: 0.12cqw solid var(--ink-55);
+  font-size: 1.1cqw;
+  font-weight: 700;
+  color: var(--ink-85);
+}
+.flow-kicker { font-size: 0.95cqw; letter-spacing: 0.1em; text-transform: uppercase; font-weight: 600; color: var(--ink-85); }
+.flow-step h3 { margin: 0; font-size: 1.8cqw; line-height: 1.15; }
+.flow-step p { margin: 0; font-size: 1.35cqw; line-height: 1.4; }
+
+.flow-fallback {
+  display: flex;
+  gap: 0.8cqw;
+  align-items: flex-start;
+  margin-top: auto !important;
+  padding-top: 1cqw;
+  border-top: 0.1cqw dashed var(--ink-35);
+  font-size: 1.1cqw !important;
+  color: var(--ink-72) !important;
+}
+.flow-fallback .ic { font-size: 1.6cqw; color: var(--ink-72); }
+
+/* Terugverbinding onder de stappen van een flow; de pijl is een SVG in de HTML.
+   De viewBox rekent in cqw: 88 = dia-breedte min de padding. */
+.flow-return { position: relative; margin-top: 0; }
+.flow-return svg { display: block; width: 100%; height: 4.4cqw; overflow: visible; }
+.flow-return path { fill: none; stroke: var(--accent); stroke-width: 0.2; stroke-dasharray: 0.8 0.5; }
+.flow-return .head { fill: var(--accent); stroke: none; }
+.flow-return p {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1cqw;
+  margin: 0.8cqw 0 0;
+  font-size: 1.35cqw;
+}
+
+/* ---------- Video over de hele dia ---------- */
+
+.slide-video { padding: 0; }
+.slide-video .deck-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: var(--bg-end); cursor: pointer; }
+/* Vóór de start staat de video op het eerste beeld, niet gedimd zoals andere stappen */
+.slide-video .deck-video[data-step] { opacity: 1; }
+.slide-video .deck-video::cue { font-family: var(--primitives-font-family-sans-serif); font-size: 1.8cqw; }
+/* De footer zou over de ondertitels vallen */
+body:has(.slide-video:not([hidden])) .deck-footer,
+body:has(.slide-video:not([hidden])) .progress { visibility: hidden; }
+
+/* ---------- Reservedia voor de video (vervaagd beeld, tekst in het midden) ---------- */
+
+.slide-reserve { align-items: center; text-align: center; }
+.slide-reserve .reserve-beeld { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.slide-reserve::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, var(--bg-end) 72%, transparent);
+}
+.slide-reserve .reserve-tekst { position: relative; z-index: 1; }
+.slide-reserve .title-hero { max-width: none; }
+.slide-reserve .overline { color: var(--ink); font-size: 2.6cqw; }
+.title-accent { color: var(--accent); }
+
+/* ---------- Titeldia en slotdia met foto ---------- */
+
+/* Foto over de hele dia; het verloop houdt de titel links leesbaar */
+.slide-cover .cover { position: absolute; inset: 0; }
+.slide-cover .cover img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.slide-cover .cover::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg,
+    var(--bg-start) 0%,
+    color-mix(in srgb, var(--bg-start) 88%, transparent) 40%,
+    color-mix(in srgb, var(--bg-end) 35%, transparent) 100%);
+}
+.slide-cover > :is(.overline, .title, .lead) { position: relative; z-index: 1; }
+/* Slotdia met foto (h2; de titeldia heeft een h1) */
+.slide-cover h2.title-hero { font-size: 5cqw; max-width: none; }
+.slide-cover .lead a { color: var(--ink); text-underline-offset: 0.2em; }
+.slide-cover .lead a:focus-visible { outline: 0.2cqw solid var(--accent); outline-offset: 0.2cqw; }
+
+/* Op een scherm dat niet 16:9 is (zoals 16:10) loopt de foto door tot de rand,
+   in plaats van een blauwe balk boven en onder de dia */
+@media screen and (min-width: 901px) and (min-height: 501px) {
+  .deck .slide-cover .cover {
+    top: min(0px, (56.25cqw - 100vh) / 2);
+    left: min(0px, (100cqw - 100vw) / 2);
+    width: max(100cqw, 100vw);
+    height: max(56.25cqw, 100vh);
+  }
+}
+
+/* De foto vervaagt langzamer dan de tekst, maar moet grotendeels weg zijn als de
+   volgende dia na 0.45s opkomt (is-entering), anders verschijnt die over de foto */
+.slide-cover.is-leaving .cover { animation-duration: 0.65s; animation-timing-function: ease-in-out; }
+
+/* ---------- Citaten ---------- */
+
+.quotes {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 2cqw;
+  margin: 3cqw 0 0;
+  padding: 0;
+  list-style: none;
+}
+.quotes .card { font-size: 1.75cqw; line-height: 1.4; font-style: italic; }
+
+/* ---------- Tekst links, beeld rechts ---------- */
+
+.split { display: grid; grid-template-columns: 1fr 1fr; gap: 5cqw; align-items: center; }
+.split .lead { max-width: none; }
+
+.mission { font-size: 3.4cqw; line-height: 1.15; }
+.mission strong { color: var(--accent); }
+.split-wide { grid-template-columns: 1fr 1.25fr; }
+
+/* Demo: titel, een lijst met diensten en een knop naast de schermafbeelding */
+.demo-side { display: flex; flex-direction: column; align-items: flex-start; gap: 2.2cqw; }
+.demo-side .title { margin-bottom: 0.4cqw; font-size: 3.6cqw; line-height: 1.1; }
+.services { display: grid; gap: 1.2cqw; margin: 0; padding: 0; list-style: none; font-size: 1.4cqw; line-height: 1.4; }
+.services li { display: flex; align-items: flex-start; gap: 1.1cqw; }
+.services .ic { font-size: 2.2cqw; }
+.services strong { display: block; font-size: 1.6cqw; }
+.services-intro { margin: 0 0 -1cqw; font-size: 1.5cqw; }
+.photo, .screenshot { margin: 0; }
+.photo img, .screenshot img { display: block; width: 100%; height: auto; border-radius: 1.2cqw; }
+.photo img { aspect-ratio: 4 / 3; object-fit: cover; }
+.screenshot img { max-height: 38cqw; object-fit: cover; object-position: top left; border: 0.1cqw solid var(--ink-18); }
+
+/* ---------- Drie blokken ---------- */
+
+.blocks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2cqw; margin: 2.6cqw 0 0; padding: 0; list-style: none; }
+.blocks .card { padding: 2.6cqw 2.6cqw 3cqw; }
+.blocks .card-head { gap: 1.2cqw; margin-bottom: 1.2cqw; }
+.blocks .card-head .ic { font-size: 3cqw; }
+.blocks h3 { font-size: 2.4cqw; }
+.blocks p { font-size: 1.75cqw; line-height: 1.4; text-wrap: pretty; }
+
+/* ---------- Kaarten in twee kolommen (bijvoorbeeld context) ---------- */
+
+.context { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1.6cqw 2cqw; margin: 2.4cqw 0 0; padding: 0; list-style: none; }
+.context .card { padding: 2cqw 2.4cqw; }
+.context h3 { font-size: 2.4cqw; line-height: 1.1; color: var(--accent); }
+.context .context-name { margin: 0.3cqw 0 0.8cqw; font-size: 1.3cqw; font-weight: 600; }
+.context p { font-size: 1.5cqw; line-height: 1.4; text-wrap: pretty; }
+
+/* ---------- Band onder een rij stappen (bijvoorbeeld open samenwerken) ---------- */
+
+.open-band {
+  display: flex;
+  align-items: flex-start;
+  gap: 1.4cqw;
+  margin-top: 1.6cqw;
+  padding: 1.3cqw 1.8cqw;
+  border: 0.1cqw solid var(--ink-18);
+  border-radius: 1.2cqw;
+  background: var(--ink-10);
+}
+.open-band .ic { font-size: 2.4cqw; margin-top: 0.1cqw; }
+.open-band h3 { margin: 0 0 0.6cqw; font-size: 1.8cqw; line-height: 1.15; }
+.open-band p { margin: 0; font-size: 1.35cqw; line-height: 1.4; }
+
+/* ---------- Opbouw per stap ---------- */
+
+[data-step] { transition: opacity 0.35s ease, border-color 0.35s ease, background-color 0.35s ease; }
+[data-step]:not(.is-shown) { opacity: 0.2; }
+/* Onderdelen die pas na een klik verschijnen, in plaats van gedimd klaar te staan */
+.step-reveal[data-step]:not(.is-shown) { opacity: 0; }
+.flow-step.is-current { border-color: var(--accent); background: var(--ink-10); }
+
+/* ---------- Bediening ---------- */
+
+.deck-footer {
+  position: fixed;
+  right: 1rem;
+  bottom: 0.75rem;
+  left: 1.25rem;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  font-size: 0.85rem;
+  color: var(--ink-65);
+  z-index: 10;
+}
+.deck-footer .footer-text { flex: 1; min-width: 0; color: var(--ink); }
+.footer-text strong, .print-footer strong { font-weight: 600; }
+.deck-footer .counter { font-variant-numeric: tabular-nums; }
+.deck-footer [download] a { color: var(--ink); }
+.print-footer { display: none; }
+
+.deck-close { position: fixed; top: 0.75rem; right: 1rem; z-index: 10; color: var(--ink-72); }
+
+.deck-melding {
+  position: fixed;
+  right: 1rem;
+  bottom: 3.25rem;
+  z-index: 11;
+  max-width: min(32rem, calc(100vw - 2rem));
+  margin: 0;
+  padding: 0.6rem 0.9rem;
+  border: 1px solid var(--accent);
+  border-radius: 0.5rem;
+  background: var(--bg-end);
+  color: var(--ink);
+  font-size: 0.9rem;
+}
+
+.progress { position: fixed; right: 0; bottom: 0; left: 0; height: 3px; background: var(--ink-10); z-index: 10; }
+.progress-fill { height: 100%; width: 0; background: var(--accent); transition: width 0.3s ease; }
+
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* Overgang van en naar een dia met data-overgang (zie go() in nldd-deck.js).
+   De oude dia blijft eronder staan; zijn tekst is weg voordat de nieuwe dia
+   erover opkomt, zodat teksten niet door elkaar lopen. Daarom is de vertraging
+   van is-entering minstens de duur van is-leaving; met ease-in zou de oude
+   tekst te lang blijven hangen. */
+@keyframes deck-uit { to { opacity: 0; } }
+@keyframes deck-in { from { opacity: 0; } }
+.slide.is-leaving > * { animation: deck-uit 0.45s ease-out both; }
+.slide.is-entering { z-index: 1; animation: deck-in 0.6s ease-out 0.45s both; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; }
+  html.deck-ready .stage { animation: none; }
+}
+
+/* ---------- Presentatiemodus: alleen de dia, de footertekst en de voortgangsbalk ---------- */
+
+.is-presenting .deck-close,
+.is-presenting .deck-footer .counter { display: none; }
+
+.is-presenting .deck-footer nldd-icon-button {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.3s ease;
+}
+.is-presenting.show-controls .deck-footer nldd-icon-button,
+.is-presenting.show-mode-hint .deck-footer nldd-icon-button,
+.is-presenting .deck-footer:focus-within nldd-icon-button { opacity: 1; pointer-events: auto; }
+/* De opacity hierboven overschrijft anders de uitgeschakelde stijl van NLDD */
+.is-presenting.show-controls .deck-footer nldd-icon-button[disabled],
+.is-presenting.show-mode-hint .deck-footer nldd-icon-button[disabled],
+.is-presenting .deck-footer:focus-within nldd-icon-button[disabled] { opacity: var(--primitives-opacity-disabled); }
+
+/* Wie via ?presentatie binnenkomt, ziet tot de eerste handeling de hele bediening */
+.is-presenting.show-mode-hint .deck-footer .counter,
+.is-presenting.show-controls .deck-footer .counter,
+.is-presenting .deck-footer:focus-within .counter { display: block; }
+
+/* ---------- Sprekersnotities en sprekersweergave (?spreker) ---------- */
+
+.slide .notes { display: none; }
+
+.is-speaker .deck,
+.is-speaker .deck-footer,
+.is-speaker .progress,
+.is-speaker .deck-close,
+.is-speaker .deck-melding { display: none; }
+
+.speaker {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  grid-template-columns: 3fr 2fr;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  gap: 1rem 1.5rem;
+  padding: 1rem 1.5rem 1.5rem;
+}
+.speaker-bar { grid-column: 1 / -1; display: flex; align-items: center; gap: 1rem; color: var(--ink-72); }
+.speaker-timer { font-size: 2rem; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--ink); }
+.speaker-timer [data-duration] { font-weight: 400; color: var(--ink-65); }
+.speaker-timer.is-over [data-elapsed] { color: var(--accent); }
+.speaker-clock { font-size: 1.25rem; font-variant-numeric: tabular-nums; }
+.speaker-counter { flex: 1; text-align: right; font-variant-numeric: tabular-nums; }
+.speaker-label { margin: 0 0 0.4rem; font-size: 0.8rem; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--accent); }
+.speaker-next { align-self: start; }
+
+.speaker-stage {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  container-type: inline-size;
+  border: 1px solid var(--ink-18);
+  border-radius: 0.5rem;
+  background: linear-gradient(160deg, var(--bg-start) 0%, var(--bg-end) 100%);
+}
+.speaker-stage .slide { pointer-events: none; }
+
+.speaker-notes { grid-column: 1 / -1; min-height: 0; overflow: auto; }
+.speaker-notes-body { max-width: 60rem; font-size: 1.4rem; line-height: 1.5; }
+.speaker-notes-body p { margin: 0 0 0.8em; }
+
+/* ---------- Kleine schermen: dia's onder elkaar ----------
+   Zelfde mediaquery als in assets/js/nldd-deck.js. Elke dia houdt zijn 16:9-vorm
+   en schaalt mee met de schermbreedte; voor details zoom je in. De footer staat
+   alleen onderaan, zodat hij niet over een dia valt. */
+
+@media (max-width: 900px), (max-height: 500px) {
+  html.js:not(.deck-ready) .stage,
+  html.js:not(.deck-ready) .slide:not(:first-child) { visibility: visible; animation: none; }
+  html, body { height: auto; overflow: visible; }
+  .deck { display: block; }
+  .stage { width: calc(100% + min(var(--tekstgroei), 100%)); aspect-ratio: auto; }
+
+  .slide, .slide[hidden] {
+    position: relative;
+    display: flex;
+    inset: auto;
+    aspect-ratio: 16 / 9;
+    border-bottom: 1px solid var(--ink-35);
+  }
+
+  [data-step] { opacity: 1 !important; }
+  .flow-step.is-current { border-color: var(--ink-18); background: var(--ink-06); }
+
+  .deck-close { position: absolute; }
+  .deck-footer { position: static; padding: 1rem 1.25rem 1.5rem; }
+  .deck-footer .counter, .deck-footer nldd-icon-button:not([download]), .progress { display: none; }
+}
+
+/* ---------- Zonder JavaScript: dezelfde stapeling, op elke breedte ----------
+   Houd deze regels gelijk aan die van de kleine schermen hierboven. */
+
+html:not(.js) {
+  &, body { height: auto; overflow: visible; }
+  .deck { display: block; }
+  .stage { width: calc(100% + min(var(--tekstgroei), 100%)); aspect-ratio: auto; }
+
+  .slide, .slide[hidden] {
+    position: relative;
+    display: flex;
+    inset: auto;
+    aspect-ratio: 16 / 9;
+    border-bottom: 1px solid var(--ink-35);
+  }
+
+  [data-step] { opacity: 1 !important; }
+  .flow-step.is-current { border-color: var(--ink-18); background: var(--ink-06); }
+
+  .deck-close { position: absolute; }
+  .deck-footer { position: static; padding: 1rem 1.25rem 1.5rem; }
+  .deck-footer .counter, .deck-footer nldd-icon-button:not([download]), .progress { display: none; }
+}
+
+/* ---------- Print: één dia per pagina, alle stappen zichtbaar ---------- */
+
+@media print {
+  html.js:not(.deck-ready) .stage,
+  html.js:not(.deck-ready) .slide:not(:first-child) { visibility: visible; animation: none; }
+  @page { size: 16in 9in; margin: 0; }
+  html, body { height: auto; overflow: visible; }
+  body { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .deck { position: static; display: block; }
+  .stage { width: 16in; height: auto; aspect-ratio: auto; }
+  .slide, .slide[hidden] {
+    position: relative;
+    display: flex;
+    width: 16in;
+    height: 9in;
+    break-after: page;
+    background: linear-gradient(160deg, var(--bg-start) 0%, var(--bg-end) 100%);
+  }
+  .slide:last-child { break-after: auto; }
+  [data-step] { opacity: 1 !important; }
+  .deck-footer, .progress, .deck-close, .deck-melding { display: none !important; }
+  .print-footer { position: absolute; bottom: 0.8cqw; left: 1.3cqw; display: block; font-size: 0.9cqw; color: var(--ink); }
+}

@@ -256,6 +256,7 @@ Wat je hoe dan ook moet weten:
 | `docs/stelseldocument-toepassingsprofiel.md` | Hoe FBS het stelseldocument uit BK Connect invult: vorm, geldigheid, verificatie, afwijkingen |
 | `demo/environment/stelselregister/`    | Sleutelketen voor de demo (`pki/maak-keten.sh`); de inrichting op ZAD staat in `demo/environment/zad-demo/stelselregister.md` |
 | `docs/architecture/`                   | C4 model (Structurizr DSL)                                      |
+| `docs/presentaties/`                   | Uitwerkingen als presentatie (platen met beslispunten), om een keuze te bespreken met wie geen code leest; layout `nldd-deck` overgenomen uit moza-site (`motor/HERKOMST.md`), NLDD via npm. Geen CI-stap: `npm test` en `npm run bouw` draaien lokaal, zie de README daar |
 | `docs/ontwikkelen.md`                  | Lokale ontwikkelgids: tests, kwaliteitsgates, linting, tweede magazijn, de demo met de Berichtenbox van het portaal, configuratie |
 | `docs/demo-runbook.md`                 | De demo opzetten en spelen: images bouwen (jib), stub-artefacten genereren, stack starten, poorten, persona's, bedieningspaneel, scenario's en valkuilen |
 | `docs/operator-handleiding*.md`        | Productie-overrides per service (magazijn en uitvraag), incl. de onveilige kleppen en hun alert-tokens; voor het stelselregister de ondertekensleutel |
