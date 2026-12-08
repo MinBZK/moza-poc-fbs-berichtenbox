@@ -26,7 +26,7 @@ Fieldlab-presentatie (een reeks platen).
 | Open keuzes | Een lijst "Open vragen"; tot de keuze beschrijft de pagina het huidige gedrag | Elk beslispunt een eigen dia met de opties naast elkaar |
 | Drie situaties | Drie diagrammen, of één met alternatieven in alternatieven | Dezelfde plaat drie keer, met alleen het verschil uitgelicht |
 | Publiek | Lezer van de architectuursite | Een overleg: op het scherm, met toelichting voor de spreker |
-| Borging | Guard houdt de deelnemers gelijk aan het model | Geen; de namen op de plaat zijn met de hand gelijk gehouden |
+| Borging | Guard houdt de deelnemers gelijk aan het model | Een eigen controle op de dia's; de tabel met namen in de README is handwerk |
 | Onderhoud | Markdown en Mermaid, leesbare diff | HTML en SVG, plus een overgenomen presentatiemotor |
 
 **Keuze: platen.** Drie redenen.
@@ -57,7 +57,8 @@ Overgenomen wordt:
 
 - de motor uit moza-site, op een vaste commit, met dezelfde aanpassing als in de
   Fieldlab-presentatie: de imports vervallen omdat de NLDD-bundel alle componenten laadt;
-- de opmaak van de platen uit de Fieldlab-presentatie, voor zover hier gebruikt;
+- de opzet van een plaat uit de Fieldlab-presentatie (wit vlak, uitlichten per stap, stappen
+  ernaast); `plaat.css` en `plaat.js` zijn hier geschreven;
 - het exportscript van moza-site als basis voor het bouwen van één zelfstandig bestand.
 
 Niet overgenomen: de MOZa-dia's (historie, klavertje vier, ringen) en alles wat bij de live demo
@@ -73,7 +74,7 @@ hoort.
   repository. `docs/presentaties/package.json` pint de versie met een lockfile, zoals
   `tools/adr-lint`. De versie is die van moza-site, waar de motor mee getest is.
 - **De motor wel in git**, met `HERKOMST.md`, zoals `charts/fbs-dienst/charts/common`: het zijn
-  drie kleine bestanden die niet als pakket bestaan.
+  twee kleine bestanden die niet als pakket bestaan.
 - **Eén plaat, één keer getekend.** De plaat staat één keer in de pagina; een klein script zet hem
   in elke dia die erom vraagt en licht uit wat bij die dia hoort. Zo kunnen acht kopieën niet uit
   elkaar lopen.
@@ -108,21 +109,26 @@ docs/presentaties/
 ## Opbouw van de presentatie
 
 1. Titel, met de status: ter bespreking, niets is besloten.
-2. De use case in één zin, en hoe je de platen leest.
+2. De use case in één zin, en een leeswijzer voor de platen.
 3. Begrippen: wat eHerkenning bij het inloggen vaststelt.
 4. De hele route op één plaat.
-5. Vier stappen, elk met de plaat waarop alleen die stap oplicht, de gedachtegang in één zin en de
+5. Vier dia's over de route, elk met de plaat waarop alleen die stap oplicht, de gedachtegang in één zin en de
    genummerde stappen: inloggen, de verklaring doorgeven, bepalen wat getoond wordt, een bericht
    openen.
-6. Drie situaties op dezelfde plaat: de eigenaar of wettelijk vertegenwoordiger, een medewerker met
+6. Drie situaties op dezelfde plaat: de eigenaar of bestuurder, een medewerker met
    een machtiging voor een deel van de diensten, een intermediair met een ketenmachtiging.
-7. Zeven beslispunten, elk een dia met de opties en de gevolgen per optie:
+7. Zeven beslispunten op de plaat, en daarna elk een dia met de opties (twee tot vier) en de gevolgen
+   per optie:
    hoe de machtiging de magazijnen bereikt; wie beslist of een bericht getoond wordt; hoe een
    machtiging voor een dienst zich verhoudt tot een bericht; of een bericht voor de onderneming is
    of voor een persoon; het betrouwbaarheidsniveau; wat de gebruiker merkt van wat hij niet mag
    zien; wat er wordt vastgelegd.
-8. Wat buiten de use case valt.
-9. Wat er nu gebouwd is, en het vervolg.
+8. Vijf open punten die aan een beslispunt hangen, elk met de opties: wat er in het bewijs staat,
+   een machtiging die tijdens de sessie wordt ingetrokken, vestigingen, ketenmachtigingen toelaten,
+   en berichten zonder dienst.
+9. Wat buiten de use case valt.
+10. Wat er nu gebouwd is, en het vervolg.
+11. Bronnen.
 
 Achtergrond (regelgeving, begrippen) en wat bewust niet op de plaat staat, staan per dia in de
 toelichting voor de spreker.

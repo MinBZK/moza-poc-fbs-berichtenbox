@@ -7,17 +7,30 @@
   padding: 0.6cqw;
   background: #fff;
   border-radius: 0.8cqw;
+  /* De tekening heeft eigen kleuren op een eigen wit vlak; een hoog-contrastthema zou alleen het
+     vlak omkleuren en de lijnen onzichtbaar maken. */
+  forced-color-adjust: none;
 }
 .plaat svg { display: block; width: 100%; height: auto; font-family: inherit; }
 .plaat svg [hidden] { display: none; }
+
+.plaat-beschrijving { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.plaat-fout { margin: 0; padding: 2cqw; color: #8b1a1a; font-size: 1.4cqw; font-weight: 700; }
 
 /* De pijlpunten staan één keer in de pagina, buiten de dia's: een verborgen dia zou ze voor de
    andere platen onbruikbaar maken. Niet display: none, om dezelfde reden. */
 .plaat-defs { position: absolute; width: 0; height: 0; overflow: hidden; }
 
-/* Wat op deze dia niet meedoet: licht, maar nog te herkennen */
-.plaat svg [data-fase] { transition: opacity 0.35s ease; }
-.plaat svg .is-uit { opacity: 0.16; }
+/* Wat op deze dia niet meedoet: grijs in plaats van doorzichtig. Doorzichtig zakt het contrast tot
+   1,3:1, en dan is de route er omheen niet meer te volgen. Deze grijzen halen 4,5:1 voor tekst
+   en 3:1 voor lijnen op elk vlak van de plaat. */
+.plaat svg .is-uit text { fill: #5f6875; font-weight: 400; }
+.plaat svg .is-uit :is(.pl-vak, .pl-tab, .pl-org, .pl-lijn) { stroke: #7d8695; }
+.plaat svg .is-uit .pl-lijn { marker-end: url(#pl-punt-uit); }
+.plaat svg .is-uit .pl-badge { fill: #6b7280; }
+.plaat svg .is-uit .pl-badge-open { fill: #fff; stroke: #6b7280; }
+.plaat svg .is-uit .pl-nr { fill: #fff; font-weight: 700; }
+.plaat svg .is-uit .pl-nr-open { fill: #5f6875; }
 
 /* Plaat links, de stappen rechts onder elkaar */
 .plaat-met-stappen { display: grid; grid-template-columns: 61cqw 1fr; gap: 1.8cqw; align-items: start; margin-top: 1.6cqw; }
@@ -37,8 +50,9 @@
   font-size: 1.05cqw;
   font-weight: 700;
 }
-/* Een stap waar nog een keuze open ligt, in de kleur van de markering op de plaat */
-.plaat-stappen .nr-open { background: var(--accent); }
+/* Een stap waar nog een keuze open ligt, in de kleur van de markering op de plaat. De tekst ernaast
+   zegt het ook ("open"): kleur alleen is niet genoeg. */
+.plaat-stappen .nr-open { background: var(--accent); outline: 0.12cqw solid var(--ink); outline-offset: 0.12cqw; }
 
 /* Dia met een plaat: de titel kleiner, zodat de plaat de ruimte krijgt */
 .slide-plaat .title { font-size: 3cqw; }
@@ -46,11 +60,11 @@
 .slide-plaat .overline { margin-bottom: 0.8cqw; }
 
 /* De tekst in de plaat staat in de eenheden van de tekening en schaalt dus mee */
-.pl-zone { fill: #1f2937; font-size: 20px; font-weight: 700; letter-spacing: 0.08em; }
-.pl-naam { fill: #111827; font-size: 27px; font-weight: 700; text-anchor: middle; }
-.pl-sub { fill: #374151; font-size: 21px; text-anchor: middle; }
-.pl-klein { fill: #374151; font-size: 19px; text-anchor: middle; }
-.pl-nr { fill: #fff; font-size: 19px; font-weight: 700; text-anchor: middle; dominant-baseline: central; }
+.pl-zone { fill: #1f2937; font-size: 23px; font-weight: 700; letter-spacing: 0.06em; }
+.pl-naam { fill: #111827; font-size: 28px; font-weight: 700; text-anchor: middle; }
+.pl-sub { fill: #374151; font-size: 25px; text-anchor: middle; }
+.pl-klein { fill: #374151; font-size: 23px; text-anchor: middle; }
+.pl-nr { fill: #fff; font-size: 22px; font-weight: 700; text-anchor: middle; dominant-baseline: central; }
 .pl-nr-open { fill: #111827; }
 .pl-lijn { fill: none; stroke: #154273; stroke-width: 3; }
 .pl-vak { fill: #fff; stroke: #154273; stroke-width: 2.5; }
@@ -58,7 +72,4 @@
 .pl-badge { fill: #154273; }
 .pl-badge-open { fill: #ffb612; stroke: #111827; stroke-width: 1.5; }
 .pl-org { fill: none; stroke: #4b5563; stroke-width: 1.5; stroke-dasharray: 7 5; }
-
-@media (prefers-reduced-motion: reduce) {
-  .plaat svg [data-fase] { transition: none; }
-}
+.pl-zonevlak { stroke: #7d8695; stroke-width: 1.5; }

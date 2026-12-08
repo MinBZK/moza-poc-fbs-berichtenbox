@@ -1,6 +1,6 @@
 # Herkomst van de presentatiemotor
 
-De layout van de presentaties in deze map is `nldd-deck`, de layout waarmee MijnOverheid Zakelijk
+De layout van de presentaties in de map hierboven is `nldd-deck`, de layout waarmee MijnOverheid Zakelijk
 presentaties maakt. Hij is niet hier ontworpen. Deze pagina legt vast wat waar vandaan komt, zodat
 een volgende versie te vergelijken en over te nemen is.
 
@@ -35,6 +35,14 @@ Van daar komt de opzet van een plaat: een tekening op een wit vlak, met per dia 
 daar aan de orde is, en de stappen ernaast. `plaat.css` en `plaat.js` zijn hier geschreven. Het
 verschil: in de Fieldlab-presentatie staat de tekening in elke dia opnieuw en noemt de opmaak elke
 stap apart; hier staat de tekening één keer en zet `plaat.js` hem in elke dia die erom vraagt.
+
+## Hier geschreven: aanvulling.css
+
+`aanvulling.css` zet de toelichting onder de dia op een smal scherm, bij sterk inzoomen en zonder
+JavaScript (de motor verbergt daar de knop voor de sprekersweergave), verbergt dan de platen die
+JavaScript nodig hebben, en maakt de focusring op een smal scherm niet dunner dan 2 pixels. Dat
+hoort eigenlijk in `nldd-deck.css` van moza-site; neem het daar op en haal het hier weg zodra de
+motor het zelf doet.
 
 ## Het NLDD Designsysteem
 

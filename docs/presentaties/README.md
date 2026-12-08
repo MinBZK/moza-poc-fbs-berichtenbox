@@ -31,12 +31,16 @@ schijf geen lettertype uit een andere map; de tekst staat dan in een standaardle
 | Toets | Wat |
 |---|---|
 | pijltjes, spatie | Bladeren |
-| `P` | Presentatiemodus: alleen de dia |
-| `S` | Sprekersweergave: de dia, de volgende dia en de toelichting |
-| `F` | Volledig scherm |
+| `Alt` + `P` | Presentatiemodus: alleen de dia |
+| `Alt` + `S` | Sprekersweergave: de dia, de volgende dia en de toelichting |
+| `Alt` + `F` | Volledig scherm |
 
-**De toelichting hoort erbij.** Bij elke plaat staan de achtergrond (regelgeving, begrippen) en wat
-bewust niet op de plaat staat in de toelichting. Die zie je alleen in de sprekersweergave.
+Op een Mac is `Alt` de `Option`-toets. De knoppen rechtsonder doen hetzelfde.
+
+**De toelichting hoort erbij.** In de toelichting bij elke plaat staan de achtergrond (regelgeving,
+begrippen) en wat bewust niet op de plaat staat. Op een breed scherm zie je die in de
+sprekersweergave; op een smal scherm, bij sterk inzoomen en zonder JavaScript staat ze onder elke
+dia.
 
 Het gebouwde bestand bevat het lettertype RijksSans, dat alleen voor publicaties van de
 Rijksoverheid bestemd is. Zie [`motor/HERKOMST.md`](motor/HERKOMST.md).
@@ -49,7 +53,8 @@ docs/presentaties/
   controle.mjs                      controleert de dia's op fouten die in de browser stil blijven
   bouw.mjs                          zet een presentatie om naar één zelfstandig HTML-bestand
   *.test.mjs                        tests van beide scripts
-  motor/                            de layout: overgenomen uit moza-site, zie HERKOMST.md
+  motor/                            de layout (uit moza-site, met aanvulling.css) en de platen
+                                    (plaat.css, plaat.js, hier geschreven); zie HERKOMST.md
   eherkenning-machtigingen/
     index.html                      de dia's, met de plaat
     presentatie.css                 opmaak voor alleen deze presentatie
@@ -72,13 +77,14 @@ een `<figure class="plaat" id="...">`. Een andere dia vraagt hem op met
 
 | Attribuut op de `figure` | Effect |
 |---|---|
-| `data-focus="1 2"` | Alleen onderdelen met een van deze waarden in `data-fase` blijven in kleur |
+| `data-focus="1 2"` | Alleen onderdelen met een van deze waarden in `data-stap` blijven in kleur; de rest wordt grijs |
 | `data-situatie="eigenaar"` | Toont de onderdelen die deze situatie noemen in `data-situatie`; zonder dit attribuut de onderdelen met `algemeen` |
 | `data-markering="B1 B2"` | Toont de markeringen met deze waarden; `alle` toont ze allemaal |
 | `data-label="..."` | De tekst die een schermlezer bij de plaat voorleest |
 
-Een waarde die de plaat niet kent, vervaagt of verbergt stil de hele plaat. Daarom controleert
-`controle.mjs` elke waarde tegen de tekening.
+Een waarde die de plaat niet kent, geeft in de browser geen foutmelding: de plaat wordt grijs, of er
+vallen stil onderdelen weg. Daarom controleert `controle.mjs` elke waarde tegen de tekening. Een
+plaat die helemaal ontbreekt, meldt `plaat.js` op de dia zelf.
 
 ## De namen op de platen
 
@@ -92,14 +98,15 @@ De platen gebruiken algemene namen. Zo heten ze in het architectuurmodel (`docs/
 | Makelaar, inlogmiddel, machtigingenregister | eHerkenning, als één systeem |
 | Logboek | Het Logboek Dataverwerkingen van de dienst |
 
-Geen guard houdt deze namen gelijk aan het model; ze zijn met de hand gelijk gehouden.
+Geen guard bewaakt deze tabel. Verandert een naam in het model, pas de tabel dan met de hand aan.
 
 ## Een presentatie toevoegen
 
 1. Kopieer een bestaande map en pas `index.html` aan. Elke dia is een
    `<section class="slide" aria-roledescription="dia" aria-label="...">`. De klassen voor de opmaak
-   staan in `motor/nldd-deck.css` en `motor/plaat.css`.
-2. Voeg de map toe aan de scripts in `package.json` en aan de tabel hierboven.
+   staan in `motor/nldd-deck.css`, `motor/aanvulling.css` en `motor/plaat.css`.
+2. Voeg de map toe aan de scripts in `package.json` en aan de tabel hierboven. `npm test` controleert
+   elke map met een `index.html` vanzelf.
 3. Bouw, bekijk elke dia in een browser, ook op een smal scherm, en loop de dia's na op
    toegankelijkheid: contrast, een `data-label` bij elke plaat, en een logische volgorde voor wie
    met het toetsenbord bladert.

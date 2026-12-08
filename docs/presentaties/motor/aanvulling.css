@@ -1,0 +1,39 @@
+/* Aanvullingen op nldd-deck.css voor presentaties die op hun toelichting leunen. Ze horen eigenlijk
+   in de motor zelf (moza-site); tot die ze heeft, staan ze hier. */
+
+/* Op een smal scherm, bij sterk inzoomen en zonder JavaScript is er geen sprekersweergave: de
+   knoppen ervoor verdwijnen. De toelichting staat dan onder de dia, zodat ze bereikbaar blijft. */
+@media (max-width: 900px), (max-height: 500px) {
+  .slide, .slide[hidden] { aspect-ratio: auto; min-height: 56.25cqw; }
+  .slide .notes {
+    display: block;
+    max-width: 70ch;
+    margin-top: 3cqw;
+    padding-top: 2cqw;
+    border-top: 1px solid var(--ink-35);
+    font-size: max(1rem, 1.5cqw);
+    line-height: 1.5;
+  }
+}
+
+html:not(.js) {
+  .slide, .slide[hidden] { aspect-ratio: auto; min-height: 56.25cqw; }
+  .slide .notes {
+    display: block;
+    max-width: 70ch;
+    margin-top: 3cqw;
+    padding-top: 2cqw;
+    border-top: 1px solid var(--ink-35);
+    font-size: max(1rem, 1.5cqw);
+    line-height: 1.5;
+  }
+
+  /* Een plaat die een andere dia opvraagt, vult JavaScript. Zonder blijft hij een lege witte balk. */
+  .plaat[data-plaat] { display: none; }
+}
+
+.zonder-js { display: none; }
+html:not(.js) .zonder-js { display: block; }
+
+/* Een focusring in cqw wordt op een smal scherm een haarlijn */
+.slide a:focus-visible { outline: max(2px, 0.2cqw) solid var(--accent); outline-offset: max(2px, 0.2cqw); }

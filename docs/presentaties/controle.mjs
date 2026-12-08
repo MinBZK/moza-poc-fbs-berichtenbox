@@ -5,82 +5,154 @@
 //
 // Gebruik: node controle.mjs <map-van-de-presentatie>
 
-import { readFileSync } from "node:fs";
+import { readFileSync, realpathSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
+const LEEG = new Set(["area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"]);
+const RUWE_TEKST = new Set(["script", "style", "textarea", "title"]);
+
 const woorden = (waarde) => (waarde ?? "").split(/\s+/).filter(Boolean);
 
-function attribuut(tag, naam) {
-  const gevonden = tag.match(new RegExp(`\\s${naam}="([^"]*)"`));
+// Een kleine HTML-boom: genoeg om attributen en nesting te lezen zoals een browser dat doet, met
+// enkele en dubbele aanhalingstekens, een `>` in een waarde en elementen in elementen.
+export function boom(html) {
+  const wortel = { naam: "#wortel", attributen: new Map(), kinderen: [], ouder: null };
+  const tagPatroon = /<!--[\s\S]*?-->|<(\/?)([a-zA-Z][^\s/>]*)((?:[^>"']|"[^"]*"|'[^']*')*)>/g;
+  let huidig = wortel;
+  let positie = 0;
+  let gevonden;
 
-  return gevonden ? gevonden[1] : null;
+  while ((gevonden = tagPatroon.exec(html)) !== null) {
+    if (gevonden.index > positie) huidig.kinderen.push(html.slice(positie, gevonden.index));
+
+    positie = tagPatroon.lastIndex;
+
+    if (gevonden[0].startsWith("<!--")) continue;
+
+    const [, sluit, ruweNaam, ruweAttributen] = gevonden;
+    const naam = ruweNaam.toLowerCase();
+
+    if (sluit) {
+      let element = huidig;
+
+      while (element !== wortel && element.naam !== naam) element = element.ouder;
+
+      if (element !== wortel) huidig = element.ouder;
+
+      continue;
+    }
+
+    const attributen = new Map();
+
+    for (const [, attribuutNaam, waarde] of ruweAttributen.matchAll(/([^\s=/>"']+)(?:\s*=\s*("[^"]*"|'[^']*'|[^\s>"']+))?/g)) {
+      attributen.set(attribuutNaam.toLowerCase(), waarde === undefined ? "" : waarde.replace(/^"([\s\S]*)"$|^'([\s\S]*)'$/, "$1$2"));
+    }
+
+    const element = { naam, attributen, kinderen: [], ouder: huidig };
+
+    huidig.kinderen.push(element);
+
+    if (RUWE_TEKST.has(naam)) {
+      const einde = html.toLowerCase().indexOf(`</${naam}`, positie);
+      const tot = einde === -1 ? html.length : einde;
+
+      element.kinderen.push(html.slice(positie, tot));
+      tagPatroon.lastIndex = tot;
+      positie = tot;
+
+      continue;
+    }
+
+    if (!LEEG.has(naam) && !/\/\s*$/.test(ruweAttributen)) huidig = element;
+  }
+
+  if (positie < html.length) huidig.kinderen.push(html.slice(positie));
+
+  return wortel;
 }
 
-const heeftKlasse = (tag, klasse) => woorden(attribuut(tag, "class")).includes(klasse);
+const attribuut = (element, naam) => element.attributen.get(naam) ?? null;
+const heeftKlasse = (element, klasse) => woorden(attribuut(element, "class")).includes(klasse);
 
-function elementen(html, naam) {
-  const patroon = new RegExp(`<${naam}\\b([^>]*)>([\\s\\S]*?)</${naam}>`, "g");
+function* afstammelingen(element) {
+  for (const kind of element.kinderen) {
+    if (typeof kind === "string") continue;
 
-  return [...html.matchAll(patroon)].map(([, tag, inhoud]) => ({ tag, inhoud }));
+    yield kind;
+    yield* afstammelingen(kind);
+  }
 }
 
-// Alle waarden die een attribuut ergens in een stuk HTML heeft, als losse woorden.
-function waarden(html, naam) {
+const tekst = (element) => element.kinderen.map((kind) => (typeof kind === "string" ? kind : tekst(kind))).join("");
+const isPlaat = (element) => element.naam === "figure" && heeftKlasse(element, "plaat");
+
+// Alle waarden die een attribuut ergens binnen een element heeft, als losse woorden.
+function waarden(element, naam) {
   const gevonden = new Set();
 
-  for (const [, waarde] of html.matchAll(new RegExp(`\\s${naam}="([^"]*)"`, "g"))) {
-    for (const woord of woorden(waarde)) gevonden.add(woord);
+  for (const kind of afstammelingen(element)) {
+    for (const woord of woorden(attribuut(kind, naam))) gevonden.add(woord);
   }
 
   return gevonden;
 }
 
-function controleerPlaten(dia, label, bronnen, meld) {
-  for (const figure of elementen(dia.inhoud, "figure").filter((f) => heeftKlasse(f.tag, "plaat"))) {
-    const id = attribuut(figure.tag, "data-plaat") ?? attribuut(figure.tag, "id");
+function controleerPlaat(figure, label, bronnen, meld) {
+  const id = attribuut(figure, "data-plaat") ?? attribuut(figure, "id");
 
-    if (id === null) {
-      meld(`${label}: een plaat zonder id en zonder data-plaat blijft leeg`);
-      continue;
-    }
+  if (id === null) {
+    meld(`${label}: een plaat zonder id en zonder data-plaat blijft leeg`);
 
-    const bron = bronnen.get(id);
+    return;
+  }
 
-    if (!bron) {
-      meld(`${label}: de plaat "${id}" bestaat niet`);
-      continue;
-    }
+  const bron = bronnen.get(id);
 
-    if (!attribuut(figure.tag, "data-label")) meld(`${label}: de plaat heeft geen data-label voor een schermlezer`);
+  if (!bron) {
+    meld(`${label}: de plaat "${id}" bestaat niet`);
 
-    for (const fase of woorden(attribuut(figure.tag, "data-focus"))) {
-      if (!bron.fases.has(fase)) meld(`${label}: data-focus noemt "${fase}", maar de plaat heeft geen onderdeel met die fase`);
-    }
+    return;
+  }
 
-    const situatie = attribuut(figure.tag, "data-situatie");
+  if (!(attribuut(figure, "data-label") ?? "").trim()) meld(`${label}: de plaat heeft geen data-label voor een schermlezer`);
 
-    if (situatie !== null && !bron.situaties.has(situatie)) {
-      meld(`${label}: data-situatie is "${situatie}", maar de plaat kent die situatie niet`);
-    }
+  for (const stap of woorden(attribuut(figure, "data-focus"))) {
+    if (!bron.stappen.has(stap)) meld(`${label}: data-focus noemt "${stap}", maar de plaat heeft geen onderdeel met die stap`);
+  }
 
-    for (const markering of woorden(attribuut(figure.tag, "data-markering"))) {
-      if (markering !== "alle" && !bron.markeringen.has(markering)) {
-        meld(`${label}: data-markering noemt "${markering}", maar de plaat heeft die markering niet`);
-      }
+  const situatie = attribuut(figure, "data-situatie");
+
+  if (situatie !== null && !bron.situaties.has(situatie)) {
+    meld(`${label}: data-situatie is "${situatie}", maar de plaat kent die situatie niet`);
+  }
+
+  for (const markering of woorden(attribuut(figure, "data-markering"))) {
+    if (markering !== "alle" && !bron.markeringen.has(markering)) {
+      meld(`${label}: data-markering noemt "${markering}", maar de plaat heeft die markering niet`);
     }
   }
 }
 
 function controleerBeslispunt(dia, label, meld) {
-  const opties = dia.inhoud.split(/<li\b[^>]*\sclass="[^"]*\boptie\b[^"]*"[^>]*>/).slice(1);
+  const lijsten = [...afstammelingen(dia)].filter((e) => e.naam === "ul" && heeftKlasse(e, "opties"));
+
+  if (lijsten.length !== 1) {
+    meld(`${label}: een beslispunt heeft precies één lijst met opties (ul.opties) nodig, hier ${lijsten.length}`);
+
+    return;
+  }
+
+  const opties = lijsten[0].kinderen.filter((kind) => typeof kind !== "string" && kind.naam === "li" && heeftKlasse(kind, "optie"));
 
   if (opties.length < 2) meld(`${label}: een beslispunt heeft minstens twee opties nodig, hier ${opties.length}`);
 
   opties.forEach((optie, nummer) => {
-    const gevolgen = optie.match(/<ul\b[^>]*\sclass="[^"]*\bgevolgen\b[^"]*"[^>]*>([\s\S]*?)<\/ul>/);
+    const gevolgen = [...afstammelingen(optie)]
+      .filter((e) => e.naam === "ul" && heeftKlasse(e, "gevolgen"))
+      .flatMap((ul) => ul.kinderen.filter((kind) => typeof kind !== "string" && kind.naam === "li" && tekst(kind).trim()));
 
-    if (!gevolgen || !/<li\b/.test(gevolgen[1])) meld(`${label}: optie ${nummer + 1} noemt geen gevolgen`);
+    if (gevolgen.length === 0) meld(`${label}: optie ${nummer + 1} noemt geen gevolgen`);
   });
 }
 
@@ -88,50 +160,72 @@ function controleerBeslispunt(dia, label, meld) {
 export function controleer(html) {
   const problemen = [];
   const meld = (probleem) => problemen.push(probleem);
-  const dias = elementen(html, "section").filter((s) => heeftKlasse(s.tag, "slide"));
+  const wortel = boom(html);
+  const alles = [...afstammelingen(wortel)];
+  const dias = alles.filter((e) => heeftKlasse(e, "slide"));
 
   if (dias.length === 0) meld("Geen enkele dia gevonden (<section class=\"slide\">)");
 
   const bronnen = new Map();
 
-  for (const figure of elementen(html, "figure")) {
-    const id = attribuut(figure.tag, "id");
+  for (const figure of alles.filter((e) => isPlaat(e) && attribuut(e, "id") !== null)) {
+    const id = attribuut(figure, "id");
 
-    if (!id || !heeftKlasse(figure.tag, "plaat")) continue;
+    if (bronnen.has(id)) meld(`De plaat "${id}" staat meer dan eens in de pagina; een browser neemt de eerste`);
 
-    bronnen.set(id, {
-      fases: waarden(figure.inhoud, "data-fase"),
-      situaties: waarden(figure.inhoud, "data-situatie"),
-      markeringen: waarden(figure.inhoud, "data-markering"),
-    });
+    if (![...afstammelingen(figure)].some((e) => e.naam === "svg")) meld(`De plaat "${id}" bevat geen <svg>: een dia die hem opvraagt, blijft leeg`);
+
+    if (!bronnen.has(id)) {
+      bronnen.set(id, {
+        stappen: waarden(figure, "data-stap"),
+        situaties: waarden(figure, "data-situatie"),
+        markeringen: waarden(figure, "data-markering"),
+      });
+    }
+  }
+
+  // Een verwijzing die net geen plaat is, slaan zowel deze controle als plaat.js over.
+  for (const element of alles.filter((e) => attribuut(e, "data-plaat") !== null && !isPlaat(e))) {
+    meld(`Een <${element.naam}> met data-plaat="${attribuut(element, "data-plaat")}" is geen <figure class="plaat">, en blijft leeg`);
   }
 
   const labels = new Set();
 
   dias.forEach((dia, index) => {
-    const naam = attribuut(dia.tag, "aria-label");
+    const naam = (attribuut(dia, "aria-label") ?? "").trim();
     const label = `Dia ${index + 1}${naam ? ` (${naam})` : ""}`;
+
+    if (dia.naam !== "section") meld(`${label}: een dia is een <section>, hier een <${dia.naam}>`);
 
     if (!naam) meld(`${label}: geen aria-label`);
     else if (labels.has(naam)) meld(`${label}: het aria-label komt al eerder voor`);
 
     labels.add(naam);
 
-    if (attribuut(dia.tag, "aria-roledescription") !== "dia") meld(`${label}: aria-roledescription="dia" ontbreekt`);
+    if (attribuut(dia, "aria-roledescription") !== "dia") meld(`${label}: aria-roledescription="dia" ontbreekt`);
 
-    controleerPlaten(dia, label, bronnen, meld);
+    const binnen = [...afstammelingen(dia)];
 
-    const metToelichting = heeftKlasse(dia.tag, "slide-plaat") || heeftKlasse(dia.tag, "slide-beslispunt");
+    if (binnen.some((e) => e.naam === "section")) meld(`${label}: een dia bevat een andere <section>`);
 
-    if (metToelichting && !/<aside\b[^>]*\sclass="notes"/.test(dia.inhoud)) meld(`${label}: de toelichting (aside.notes) ontbreekt`);
+    const platen = binnen.filter(isPlaat);
 
-    if (heeftKlasse(dia.tag, "slide-beslispunt")) controleerBeslispunt(dia, label, meld);
+    for (const figure of platen) controleerPlaat(figure, label, bronnen, meld);
+
+    if (heeftKlasse(dia, "slide-plaat") && platen.length === 0) meld(`${label}: een slide-plaat zonder plaat`);
+
+    const metToelichting = heeftKlasse(dia, "slide-plaat") || heeftKlasse(dia, "slide-beslispunt");
+    const toelichting = binnen.filter((e) => e.naam === "aside" && heeftKlasse(e, "notes"));
+
+    if (metToelichting && !toelichting.some((e) => tekst(e).trim())) meld(`${label}: de toelichting (aside.notes) ontbreekt of is leeg`);
+
+    if (heeftKlasse(dia, "slide-beslispunt")) controleerBeslispunt(dia, label, meld);
   });
 
   return problemen;
 }
 
-function hoofd() {
+function main() {
   const [slug] = process.argv.slice(2);
 
   if (!slug) {
@@ -159,4 +253,5 @@ function hoofd() {
   console.log(`${pagina}: in orde`);
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) hoofd();
+// realpath: via een symbolische link wijst argv[1] naar de link, import.meta.url naar het bestand.
+if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) main();

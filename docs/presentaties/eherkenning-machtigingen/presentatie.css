@@ -6,6 +6,7 @@
 /* Zes kaarten in drie kolommen, en compactere kaarten dan de standaard */
 .buiten { grid-template-columns: repeat(3, 1fr); }
 .buiten h3, .begrippen h3 { font-size: 2cqw; }
+.buiten h3 { margin-bottom: 0.6cqw; }
 .buiten p { font-size: 1.35cqw; }
 .begrippen .card { padding: 1.6cqw 2.2cqw; }
 .begrippen p { font-size: 1.4cqw; }
@@ -38,6 +39,22 @@
 /* De gevolgen van een optie. Geen plus of min ervoor: de uitwerking weegt niet. */
 .gevolgen { list-style: disc; display: grid; gap: 0.5cqw; margin: 1cqw 0 0; padding: 0.9cqw 0 0 1.3cqw; border-top: 0.1cqw solid var(--ink-18); font-size: 1.15cqw; line-height: 1.4; }
 
+/* Vier opties: smaller, en de tekst een stap kleiner. Twee opties: niet over de hele breedte. */
+.opties-4 { grid-template-columns: repeat(4, 1fr); gap: 1.2cqw; }
+.opties-4 .optie { padding: 1.3cqw 1.4cqw; }
+.opties-4 .optie h3 { font-size: 1.4cqw; }
+.opties-4 .optie > p { font-size: 1.15cqw; }
+.opties-4 .gevolgen { font-size: 1.08cqw; }
+.opties-2 { grid-template-columns: repeat(2, 1fr); max-width: 66cqw; }
+
+/* ---------- Open punten ---------- */
+
+.open-punten { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.4cqw; margin: 1.8cqw 0 0; padding: 0; list-style: none; }
+.open-punten .card { padding: 1.4cqw 1.7cqw; }
+.open-punten h3 { font-size: 1.5cqw; line-height: 1.25; }
+.open-punten .gevolgen { font-size: 1.2cqw; }
+.hangt { display: inline-block; margin-left: 0.4cqw; padding: 0 0.5cqw; border-radius: 0.4cqw; background: var(--accent); color: var(--bg-end); font-size: 1cqw; vertical-align: middle; }
+
 /* ---------- Nu en hierna ---------- */
 
 .nu-straks .gevolgen { padding-top: 0; border-top: 0; font-size: 1.45cqw; gap: 0.9cqw; }
@@ -47,4 +64,3 @@
 
 .bronnen { display: grid; gap: 0.9cqw; margin: 2.4cqw 0 0; padding-left: 1.6cqw; max-width: 78cqw; font-size: 1.4cqw; line-height: 1.4; }
 .bronnen a { color: var(--ink); text-underline-offset: 0.2em; }
-.bronnen a:focus-visible { outline: 0.2cqw solid var(--accent); outline-offset: 0.2cqw; }

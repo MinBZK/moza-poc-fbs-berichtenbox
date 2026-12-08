@@ -9,6 +9,7 @@
 <link rel="stylesheet" href="../node_modules/@nldd/design-system/dist/css/rijksoverheid-fonts.css">
 <link rel="stylesheet" href="../node_modules/@nldd/design-system/dist/css/variables.css">
 <link rel="stylesheet" href="../motor/nldd-deck.css">
+<link rel="stylesheet" href="../motor/aanvulling.css">
 <link rel="stylesheet" href="../motor/plaat.css">
 <link rel="stylesheet" href="presentatie.css">
 </head>
@@ -18,6 +19,9 @@
   <defs>
     <marker id="pl-punt" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
       <path d="M0,0 L10,5 L0,10 z" fill="#154273"/>
+    </marker>
+    <marker id="pl-punt-uit" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#7d8695"/>
     </marker>
   </defs>
 </svg>
@@ -33,7 +37,7 @@
   <aside class="notes">
     <p><strong>Waarvoor dit is.</strong> Hoe een ondernemer of medewerker straks inlogt en daarna de juiste berichten ziet, is nergens als geheel beschreven. Dit deel van het stelsel is niet gebouwd en wacht op een keuze voor inloggen en machtigen over de hele keten. Deze uitwerking maakt die keuze bespreekbaar.</p>
     <p><strong>Wat het niet is.</strong> Geen besluit en geen ontwerp. Waar een keuze open ligt, staan de opties naast elkaar, zonder voorkeur.</p>
-    <p><strong>Bediening.</strong> Pijltjes of spatie bladeren. P zet de presentatiemodus aan, S opent deze sprekersweergave. Bij elke plaat staan hier de achtergrond en wat bewust niet op de plaat staat.</p>
+    <p><strong>Bediening.</strong> Blader met de pijltjes of de spatiebalk. Alt + P zet de presentatiemodus aan, Alt + S opent deze sprekersweergave (op een Mac: Option). De knoppen rechtsonder doen hetzelfde. Bij elke plaat staan hier de achtergrond en wat bewust niet op de plaat staat.</p>
     <p>Issue: MinBZK/MijnOverheidZakelijk#1790.</p>
   </aside>
 </section>
@@ -49,7 +53,7 @@
     </li>
     <li class="card">
       <div class="card-head"><span class="ic"><nldd-icon icon="person"></nldd-icon></span><h3>Drie situaties</h3></div>
-      <p>De eigenaar of bestuurder zelf, een medewerker met een machtiging, en een intermediair.</p>
+      <p>De eigenaar of bestuurder zelf, een medewerker met een machtiging, en een intermediair: een kantoor dat voor de onderneming werkt, zoals een boekhouder.</p>
     </li>
     <li class="card">
       <div class="card-head"><span class="ic"><nldd-icon icon="question-mark-circle"></nldd-icon></span><h3>Zeven beslispunten</h3></div>
@@ -59,8 +63,8 @@
   <p class="footnote">Berichten waarvoor geen machtiging is, blijven buiten beeld.</p>
   <aside class="notes">
     <p><strong>De use case in één zin.</strong> Iemand logt met eHerkenning in op het portaal, namens een onderneming, en leest in de berichtenbox de berichten waarvoor hij of zij gemachtigd is.</p>
-    <p><strong>Waarom platen en geen sequence diagram.</strong> Een sequence diagram heeft één vast verloop nodig. Dat is er nog niet: wie beslist of een bericht getoond wordt, bepaalt welke pijlen er lopen. Zijn de keuzes gemaakt, dan komt het verloop als use case op de architectuursite, bij de andere use cases.</p>
-    <p><strong>Namen.</strong> De platen gebruiken algemene namen. Portaal: in het architectuurmodel de Interactielaag. Berichtenuitvraag: het Berichten Uitvraag Systeem. Berichtenmagazijn: het magazijn van één organisatie.</p>
+    <p><strong>Waarom platen en geen tekening van de stappen in volgorde.</strong> Zo'n tekening heeft één vast verloop nodig. Dat is er nog niet: wie beslist of een bericht getoond wordt, bepaalt welke pijlen er lopen. Zijn de keuzes gemaakt, dan komt het verloop als use case op de architectuursite, bij de andere use cases.</p>
+    <p><strong>Namen.</strong> De platen gebruiken algemene namen. Het portaal heet in het architectuurmodel de Interactielaag. De berichtenuitvraag (kort: de uitvraag) is het Berichten Uitvraag Systeem. Een berichtenmagazijn (kort: het magazijn) bewaart de berichten van één organisatie.</p>
   </aside>
 </section>
 
@@ -71,7 +75,7 @@
   <ul class="context" role="list">
     <li class="card">
       <h3>De plaat</h3>
-      <p>Eén route, van inloggen tot lezen. Elke stap heeft een nummer. Per dia is alleen in kleur wat daar aan de orde is.</p>
+      <p>Eén route, van inloggen tot lezen. Elke stap heeft een nummer. Per dia is alleen in kleur wat daar aan de orde is; de rest is grijs.</p>
     </li>
     <li class="card">
       <h3>De gedachtegang</h3>
@@ -79,11 +83,11 @@
     </li>
     <li class="card">
       <h3>Geel is open</h3>
-      <p>Een geel cijfer is een stap waar nog een keuze ligt. Een geel label (B1 tot en met B7) verwijst naar het beslispunt.</p>
+      <p>Een geel cijfer is een stap waar nog een keuze open ligt; de tekst ernaast zegt het ook. Een geel label (B1 tot en met B7) verwijst naar het beslispunt.</p>
     </li>
     <li class="card">
       <h3>De toelichting</h3>
-      <p>Achtergrond, regelgeving en wat bewust niet op de plaat staat, staan in de toelichting. Toets S opent die.</p>
+      <p>Achtergrond, regelgeving en wat bewust niet op de plaat staat, staan in de toelichting. Alt + S of de knop Sprekersweergave opent die; op een smal scherm staat ze onder elke dia.</p>
     </li>
   </ul>
   <aside class="notes">
@@ -104,26 +108,26 @@
     <li class="card">
       <h3>Namens wie</h3>
       <p class="context-name">De onderneming</p>
-      <p>Het KVK-nummer of RSIN. De machtiging kan beperkt zijn tot één vestiging.</p>
+      <p>Het KVK-nummer of het RSIN, het fiscale nummer. De machtiging kan beperkt zijn tot één vestiging.</p>
     </li>
     <li class="card">
       <h3>Waarvoor</h3>
       <p class="context-name">De dienst</p>
-      <p>Een machtiging geldt voor een dienst uit de dienstencatalogus. Niet voor een afzender of een soort bericht.</p>
+      <p>Een machtiging geldt voor een dienst, bijvoorbeeld aangifte doen. Niet voor een afzender of een soort bericht.</p>
     </li>
     <li class="card">
       <h3>Hoe zeker</h3>
       <p class="context-name">Het betrouwbaarheidsniveau</p>
-      <p>EH2+, EH3 of EH4. Het portaal hoort het niveau alleen als het erom vraagt.</p>
+      <p>EH2+, EH3 of EH4, van laag naar hoog. Het portaal krijgt het niveau alleen als het erom vraagt.</p>
     </li>
   </ul>
   <aside class="notes">
-    <p><strong>Achtergrond.</strong> De begrippen komen uit het Afsprakenstelsel Elektronische Toegangsdiensten (versie 1.24e).</p>
-    <p><strong>Pseudoniem.</strong> Het is uniek voor de combinatie van gebruiker, vertegenwoordigde onderneming, intermediair en dienstverlener. Een andere dienstverlener krijgt voor dezelfde persoon dus een ander nummer. De naam kan de dienstverlener alleen krijgen als aanvullend gegeven: vooraf vastgelegd in de dienstencatalogus, en met toestemming van de gebruiker.</p>
-    <p><strong>Machtiging.</strong> Een machtiging hangt aan een dienst uit de dienstencatalogus. Er is ook een algemene bevoegdheid: alle huidige en toekomstige diensten in de catalogus, van alle dienstverleners. De onderneming legt machtigingen vast bij haar leverancier, via een machtigingenbeheerder. Een machtiging geldt hooguit vijf jaar.</p>
+    <p><strong>Achtergrond.</strong> De begrippen komen uit het Afsprakenstelsel Elektronische Toegangsdiensten (versie 1.24e). De organisatie waar iemand inlogt, heet daar de dienstverlener; hier is dat het portaal.</p>
+    <p><strong>Pseudoniem.</strong> Het is uniek voor de combinatie van gebruiker, vertegenwoordigde onderneming, intermediair en dienstverlener. Een andere dienstverlener krijgt voor dezelfde persoon dus een ander nummer. De naam kan de dienstverlener alleen krijgen als aanvullend gegeven: vooraf vastgelegd, en met toestemming van de gebruiker.</p>
+    <p><strong>Machtiging.</strong> Alle diensten staan in één lijst, de dienstencatalogus. Er is ook een algemene bevoegdheid: alle huidige en toekomstige diensten in die lijst, van alle dienstverleners. De onderneming legt machtigingen vast bij haar leverancier, via een machtigingenbeheerder. Een machtiging geldt hooguit vijf jaar.</p>
     <p><strong>Niemand is vanzelf bevoegd.</strong> Ook een bestuurder heeft een eigen inlogmiddel nodig en een bevoegdheid die in het machtigingenregister staat.</p>
-    <p><strong>Niveau.</strong> EH2+ is het Europese niveau laag met een tweede factor, EH3 is substantieel, EH4 is hoog. Het gemelde niveau is het laagste van het middel en de machtiging. Welk niveau een dienst moet vragen, bepaalt het bestuursorgaan zelf, volgens de Regeling betrouwbaarheidsniveaus authenticatie elektronische dienstverlening (artikel 6 Wet digitale overheid).</p>
-    <p><strong>Niet op deze dia.</strong> De plicht uit de Wet digitale overheid om erkende bedrijfsmiddelen te accepteren is nog niet in werking. eHerkenning rust nu op het afsprakenstelsel.</p>
+    <p><strong>Niveau.</strong> EH2+ is het Europese niveau laag met een extra controle bij het inloggen, EH3 is substantieel, EH4 is hoog. Het gemelde niveau is het laagste van het middel en de machtiging. Welk niveau een dienst moet vragen, bepaalt het bestuursorgaan zelf, volgens de Regeling betrouwbaarheidsniveaus authenticatie elektronische dienstverlening (artikel 6 Wet digitale overheid).</p>
+    <p><strong>Niet op deze dia.</strong> De plicht uit de Wet digitale overheid om erkende inlogmiddelen voor bedrijven te accepteren, is nog niet in werking. eHerkenning rust nu op het afsprakenstelsel.</p>
   </aside>
 </section>
 
@@ -133,191 +137,192 @@
   <h2 class="title">Van inloggen tot lezen: de hele route</h2>
   <p class="lead">Tien stappen langs vier partijen. Een geel cijfer is een plek waar nog een keuze open ligt.</p>
   <div class="plaat-met-stappen">
-    <figure class="plaat" id="plaat-route" data-label="Plaat van de route in tien stappen: van de gebruiker via het portaal naar eHerkenning, terug naar het portaal, door naar de berichtenuitvraag en de berichtenmagazijnen, en terug naar de gebruiker. De stappen staan in de lijst naast de plaat.">
+    <figure class="plaat" id="plaat-route" data-label="Plaat van de route in tien stappen, verdeeld over vier vlakken. Linksboven de onderneming met de gebruiker. Rechtsboven eHerkenning, de erkende leveranciers: de makelaar, die het portaal verbindt met de leveranciers, het inlogmiddel en het machtigingenregister. Linksonder MijnOverheid Zakelijk met het portaal. Rechtsonder het berichtenstelsel: de berichtenuitvraag met een logboek, en per organisatie een berichtenmagazijn met een logboek. De stappen staan in de lijst naast de plaat.">
       <svg viewBox="0 0 1600 800" role="img" aria-label="Plaat van de route">
-        <!-- Zones -->
-        <rect x="20" y="20" width="360" height="340" rx="18" fill="#f3f4f6" stroke="#d1d5db"/>
-        <rect x="440" y="20" width="1140" height="340" rx="18" fill="#f6f0fb" stroke="#d9c8ee"/>
-        <rect x="20" y="440" width="360" height="340" rx="18" fill="#e9f1fb" stroke="#bfd4ee"/>
-        <rect x="440" y="440" width="1140" height="340" rx="18" fill="#eaf5ee" stroke="#c2dfcb"/>
-        <text class="pl-zone" x="44" y="58" data-situatie="algemeen eigenaar medewerker">ONDERNEMING</text>
-        <text class="pl-zone" x="44" y="58" data-situatie="intermediair" hidden>INTERMEDIAIR</text>
-        <text class="pl-zone" x="464" y="58">EHERKENNING · ERKENDE LEVERANCIERS</text>
-        <text class="pl-zone" x="44" y="756">MIJNOVERHEID ZAKELIJK</text>
-        <text class="pl-zone" x="464" y="478">BERICHTENSTELSEL</text>
+        <!-- Vlakken -->
+        <rect class="pl-zonevlak" x="20" y="20" width="360" height="340" rx="18" fill="#f3f4f6"/>
+        <rect class="pl-zonevlak" x="440" y="20" width="1140" height="340" rx="18" fill="#f6f0fb"/>
+        <rect class="pl-zonevlak" x="20" y="440" width="360" height="340" rx="18" fill="#e9f1fb"/>
+        <rect class="pl-zonevlak" x="440" y="440" width="1140" height="340" rx="18" fill="#eaf5ee"/>
+        <text class="pl-zone" x="40" y="60" data-situatie="algemeen eigenaar medewerker">ONDERNEMING</text>
+        <text class="pl-zone" x="40" y="60" data-situatie="intermediair" hidden>INTERMEDIAIR</text>
+        <text class="pl-zone" x="464" y="60">EHERKENNING · ERKENDE LEVERANCIERS</text>
+        <text class="pl-zone" x="40" y="760">MIJNOVERHEID ZAKELIJK</text>
+        <text class="pl-zone" x="464" y="480">BERICHTENSTELSEL</text>
 
         <!-- Gebruiker -->
-        <g data-fase="1 3 9">
-          <rect class="pl-vak" x="80" y="130" width="240" height="130" rx="12"/>
-          <text class="pl-naam" x="200" y="185">Gebruiker</text>
+        <g data-stap="1 3 9">
+          <rect class="pl-vak" x="55" y="130" width="290" height="130" rx="12"/>
+          <text class="pl-naam" x="200" y="180">Gebruiker</text>
           <g data-situatie="algemeen">
             <text class="pl-sub" x="200" y="215">handelt namens</text>
-            <text class="pl-sub" x="200" y="238">een onderneming</text>
+            <text class="pl-sub" x="200" y="244">een onderneming</text>
           </g>
           <g data-situatie="eigenaar" hidden>
             <text class="pl-sub" x="200" y="215">eigenaar of</text>
-            <text class="pl-sub" x="200" y="238">bestuurder</text>
+            <text class="pl-sub" x="200" y="244">bestuurder</text>
           </g>
           <g data-situatie="medewerker" hidden>
             <text class="pl-sub" x="200" y="215">medewerker met</text>
-            <text class="pl-sub" x="200" y="238">een machtiging</text>
+            <text class="pl-sub" x="200" y="244">een machtiging</text>
           </g>
           <g data-situatie="intermediair" hidden>
             <text class="pl-sub" x="200" y="215">medewerker van</text>
-            <text class="pl-sub" x="200" y="238">het kantoor</text>
+            <text class="pl-sub" x="200" y="244">het kantoor</text>
           </g>
         </g>
         <g data-situatie="intermediair" hidden>
-          <rect class="pl-org" x="44" y="74" width="312" height="42" rx="8"/>
-          <text class="pl-klein" x="200" y="101">voor een klant: de onderneming</text>
+          <rect class="pl-org" x="30" y="76" width="340" height="44" rx="8"/>
+          <text class="pl-klein" x="200" y="106">voor een klant: de onderneming</text>
         </g>
 
         <!-- eHerkenning -->
-        <g data-fase="2 3 4 5">
+        <g data-stap="2 3 4 5">
           <rect class="pl-vak" x="480" y="130" width="280" height="130" rx="12"/>
-          <text class="pl-naam" x="620" y="185">Makelaar</text>
+          <text class="pl-naam" x="620" y="180">Makelaar</text>
           <text class="pl-sub" x="620" y="215">verbindt het portaal</text>
-          <text class="pl-sub" x="620" y="238">met de leveranciers</text>
+          <text class="pl-sub" x="620" y="244">met de leveranciers</text>
         </g>
-        <g data-fase="3">
+        <g data-stap="3">
           <rect class="pl-vak" x="850" y="130" width="280" height="130" rx="12"/>
-          <text class="pl-naam" x="990" y="185">Inlogmiddel</text>
+          <text class="pl-naam" x="990" y="180">Inlogmiddel</text>
           <text class="pl-sub" x="990" y="215">stelt vast wie</text>
-          <text class="pl-sub" x="990" y="238">er inlogt</text>
+          <text class="pl-sub" x="990" y="244">er inlogt</text>
         </g>
-        <g data-fase="4">
-          <rect class="pl-vak" x="1220" y="130" width="320" height="130" rx="12"/>
-          <text class="pl-naam" x="1380" y="185">Machtigingenregister</text>
-          <text class="pl-sub" x="1380" y="215">weet wie wat mag</text>
-          <text class="pl-sub" x="1380" y="238">namens welke onderneming</text>
+        <g data-stap="4">
+          <rect class="pl-vak" x="1200" y="130" width="350" height="130" rx="12"/>
+          <text class="pl-naam" x="1375" y="180">Machtigingenregister</text>
+          <text class="pl-sub" x="1375" y="215">weet wie wat mag</text>
+          <text class="pl-sub" x="1375" y="244">namens welke onderneming</text>
         </g>
-        <text class="pl-sub" x="1010" y="322" data-situatie="eigenaar" hidden>In het register: bevoegd voor alle diensten</text>
+        <text class="pl-sub" x="1010" y="322" data-situatie="eigenaar" hidden>In het register: een algemene bevoegdheid, of een per dienst</text>
         <text class="pl-sub" x="1010" y="322" data-situatie="medewerker" hidden>In het register: gemachtigd voor een deel van de diensten</text>
         <text class="pl-sub" x="1010" y="322" data-situatie="intermediair" hidden>In het register: de onderneming machtigt het kantoor, het kantoor zijn medewerker</text>
 
         <!-- Portaal -->
-        <g data-fase="1 2 5 6 8 9 10">
-          <rect class="pl-vak" x="80" y="540" width="240" height="140" rx="12"/>
-          <text class="pl-naam" x="200" y="604">Portaal</text>
-          <text class="pl-sub" x="200" y="636">toont de berichtenbox</text>
+        <g data-stap="1 2 5 6 8 9 10">
+          <rect class="pl-vak" x="55" y="540" width="290" height="140" rx="12"/>
+          <text class="pl-naam" x="200" y="600">Portaal</text>
+          <text class="pl-sub" x="200" y="638">toont de berichtenbox</text>
         </g>
 
         <!-- Berichtenuitvraag -->
-        <g data-fase="6 7 8 9 10">
+        <g data-stap="6 7 8 9 10">
           <rect class="pl-vak" x="480" y="540" width="300" height="140" rx="12"/>
-          <text class="pl-naam" x="630" y="592">Berichtenuitvraag</text>
-          <text class="pl-sub" x="630" y="622">haalt de berichten op</text>
-          <text class="pl-sub" x="630" y="645">bij alle magazijnen</text>
+          <text class="pl-naam" x="630" y="586">Berichtenuitvraag</text>
+          <text class="pl-sub" x="630" y="620">haalt de berichten op</text>
+          <text class="pl-sub" x="630" y="649">bij alle magazijnen</text>
         </g>
-        <g data-fase="10">
-          <rect class="pl-tab" x="570" y="664" width="120" height="38" rx="8"/>
-          <text class="pl-klein" x="630" y="689">logboek</text>
+        <g data-stap="10">
+          <rect class="pl-tab" x="570" y="664" width="120" height="40" rx="8"/>
+          <text class="pl-klein" x="630" y="692">logboek</text>
         </g>
 
         <!-- Organisaties met hun magazijn -->
-        <g data-fase="7 8 10">
+        <g data-stap="7 8 10">
           <rect class="pl-org" x="900" y="492" width="650" height="118" rx="12"/>
-          <text class="pl-klein" x="1470" y="557">Organisatie A</text>
+          <text class="pl-klein" x="1468" y="558">Organisatie A</text>
         </g>
-        <g data-fase="7 8 10">
+        <g data-stap="7 8 10">
           <rect class="pl-vak" x="920" y="506" width="290" height="90" rx="12"/>
-          <text class="pl-naam" x="1065" y="560">Berichtenmagazijn</text>
+          <text class="pl-naam" x="1065" y="561">Berichtenmagazijn</text>
         </g>
-        <g data-fase="10">
-          <rect class="pl-tab" x="1240" y="532" width="120" height="38" rx="8"/>
-          <text class="pl-klein" x="1300" y="557">logboek</text>
+        <g data-stap="10">
+          <rect class="pl-tab" x="1225" y="531" width="120" height="40" rx="8"/>
+          <text class="pl-klein" x="1285" y="559">logboek</text>
         </g>
-        <g data-fase="7 8 10">
+        <g data-stap="7 8 10">
           <rect class="pl-org" x="900" y="640" width="650" height="118" rx="12"/>
-          <text class="pl-klein" x="1470" y="705">Organisatie B</text>
+          <text class="pl-klein" x="1468" y="706">Organisatie B</text>
         </g>
-        <g data-fase="7 8 10">
+        <g data-stap="7 8 10">
           <rect class="pl-vak" x="920" y="654" width="290" height="90" rx="12"/>
-          <text class="pl-naam" x="1065" y="708">Berichtenmagazijn</text>
+          <text class="pl-naam" x="1065" y="709">Berichtenmagazijn</text>
         </g>
-        <g data-fase="10">
-          <rect class="pl-tab" x="1240" y="680" width="120" height="38" rx="8"/>
-          <text class="pl-klein" x="1300" y="705">logboek</text>
+        <g data-stap="10">
+          <rect class="pl-tab" x="1225" y="679" width="120" height="40" rx="8"/>
+          <text class="pl-klein" x="1285" y="707">logboek</text>
         </g>
 
         <!-- Stappen -->
-        <g data-fase="1">
+        <g data-stap="1">
           <path class="pl-lijn" d="M150,260 V540" marker-end="url(#pl-punt)"/>
-          <circle class="pl-badge" cx="150" cy="400" r="18"/><text class="pl-nr" x="150" y="400">1</text>
+          <circle class="pl-badge" cx="150" cy="400" r="21"/><text class="pl-nr" x="150" y="400">1</text>
         </g>
-        <g data-fase="2">
-          <path class="pl-lijn" d="M320,570 H396 V170 H480" marker-end="url(#pl-punt)"/>
-          <circle class="pl-badge" cx="396" cy="330" r="18"/><text class="pl-nr" x="396" y="330">2</text>
+        <g data-stap="2">
+          <path class="pl-lijn" d="M345,570 H396 V170 H480" marker-end="url(#pl-punt)"/>
+          <circle class="pl-badge" cx="396" cy="330" r="21"/><text class="pl-nr" x="396" y="330">2</text>
         </g>
-        <g data-fase="3">
+        <g data-stap="3">
           <path class="pl-lijn" d="M760,195 H850" marker-end="url(#pl-punt)"/>
-          <circle class="pl-badge" cx="805" cy="195" r="18"/><text class="pl-nr" x="805" y="195">3</text>
+          <circle class="pl-badge" cx="805" cy="195" r="21"/><text class="pl-nr" x="805" y="195">3</text>
         </g>
-        <g data-fase="4">
-          <path class="pl-lijn" d="M620,130 V92 H1380 V130" marker-end="url(#pl-punt)"/>
-          <circle class="pl-badge" cx="1000" cy="92" r="18"/><text class="pl-nr" x="1000" y="92">4</text>
+        <g data-stap="4">
+          <path class="pl-lijn" d="M620,130 V92 H1375 V130" marker-end="url(#pl-punt)"/>
+          <circle class="pl-badge" cx="1000" cy="92" r="21"/><text class="pl-nr" x="1000" y="92">4</text>
         </g>
-        <g data-fase="5">
-          <path class="pl-lijn" d="M480,230 H426 V600 H320" marker-end="url(#pl-punt)"/>
-          <circle class="pl-badge" cx="426" cy="470" r="18"/><text class="pl-nr" x="426" y="470">5</text>
+        <g data-stap="5">
+          <path class="pl-lijn" d="M480,230 H426 V600 H345" marker-end="url(#pl-punt)"/>
+          <circle class="pl-badge" cx="426" cy="470" r="21"/><text class="pl-nr" x="426" y="470">5</text>
         </g>
-        <g data-fase="6 10">
-          <path class="pl-lijn" d="M320,630 H480" marker-end="url(#pl-punt)"/>
+        <g data-stap="6 10">
+          <path class="pl-lijn" d="M345,630 H480" marker-end="url(#pl-punt)"/>
         </g>
-        <g data-fase="6">
-          <circle class="pl-badge" cx="392" cy="630" r="18"/><text class="pl-nr" x="392" y="630">6</text>
+        <g data-stap="6">
+          <circle class="pl-badge" cx="392" cy="630" r="21"/><text class="pl-nr" x="392" y="630">6</text>
         </g>
-        <g data-fase="7 10">
+        <g data-stap="7 10">
           <path class="pl-lijn" d="M780,610 H850 V551 H920" marker-end="url(#pl-punt)"/>
           <path class="pl-lijn" d="M780,610 H850 V699 H920" marker-end="url(#pl-punt)"/>
         </g>
-        <g data-fase="7">
-          <circle class="pl-badge" cx="815" cy="610" r="18"/><text class="pl-nr" x="815" y="610">7</text>
+        <g data-stap="7">
+          <circle class="pl-badge" cx="815" cy="610" r="21"/><text class="pl-nr" x="815" y="610">7</text>
         </g>
-        <g data-fase="8">
-          <circle class="pl-badge-open" cx="320" cy="540" r="18"/><text class="pl-nr pl-nr-open" x="320" y="540">8</text>
-          <circle class="pl-badge-open" cx="780" cy="540" r="18"/><text class="pl-nr pl-nr-open" x="780" y="540">8</text>
-          <circle class="pl-badge-open" cx="1210" cy="506" r="18"/><text class="pl-nr pl-nr-open" x="1210" y="506">8</text>
-          <circle class="pl-badge-open" cx="1210" cy="654" r="18"/><text class="pl-nr pl-nr-open" x="1210" y="654">8</text>
+        <g data-stap="8">
+          <circle class="pl-badge-open" cx="345" cy="540" r="21"/><text class="pl-nr pl-nr-open" x="345" y="540">8</text>
+          <circle class="pl-badge-open" cx="780" cy="540" r="21"/><text class="pl-nr pl-nr-open" x="780" y="540">8</text>
+          <circle class="pl-badge-open" cx="1210" cy="506" r="21"/><text class="pl-nr pl-nr-open" x="1210" y="506">8</text>
+          <circle class="pl-badge-open" cx="1210" cy="654" r="21"/><text class="pl-nr pl-nr-open" x="1210" y="654">8</text>
         </g>
-        <g data-fase="9">
-          <path class="pl-lijn" d="M480,665 H320" marker-end="url(#pl-punt)"/>
-          <circle class="pl-badge" cx="444" cy="665" r="18"/><text class="pl-nr" x="444" y="665">9</text>
+        <g data-stap="9">
+          <path class="pl-lijn" d="M480,665 H345" marker-end="url(#pl-punt)"/>
+          <circle class="pl-badge" cx="444" cy="665" r="21"/><text class="pl-nr" x="444" y="665">9</text>
           <path class="pl-lijn" d="M250,540 V260" marker-end="url(#pl-punt)"/>
-          <circle class="pl-badge" cx="250" cy="400" r="18"/><text class="pl-nr" x="250" y="400">9</text>
+          <circle class="pl-badge" cx="250" cy="400" r="21"/><text class="pl-nr" x="250" y="400">9</text>
         </g>
-        <g data-fase="10">
-          <circle class="pl-badge" cx="706" cy="683" r="18"/><text class="pl-nr" x="706" y="683">10</text>
-          <circle class="pl-badge" cx="1376" cy="551" r="18"/><text class="pl-nr" x="1376" y="551">10</text>
-          <circle class="pl-badge" cx="1376" cy="699" r="18"/><text class="pl-nr" x="1376" y="699">10</text>
+        <g data-stap="10">
+          <circle class="pl-badge" cx="710" cy="684" r="21"/><text class="pl-nr" x="710" y="684">10</text>
+          <circle class="pl-badge" cx="1370" cy="551" r="21"/><text class="pl-nr" x="1370" y="551">10</text>
+          <circle class="pl-badge" cx="1370" cy="699" r="21"/><text class="pl-nr" x="1370" y="699">10</text>
         </g>
 
         <!-- Beslispunten -->
-        <g data-markering="B1" hidden><rect class="pl-badge-open" x="827" y="497" width="46" height="30" rx="6"/><text class="pl-nr pl-nr-open" x="850" y="512">B1</text></g>
-        <g data-markering="B2" hidden><rect class="pl-badge-open" x="326" y="478" width="46" height="30" rx="6"/><text class="pl-nr pl-nr-open" x="349" y="493">B2</text></g>
-        <g data-markering="B3" hidden><rect class="pl-badge-open" x="1042" y="462" width="46" height="30" rx="6"/><text class="pl-nr pl-nr-open" x="1065" y="477">B3</text></g>
-        <g data-markering="B4" hidden><rect class="pl-badge-open" x="297" y="115" width="46" height="30" rx="6"/><text class="pl-nr pl-nr-open" x="320" y="130">B4</text></g>
-        <g data-markering="B5" hidden><rect class="pl-badge-open" x="373" y="275" width="46" height="30" rx="6"/><text class="pl-nr pl-nr-open" x="396" y="290">B5</text></g>
-        <g data-markering="B6" hidden><rect class="pl-badge-open" x="282" y="345" width="46" height="30" rx="6"/><text class="pl-nr pl-nr-open" x="305" y="360">B6</text></g>
-        <g data-markering="B7" hidden><rect class="pl-badge-open" x="1277" y="610" width="46" height="30" rx="6"/><text class="pl-nr pl-nr-open" x="1300" y="625">B7</text></g>
+        <g data-markering="B1" hidden><rect class="pl-badge-open" x="825" y="494" width="50" height="32" rx="6"/><text class="pl-nr pl-nr-open" x="850" y="510">B1</text></g>
+        <g data-markering="B2" hidden><rect class="pl-badge-open" x="300" y="482" width="50" height="32" rx="6"/><text class="pl-nr pl-nr-open" x="325" y="498">B2</text></g>
+        <g data-markering="B3" hidden><rect class="pl-badge-open" x="1040" y="458" width="50" height="32" rx="6"/><text class="pl-nr pl-nr-open" x="1065" y="474">B3</text></g>
+        <g data-markering="B4" hidden><rect class="pl-badge-open" x="320" y="112" width="50" height="32" rx="6"/><text class="pl-nr pl-nr-open" x="345" y="128">B4</text></g>
+        <g data-markering="B5" hidden><rect class="pl-badge-open" x="371" y="272" width="50" height="32" rx="6"/><text class="pl-nr pl-nr-open" x="396" y="288">B5</text></g>
+        <g data-markering="B6" hidden><rect class="pl-badge-open" x="276" y="344" width="50" height="32" rx="6"/><text class="pl-nr pl-nr-open" x="301" y="360">B6</text></g>
+        <g data-markering="B7" hidden><rect class="pl-badge-open" x="1260" y="608" width="50" height="32" rx="6"/><text class="pl-nr pl-nr-open" x="1285" y="624">B7</text></g>
       </svg>
     </figure>
     <ol class="plaat-stappen" role="list">
       <li><span class="nr">1–5</span><span><strong>Inloggen.</strong> eHerkenning stelt vast wie inlogt, namens welke onderneming en voor welke diensten.</span></li>
-      <li><span class="nr">6–7</span><span><strong>Doorgeven.</strong> Het portaal vraagt de berichten op. De uitvraag vraagt ze aan elk magazijn.</span></li>
-      <li><span class="nr nr-open">8</span><span><strong>Bepalen.</strong> Ergens wordt besloten welke berichten deze gebruiker mag zien.</span></li>
+      <li><span class="nr">6–7</span><span><strong>Doorgeven.</strong> Het portaal vraagt de berichten op bij de uitvraag. De uitvraag vraagt ze aan elk magazijn.</span></li>
+      <li><span class="nr nr-open">8</span><span><strong>Bepalen (open).</strong> Ergens wordt besloten welke berichten deze gebruiker mag zien.</span></li>
       <li><span class="nr">9</span><span><strong>Tonen.</strong> De gebruiker ziet de berichten in de berichtenbox.</span></li>
       <li><span class="nr">10</span><span><strong>Openen.</strong> De tekst komt uit het magazijn. Wat er gebeurt, wordt vastgelegd.</span></li>
     </ol>
   </div>
+  <p class="zonder-js footnote">Zonder JavaScript staat de plaat alleen op deze dia. Bij de volgende dia's staan de stappen in tekst.</p>
   <aside class="notes">
     <p><strong>De partijen.</strong> De onderneming met de gebruiker. eHerkenning: erkende leveranciers die samen het inloggen en de machtigingen leveren. MijnOverheid Zakelijk met het portaal. Het berichtenstelsel: de berichtenuitvraag, en per organisatie een berichtenmagazijn.</p>
-    <p><strong>Achtergrond.</strong> Een bericht staat alleen in het magazijn van de organisatie die het verstuurde. De berichtenuitvraag is de centrale dienst waar het portaal de berichten opvraagt; hij haalt ze op bij alle magazijnen.</p>
+    <p><strong>Achtergrond.</strong> Een bericht staat alleen in het magazijn van de organisatie die het verstuurde. De berichtenuitvraag is de centrale plek waar het portaal de berichten opvraagt; hij haalt ze op bij alle magazijnen.</p>
     <p><strong>Niet op de plaat.</strong> De Profiel Service (van welke organisaties de onderneming berichten in de berichtenbox wil), de kennisgeving per e-mail, de beveiligde verbindingen tussen de organisaties (FSC), en het versturen van een bericht. Die staan in de andere use cases.</p>
   </aside>
 </section>
 
-<!-- ===== Stap 1: inloggen ===== -->
+<!-- ===== Stap 1 tot en met 5: inloggen ===== -->
 <section class="slide slide-plaat" aria-roledescription="dia" aria-label="Stap 1 tot en met 5: inloggen">
   <p class="overline">Stap 1 tot en met 5 · Inloggen</p>
   <h2 class="title">eHerkenning stelt vast wie er inlogt, en namens wie</h2>
@@ -326,42 +331,42 @@
     <figure class="plaat" data-plaat="plaat-route" data-focus="1 2 3 4 5" data-label="De plaat van de route, met de stappen 1 tot en met 5 uitgelicht: van de gebruiker via het portaal naar de makelaar, het inlogmiddel en het machtigingenregister, en terug naar het portaal."></figure>
     <ol class="plaat-stappen" role="list">
       <li><span class="nr">1</span><span>De gebruiker opent het portaal en kiest inloggen met eHerkenning.</span></li>
-      <li><span class="nr">2</span><span>Het portaal vraagt de makelaar om een inlog. Het zegt voor welke dienst, en welk niveau minstens nodig is.</span></li>
-      <li><span class="nr">3</span><span>De gebruiker logt in met zijn eigen inlogmiddel.</span></li>
-      <li><span class="nr">4</span><span>Het machtigingenregister kijkt wat deze persoon mag namens deze onderneming.</span></li>
-      <li><span class="nr">5</span><span>Het portaal krijgt een verklaring: een pseudoniem van de persoon, de onderneming, de diensten en het niveau.</span></li>
+      <li><span class="nr">2</span><span>Het portaal vraagt de makelaar om de gebruiker te laten inloggen. Het zegt voor welke dienst, en welk niveau minstens nodig is.</span></li>
+      <li><span class="nr">3</span><span>De gebruiker logt in met een eigen inlogmiddel.</span></li>
+      <li><span class="nr">4</span><span>Het machtigingenregister kijkt wat deze persoon mag. Mag hij of zij voor meer ondernemingen handelen, dan kiest de gebruiker er hier één.</span></li>
+      <li><span class="nr">5</span><span>Het portaal krijgt een verklaring: een pseudoniem van de persoon, de onderneming, de dienst of diensten en het niveau.</span></li>
     </ol>
   </div>
   <aside class="notes">
     <p><strong>Achtergrond.</strong> In het afsprakenstelsel heten de rollen herkenningsmakelaar, authenticatiedienst (hier: inlogmiddel), middelenuitgever en machtigingenregister. Het portaal is de dienstverlener. De makelaar is het ene aanspreekpunt van de dienstverlener.</p>
-    <p><strong>De portaalfunctie.</strong> Een dienstverlener kan een portaaldienst aanmelden. Bij het inloggen toont het machtigingenregister dan alle machtigingen van de gebruiker voor de diensten die onder dat portaal vallen, en het portaal krijgt de gekozen diensten in één keer terug. Op de portaaldienst zelf kan niemand gemachtigd worden. Dit is van belang bij beslispunt 3.</p>
-    <p><strong>Het niveau.</strong> Het portaal krijgt het niveau alleen als het erom vraagt. Het is het laagste van het middel en de machtiging. Zie beslispunt 5.</p>
-    <p><strong>Niet op de plaat.</strong> De middelenuitgever, de keuze van de gebruiker voor zijn leverancier, het aanvragen van een middel of machtiging, en inloggen vanuit een ander EU-land. De portaalfunctie werkt niet voor wie via een Europees inlogmiddel binnenkomt.</p>
+    <p><strong>De portaalfunctie.</strong> Een dienstverlener kan een portaaldienst aanmelden. Bij het inloggen toont het machtigingenregister dan alle machtigingen van de gebruiker voor de diensten die onder dat portaal vallen, en het portaal krijgt de gekozen diensten in één keer terug. Dat zijn alleen diensten van de dienstverlener zelf. Op de portaaldienst zelf kan niemand gemachtigd worden. Zonder portaalfunctie noemt de verklaring precies één dienst: die waarvoor het portaal de inlog vroeg. Dit is van belang bij beslispunt 3.</p>
+    <p><strong>Het niveau.</strong> Het portaal krijgt het niveau alleen als het erom vraagt. Het is het laagste van het middel en de machtiging; met de portaalfunctie het laagste van alle gekozen machtigingen. Zie beslispunt 5.</p>
+    <p><strong>Niet op de plaat.</strong> De middelenuitgever, de keuze van de gebruiker voor een leverancier, het aanvragen van een middel of machtiging, en inloggen vanuit een ander EU-land. De portaalfunctie werkt niet voor wie via een Europees inlogmiddel binnenkomt.</p>
   </aside>
 </section>
 
-<!-- ===== Stap 2: doorgeven ===== -->
+<!-- ===== Stap 6 en 7: doorgeven ===== -->
 <section class="slide slide-plaat" aria-roledescription="dia" aria-label="Stap 6 en 7: doorgeven">
   <p class="overline">Stap 6 en 7 · Doorgeven</p>
   <h2 class="title">Het portaal vraagt de berichten op, voor deze onderneming</h2>
-  <p class="lead"><strong>Gedachtegang.</strong> De verklaring van eHerkenning is voor het portaal. De organisaties die de berichten bewaren, hebben hem niet gezien, en moeten toch weten voor wie ze berichten geven.</p>
+  <p class="lead"><strong>Gedachtegang.</strong> De verklaring van eHerkenning is voor het portaal. De organisaties die de berichten bewaren, hebben hem niet gezien, en moeten toch weten aan wie ze berichten afgeven.</p>
   <div class="plaat-met-stappen">
     <figure class="plaat" data-plaat="plaat-route" data-focus="6 7" data-markering="B1" data-label="De plaat van de route, met de stappen 6 en 7 uitgelicht: van het portaal naar de berichtenuitvraag, en van de berichtenuitvraag naar het berichtenmagazijn van elke organisatie. Beslispunt 1 staat bij stap 7."></figure>
     <ol class="plaat-stappen" role="list">
-      <li><span class="nr">6</span><span>Het portaal vraagt de berichten op bij de berichtenuitvraag. Het geeft door wat het uit de verklaring weet.</span></li>
-      <li><span class="nr">7</span><span>De uitvraag vraagt elk magazijn om de berichten van deze onderneming.</span></li>
-      <li><span class="nr nr-open">B1</span><span><strong>Open.</strong> In welke vorm reist de machtiging mee, en wie staat ervoor in dat hij klopt?</span></li>
+      <li><span class="nr">6</span><span>Het portaal vraagt de berichten op bij de berichtenuitvraag (kort: de uitvraag). Het geeft door om welke onderneming het gaat, en wat er verder nodig is.</span></li>
+      <li><span class="nr">7</span><span>De uitvraag vraagt elk berichtenmagazijn (kort: het magazijn) om de berichten voor deze onderneming.</span></li>
+      <li><span class="nr nr-open">B1</span><span><strong>Open.</strong> Wat reist er mee naar het magazijn, en wie staat ervoor in dat het klopt?</span></li>
     </ol>
   </div>
   <aside class="notes">
-    <p><strong>Achtergrond.</strong> De verbinding tussen organisaties (FSC) bewijst welke organisatie aanroept. Ze zegt niets over welke gebruiker er achter het portaal zit. Dat moet apart meekomen.</p>
+    <p><strong>Achtergrond.</strong> De verbinding tussen organisaties (FSC) bewijst welke organisatie een verzoek doet. Ze zegt niets over welke gebruiker er achter het portaal zit. Dat moet apart meekomen.</p>
     <p><strong>Het pseudoniem reist niet vanzelf mee.</strong> Het pseudoniem in de verklaring is dat van het portaal. Een magazijn dat zelf dienstverlener zou zijn, krijgt voor dezelfde persoon een ander nummer. Een magazijn kan een persoon dus niet herkennen aan het nummer van het portaal, tenzij het stelsel daar iets voor afspreekt.</p>
-    <p><strong>Het architectuurmodel nu.</strong> Het model laat het portaal zelf een ondertekend bewijs uitgeven met het KVK-nummer of RSIN, de diensten en het soort machtiging. Een latere ontwerpnotitie beschrijft een centrale inlogdienst, waarbij het portaal zijn bewijs inwisselt voor een bewijs dat alleen voor de uitvraag geldt. Dat zijn optie A en B van beslispunt 1.</p>
+    <p><strong>Het architectuurmodel nu.</strong> Het model laat het portaal zelf een ondertekend bewijs uitgeven met het KVK-nummer of RSIN, de diensten en het soort machtiging, en noemt daarnaast een pseudoniem per magazijn, ook voor zakelijke gebruikers. Een latere ontwerpnotitie beschrijft een centrale inlogdienst, waarbij het portaal zijn bewijs inwisselt voor een bewijs dat alleen voor de uitvraag geldt. Dat zijn optie A en B van beslispunt 1.</p>
     <p><strong>Niet op de plaat.</strong> De sessie die het portaal bij de uitvraag start en verlengt, en de Profiel Service.</p>
   </aside>
 </section>
 
-<!-- ===== Stap 3: bepalen en tonen ===== -->
+<!-- ===== Stap 8 en 9: bepalen en tonen ===== -->
 <section class="slide slide-plaat" aria-roledescription="dia" aria-label="Stap 8 en 9: bepalen en tonen">
   <p class="overline">Stap 8 en 9 · Bepalen en tonen</p>
   <h2 class="title">Ergens wordt besloten wat deze gebruiker mag zien</h2>
@@ -369,22 +374,22 @@
   <div class="plaat-met-stappen">
     <figure class="plaat" data-plaat="plaat-route" data-focus="8 9" data-markering="B2 B3 B4 B5 B6" data-label="De plaat van de route, met de stappen 8 en 9 uitgelicht. Stap 8 staat bij het portaal, de berichtenuitvraag en elk berichtenmagazijn: op een van die plekken valt het besluit. Stap 9 loopt van de berichtenuitvraag via het portaal terug naar de gebruiker. De beslispunten 2 tot en met 6 horen bij deze stappen."></figure>
     <ol class="plaat-stappen" role="list">
-      <li><span class="nr nr-open">8</span><span>Bepalen welke berichten getoond mogen worden. Dat kan bij het magazijn, bij de uitvraag of bij het portaal.</span></li>
+      <li><span class="nr nr-open">8</span><span><strong>Open.</strong> Bepalen welke berichten getoond mogen worden. Dat kan bij het magazijn, bij de uitvraag of bij het portaal.</span></li>
       <li><span class="nr">9</span><span>De berichten die getoond mogen worden, gaan naar het portaal. De gebruiker ziet ze in de berichtenbox.</span></li>
-      <li><span class="nr nr-open">B2–6</span><span><strong>Open.</strong> Wie beslist, hoe een bericht bij een dienst hoort, voor wie een bericht is, welk niveau nodig is, en wat de gebruiker merkt van de rest.</span></li>
+      <li><span class="nr nr-open">B2–6</span><span><strong>Open.</strong> Wie beslist, welke berichten bij een dienst horen, voor wie een bericht is, welk niveau nodig is, en wat de gebruiker merkt van de rest.</span></li>
     </ol>
   </div>
   <aside class="notes">
     <p><strong>Achtergrond.</strong> Wie beslist, heeft twee dingen nodig: wat de machtiging zegt (stap 5 en 6) en wat voor bericht het is. Dat tweede weet alleen de organisatie die het bericht verstuurde.</p>
-    <p><strong>Regelgeving.</strong> Iedereen kan zich door een gemachtigde laten vertegenwoordigen, en het bestuursorgaan kan een schriftelijke machtiging verlangen (artikel 2:1 Awb). Een bestuursorgaan verzendt een bericht elektronisch op een voldoende betrouwbare en vertrouwelijke manier (artikel 2:9 Awb). Niet meer gegevens verwerken dan nodig (artikel 5 AVG) speelt bij de vraag waar het besluit valt.</p>
+    <p><strong>Regelgeving.</strong> Iedereen kan zich door een gemachtigde laten vertegenwoordigen, en het bestuursorgaan kan een schriftelijke machtiging verlangen (artikel 2:1 Algemene wet bestuursrecht, Awb). Een bestuursorgaan verzendt een bericht elektronisch op een voldoende betrouwbare en vertrouwelijke manier (artikel 2:9 Awb). Niet meer gegevens verwerken dan nodig (artikel 5 AVG) speelt bij de vraag waar het besluit valt.</p>
     <p><strong>Niet op de plaat.</strong> Zoeken, filteren en sorteren in de lijst, en mappen. Die werken op de berichten die al getoond mogen worden.</p>
   </aside>
 </section>
 
-<!-- ===== Stap 4: openen ===== -->
+<!-- ===== Stap 10: een bericht openen ===== -->
 <section class="slide slide-plaat" aria-roledescription="dia" aria-label="Stap 10: een bericht openen">
   <p class="overline">Stap 10 · Een bericht openen</p>
-  <h2 class="title">Bij het openen komt de vraag opnieuw langs</h2>
+  <h2 class="title">Bij het openen speelt de vraag opnieuw: mag dit?</h2>
   <p class="lead"><strong>Gedachtegang.</strong> De tekst van een bericht staat alleen in het magazijn. Bij het openen moet dus opnieuw vaststaan dat het mag, en wordt vastgelegd wat er gebeurt.</p>
   <div class="plaat-met-stappen">
     <figure class="plaat" data-plaat="plaat-route" data-focus="10" data-markering="B7" data-label="De plaat van de route, met stap 10 uitgelicht: het portaal vraagt via de berichtenuitvraag de tekst op bij het berichtenmagazijn. De berichtenuitvraag en elk magazijn hebben een eigen logboek. Beslispunt 7 staat bij de logboeken."></figure>
@@ -395,8 +400,8 @@
     </ol>
   </div>
   <aside class="notes">
-    <p><strong>Achtergrond.</strong> Elke dienst die persoonsgegevens verwerkt, legt elke verwerking vast in zijn eigen Logboek Dataverwerkingen. Er is geen centraal logboek. Naast die standaard bestaat sinds 2026 de standaard Authorization Decision Log van Logius, voor het vastleggen van beslissingen over toegang.</p>
-    <p><strong>Tussen inloggen en openen kan tijd zitten.</strong> Een sessie duurt hooguit twaalf uur. Wordt een machtiging in die tijd ingetrokken, dan merkt het stelsel dat pas bij de volgende inlog, tenzij er iets anders wordt afgesproken. Dat is geen apart beslispunt, maar hoort bij de keuze in beslispunt 1.</p>
+    <p><strong>Achtergrond.</strong> Elk onderdeel dat persoonsgegevens verwerkt, legt elke verwerking vast in zijn eigen Logboek Dataverwerkingen. Er is geen centraal logboek. Daarnaast bestaat sinds 2026 de standaard Authorization Decision Log van Logius, voor het vastleggen van beslissingen over toegang.</p>
+    <p><strong>Tussen inloggen en openen kan tijd zitten.</strong> Een sessie duurt hooguit twaalf uur. Wat er gebeurt als een machtiging in die tijd wordt ingetrokken, staat bij de open punten na de beslispunten.</p>
     <p><strong>Niet op de plaat.</strong> Een bericht als gelezen markeren, verplaatsen of verwijderen. Daarvoor geldt dezelfde vraag als bij het openen.</p>
   </aside>
 </section>
@@ -407,21 +412,21 @@
   <h2 class="title">De eigenaar of bestuurder logt zelf in</h2>
   <p class="lead"><strong>Gedachtegang.</strong> Ook wie de onderneming volgens het Handelsregister mag vertegenwoordigen, logt in met een eigen middel en een bevoegdheid die in het register staat.</p>
   <div class="plaat-met-stappen">
-    <figure class="plaat" data-plaat="plaat-route" data-situatie="eigenaar" data-focus="1 2 3 4 5" data-label="De plaat van de route voor de eigenaar of bestuurder. In het machtigingenregister staat dat hij of zij bevoegd is voor alle diensten."></figure>
+    <figure class="plaat" data-plaat="plaat-route" data-situatie="eigenaar" data-focus="1 2 3 4 5" data-label="De plaat van de route voor de eigenaar of bestuurder. In het machtigingenregister staat een algemene bevoegdheid, of een bevoegdheid per dienst."></figure>
     <div class="verklaring">
       <h3>Wat de verklaring zegt</h3>
       <dl>
         <dt>Persoon</dt><dd>een pseudoniem</dd>
         <dt>Onderneming</dt><dd>het KVK-nummer</dd>
-        <dt>Diensten</dt><dd>alle diensten</dd>
-        <dt>Niveau</dt><dd>dat van het middel</dd>
+        <dt>Diensten</dt><dd>alle diensten onder het portaal, als er een algemene bevoegdheid is; anders de diensten waarvoor een bevoegdheid is vastgelegd</dd>
+        <dt>Niveau</dt><dd>het laagste van middel en bevoegdheid</dd>
       </dl>
       <h3>Wat hier open ligt</h3>
       <p>Ziet de bestuurder alles? Dat hangt af van het niveau (B5) en van berichten voor een persoon (B4).</p>
     </div>
   </div>
   <aside class="notes">
-    <p><strong>Achtergrond.</strong> Een bestuurder is niet vanzelf bevoegd. Elke persoon die eHerkenning namens een onderneming gebruikt, heeft een machtiging nodig; ook een wettelijke bevoegdheid wordt in het machtigingenregister vastgelegd. De brede vorm heet in het afsprakenstelsel de algemene bevoegdheid: alle huidige en toekomstige diensten in de dienstencatalogus.</p>
+    <p><strong>Achtergrond.</strong> Een bestuurder is niet vanzelf bevoegd. Elke persoon die eHerkenning namens een onderneming gebruikt, heeft een machtiging nodig; ook een wettelijke bevoegdheid wordt in het machtigingenregister vastgelegd, met een eigen niveau. Dat kan een algemene bevoegdheid zijn (alle huidige en toekomstige diensten in de dienstencatalogus) of een bevoegdheid per dienst. De verklaring noemt alleen diensten van het portaal zelf.</p>
     <p><strong>Niet op de plaat.</strong> De eigenaar van een eenmanszaak die met DigiD inlogt. Dat valt buiten deze use case.</p>
   </aside>
 </section>
@@ -447,7 +452,7 @@
   </div>
   <aside class="notes">
     <p><strong>Achtergrond.</strong> De machtigingenbeheerder van de onderneming legt bij de leverancier vast welke medewerker welke diensten mag afnemen. Twee medewerkers van dezelfde onderneming kunnen dus verschillende diensten hebben. Het portaal kan ze uit elkaar houden aan hun pseudoniem, maar kent hun naam niet.</p>
-    <p><strong>Niet op de plaat.</strong> Een machtiging die beperkt is tot één vestiging. Het stelsel adresseert berichten nu aan de onderneming, niet aan een vestiging.</p>
+    <p><strong>Niet op de plaat.</strong> Een machtiging die beperkt is tot één vestiging. Wat het stelsel daarmee doet, staat bij de open punten na de beslispunten.</p>
   </aside>
 </section>
 
@@ -463,16 +468,17 @@
       <dl>
         <dt>Persoon</dt><dd>een pseudoniem van de medewerker van het kantoor</dd>
         <dt>Onderneming</dt><dd>het KVK-nummer van de klant</dd>
-        <dt>Intermediair</dt><dd>het KVK-nummer en de naam van het kantoor</dd>
-        <dt>Diensten</dt><dd>de diensten waarvoor de keten geldt</dd>
+        <dt>Intermediair</dt><dd>het nummer van het kantoor, en de naam als het portaal die mag ontvangen</dd>
+        <dt>Diensten</dt><dd>de diensten waarvoor de ketenmachtiging geldt</dd>
+        <dt>Niveau</dt><dd>het laagste van het middel en beide machtigingen</dd>
       </dl>
       <h3>Wat hier open ligt</h3>
       <p>Hoort het magazijn dat er een kantoor tussen zit (B1)? Wat ziet het kantoor (B3, B4)? Wie staat in het logboek (B7)?</p>
     </div>
   </div>
   <aside class="notes">
-    <p><strong>Achtergrond.</strong> Dit heet een ketenmachtiging. Het afsprakenstelsel kent precies één tussenschakel: gebruiker, intermediair, vertegenwoordigde onderneming. De onderneming moet het doorgeven van de volmacht uitdrukkelijk toestaan.</p>
-    <p><strong>Na te gaan.</strong> Niet elke dienst werkt met een ketenmachtiging; dat verschilt in de praktijk per dienstverlener. Of en hoe het portaal ketenmachtigingen toelaat, is een keuze bij het aanmelden van de diensten.</p>
+    <p><strong>Achtergrond.</strong> Dit heet een ketenmachtiging. Het afsprakenstelsel kent precies één tussenschakel: gebruiker, intermediair, vertegenwoordigde onderneming. De onderneming moet het doorgeven van de machtiging uitdrukkelijk toestaan. Het kantoor kan sinds versie 1.24e ook een buitenlands kantoor zonder KVK-nummer zijn. De naam van het kantoor komt alleen mee als het portaal daarvoor is ingericht.</p>
+    <p><strong>Na te gaan.</strong> Niet elke dienst werkt met een ketenmachtiging; dat verschilt in de praktijk per dienstverlener. Of het portaal ketenmachtigingen toelaat, staat bij de open punten na de beslispunten.</p>
     <p><strong>Niet op de plaat.</strong> Een kantoor dat voor veel klanten werkt, en in één keer de berichten van al die klanten wil zien. De verklaring gaat steeds over één onderneming.</p>
   </aside>
 </section>
@@ -487,56 +493,67 @@
     <ol class="plaat-stappen beslispunten" role="list">
       <li><span class="nr nr-open">B1</span><span>Hoe bereikt de machtiging de magazijnen?</span></li>
       <li><span class="nr nr-open">B2</span><span>Wie beslist of een bericht getoond wordt?</span></li>
-      <li><span class="nr nr-open">B3</span><span>Hoe hoort een machtiging voor een dienst bij een bericht?</span></li>
+      <li><span class="nr nr-open">B3</span><span>Welke berichten horen bij een machtiging voor een dienst?</span></li>
       <li><span class="nr nr-open">B4</span><span>Is een bericht voor de onderneming of voor een persoon?</span></li>
       <li><span class="nr nr-open">B5</span><span>Mag een bericht een hoger niveau eisen?</span></li>
-      <li><span class="nr nr-open">B6</span><span>Wat merkt de gebruiker van wat hij niet mag zien?</span></li>
+      <li><span class="nr nr-open">B6</span><span>Wat merkt de gebruiker van berichten die hij of zij niet mag zien?</span></li>
       <li><span class="nr nr-open">B7</span><span>Welke beslissingen over toegang worden vastgelegd?</span></li>
     </ol>
   </div>
   <aside class="notes">
-    <p>De beslispunten hangen samen. Wie beslist (B2) bepaalt wat er door de keten moet (B1). Hoe een bericht bij een dienst hoort (B3) bepaalt wat er te verbergen valt (B6). De volgorde van de dia's is de volgorde van de route, niet van belang.</p>
+    <p>De beslispunten hangen samen. Wie beslist (B2) bepaalt wat er naar de magazijnen moet (B1). Welke berichten bij een dienst horen (B3) bepaalt wat er te verbergen valt (B6). De dia's volgen de route; de volgorde zegt niets over hoe belangrijk een punt is.</p>
   </aside>
 </section>
 
 <!-- ===== Beslispunt 1 ===== -->
 <section class="slide slide-beslispunt" aria-roledescription="dia" aria-label="Beslispunt 1: hoe de machtiging de magazijnen bereikt">
   <p class="overline">Beslispunt 1 van 7 · stap 6 en 7</p>
-  <h2 class="title">Hoe bereikt de machtiging de organisaties die de berichten bewaren?</h2>
-  <p class="lead">De verklaring van eHerkenning gaat naar het portaal. Een magazijn heeft hem niet gezien, maar moet wel weten voor wie het berichten geeft.</p>
-  <ul class="opties" role="list">
+  <h2 class="title">Hoe bereikt de machtiging de magazijnen?</h2>
+  <p class="lead">De verklaring van eHerkenning gaat naar het portaal. Een magazijn heeft hem niet gezien. Wat er wel naar het magazijn gaat, heet hier het bewijs.</p>
+  <ul class="opties opties-4" role="list">
     <li class="card optie">
       <h3><span class="optie-letter">A</span> Het portaal staat ervoor in</h3>
       <p>Het portaal zet wat het uit de verklaring weet in een eigen, ondertekend bewijs. Uitvraag en magazijn vertrouwen het portaal.</p>
       <ul class="gevolgen">
-        <li>Het eenvoudigst. Zo staat het nu in het architectuurmodel.</li>
+        <li>Er komt geen nieuwe voorziening bij.</li>
         <li>Elk magazijn moet elk portaal vertrouwen dat mag aansluiten.</li>
         <li>Een fout of inbraak bij één portaal raakt alle magazijnen.</li>
       </ul>
     </li>
     <li class="card optie">
       <h3><span class="optie-letter">B</span> Een centrale inlogdienst staat ervoor in</h3>
-      <p>Eén inlogdienst geeft het bewijs uit. Het portaal wisselt het in voor een bewijs dat alleen voor de uitvraag geldt.</p>
+      <p>Het portaal logt in bij één inlogdienst en wisselt het bewijs daar in voor een bewijs voor de uitvraag. Hoe het magazijn het te zien krijgt, is nog niet beschreven.</p>
       <ul class="gevolgen">
         <li>Magazijnen vertrouwen één partij, welk portaal er ook voor zit.</li>
         <li>Er komt een voorziening bij, die altijd moet werken.</li>
-        <li>Eén inlog kan ook voor andere diensten van het portaal gelden.</li>
+        <li>Een fout of inbraak bij de inlogdienst raakt alle portalen en magazijnen.</li>
       </ul>
     </li>
     <li class="card optie">
       <h3><span class="optie-letter">C</span> Het bewijs komt van de bron</h3>
-      <p>De machtiging reist mee als een bewijs dat het magazijn zelf kan controleren, zonder iemand in het midden te vertrouwen.</p>
+      <p>De machtiging reist mee als een bewijs dat het magazijn zelf kan controleren.</p>
       <ul class="gevolgen">
-        <li>Het sterkste bewijs: het magazijn controleert zelf.</li>
-        <li>eHerkenning levert zo'n bewijs nu niet. Het vraagt een nieuwe afspraak, of de wallet.</li>
+        <li>Het magazijn hoeft geen portaal of inlogdienst te vertrouwen.</li>
+        <li>eHerkenning levert zo'n bewijs nu niet. Het vraagt een nieuwe afspraak, of de Europese digitale portemonnee (wallet).</li>
         <li>Meer werk voor elk magazijn.</li>
       </ul>
     </li>
+    <li class="card optie">
+      <h3><span class="optie-letter">D</span> De uitvraag staat ervoor in</h3>
+      <p>Het magazijn vertrouwt de uitvraag, via de beveiligde verbinding tussen organisaties. Het hoort alleen om welke onderneming het gaat.</p>
+      <ul class="gevolgen">
+        <li>Het minste aan gegevens bij de magazijnen.</li>
+        <li>Het magazijn kan zelf niets toetsen aan de machtiging (zie beslispunt 2).</li>
+        <li>Een fout bij de uitvraag raakt alle magazijnen.</li>
+      </ul>
+    </li>
   </ul>
+  <p class="footnote">Bij elke optie: wat staat er in het bewijs, en hoe lang geldt het? Zie de open punten na de beslispunten.</p>
   <aside class="notes">
-    <p><strong>Achtergrond.</strong> De verbinding tussen organisaties (FSC) bewijst welke organisatie aanroept, niet welke gebruiker. In het architectuurmodel geeft het portaal een ondertekend bewijs uit met het KVK-nummer of RSIN, de diensten en het soort machtiging (optie A). De ontwerpnotitie over sessies beschrijft een portaal dat inlogt bij een inlogdienst en zijn bewijs inwisselt voor een bewijs voor de uitvraag (optie B). De vergelijking met VoRijk beschrijft een bewijs dat de bron zelf kan controleren (optie C).</p>
-    <p><strong>Wat bij elke optie nog moet.</strong> Wat staat er precies in het bewijs: alleen de onderneming, of ook de diensten, het niveau, de intermediair en een nummer voor de persoon? Hoe lang is het geldig, en wat gebeurt er als een machtiging tussentijds wordt ingetrokken?</p>
-    <p><strong>Niet op deze dia.</strong> Het pseudoniem per magazijn dat het model voor burgers kent. Voor een onderneming met een openbaar nummer is dat niet nodig; voor de persoon die inlogt mogelijk wel (beslispunt 4).</p>
+    <p><strong>Achtergrond.</strong> De verbinding tussen organisaties (FSC) bewijst welke organisatie een verzoek doet, niet welke gebruiker. In het architectuurmodel geeft het portaal een ondertekend bewijs uit met het KVK-nummer of RSIN, de diensten en het soort machtiging (optie A). De ontwerpnotitie over sessies beschrijft een portaal dat inlogt bij een inlogdienst en zijn bewijs inwisselt voor een bewijs voor de uitvraag (optie B); die notitie gaat niet verder dan de uitvraag. De vergelijking met VoRijk, een opzet waarin een app de berichten zelf bij de bron ophaalt, beschrijft een bewijs dat de bron zelf controleert (optie C). eHerkenning ondertekent zijn verklaring wel, maar richt en versleutelt haar alleen voor het portaal.</p>
+    <p><strong>Wat nu gebouwd is.</strong> Er is geen inlog. Het portaal noemt de onderneming, en de uitvraag geeft die door aan het magazijn. Dat lijkt op optie D.</p>
+    <p><strong>Een standaard voor de vorm.</strong> Het profiel OIDC NL GOV, dat het architectuurmodel noemt, zet de persoon die handelt altijd in het bewijs, en de onderneming en een eventuele intermediair als vertegenwoordigde.</p>
+    <p><strong>Niet op deze dia.</strong> Het pseudoniem per magazijn. Het model noemt dat ook voor zakelijke gebruikers, naast het KVK-nummer. Of dat nodig is voor de persoon die inlogt, hangt aan beslispunt 4.</p>
   </aside>
 </section>
 
@@ -547,81 +564,92 @@
   <p class="lead">Het besluit kan op drie plekken vallen. Wie beslist, moet de machtiging kennen én weten wat voor bericht het is.</p>
   <ul class="opties" role="list">
     <li class="card optie">
-      <h3><span class="optie-letter">A</span> De organisatie die het bericht bewaart</h3>
+      <h3><span class="optie-letter">A</span> Het magazijn</h3>
       <p>Het magazijn krijgt de machtiging mee en geeft alleen wat getoond mag worden.</p>
       <ul class="gevolgen">
-        <li>De organisatie blijft zelf verantwoordelijk voor haar berichten.</li>
+        <li>De organisatie beslist zelf over haar eigen berichten.</li>
         <li>Wat niet getoond mag worden, verlaat het magazijn niet.</li>
+        <li>Elk magazijn krijgt de machtiging te zien, ook als het geen berichten heeft.</li>
         <li>Elk magazijn moet dezelfde regels op dezelfde manier toepassen.</li>
       </ul>
     </li>
     <li class="card optie">
-      <h3><span class="optie-letter">B</span> De berichtenuitvraag</h3>
-      <p>De uitvraag haalt alle berichten van de onderneming op en laat weg wat niet getoond mag worden.</p>
+      <h3><span class="optie-letter">B</span> De uitvraag</h3>
+      <p>De uitvraag haalt alle berichten voor de onderneming op en laat weg wat niet getoond mag worden.</p>
       <ul class="gevolgen">
         <li>Eén plek, dus één uitleg van de regels.</li>
         <li>De uitvraag krijgt berichten binnen die de gebruiker niet mag zien.</li>
-        <li>Elke organisatie moet de uitvraag dat toevertrouwen.</li>
+        <li>Elke organisatie moet erop vertrouwen dat de uitvraag dat goed doet.</li>
       </ul>
     </li>
     <li class="card optie">
       <h3><span class="optie-letter">C</span> Het portaal</h3>
-      <p>Het portaal krijgt alle berichten van de onderneming en toont alleen wat bij de machtiging past.</p>
+      <p>Het portaal krijgt alle berichten voor de onderneming en toont alleen wat bij de machtiging past.</p>
       <ul class="gevolgen">
-        <li>Het portaal kent de verklaring al. Er hoeft niets door de keten.</li>
+        <li>Het portaal kent de verklaring al. De machtiging hoeft niet verder mee.</li>
         <li>Wat niet getoond mag worden, komt tot in het portaal.</li>
-        <li>Elk portaal dat aansluit, moet het goed doen.</li>
+        <li>Elk portaal dat aansluit, moet de regels zelf goed toepassen.</li>
       </ul>
     </li>
   </ul>
-  <p class="footnote">Een combinatie kan ook: het magazijn beslist, en de uitvraag controleert het nog eens.</p>
+  <p class="footnote">Een combinatie kan ook: op meer dan één plek controleren.</p>
   <aside class="notes">
-    <p><strong>Achtergrond.</strong> Het architectuurmodel legt de controle nu op twee plekken: de uitvraag bepaalt welke magazijnen bevraagd worden, en elk magazijn toetst een verzoek aan zijn eigen beleid. Dat is optie A met een deel van B.</p>
-    <p><strong>Regelgeving.</strong> Niet meer persoonsgegevens verwerken dan nodig (artikel 5 AVG) weegt bij B en C: daar komen berichten langs die de gebruiker niet mag zien. Een bestuursorgaan verzendt een bericht op een voldoende betrouwbare en vertrouwelijke manier (artikel 2:9 Awb).</p>
-    <p><strong>Wat nu gebouwd is.</strong> Het magazijn controleert alleen of het bericht van de onderneming is die het portaal noemt.</p>
+    <p><strong>Achtergrond.</strong> Het architectuurmodel legt de controle nu op twee plekken: de uitvraag bepaalt welke magazijnen bevraagd worden, en elk magazijn toetst een verzoek aan zijn eigen beleid.</p>
+    <p><strong>De lijst bij de uitvraag.</strong> De uitvraag bewaart de opgehaalde berichtenlijst nu per onderneming, gedeeld door alle ingelogde medewerkers. Mogen medewerkers verschillende berichten zien, dan kan dat niet meer per onderneming, bij elke optie.</p>
+    <p><strong>Regelgeving.</strong> Niet meer gegevens verwerken dan nodig (artikel 5 AVG) weegt bij alle drie: bij B en C komen berichten langs die de gebruiker niet mag zien, bij A krijgt elk magazijn de machtiging te zien. Een bestuursorgaan verzendt een bericht op een voldoende betrouwbare en vertrouwelijke manier (artikel 2:9 Awb).</p>
+    <p><strong>Wat nu gebouwd is.</strong> Het magazijn controleert alleen of het bericht gericht is aan de onderneming die het portaal noemt.</p>
   </aside>
 </section>
 
 <!-- ===== Beslispunt 3 ===== -->
-<section class="slide slide-beslispunt" aria-roledescription="dia" aria-label="Beslispunt 3: hoe een machtiging voor een dienst bij een bericht hoort">
+<section class="slide slide-beslispunt" aria-roledescription="dia" aria-label="Beslispunt 3: welke berichten bij een machtiging voor een dienst horen">
   <p class="overline">Beslispunt 3 van 7 · stap 8</p>
-  <h2 class="title">Hoe hoort een machtiging voor een dienst bij een bericht?</h2>
+  <h2 class="title">Welke berichten horen bij een machtiging voor een dienst?</h2>
   <p class="lead">Een machtiging geldt voor een dienst. Een bericht komt van een organisatie, en zegt nu niet bij welke dienst het hoort.</p>
-  <ul class="opties" role="list">
+  <ul class="opties opties-4" role="list">
     <li class="card optie">
       <h3><span class="optie-letter">A</span> Eén dienst: de berichtenbox</h3>
-      <p>Wie gemachtigd is voor de berichtenbox, ziet alle berichten van de onderneming.</p>
+      <p>Wie gemachtigd is voor de berichtenbox, ziet alle berichten voor de onderneming.</p>
       <ul class="gevolgen">
         <li>Eenvoudig voor ondernemingen en voor organisaties.</li>
-        <li>Wie alleen subsidies doet, ziet ook de belastingaanslag.</li>
-        <li>Geen onderscheid tussen medewerkers.</li>
+        <li>Elke gemachtigde ziet alle berichten, van elke afzender.</li>
+        <li>Wie geen algemene bevoegdheid heeft, moet één keer gemachtigd worden voor de berichtenbox.</li>
       </ul>
     </li>
     <li class="card optie">
-      <h3><span class="optie-letter">B</span> Het bericht noemt de dienst van de afzender</h3>
-      <p>De afzender zet bij elk bericht bij welke van zijn diensten het hoort. Wie voor die dienst gemachtigd is, ziet het bericht.</p>
+      <h3><span class="optie-letter">B</span> Het bericht noemt een dienst van de afzender</h3>
+      <p>De afzender zet bij elk bericht bij welke van zijn diensten het hoort.</p>
       <ul class="gevolgen">
-        <li>Wie de aangifte mag doen, ziet ook de post daarover.</li>
-        <li>Bestaande machtigingen werken door.</li>
-        <li>Het portaal moet machtigingen voor diensten van anderen kunnen opvragen. Of dat kan, is na te gaan.</li>
+        <li>Wie die dienst mag gebruiken, ziet ook de berichten daarover.</li>
+        <li>Een portaal mag alleen naar zijn eigen diensten vragen. Dit werkt alleen als de afzender zijn dienst deelt met het portaal.</li>
+        <li>Machtigingen die er al zijn, blijven dan bruikbaar.</li>
       </ul>
     </li>
     <li class="card optie">
       <h3><span class="optie-letter">C</span> Een eigen indeling in soorten berichten</h3>
-      <p>Het stelsel spreekt een korte lijst af, zoals belastingen en subsidies. Elke soort is een dienst waarvoor je kunt machtigen.</p>
+      <p>Het stelsel spreekt een korte lijst af, zoals belastingen en subsidies. Elke soort is een dienst.</p>
       <ul class="gevolgen">
-        <li>Past op de portaalfunctie van eHerkenning zoals die is.</li>
-        <li>Ondernemingen moeten opnieuw machtigen.</li>
+        <li>Past bij hoe eHerkenning nu werkt: één inlog geeft alle diensten van het portaal terug.</li>
+        <li>Ondernemingen moeten per soort machtigen, behalve wie een algemene bevoegdheid heeft.</li>
         <li>Iemand moet de lijst beheren.</li>
+      </ul>
+    </li>
+    <li class="card optie">
+      <h3><span class="optie-letter">D</span> Per afzender een dienst</h3>
+      <p>Wie gemachtigd is voor de berichten van een organisatie, ziet alle berichten van die organisatie.</p>
+      <ul class="gevolgen">
+        <li>De afzender hoeft niets bij het bericht te zetten: de afzender staat er al op.</li>
+        <li>De lijst van diensten groeit met elke organisatie die aansluit.</li>
+        <li>Geen onderscheid binnen de berichten van één afzender.</li>
       </ul>
     </li>
   </ul>
   <p class="footnote">Bij B en C bepaalt de afzender bij het versturen waar het bericht bij hoort.</p>
   <aside class="notes">
-    <p><strong>Achtergrond.</strong> Een machtiging hangt in eHerkenning aan een dienst uit de dienstencatalogus, niet aan een afzender of een soort bericht. Met de portaalfunctie krijgt een portaal bij één inlog alle diensten terug waarvoor de gebruiker gemachtigd is, maar alleen de diensten die de dienstverlener zelf onder dat portaal heeft aangemeld.</p>
-    <p><strong>Na te gaan bij optie B.</strong> Een dienst van bijvoorbeeld de Belastingdienst valt niet onder een portaal van een andere dienstverlener. Of het portaal toch kan vragen naar een machtiging voor zo'n dienst, vraagt overleg met de beheerorganisatie van eHerkenning.</p>
-    <p><strong>De huidige Berichtenbox voor bedrijven.</strong> Daar kan een gemachtigde alle handelingen verrichten, behalve zelf machtigen. Een afscherming per bericht of afzender is niet beschreven. Dat lijkt op optie A.</p>
-    <p><strong>Niet op deze dia.</strong> Berichten zonder dienst of soort, bijvoorbeeld oude berichten. Bij B en C is een afspraak nodig over wie die ziet.</p>
+    <p><strong>Achtergrond.</strong> Een machtiging hangt in eHerkenning aan een dienst uit de dienstencatalogus, niet aan een afzender of een soort bericht. Met de portaalfunctie krijgt een portaal bij één inlog alle diensten terug waarvoor de gebruiker gemachtigd is, maar alleen de diensten die het portaal zelf heeft aangemeld.</p>
+    <p><strong>Bij optie B.</strong> Een dienstverlener mag in het afsprakenstelsel alleen naar zijn eigen diensten vragen. Wel kunnen dienstverleners één dienst delen: dan geldt een bestaande machtiging ook bij de ander. Of afzenders hun diensten zo willen delen, is na te gaan.</p>
+    <p><strong>De huidige Berichtenbox voor bedrijven.</strong> Daar kan een gemachtigde alle handelingen verrichten, behalve zelf iemand machtigen of de gegevens van het bedrijf aanpassen. Een afscherming per bericht of afzender is niet beschreven. Dat lijkt op optie A.</p>
+    <p><strong>Niet op deze dia.</strong> Berichten zonder dienst of soort, bijvoorbeeld oude berichten. Zie de open punten na de beslispunten.</p>
   </aside>
 </section>
 
@@ -629,37 +657,37 @@
 <section class="slide slide-beslispunt" aria-roledescription="dia" aria-label="Beslispunt 4: is een bericht voor de onderneming of voor een persoon">
   <p class="overline">Beslispunt 4 van 7 · stap 8 en 9</p>
   <h2 class="title">Is een bericht voor de onderneming of voor een persoon?</h2>
-  <p class="lead">Het stelsel adresseert een bericht aan de onderneming. eHerkenning kent de persoon alleen als een nummer, dat per onderneming en per dienstverlener verschilt.</p>
+  <p class="lead">Het stelsel richt een bericht aan de onderneming. eHerkenning kent de persoon alleen als een nummer, dat bij elke onderneming anders is, en ook bij elke organisatie waar iemand inlogt.</p>
   <ul class="opties" role="list">
     <li class="card optie">
       <h3><span class="optie-letter">A</span> Voor de onderneming, alles gedeeld</h3>
       <p>Wie het bericht mag zien, ziet hetzelfde als een collega: ook of het gelezen is en in welke map het staat.</p>
       <ul class="gevolgen">
-        <li>Eén waarheid per onderneming. Het stelsel hoeft geen persoon te kennen.</li>
+        <li>Iedereen in de onderneming ziet hetzelfde. Het stelsel hoeft geen persoon te kennen.</li>
         <li>Collega's en een intermediair zien elkaars handelingen.</li>
       </ul>
     </li>
     <li class="card optie">
       <h3><span class="optie-letter">B</span> Voor de onderneming, met een eigen weergave</h3>
-      <p>Het bericht is van de onderneming. Gelezen en mappen houdt het stelsel per persoon bij.</p>
+      <p>Het bericht is voor de onderneming. Gelezen en mappen houdt het stelsel per persoon bij.</p>
       <ul class="gevolgen">
-        <li>Ieder zijn eigen overzicht, ook de intermediair.</li>
-        <li>Het stelsel moet de persoon herkennen, over inlogs heen.</li>
+        <li>Ieder een eigen overzicht, ook de intermediair.</li>
+        <li>Het stelsel moet de persoon herkennen, elke keer dat die inlogt.</li>
         <li>"Gelezen" zegt niets meer over de onderneming.</li>
       </ul>
     </li>
     <li class="card optie">
       <h3><span class="optie-letter">C</span> De afzender kan een persoon aanwijzen</h3>
-      <p>Een bericht kan voor één persoon binnen de onderneming zijn, bijvoorbeeld de bestuurder.</p>
+      <p>Een bericht kan voor één persoon binnen de onderneming zijn, bijvoorbeeld de bestuurder. Kan naast A of B.</p>
       <ul class="gevolgen">
-        <li>Past bij post die echt persoonlijk is.</li>
+        <li>Past bij berichten die echt persoonlijk zijn.</li>
         <li>De afzender kent het nummer van de persoon niet. Dit vraagt een andere manier om een persoon aan te wijzen.</li>
       </ul>
     </li>
   </ul>
   <aside class="notes">
     <p><strong>Achtergrond.</strong> Het pseudoniem is uniek voor de combinatie van gebruiker, onderneming, intermediair en dienstverlener. Het portaal herkent dezelfde medewerker van dezelfde onderneming dus bij een volgende inlog, maar een magazijn of een afzender kent dat nummer niet.</p>
-    <p><strong>De intermediair.</strong> Bij A ziet het kantoor wat de onderneming ziet, voor de diensten waarvoor de keten geldt. Bij B heeft de medewerker van het kantoor een eigen weergave. De onderneming kan willen weten wat het kantoor heeft gelezen: zie beslispunt 7.</p>
+    <p><strong>De intermediair.</strong> Bij A ziet het kantoor wat de onderneming ziet, voor de diensten waarvoor de ketenmachtiging geldt. Bij B heeft de medewerker van het kantoor een eigen weergave. De onderneming kan willen weten wat het kantoor heeft gelezen: zie beslispunt 7.</p>
     <p><strong>Wat nu gebouwd is.</strong> Gelezen en mappen staan bij het bericht in het magazijn, per ontvanger. De ontvanger is de onderneming. Dat is optie A.</p>
     <p><strong>Niet op deze dia.</strong> Een bericht aan een persoon als burger, op het BSN. Dat is de berichtenbox voor burgers, met DigiD.</p>
   </aside>
@@ -673,10 +701,10 @@
   <ul class="opties" role="list">
     <li class="card optie">
       <h3><span class="optie-letter">A</span> Eén niveau voor de hele berichtenbox</h3>
-      <p>Het stelsel spreekt één niveau af. Wie lager inlogt, komt er niet in.</p>
+      <p>Het stelsel spreekt één niveau af. Wie met een lager niveau inlogt, komt er niet in.</p>
       <ul class="gevolgen">
         <li>Duidelijk voor gebruiker en organisatie.</li>
-        <li>Het gevoeligste bericht bepaalt de drempel voor alles. Of het krijgt minder dan het vraagt.</li>
+        <li>Het gevoeligste bericht bepaalt de drempel voor alles. Lager kan niet: een bericht dat een hoger niveau vraagt, mag niet op een lager niveau getoond worden.</li>
       </ul>
     </li>
     <li class="card optie">
@@ -684,39 +712,39 @@
       <p>De afzender zet een niveau bij het bericht. Wie lager is ingelogd, ziet het niet.</p>
       <ul class="gevolgen">
         <li>Elk bericht krijgt de zekerheid die het vraagt.</li>
-        <li>De gebruiker mist post zonder het te weten (zie beslispunt 6).</li>
+        <li>De gebruiker mist berichten zonder het te weten (zie beslispunt 6).</li>
       </ul>
     </li>
     <li class="card optie">
       <h3><span class="optie-letter">C</span> Het bericht bepaalt, het portaal vraagt opnieuw in te loggen</h3>
       <p>De gebruiker ziet dat er een bericht is, en kan het openen na een inlog op een hoger niveau.</p>
       <ul class="gevolgen">
-        <li>De gebruiker weet waar hij aan toe is.</li>
-        <li>Het portaal verraadt dat het bericht bestaat.</li>
-        <li>Niet iedereen heeft een hoger middel. Ook de machtiging moet dat niveau hebben.</li>
+        <li>De gebruiker weet waar hij of zij aan toe is.</li>
+        <li>Het portaal laat zien dat het bericht bestaat.</li>
+        <li>Niet iedereen heeft een inlogmiddel van een hoger niveau. Ook de machtiging moet dat niveau hebben.</li>
       </ul>
     </li>
   </ul>
   <aside class="notes">
-    <p><strong>Achtergrond.</strong> eHerkenning kent EH2+, EH3 en EH4. Het gemelde niveau is het laagste van het middel en de machtiging, en het portaal krijgt het alleen als het erom vraagt.</p>
-    <p><strong>Regelgeving.</strong> Het bestuursorgaan bepaalt zelf welk niveau een dienst vraagt, aan de hand van de Regeling betrouwbaarheidsniveaus authenticatie elektronische dienstverlening (artikel 6 Wet digitale overheid). Bij optie A is de vraag wie dat voor de berichtenbox bepaalt: de afzenders samen, of het stelsel.</p>
-    <p><strong>Ter vergelijking.</strong> De huidige Berichtenbox voor bedrijven vraagt minimaal niveau 2+.</p>
+    <p><strong>Achtergrond.</strong> eHerkenning kent EH2+, EH3 en EH4. Het gemelde niveau is het laagste van het middel en de machtiging, en het portaal krijgt het alleen als het erom vraagt. Met de portaalfunctie is het gemelde niveau het laagste van alle gekozen machtigingen, niet een niveau per dienst. Dat raakt B en C.</p>
+    <p><strong>Regelgeving.</strong> Het bestuursorgaan bepaalt zelf welk niveau een dienst vraagt, aan de hand van de Regeling betrouwbaarheidsniveaus authenticatie elektronische dienstverlening. Vraagt een dienst substantieel of hoog, dan mag het alleen toegang geven met een middel van ten minste dat niveau (artikel 6 Wet digitale overheid). Bij optie A is de vraag wie dat ene niveau voor de berichtenbox bepaalt: de afzenders samen, of het stelsel.</p>
+    <p><strong>Ter vergelijking.</strong> De veelgestelde vragen van de huidige Berichtenbox voor bedrijven noemen minimaal niveau 2; het laagste niveau dat eHerkenning nog kent, is EH2+.</p>
     <p><strong>Niet op deze dia.</strong> Het niveau van een Europees inlogmiddel.</p>
   </aside>
 </section>
 
 <!-- ===== Beslispunt 6 ===== -->
-<section class="slide slide-beslispunt" aria-roledescription="dia" aria-label="Beslispunt 6: wat de gebruiker merkt van wat hij niet mag zien">
+<section class="slide slide-beslispunt" aria-roledescription="dia" aria-label="Beslispunt 6: wat de gebruiker merkt van berichten die hij of zij niet mag zien">
   <p class="overline">Beslispunt 6 van 7 · stap 9</p>
-  <h2 class="title">Wat merkt de gebruiker van wat hij of zij niet mag zien?</h2>
-  <p class="lead">Wie niet gemachtigd is, ziet het bericht niet. Maar een onderneming wil ook geen post missen omdat niemand ervoor gemachtigd is.</p>
+  <h2 class="title">Wat merkt de gebruiker van berichten die hij of zij niet mag zien?</h2>
+  <p class="lead">Wie niet gemachtigd is, ziet het bericht niet. Maar een onderneming wil ook geen bericht missen omdat niemand ervoor gemachtigd is.</p>
   <ul class="opties" role="list">
     <li class="card optie">
       <h3><span class="optie-letter">A</span> Niets</h3>
       <p>Wat niet getoond mag worden, bestaat voor deze gebruiker niet. Geen telling, geen melding.</p>
       <ul class="gevolgen">
-        <li>Er lekt niets.</li>
-        <li>Post kan ongezien blijven. De gebruiker weet niet dat hij iemand moet vragen.</li>
+        <li>De gebruiker komt niets te weten over andere berichten.</li>
+        <li>Een bericht kan ongezien blijven. De gebruiker weet niet dat hij of zij iemand moet vragen.</li>
       </ul>
     </li>
     <li class="card optie">
@@ -724,21 +752,21 @@
       <p>"Er zijn berichten waarvoor u niet gemachtigd bent." Met of zonder aantal, met of zonder afzender.</p>
       <ul class="gevolgen">
         <li>De gebruiker kan iets doen: de machtigingenbeheerder vragen.</li>
-        <li>Elk detail verraadt iets: dat er post is, hoeveel, of van wie.</li>
+        <li>Elk detail laat iets zien: dat er een bericht is, hoeveel, of van wie.</li>
       </ul>
     </li>
     <li class="card optie">
       <h3><span class="optie-letter">C</span> Alleen een beheerder ziet het overzicht</h3>
-      <p>Gewone gebruikers merken niets. Iemand met een aparte machtiging ziet welke berichten bij niemand aankomen.</p>
+      <p>Gewone gebruikers merken niets. Eén persoon in de onderneming ziet welke berichten niemand kan openen.</p>
       <ul class="gevolgen">
-        <li>De onderneming houdt grip, zonder dat iedereen alles weet.</li>
-        <li>Het vraagt een extra dienst om voor te machtigen.</li>
+        <li>Een gewone gebruiker weet nog steeds niet dat er meer is.</li>
+        <li>Daarvoor is een extra dienst nodig, waarvoor de onderneming iemand machtigt.</li>
       </ul>
     </li>
   </ul>
   <aside class="notes">
-    <p><strong>Achtergrond.</strong> De uitvraag geeft nu al hetzelfde antwoord op "dit bericht bestaat niet" en "dit bericht is van een ander", zodat niemand kan uitproberen welke berichten bestaan. Optie A trekt dat door naar machtigingen.</p>
-    <p><strong>Regelgeving.</strong> Staat een bericht klaar, dan volgt binnen 48 uur een kennisgeving (artikel 2:10 Awb). Die gaat naar het adres van de onderneming. Ook die kennisgeving kan verraden dat er een bericht is voor iemand die het niet mag openen.</p>
+    <p><strong>Achtergrond.</strong> De uitvraag geeft nu al hetzelfde antwoord op "dit bericht bestaat niet" en "dit bericht is voor een ander", zodat niemand kan uitproberen welke berichten bestaan. Optie A trekt dat door naar machtigingen.</p>
+    <p><strong>Regelgeving.</strong> Staat een bericht klaar, dan volgt binnen 48 uur een kennisgeving, tenzij de geadresseerde heeft laten weten die niet te willen (artikel 2:10 Awb). Die gaat naar het adres van de onderneming. Ook die kennisgeving kan laten zien dat er een bericht is voor iemand die het niet mag openen.</p>
     <p><strong>Niet op deze dia.</strong> De tekst en de afzender van de kennisgeving. Die hoort bij de use case over versturen en melden.</p>
   </aside>
 </section>
@@ -747,11 +775,11 @@
 <section class="slide slide-beslispunt" aria-roledescription="dia" aria-label="Beslispunt 7: wat er wordt vastgelegd">
   <p class="overline">Beslispunt 7 van 7 · stap 8 en 10</p>
   <h2 class="title">Welke beslissingen over toegang worden vastgelegd?</h2>
-  <p class="lead">Elke dienst legt vast welke gegevens hij verwerkt. Wie toegang kreeg of geweigerd werd, en op grond waarvan, staat daar nu niet in.</p>
-  <ul class="opties" role="list">
+  <p class="lead">Uitvraag en magazijn leggen elke verwerking van persoonsgegevens vast. Wie toegang kreeg of geweigerd werd, en op grond waarvan, staat daar nu niet in.</p>
+  <ul class="opties opties-2" role="list">
     <li class="card optie">
       <h3><span class="optie-letter">A</span> Alleen wat getoond is</h3>
-      <p>Zoals nu: het tonen en openen van berichten, in het logboek van de uitvraag en van het magazijn.</p>
+      <p>Het tonen en openen van berichten, in het logboek van de uitvraag en van het magazijn.</p>
       <ul class="gevolgen">
         <li>Geen extra gegevens.</li>
         <li>Achteraf is niet na te gaan waarom iemand iets wel of niet zag.</li>
@@ -761,25 +789,71 @@
       <h3><span class="optie-letter">B</span> Ook elke beslissing over toegang</h3>
       <p>Toegestaan en geweigerd, met de machtiging waarop het besluit rust. Vastgelegd door wie beslist.</p>
       <ul class="gevolgen">
-        <li>Uit te leggen: "waarom zag ik dit niet?" Misbruik valt op.</li>
+        <li>Achteraf is uit te leggen waarom iemand een bericht niet zag. Misbruik valt op.</li>
         <li>Het logboek wordt zelf gevoelig: het laat zien wie wat probeerde.</li>
       </ul>
     </li>
-    <li class="card optie">
-      <h3><span class="optie-letter">C</span> En de onderneming kan het inzien</h3>
-      <p>Als B. De onderneming ziet bovendien wie namens haar welke berichten opende.</p>
+  </ul>
+  <p class="footnote">Los hiervan: mag de onderneming inzien wie namens haar welk bericht opende? Dat kan bij A en bij B; medewerkers worden dan gevolgd, en dat vraagt een afweging onder de AVG. En bij elke optie: staat in het logboek de persoon, de onderneming, de intermediair, of alle drie?</p>
+  <aside class="notes">
+    <p><strong>Achtergrond.</strong> Elk onderdeel heeft een eigen Logboek Dataverwerkingen; er is geen centraal logboek. Voor optie B bestaat een standaard van Logius: de Authorization Decision Log (versie 1.0.0, 2026). Die bouwt op AuthZEN, een afspraak voor het vragen en geven van een beslissing over toegang, en verwijst naar het Logboek Dataverwerkingen. Het architectuurmodel noemt die standaard al voor de uitvraag en het magazijn.</p>
+    <p><strong>Wie beslist, legt vast.</strong> Dit hangt dus aan beslispunt 2. Beslist het portaal, dan ligt het vastleggen daar, buiten het stelsel.</p>
+    <p><strong>De persoon in het logboek.</strong> Het stelsel kent de persoon hooguit als pseudoniem. Een onderneming die wil weten welke medewerker iets opende, moet dat nummer kunnen herleiden. Bij een intermediair speelt hetzelfde voor het kantoor.</p>
+    <p><strong>Wat nu gebouwd is.</strong> Optie A.</p>
+    <p><strong>Niet op deze dia.</strong> De bewaartermijn van de logboeken, en inzage door de betrokkene zelf.</p>
+  </aside>
+</section>
+
+<!-- ===== Open punten ===== -->
+<section class="slide" aria-roledescription="dia" aria-label="Open punten die aan een beslispunt hangen">
+  <p class="overline">Open punten</p>
+  <h2 class="title">Vijf punten die aan een beslispunt hangen</h2>
+  <p class="lead">Kleiner dan een beslispunt, maar ook hier ligt een keuze. Per punt de opties.</p>
+  <ul class="open-punten" role="list">
+    <li class="card">
+      <h3>Wat staat er in het bewijs? <span class="hangt">B1</span></h3>
       <ul class="gevolgen">
-        <li>Grip voor de onderneming, zeker met een intermediair.</li>
-        <li>Medewerkers worden gevolgd. Dat vraagt een afweging onder de AVG.</li>
+        <li>Alleen de onderneming.</li>
+        <li>Ook de persoon, de diensten, het niveau en een eventuele intermediair.</li>
+      </ul>
+    </li>
+    <li class="card">
+      <h3>Een machtiging wordt ingetrokken tijdens de sessie <span class="hangt">B1</span></h3>
+      <ul class="gevolgen">
+        <li>Het stelsel merkt het bij de volgende inlog.</li>
+        <li>Het bewijs geldt kort en wordt ververst.</li>
+        <li>Bij elk verzoek navragen.</li>
+      </ul>
+    </li>
+    <li class="card">
+      <h3>Een machtiging voor één vestiging <span class="hangt">B3</span></h3>
+      <ul class="gevolgen">
+        <li>Het portaal laat zulke machtigingen niet toe.</li>
+        <li>Een bericht noemt een vestiging, en het stelsel houdt er rekening mee.</li>
+      </ul>
+    </li>
+    <li class="card">
+      <h3>Ketenmachtigingen toelaten <span class="hangt">B3</span></h3>
+      <ul class="gevolgen">
+        <li>Bij elke dienst van het portaal.</li>
+        <li>Bij geen enkele.</li>
+        <li>Per dienst of soort bericht.</li>
+      </ul>
+    </li>
+    <li class="card">
+      <h3>Berichten zonder dienst of soort <span class="hangt">B3</span></h3>
+      <ul class="gevolgen">
+        <li>Iedereen die gemachtigd is voor de berichtenbox ziet ze.</li>
+        <li>Alleen wie een algemene bevoegdheid heeft.</li>
       </ul>
     </li>
   </ul>
-  <p class="footnote">Bij elke optie: staat in het logboek de persoon, de onderneming, de intermediair, of alle drie?</p>
   <aside class="notes">
-    <p><strong>Achtergrond.</strong> Elke dienst heeft een eigen Logboek Dataverwerkingen; er is geen centraal logboek. Voor optie B bestaat een standaard van Logius: de Authorization Decision Log (versie 1.0.0, 2026). Die bouwt op het model van AuthZEN en verwijst naar het Logboek Dataverwerkingen. Het architectuurmodel noemt die standaard al voor de uitvraag en het magazijn.</p>
-    <p><strong>Wie beslist, legt vast.</strong> Dit hangt dus aan beslispunt 2. Beslist het portaal, dan ligt het vastleggen daar, buiten het stelsel.</p>
-    <p><strong>De persoon in het logboek.</strong> Het stelsel kent de persoon hooguit als pseudoniem. Een onderneming die wil weten welke medewerker iets opende, moet dat nummer kunnen herleiden. Bij een intermediair speelt hetzelfde voor het kantoor.</p>
-    <p><strong>Niet op deze dia.</strong> De bewaartermijn van de logboeken, en inzage door de betrokkene zelf.</p>
+    <p><strong>Het bewijs.</strong> Het profiel OIDC NL GOV zet de persoon die handelt altijd in het bewijs, en de onderneming en een intermediair als vertegenwoordigde.</p>
+    <p><strong>Intrekken.</strong> Een sessie duurt hooguit twaalf uur. Hoe korter het bewijs geldt, hoe sneller een intrekking doorwerkt, en hoe vaker er opnieuw gevraagd moet worden.</p>
+    <p><strong>Vestigingen.</strong> Meldt het portaal een dienst aan zonder beperking tot een vestiging, dan valt een machtiging voor één vestiging bij het inloggen weg. Meldt het portaal de beperking wel aan, dan moet het die ook toepassen, en dan moet een bericht een vestiging dragen. Nu richt het stelsel berichten aan de onderneming, niet aan een vestiging.</p>
+    <p><strong>Ketenmachtigingen.</strong> In de praktijk verschilt per dienstverlener of een dienst ketenmachtigingen toelaat.</p>
+    <p><strong>Berichten zonder dienst.</strong> Speelt alleen bij optie B en C van beslispunt 3.</p>
   </aside>
 </section>
 
@@ -790,11 +864,11 @@
   <ul class="context buiten" role="list">
     <li class="card">
       <h3>Inloggen met DigiD</h3>
-      <p>Voor de eigenaar van een eenmanszaak. Per dienstverlener verschillend geregeld.</p>
+      <p>Voor de eigenaar van een eenmanszaak. Elke overheidsorganisatie regelt dat zelf.</p>
     </li>
     <li class="card">
       <h3>De wallet</h3>
-      <p>De Europese wallet voor personen en voor ondernemingen, als derde manier van inloggen.</p>
+      <p>De Europese digitale portemonnee voor personen en voor ondernemingen, als derde manier van inloggen.</p>
     </li>
     <li class="card">
       <h3>Rechtstreeks ophalen</h3>
@@ -814,7 +888,7 @@
     </li>
   </ul>
   <aside class="notes">
-    <p><strong>DigiD.</strong> Bij de Belastingdienst kan een eenmanszaak met DigiD inloggen, en vanaf januari 2027 ook een zelfstandig bevoegd bestuurder. Het is een keuze per dienstverlener, geen regel van het stelsel.</p>
+    <p><strong>DigiD.</strong> Bij de Belastingdienst kan een eenmanszaak met DigiD inloggen, en vanaf januari 2027 ook een zelfstandig bevoegd bestuurder. Het is een keuze per organisatie, geen regel van het stelsel.</p>
     <p><strong>De wallet.</strong> Met de persoonlijke wallet en een bevoegdheid van de onderneming zou iemand ook kunnen inloggen. Ketenmachtigingen zijn daar nog het minst uitgewerkt. Zie de vergelijking met de European Business Wallet in de documentatie.</p>
     <p><strong>Rechtstreeks ophalen.</strong> Daar is dezelfde vraag open: hoe komt de machtiging bij het magazijn. De keuze in beslispunt 1 werkt daar door.</p>
   </aside>
@@ -829,7 +903,7 @@
       <h3>Nu gebouwd</h3>
       <ul class="gevolgen">
         <li>Er is geen inlog. Het portaal zegt bij elk verzoek om welke onderneming het gaat.</li>
-        <li>Het magazijn controleert alleen of het bericht van die onderneming is.</li>
+        <li>Het magazijn controleert alleen of het bericht aan die onderneming gericht is.</li>
         <li>Machtigingen, diensten en niveaus spelen nog geen rol.</li>
       </ul>
     </div>
@@ -837,9 +911,9 @@
     <div class="card card-new">
       <h3>Hierna</h3>
       <ul class="gevolgen">
-        <li>De zeven beslispunten bespreken, met de Product Owner en het team dat aan inloggen en machtigen werkt.</li>
+        <li>De zeven beslispunten en de open punten bespreken, met de Product Owner en het team dat aan inloggen en machtigen werkt.</li>
         <li>De keuzes vastleggen. Wijkt een keuze af van het architectuurmodel, dan wordt het model bijgewerkt.</li>
-        <li>Het gekozen verloop wordt een use case op de architectuursite, met een sequence diagram.</li>
+        <li>Het gekozen verloop wordt een use case op de architectuursite, met een tekening van de stappen in volgorde.</li>
       </ul>
     </div>
   </div>
@@ -855,15 +929,16 @@
   <h2 class="title">Waar dit op rust</h2>
   <ul class="bronnen">
     <li><a href="https://afsprakenstelsel.etoegang.nl/Startpagina/as/algemene-introductie">Afsprakenstelsel Elektronische Toegangsdiensten</a>, versie 1.24e: rollen, pseudoniemen, machtigingen, ketenmachtiging, portaalfunctie, betrouwbaarheidsniveaus</li>
-    <li><a href="https://eherkenning.nl/nl/eherkenning-gebruiken/machtigen">eherkenning.nl</a>: machtigen en betrouwbaarheidsniveaus</li>
-    <li><a href="https://wetten.overheid.nl/BWBR0005537">Algemene wet bestuursrecht</a>, afdeling 2.3: artikel 2:1 (gemachtigde), 2:8 tot en met 2:10 (elektronisch verzenden en kennisgeving)</li>
+    <li>eherkenning.nl: <a href="https://eherkenning.nl/nl/eherkenning-gebruiken/machtigen">machtigen</a> en <a href="https://www.eherkenning.nl/nl/betrouwbaarheidsniveaus">betrouwbaarheidsniveaus</a></li>
+    <li><a href="https://wetten.overheid.nl/BWBR0005537">Algemene wet bestuursrecht</a>: artikel 2:1 (gemachtigde), en afdeling 2.3, artikel 2:8 tot en met 2:10 (elektronisch verzenden en kennisgeving)</li>
     <li><a href="https://wetten.overheid.nl/BWBR0048156">Wet digitale overheid</a>, artikel 6, en de <a href="https://zoek.officielebekendmakingen.nl/stcrt-2023-13656.html">Regeling betrouwbaarheidsniveaus authenticatie elektronische dienstverlening</a></li>
-    <li><a href="https://gitdocumentatie.logius.nl/publicatie/ftv/adl/1.0.0/">Authorization Decision Log 1.0.0</a> (Logius) en het Logboek Dataverwerkingen</li>
-    <li><a href="https://ondernemersplein.overheid.nl/berichtenbox-voor-bedrijven-veelgestelde-vragen">Berichtenbox voor bedrijven</a>: veelgestelde vragen</li>
+    <li><a href="https://eur-lex.europa.eu/legal-content/NL/TXT/?uri=CELEX:32016R0679">AVG</a>, artikel 5 (minimale gegevensverwerking)</li>
+    <li>Logius: <a href="https://gitdocumentatie.logius.nl/publicatie/ftv/adl/1.0.0/">Authorization Decision Log 1.0.0</a>, <a href="https://logius-standaarden.github.io/logboek-dataverwerkingen/">Logboek Dataverwerkingen</a> en <a href="https://gitdocumentatie.logius.nl/publicatie/api/oidc/">OIDC NL GOV</a></li>
+    <li><a href="https://ondernemersplein.overheid.nl/berichtenbox-voor-bedrijven/berichtenbox-voor-bedrijven-veelgestelde-vragen/">Berichtenbox voor bedrijven</a>: veelgestelde vragen; <a href="https://www.belastingdienst.nl/wps/wcm/connect/nl/ondernemers/content/vanaf-januari-2027-inloggen-met-digid-op-mijn-belastingdienst-zakelijk-voor-meer-ondernemers">Belastingdienst</a>: inloggen met DigiD</li>
     <li>Het architectuurmodel en de ontwerpnotities van het Federatief Berichtenstelsel, in <a href="https://github.com/MinBZK/moza-poc-fbs-berichtenbox">MinBZK/moza-poc-fbs-berichtenbox</a></li>
   </ul>
   <aside class="notes">
-    <p>De feiten over eHerkenning en de regelgeving zijn in december 2026 nagelopen tegen deze bronnen. Waar iets niet te bevestigen was, staat in de toelichting bij de dia "na te gaan".</p>
+    <p>De feiten over eHerkenning en de regelgeving zijn in december 2026 nagelopen tegen deze bronnen. Waar iets niet te bevestigen was, staat dat in de toelichting bij die dia, onder "Na te gaan".</p>
   </aside>
 </section>
 
