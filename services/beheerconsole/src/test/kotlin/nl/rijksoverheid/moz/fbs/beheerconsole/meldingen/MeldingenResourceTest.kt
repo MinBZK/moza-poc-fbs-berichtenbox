@@ -148,6 +148,19 @@ class MeldingenResourceTest {
             .body("meldingen.find { it.id == '$id' }.opgelostOp", equalTo(einde))
     }
 
+    // Zoals een handmatig verzoek dat alleen de status omzet: de lege eindtijd van een lopende melding.
+    @Test
+    fun `herstel met de lege eindtijd van Alertmanager blijft zichtbaar als opgelost`() {
+        val id = id()
+
+        stuur(bericht("firing", melding(id))).then().statusCode(204)
+        stuur(bericht("resolved", melding(id, status = "resolved"))).then().statusCode(204)
+
+        given().`when`().get("/api/v1/meldingen").then()
+            .body("meldingen.find { it.id == '$id' }.status", equalTo("OPGELOST"))
+            .body("meldingen.find { it.id == '$id' }.opgelostOp", notNullValue())
+    }
+
     @Test
     fun `een bericht met meerdere meldingen verwerkt ze allemaal`() {
         val ids = List(3) { id() }

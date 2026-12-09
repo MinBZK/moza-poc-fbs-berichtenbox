@@ -96,9 +96,16 @@ class Meldingenregister(
         handleiding = m.annotaties["runbook_url"]?.takeIf { isHttps(it) && it.length <= MAX_HANDLEIDING },
         labels = (m.labels - NAAM - ERNST).entries.take(MAX_LABELS).associate { it.key to it.value.take(MAX_LABELWAARDE) },
         begonnenOp = m.begonnenOp,
-        opgelostOp = if (m.actief) null else m.geeindigdOp ?: nu,
+        opgelostOp = if (m.actief) null else eindtijd(m) ?: nu,
         laatstOntvangenOp = nu,
     )
+
+    /**
+     * Een eindtijd die niet na het begin ligt, is er geen: Alertmanager stuurt bij een lopende melding
+     * `0001-01-01T00:00:00Z`. Wie daarvan alleen de status op `resolved` zet, kreeg anders een melding
+     * die bij [ruimOp] meteen ouder was dan [BEWAREN_NA_HERSTEL].
+     */
+    private fun eindtijd(m: Binnenkomend) = m.geeindigdOp?.takeIf { it.isAfter(m.begonnenOp) }
 
     private fun ruimOp(nu: Instant) {
         meldingen.values.removeIf { it.opgelostOp != null && it.opgelostOp.isBefore(nu.minus(BEWAREN_NA_HERSTEL)) }

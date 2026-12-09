@@ -142,6 +142,16 @@ class MeldingenregisterTest {
         assertEquals(start, register.lijst().single().opgelostOp)
     }
 
+    // De lege datum van een lopende melding bij Alertmanager, en een eindtijd op of vóór het begin.
+    @ParameterizedTest
+    @ValueSource(strings = ["0001-01-01T00:00:00Z", "2026-11-30T11:59:59Z", "2026-11-30T12:00:00Z"])
+    fun `herstel met een eindtijd die niet na het begin ligt gebruikt de ontvangsttijd`(einde: String) {
+        klok.nu = start.plusSeconds(300)
+        register.ontvang(listOf(melding("a1", actief = false, geeindigd = Instant.parse(einde))))
+
+        assertEquals(start.plusSeconds(300), register.lijst().single().opgelostOp)
+    }
+
     @Test
     fun `een melding die opnieuw afgaat is weer lopend`() {
         register.ontvang(listOf(melding("a1")))
