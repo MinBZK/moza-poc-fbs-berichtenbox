@@ -51,9 +51,9 @@ jobs:
     # met strict main niet te mergen. Het werk gaat daarmee volledig langs GITHUB_TOKEN heen,
     # vandaar de lege `permissions:`.
     #
-    # Gedeeld met fuzz-base-image.yml, dat precies dezelfde rechten nodig heeft. De naam dekt die
-    # bredere rol niet meer; een eigen secret vraagt een aanvraag bij MinBZK en dat weegt niet op
-    # tegen één duidelijkere naam. Let op bij een rotatie: die raakt beide workflows.
+    # De naam stamt uit de tijd dat fuzz-base-image.yml hem ook gebruikte; die maakt zijn pin-PR nu
+    # met GITHUB_TOKEN. Hier kan dat (nog) niet: een PR die GITHUB_TOKEN sluit, start
+    # cleanup-preview.yml niet, en deze PR krijgt een preview op ZAD die dan blijft staan.
     permissions: {}
     steps:
       # Vóór de checkout, want die draait zélf op dit token: zonder deze stap faalt een ontbrekende
