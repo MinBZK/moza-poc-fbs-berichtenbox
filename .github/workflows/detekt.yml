@@ -166,6 +166,13 @@ jobs:
         with:
           sarif_file: libraries/fbs-kern/target/detekt.sarif
           category: detekt-fbs-kern
+      - name: Upload SARIF — fbs-testhulp
+        if: ${{ always() && hashFiles('libraries/fbs-testhulp/target/detekt.sarif') != '' }}
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          sarif_file: libraries/fbs-testhulp/target/detekt.sarif
+          category: detekt-fbs-testhulp
+
       - name: Upload SARIF — fbs-common
         if: ${{ always() && hashFiles('libraries/fbs-common/target/detekt.sarif') != '' }}
         uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5

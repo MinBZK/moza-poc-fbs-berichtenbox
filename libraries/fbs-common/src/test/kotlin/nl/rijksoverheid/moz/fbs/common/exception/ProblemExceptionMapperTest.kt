@@ -1,10 +1,18 @@
 package nl.rijksoverheid.moz.fbs.common.exception
 
+import com.fasterxml.jackson.core.JsonProcessingException
+import com.fasterxml.jackson.core.type.TypeReference
+import com.fasterxml.jackson.databind.ObjectMapper
 import jakarta.ws.rs.BadRequestException
 import jakarta.ws.rs.InternalServerErrorException
+import jakarta.ws.rs.NotAcceptableException
+import jakarta.ws.rs.NotAllowedException
 import jakarta.ws.rs.NotFoundException
+import jakarta.ws.rs.NotSupportedException
 import jakarta.ws.rs.WebApplicationException
 import jakarta.ws.rs.core.Response
+import nl.rijksoverheid.moz.fbs.kern.exception.FrameworkfoutDetail
+import org.jboss.resteasy.reactive.ResteasyReactiveClientProblem
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -15,6 +23,8 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.Arguments
+import org.junit.jupiter.params.provider.MethodSource
 import org.junit.jupiter.params.provider.ValueSource
 import java.text.MessageFormat
 import java.util.logging.Handler
@@ -25,6 +35,8 @@ import java.util.logging.Logger
 class ProblemExceptionMapperTest {
 
     private val mapper = ProblemExceptionMapper()
+
+    private val JANEE_PER_VELD = object : TypeReference<Map<String, Map<String, Boolean>>>() {}
 
     private val julLogger: Logger = Logger.getLogger(ProblemExceptionMapper::class.java.name)
     private val records = mutableListOf<LogRecord>()
@@ -50,13 +62,13 @@ class ProblemExceptionMapperTest {
 
     @Test
     fun `behoudt 4xx detail zodat client weet wat er mis is`() {
-        val response = mapper.toResponse(NotFoundException("bericht niet gevonden"))
+        val response = mapper.toResponse(BadRequestException("bericht niet leesbaar"))
 
-        assertEquals(404, response.status)
+        assertEquals(400, response.status)
         val problem = response.entity as Problem
-        assertEquals(404, problem.status)
-        assertEquals("Not Found", problem.title)
-        assertEquals("bericht niet gevonden", problem.detail)
+        assertEquals(400, problem.status)
+        assertEquals("Bad Request", problem.title)
+        assertEquals("bericht niet leesbaar", problem.detail)
         // 4xx krijgt een correlation-id voor support-traceability (zonder detail te maskeren).
         assertNotNull(problem.instance)
         assertTrue(problem.instance!!.toString().startsWith("urn:uuid:"))
@@ -134,6 +146,52 @@ class ProblemExceptionMapperTest {
     }
 
     @Test
+    fun `de 4xx-stack staat op debug, met de types maar geen message van de keten`() {
+        // Zo komt een kapotte JSON-body binnen: een 400 met de Jackson-fout als cause, en die
+        // melding citeert de aangeboden invoer.
+        val jsonFout = jacksonFout("""{"ontvanger": x999993653}""", Any::class.java)
+        val exception = BadRequestException("Ontvanger Jan de Vries ongeldig", jsonFout)
+
+        mapper.toResponse(exception)
+
+        assertNull(records.single { it.level == Level.INFO }.thrown, "de info-regel draagt geen stack")
+
+        val thrown = records.single { it.level == Level.FINE }.thrown
+        assertNotNull(thrown, "de stack moet in LogRecord.thrown blijven staan")
+        val weergave = thrown.stackTraceToString()
+
+        assertTrue(jsonFout.message!!.contains("999993653"), "Jackson citeert het token: ${jsonFout.message}")
+
+        listOf("Jan de Vries", "99999365").forEach { fragment ->
+            assertFalse(weergave.contains(fragment), "'$fragment' hoort niet in de applicatielog: $weergave")
+        }
+
+        assertTrue(weergave.contains(jsonFout.javaClass.name), weergave)
+    }
+
+    @Test
+    fun `een 4xx met een Jackson-fout als cause noemt veld en positie, niet de waarde`() {
+        val jsonFout = jacksonFout("""{"ontvanger": {"waarde": "999993653"}}""", JANEE_PER_VELD)
+
+        mapper.toResponse(BadRequestException(jsonFout))
+
+        val rec = records.single { it.level == Level.INFO }
+        val regel = MessageFormat.format(rec.message, *rec.parameters)
+
+        assertTrue(regel.contains("veld=ontvanger.waarde, positie=1:"), regel)
+        assertTrue(regel.contains("foutcode=ONGELDIG_VERZOEK"), regel)
+        assertFalse(regel.contains("99999"), regel)
+    }
+
+    private fun jacksonFout(json: String, type: Any): JsonProcessingException = runCatching {
+        when (type) {
+            is Class<*> -> ObjectMapper().readValue(json, type)
+            is TypeReference<*> -> ObjectMapper().readValue(json, type)
+            else -> error("onbekend type")
+        }
+    }.exceptionOrNull() as JsonProcessingException
+
+    @Test
     fun `5xx-log bevat GEEN exception-message (PII-protectie consistent met 4xx)`() {
         // Round 11 L1: 5xx-tak laat nu OOK exception.message weg uit de
         // log-regel. Stack-trace blijft via 1e arg. Cause-type wordt 2e
@@ -183,19 +241,19 @@ class ProblemExceptionMapperTest {
     }
 
     @Test
-    fun `4xx-log format-spec correct met 4 args (errorId, type, cause)`() {
-        // Round 11 M1: pin het exacte log-format zodat een toekomstige `{4}`-
-        // uitbreiding zichtbaar wordt in diff-review. Aggregator-parsers die
-        // op positionele velden ankerden zien een format-wijziging.
+    fun `4xx-log format-spec correct met 7 args (errorId, type, cause, foutcode, veld, positie)`() {
+        // Pin het exacte log-format zodat een uitbreiding zichtbaar wordt in diff-review.
+        // Aggregator-parsers die op positionele velden ankerden zien een format-wijziging.
         mapper.toResponse(BadRequestException("ongeldig"))
 
         val rec = records.filter { it.level == Level.INFO }.first()
         assertEquals(
-            "Client error {0} (errorId={1}, type={2}, cause={3})",
+            "Client error {0} (errorId={1}, type={2}, cause={3}, foutcode={4}, veld={5}, positie={6})",
             rec.message,
             "Format-spec wijziging vereist update van log-aggregator-config",
         )
-        assertEquals(4, rec.parameters!!.size, "Format-spec verwacht 4 args")
+        assertEquals(7, rec.parameters!!.size, "Format-spec verwacht 7 args")
+        assertEquals(listOf("ONGELDIG_VERZOEK", "geen", "onbekend"), rec.parameters!!.drop(4))
     }
 
     @Test
@@ -271,6 +329,43 @@ class ProblemExceptionMapperTest {
         // Bij 5xx is het detail bewust gemaskeerd; de correlatie loopt via `instance`
         // (urn:uuid) en dezelfde errorId in de serverlog.
         assertEquals("urn:uuid:$errorIdUitLog", problem.instance!!.toString())
+    }
+
+    // --- Allow: een 405 noemt wat wel mag (RFC 9110 §15.5.6) ---
+
+    private fun waeMetAllow(status: Int, allow: String?): WebApplicationException {
+        val bouwer = Response.status(status)
+
+        if (allow != null) bouwer.header("Allow", allow)
+
+        return WebApplicationException(bouwer.build())
+    }
+
+    @Test
+    fun `een Allow op de exceptie gaat mee`() {
+        val respons = mapper.toResponse(jakarta.ws.rs.NotAllowedException("GET", *arrayOf("HEAD", "OPTIONS")))
+
+        assertEquals(405, respons.status)
+        assertEquals("GET, HEAD, OPTIONS", respons.getHeaderString("Allow"))
+    }
+
+    @Test
+    fun `alleen methode-tokens gaan mee in Allow`() {
+        val respons = mapper.toResponse(waeMetAllow(405, "GET, <script>, post, DELETE"))
+
+        assertEquals("DELETE, GET", respons.getHeaderString("Allow"))
+    }
+
+    @Test
+    fun `een 405 zonder bruikbare methodes krijgt geen lege Allow`() {
+        assertNull(mapper.toResponse(waeMetAllow(405, null)).getHeaderString("Allow"))
+        assertNull(mapper.toResponse(waeMetAllow(405, "<script>")).getHeaderString("Allow"))
+    }
+
+    // Alleen bij 405 betekent Allow iets; bij een andere status hoort hij er niet.
+    @Test
+    fun `een andere status neemt Allow niet over`() {
+        assertNull(mapper.toResponse(waeMetAllow(404, "GET")).getHeaderString("Allow"))
     }
 
     // --- Retry-After: alleen een eigen, begrensde waarde gaat mee ---
@@ -415,6 +510,118 @@ class ProblemExceptionMapperTest {
         assertTrue(problem.type.toString().startsWith("urn:fbs:fout:"), "onverwacht kenmerk ${problem.type}")
     }
 
+    /**
+     * Een 404, 405, 406 of 415 komt meestal uit het framework, en diens melding beschrijft zijn eigen
+     * werking. Die gaat niet mee; het antwoord krijgt de vaste tekst uit [FrameworkfoutDetail].
+     */
+    @ParameterizedTest
+    @MethodSource("frameworkfouten")
+    fun `een frameworkfout krijgt de vaste tekst in plaats van zijn eigen melding`(
+        exception: WebApplicationException,
+        verwacht: String,
+    ) {
+        val problem = mapper.toResponse(exception).entity as Problem
+
+        assertEquals(verwacht, problem.detail)
+    }
+
+    /**
+     * Dezelfde status van elders, zoals een 415 die een dienst van een andere dienst doorgeeft,
+     * zegt niets over het verzoek van de afnemer. Die krijgt de vaste tekst dus niet.
+     */
+    @Test
+    fun `een gewone WebApplicationException met een frameworkstatus houdt zijn melding`() {
+        val problem = mapper.toResponse(WebApplicationException("magazijn weigerde (415)", 415)).entity as Problem
+
+        assertEquals("magazijn weigerde (415)", problem.detail)
+    }
+
+    /**
+     * Een weigering van een andere dienst die ongewijzigd doorkomt. De melding van de REST-client
+     * noemt onze klasse- en methodenamen, en de sanering haalt die er niet uit.
+     */
+    @Test
+    fun `een doorgegeven fout van een REST-client noemt geen klassenaam`() {
+        val fout = NagebootsteClientFout(
+            "Received: 'Unsupported Media Type, status code 415' when invoking REST Client method: " +
+                "'nl.rijksoverheid.moz.fbs.berichtenuitvraag.uitvraag.MagazijnClient#patchBericht'",
+            415,
+        )
+
+        val respons = mapper.toResponse(fout)
+        val problem = respons.entity as Problem
+
+        assertEquals(415, respons.status)
+        assertEquals(DOORGEGEVEN_WEIGERING_DETAIL, problem.detail)
+    }
+
+    @Test
+    fun `ook een subklasse van een REST-client-fout noemt geen klassenaam`() {
+        val problem = mapper.toResponse(AfgeleideClientFout("when invoking REST Client method: 'nl.x.Client#y'", 409))
+            .entity as Problem
+
+        assertEquals(DOORGEGEVEN_WEIGERING_DETAIL, problem.detail)
+    }
+
+    @Test
+    fun `een parameter die niet te converteren is wordt een 400 met de vaste tekst`() {
+        val respons = mapper.toResponse(NotFoundException(NumberFormatException("For input string: \"abc\"")))
+        val problem = respons.entity as Problem
+
+        assertEquals(400, respons.status)
+        assertEquals(400, problem.status)
+        assertEquals("Bad Request", problem.title)
+        assertEquals(Foutcode.ONGELDIG_VERZOEK.uri, problem.type)
+        assertEquals(FrameworkfoutDetail.PARAMETER_ONGELDIG, problem.detail)
+    }
+
+    @Test
+    fun `een eigen 404 houdt zijn melding`() {
+        val fout = FbsFoutException(Foutcode.BERICHT_ONBEKEND, Response.Status.NOT_FOUND, "Bericht niet gevonden")
+
+        val problem = mapper.toResponse(fout).entity as Problem
+
+        assertEquals("Bericht niet gevonden", problem.detail)
+    }
+
+    @Test
+    fun `de standaardmelding van het framework op een andere status levert geen detail`() {
+        val problem = mapper.toResponse(BadRequestException()).entity as Problem
+
+        assertNull(problem.detail)
+    }
+
+    /** Zoals `ClientWebApplicationException` van Quarkus: een gewone exception met de markering. */
+    private open class NagebootsteClientFout(melding: String, status: Int) :
+        WebApplicationException(melding, status), ResteasyReactiveClientProblem
+
+    private class AfgeleideClientFout(melding: String, status: Int) : NagebootsteClientFout(melding, status)
+
     private fun waeMetRetryAfter(status: Int, waarde: String) =
         WebApplicationException(Response.status(status).header("Retry-After", waarde).build())
+
+    private companion object {
+
+        /** De exceptions zoals Quarkus REST ze gooit, met de tekst die het antwoord hoort te krijgen. */
+        @JvmStatic
+        fun frameworkfouten(): List<Arguments> = listOf(
+            Arguments.of(
+                NotFoundException("Unable to find matching target resource method"),
+                FrameworkfoutDetail.PAD_ONBEKEND,
+            ),
+            Arguments.of(
+                NotFoundException(NumberFormatException("For input string: \"abc\"")),
+                FrameworkfoutDetail.PARAMETER_ONGELDIG,
+            ),
+            Arguments.of(NotAllowedException("GET"), FrameworkfoutDetail.METHODE_NIET_TOEGESTAAN),
+            Arguments.of(
+                NotAcceptableException("The accept header value did not match the value in @Produces"),
+                FrameworkfoutDetail.ACCEPT_NIET_TE_LEVEREN,
+            ),
+            Arguments.of(
+                NotSupportedException("The content-type header value did not match the value in @Consumes"),
+                FrameworkfoutDetail.MEDIATYPE_NIET_ONDERSTEUND,
+            ),
+        )
+    }
 }
