@@ -4,10 +4,6 @@
 #
 # `.clusterfuzzlite/Dockerfile` pint dit image op digest. Na een bouw hier moet die pin dus
 # bijgewerkt worden; de job `pin` hieronder biedt die wijziging als PR aan.
-#
-# Vereist de repo-secret FUZZ_PIN_TOKEN — zie de job `pin` voor wat erin hoort en waarom
-# GITHUB_TOKEN hier niet volstaat. Die secret is gedeeld met proeftuin-pin.yml, dat dezelfde rechten
-# nodig heeft: een rotatie of intrekking raakt dus beide workflows.
 name: Fuzz-basis-image
 
 on:
@@ -162,14 +158,12 @@ jobs:
   # opnieuw meldt. Een pin die achterloopt kost ~100s per fuzz-run en verder niets, en de
   # eerstvolgende dependency-wijziging biedt hem opnieuw aan.
   #
-  # FUZZ_PIN_TOKEN is een fine-grained PAT op deze repo met alleen `Contents: write` en
-  # `Pull requests: write`. Bewust niet GITHUB_TOKEN: GitHub start geen workflows op events die dát
-  # token veroorzaakt, dus een PR van GITHUB_TOKEN krijgt nooit zijn verplichte checks en is met
-  # strict main niet te mergen. Het werk gaat daarmee volledig langs GITHUB_TOKEN heen, vandaar de
-  # lege `permissions:` hieronder.
-  #
-  # Gedeeld met proeftuin-pin.yml, dat dezelfde rechten nodig heeft voor dezelfde soort PR; een
-  # rotatie of intrekking legt dus beide paden stil.
+  # Met GITHUB_TOKEN en niet met een persoonlijk token: dan is github-actions[bot] de auteur en kan
+  # iedereen in het team de PR goedkeuren. Een PR van een persoonlijk token kon de eigenaar daarvan
+  # zelf niet goedkeuren. GitHub start geen workflows op events van GITHUB_TOKEN; de PR-body vraagt
+  # daarom om hem te sluiten en te heropenen, en dan draaien de verplichte checks alsnog. Vereist
+  # de repo-instelling "Allow GitHub Actions to create and approve pull requests"; staat die uit,
+  # dan faalt `gh pr create` en blijft de pin achter.
   pin:
     needs: build
     # Alleen op main. Bij een `workflow_dispatch` vanaf een feature branch zou de force-push de
@@ -178,30 +172,17 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    permissions: {}
+    permissions:
+      contents: write
+      pull-requests: write
     steps:
-      # Vóór de checkout, want die draait zélf op dit token: zonder deze stap faalt een ontbrekende
-      # secret als een kale git-authenticatiefout, en die noemt de oorzaak niet.
-      - name: Is FUZZ_PIN_TOKEN gezet
-        env:
-          GH_TOKEN: ${{ secrets.FUZZ_PIN_TOKEN }}
-        run: |
-          set -euo pipefail
-
-          if [ -z "${GH_TOKEN:-}" ]; then
-            echo "::error::FUZZ_PIN_TOKEN ontbreekt — zonder die secret faalt de checkout hieronder als een kale git-authenticatiefout."
-            exit 1
-          fi
-
+      # Bewust ZONDER `persist-credentials: false`: de `git push` in het script leunt op de
+      # extraheader die checkout in .git/config achterlaat. GH_TOKEN dekt alleen de `gh`-aanroepen.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        # Bewust ZONDER `persist-credentials: false`: de `git push` in het script leunt op de
-        # extraheader die checkout in .git/config achterlaat. GH_TOKEN dekt alleen de `gh`-aanroepen.
-        with:
-          token: ${{ secrets.FUZZ_PIN_TOKEN }}
 
       - name: Bied de nieuwe pin als PR aan
         env:
-          GH_TOKEN: ${{ secrets.FUZZ_PIN_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
           DIGEST: ${{ needs.build.outputs.digest }}
           POMS: ${{ needs.build.outputs.poms }}
         run: .github/scripts/fuzz-basis-pin.sh

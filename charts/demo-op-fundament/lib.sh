@@ -14,7 +14,7 @@ STELSEL_RELEASES=(berichtenuitvraag berichtenmagazijn-a berichtenmagazijn-b stel
 # release. De rollout-controle eist ze allemaal, zodat een ontbrekende niet als "niets te meten"
 # leest.
 # shellcheck disable=SC2034 # idem
-DEMO_DEPLOYMENTS=(fbs-demo-console fbs-demo-demo-proxy fbs-demo-notificatie fbs-demo-personas fbs-demo-proeftuin
+DEMO_DEPLOYMENTS=(fbs-demo-console fbs-demo-demo-proxy fbs-demo-notificatie fbs-demo-personas fbs-demo-portaal
   fbs-demo-profiel fbs-demo-redis fbs-demo-simulator fbs-demo-toxiproxy)
 
 # De images die de keten per commit publiceert; de demo draait ze allemaal op dezelfde tag.
@@ -33,6 +33,15 @@ MAGAZIJN_A_OIN=00000000000000100000
 MAGAZIJN_B_OIN=00000001823288444000
 # shellcheck disable=SC2034 # gelezen door demo-op-fundament.sh
 SIMULATOR_OIN=00000009000000000001
+
+# Slaagt bij bash 4.4 of nieuwer, zonder argumenten voor de bash die nu draait: `mapfile` en een
+# lege array onder `set -u` vragen die versie. Onder 3.2, de bash van macOS, valt het script anders
+# pas halverwege om, op `mapfile: command not found`. De functie zelf moet dus onder 3.2 draaien.
+bash_44_of_nieuwer() {
+  local major=${1:-${BASH_VERSINFO[0]}} minor=${2:-${BASH_VERSINFO[1]}}
+
+  [ "$major" -gt 4 ] || { [ "$major" -eq 4 ] && [ "$minor" -ge 4 ]; }
+}
 
 # Het basisdomein bij een IPv4-adres van de Gateway: sslip.io wijst <iets>.<a-b-c-d>.sslip.io naar
 # dat adres. Een hostnaam of IPv6 geeft niets: dan is een eigen basisdomein nodig.
@@ -102,12 +111,20 @@ EOF
   fi
 }
 
-# De sessie uit het antwoord op POST /api/v1/sessies.
-sessie_uit_antwoord() {
-  jq -er '.sessieId | select(type == "string" and length > 0)' <<<"$1" 2>/dev/null || return 1
+# Het sessie-cookie (`keten-sessie=<waarde>`) uit de headers van POST /api/keten/sessies van het
+# portaal. Een leeg cookie wist de sessie juist, en telt dus niet. Staat hij er twee keer, dan wint
+# de laatste, zoals in een browser.
+sessie_cookie_uit_kop() {
+  local cookie
+
+  cookie=$(tr -d '\r' <"$1" 2>/dev/null | sed -n 's/^[Ss]et-[Cc]ookie: *\(keten-sessie=[^;]*\).*/\1/p' | tail -1)
+  case "$cookie" in
+    "" | "keten-sessie=" | 'keten-sessie=""') return 1 ;;
+  esac
+  printf '%s' "$cookie"
 }
 
-# Het oordeel over een ophaalronde, uit de SSE-stream van GET /api/v1/berichten/_ophalen: magazijn
+# Het oordeel over een ophaalronde, uit de SSE-stream van GET /api/keten/berichten/_ophalen: magazijn
 # A én B melden `magazijn-bevraging-voltooid` met status OK en berichten. Een lijst van berichten
 # zegt dat niet: daarin staan ook de gesimuleerde magazijnen, en een organisatie die niet leverde
 # staat er ook in (nietGeleverd). Zonder oordeel "in orde" print het de reden.
