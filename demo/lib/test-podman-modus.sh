@@ -180,6 +180,14 @@ verwacht() {
   esac
 }
 
+# ontbreekt <wat> <naald>: de naald hoort niet in de uitvoer van het laatste geval.
+ontbreekt() {
+  case "$UITVOER" in
+    *"$2"*) fout "$1 — '$2' hoort niet in: $UITVOER" ;;
+    *) ok "$1" ;;
+  esac
+}
+
 # Echte socketbestanden: modus_engine eist dat er op DOCKER_HOST iets antwoordt.
 maak_socket() {
   mkdir -p "$(dirname "$1")"
@@ -788,6 +796,8 @@ verwacht "zonder vastgelegde modus wordt een tikfout in MODUS geweigerd" 2 "MODU
 
 STUB_ENV="$PODMAN_SOCK MODUS=docker" geval "$met" "$TERUG"
 verwacht "zonder vastgelegde modus gaat een opgegeven MODUS ook langs de engine-controle" 2 "compose landt op podman"
+verwacht "een opgegeven MODUS die niet past, krijgt het advies een andere te kiezen" 2 "kies bridge of hostnet"
+ontbreekt "zonder vastgelegde modus noemt de weigering geen bestand" "vorige start"
 
 STUB_ENV="MODUS=hostnet" geval "$met" "modus_onthouden '$bestand'; echo vastgelegd"
 verwacht "modus_onthouden schrijft het bestand" 0 "vastgelegd"
@@ -809,6 +819,22 @@ verwacht "een opgegeven MODUS die afwijkt van de vastgelegde wordt geweigerd" 2 
 
 STUB_ENV="$DOCKER_SOCK" geval "$met" "MODUS_DOCKER_TOEGESTAAN=1; $TERUG"
 verwacht "een vastgelegde podman-modus terwijl compose nu op Docker landt" 2 "compose landt op Docker"
+verwacht "een vastgelegde podman-modus op Docker wijst naar het bestand" 2 "vorige start ($bestand)"
+ontbreekt "een vastgelegde podman-modus op Docker raadt geen andere MODUS aan" "Kies MODUS=docker"
+
+# Ook via `up` (modus_voor_start) hoort de weigering van een vastgelegde modus naar het bestand te wijzen.
+printf 'docker\n' >"$bestand"
+STUB_ENV="$PODMAN_SOCK" geval "$met" "$START"
+verwacht "up met een vastgelegde docker terwijl compose op podman landt, noemt de oorzaak" 2 "compose landt op podman"
+verwacht "up met een vastgelegde docker op podman wijst naar het bestand" 2 "vorige start ($bestand)"
+verwacht "up met een vastgelegde docker op podman zegt hoe het verder kan" 2 "verwijder dan $bestand"
+verwacht "up met een vastgelegde docker op podman noemt dat DOCKER_HOST de engine kiest" 2 "DOCKER_HOST naar die engine"
+ontbreekt "up met een vastgelegde docker op podman raadt geen andere modus aan" "kies bridge of hostnet"
+
+printf 'hostnet\n' >"$bestand"
+STUB_ENV="$PODMAN_SOCK STUB_OS=Darwin" geval "$met" "$TERUG"
+verwacht "een vastgelegde hostnet buiten Linux noemt de oorzaak" 2 "werkt alleen op Linux"
+verwacht "een vastgelegde hostnet buiten Linux wijst naar het bestand" 2 "vorige start ($bestand)"
 
 printf 'onzin\n' >"$bestand"
 STUB_ENV="$PODMAN_SOCK" geval "$met" "$TERUG"

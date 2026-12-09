@@ -10,8 +10,9 @@
 # Verwacht in de omgeving:
 #   DIGEST     — image@sha256:… zoals de registry het onder de zojuist gepushte tag serveert
 #   POMS       — pom-hash van de dependency-set waar dat image bij hoort (gaat de PR-body in)
-#   GH_TOKEN   — PAT met Contents: write en Pull requests: write; dekt alleen de gh-aanroepen, de
-#                git push leunt op de credentials die de checkout in .git/config achterlaat
+#   GH_TOKEN   — GITHUB_TOKEN van een job met contents: write en pull-requests: write; dekt alleen
+#                de gh-aanroepen, de git push leunt op de credentials die de checkout in
+#                .git/config achterlaat
 #   DOCKERFILE — te wijzigen bestand (default .clusterfuzzlite/Dockerfile; alleen de suite zet dit)
 #   BRANCH     — branch waarop de pin wordt aangeboden (default chore/fuzz-basis-pin; idem)
 set -euo pipefail
@@ -75,6 +76,10 @@ vervang_pin() {
   sed -i -E "s|^FROM +${pad_regex}@sha256:[a-f0-9]{64}\$|FROM ${digest}|" "$DOCKERFILE"
 }
 
+# De PR komt van GITHUB_TOKEN, zodat github-actions[bot] de auteur is en iedereen in het team hem
+# kan goedkeuren. GitHub start geen workflows op events van dát token, dus de verplichte checks
+# blijven uit tot een mens de PR sluit en heropent. Die stap hoort in de PR zelf, waar de reviewer
+# hem ziet. Deze PR heeft geen preview op ZAD, dus het sluiten ruimt niets op dat er moet blijven.
 pr_body() {
   cat <<EOM
 Automatisch aangemaakt na een geslaagde bouw van het fuzz-basis-image.
@@ -83,13 +88,18 @@ pom-hash: \`$1\`
 
 Zolang deze pin achterloopt, betaalt elke fuzz-run de volle voorbereiding (~100s extra).
 Wijzigen de dependency-declaraties vóór de merge, dan ververst een volgende bouw deze PR.
+
+**De checks starten niet vanzelf.** Deze PR is door \`GITHUB_TOKEN\` aangemaakt of bijgewerkt, en
+daardoor start GitHub er geen workflows op. Sluit hem en heropen hem; dan draaien de verplichte
+checks alsnog. Werkt een volgende bouw deze PR bij, dan is dat opnieuw nodig.
 EOM
 }
 
 main() {
   # Kaal, zonder `|| return 1`: dat zou `errexit` in de hele functie uitzetten, en dan zou een fout
   # in een zwaardere controle die hier ooit bij komt stilzwijgend doorlopen.
-  pin_pr_vereis_token FUZZ_PIN_TOKEN
+  pin_pr_vereis_token GH_TOKEN \
+    "Geef de stap \`GH_TOKEN: \${{ github.token }}\` mee, op een job met contents: write en pull-requests: write."
 
   if ! digest_is_welgevormd "${DIGEST:-}"; then
     echo "::error::de bouw leverde geen bruikbare digest ('${DIGEST:-}') — de pin is niet te bepalen."
