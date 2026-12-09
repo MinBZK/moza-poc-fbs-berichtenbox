@@ -12,13 +12,14 @@
 #
 # Dit bestand wordt gesourcet en definieert alleen functies; het doet uit zichzelf niets.
 
-# De secretnaam als argument, want de melding moet de naam noemen die in de workflow staat: een
-# generieke "het token ontbreekt" laat degene die hem leest zoeken naar wélke secret.
+# De naam en de aanwijzing als argument, want de twee paden halen hun token verschillend binnen: de
+# melding moet noemen wat er in déze workflow ontbreekt. Een generieke "het token ontbreekt" laat
+# degene die hem leest zoeken naar wélk token.
 pin_pr_vereis_token() {
-  local secret=$1
+  local naam=$1 aanwijzing=$2
 
   if [ -z "${GH_TOKEN:-}" ]; then
-    echo "::error::$secret ontbreekt — de pin-PR kan niet aangemaakt worden. Zet de repo-secret (fine-grained PAT met Contents: write en Pull requests: write)."
+    echo "::error::$naam ontbreekt — de pin-PR kan niet aangemaakt worden. $aanwijzing"
     return 1
   fi
 }

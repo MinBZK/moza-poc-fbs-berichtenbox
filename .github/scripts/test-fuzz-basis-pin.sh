@@ -55,6 +55,8 @@ gelijk "verouderde pin zonder open PR eindigt groen" "$CODE" 0
 bevat "verouderde pin zonder open PR opent een PR" "gh pr create"
 bevat "verouderde pin zonder open PR pusht de branch" "git push -f origin chore/fuzz-basis-pin"
 bevat "de nieuwe PR draagt de pom-hash van deze bouw" "$POMS"
+# GITHUB_TOKEN start geen checks; zonder deze aanwijzing blijft de PR onmergebaar zonder dat iemand ziet waarom.
+body "de nieuwe PR zegt hoe de checks te starten" "Sluit hem en heropen hem"
 regel "de FROM-regel draagt de nieuwe digest" "FROM $NIEUW"
 # De volledige aanroepen, niet alleen het commando: een `commit -a` of een weggevallen pathspec zou
 # stilzwijgend andere wijzigingen uit de checkout meedragen in een PR die één regel belooft, en een
@@ -71,6 +73,7 @@ PR_LIJST=$EIGEN_PR DIGEST=$NIEUW uitvoeren
 gelijk "verouderde pin met open PR eindigt groen" "$CODE" 0
 bevat "verouderde pin met open PR werkt de body bij" "gh pr edit 42"
 bevat "de bijgewerkte body draagt de pom-hash van deze bouw" "$POMS"
+body "de bijgewerkte PR zegt hoe de checks te starten" "Sluit hem en heropen hem"
 bevat "verouderde pin met open PR pusht de branch" "git push -f origin chore/fuzz-basis-pin"
 bevat_niet "verouderde pin met open PR opent geen tweede" "gh pr create"
 regel "de bijgewerkte PR draagt de nieuwe digest" "FROM $NIEUW"
@@ -262,7 +265,7 @@ schrijf_dockerfile "$OUD"
 vastleggen
 PR_LIJST='[]' DIGEST=$NIEUW GH_TOKEN="" uitvoeren
 niet_nul "een ontbrekend token faalt hard" "$CODE"
-meldt "een ontbrekend token noemt de secret" "FUZZ_PIN_TOKEN ontbreekt"
+meldt "een ontbrekend token noemt de variabele" "GH_TOKEN ontbreekt"
 bevat_niet "een ontbrekend token raakt de PR-lijst niet" "gh pr list"
 
 # --- 17. Sourcen voert main niet uit ---
