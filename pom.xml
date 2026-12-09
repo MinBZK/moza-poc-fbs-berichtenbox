@@ -72,8 +72,8 @@
              niet uiteenlopen (drift). -->
         <jandex-maven-plugin.version>3.6.1</jandex-maven-plugin.version>
         <jacoco-maven-plugin.version>0.8.16</jacoco-maven-plugin.version>
-        <logboekdataverwerking-wrapper.version>2.2.2</logboekdataverwerking-wrapper.version>
-        <mockk.version>1.14.12</mockk.version>
+        <logboekdataverwerking-wrapper.version>2.2.3</logboekdataverwerking-wrapper.version>
+        <mockk.version>1.14.13</mockk.version>
         <jazzer-api.version>0.30.0</jazzer-api.version>
         <wiremock.version>3.13.2</wiremock.version>
         <openapi-request-validator.version>3.0.0</openapi-request-validator.version>
