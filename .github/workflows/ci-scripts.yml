@@ -152,15 +152,16 @@ jobs:
           # .claude/hooks/ hoort erbij: die scripts draaien op elke machine van het team, en een
           # fout erin blokkeert of verstomt een guard zonder dat iemand het merkt. demo/lib/ hoort
           # erbij omdat zijn suites hier draaien: de bibliotheek die ze toetsen, haalt dezelfde gate.
-          # Om dezelfde reden demo/environment/lib/.
-          scripts=$(find .github/scripts .claude/hooks demo/lib demo/environment/lib charts -name '*.sh' | wc -l)
+          # Om dezelfde reden demo/environment/lib/, en demo/environment/zad-beheer/ omdat dat script
+          # een echte omgeving inricht.
+          scripts=$(find .github/scripts .claude/hooks demo/lib demo/environment/lib demo/environment/zad-beheer charts -name '*.sh' | wc -l)
 
           # `xargs -r` draait shellcheck niet bij een lege lijst; zonder deze guard zou die stilte
           # dan als geslaagd tellen in plaats van als "niets gemeten".
           if [ "$scripts" -eq 0 ]; then
             echo "FOUT: geen enkel script onder .github/scripts/, .claude/hooks/, demo/lib/, demo/environment/lib/ of charts/ — deze stap meet niets."
             fail=1
-          elif ! find .github/scripts .claude/hooks demo/lib demo/environment/lib charts -name '*.sh' -print0 | xargs -0 -r shellcheck -x -S warning; then
+          elif ! find .github/scripts .claude/hooks demo/lib demo/environment/lib demo/environment/zad-beheer charts -name '*.sh' -print0 | xargs -0 -r shellcheck -x -S warning; then
             fail=1
           fi
 
@@ -185,7 +186,8 @@ jobs:
             [.github/scripts/test-demo-grens.sh]=62
             [.github/scripts/test-cross-domain-preview.sh]=67
             [.github/scripts/test-preview-klaarzetten.sh]=105
-            [.github/scripts/test-beheer-meldingen.sh]=39
+            [.github/scripts/test-beheer-meldingen.sh]=40
+            [.github/scripts/test-meetgegevens-scraper.sh]=114
             [.github/scripts/test-zad-taak-lib.sh]=45
             [.github/scripts/test-zad-deployment-bestaat.sh]=29
             [.github/scripts/test-uitvraag-preview-uitrol.sh]=266
