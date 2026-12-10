@@ -33,7 +33,7 @@ object AanleverJsonFuzzer {
     private val objectMapper = ObjectMapper()
         .registerModule(JavaTimeModule())
         .registerModule(KotlinModule.Builder().build())
-        .setSerializationInclusion(JsonInclude.Include.NON_NULL)
+        .setDefaultPropertyInclusion(JsonInclude.Include.NON_NULL)
 
     private val targetTypes = arrayOf(
         BerichtAanleverenRequest::class.java,
