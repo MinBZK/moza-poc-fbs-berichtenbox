@@ -481,7 +481,7 @@ public final class ApiInfo {
                 </file>
             </activation>
             <properties>
-                <fbs.test.forks>3</fbs.test.forks>
+                <fbs.test.forks>1</fbs.test.forks>
             </properties>
         </profile>
     </profiles>
