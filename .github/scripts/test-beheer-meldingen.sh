@@ -22,7 +22,7 @@ readonly MELDINGEN="$REPO_ROOT/beheer/meldingen"
 
 # De multi-arch index; dezelfde pin als de Prometheus van de demo-stack (compose.yaml), en
 # infra-image-pins in pin-consistency.yml eist dat die twee gelijk blijven.
-readonly PROMETHEUS_IMAGE='docker.io/prom/prometheus:v3.5.0@sha256:63805ebb8d2b3920190daf1cb14a60871b16fd38bed42b857a3182bc621f4996'
+readonly PROMETHEUS_IMAGE='docker.io/prom/prometheus:v3.16.0@sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06'
 
 if [ -n "${CONTAINER_HOST:-}" ]; then
   CONTAINER=(podman --remote)
