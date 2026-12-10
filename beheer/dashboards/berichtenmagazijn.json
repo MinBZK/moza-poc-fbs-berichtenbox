@@ -666,8 +666,9 @@
     {
       "type": "timeseries",
       "title": "Gewist en fouten",
-      "description": "Definitief gewiste berichten, en fouten per soort.",
+      "description": "Definitief gewiste berichten, en fouten per soort, per uur.",
       "id": 17,
+      "interval": "1h",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -680,7 +681,11 @@
       },
       "fieldConfig": {
         "defaults": {
-          "unit": "short"
+          "unit": "short",
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 80
+          }
         },
         "overrides": []
       },

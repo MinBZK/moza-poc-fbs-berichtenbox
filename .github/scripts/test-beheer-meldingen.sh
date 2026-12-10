@@ -43,13 +43,29 @@ fout() {
   echo "FOUT: $1"
 }
 
+# Vooraf, zodat een ontbrekend hulpmiddel niet pas halverwege als een onbegrijpelijke fout opduikt.
+# macOS levert geen `timeout` (coreutils noemt hem `gtimeout`) en geen PyYAML bij python3.
+TIMEOUT_BIN=$(command -v timeout || command -v gtimeout || true)
+
+if [ -z "$TIMEOUT_BIN" ]; then
+  fout "timeout(1) ontbreekt (macOS: brew install coreutils)"
+  echo "ASSERTIES=$asserties"
+  exit 1
+fi
+
+if ! python3 -c 'import yaml' 2>/dev/null; then
+  fout "python3 mist PyYAML (python3 -m pip install --user pyyaml)"
+  echo "ASSERTIES=$asserties"
+  exit 1
+fi
+
 WERK=$(mktemp -d)
 trap 'rm -rf "$WERK"' EXIT
 
 # Ophalen met een eigen grens: een hangende pull zou anders de hele job tot zijn timeout vasthouden,
 # met de uitkomst van elke andere suite erbij.
 if ! "${CONTAINER[@]}" image inspect "$PROMETHEUS_IMAGE" >/dev/null 2>&1; then
-  if ! timeout 180 "${CONTAINER[@]}" pull -q "$PROMETHEUS_IMAGE" >/dev/null; then
+  if ! "$TIMEOUT_BIN" 180 "${CONTAINER[@]}" pull -q "$PROMETHEUS_IMAGE" >/dev/null; then
     fout "kon $PROMETHEUS_IMAGE niet binnen drie minuten ophalen"
     echo "ASSERTIES=$asserties"
     exit 1
@@ -61,8 +77,10 @@ klaarzetten() {
   local doel=$1 vreemd
 
   # Alleen gewone .yml-bestanden direct in de map: een <dienst>.yaml, een symlink of een submap zou
-  # buiten de kopie, de rule_files-vergelijking en de toetsen vallen.
-  vreemd=$(find "$MELDINGEN" -mindepth 1 \( ! -path "$MELDINGEN/*.yml" -o ! -type f -o -path "$MELDINGEN/*/*" \) -printf '%P ')
+  # buiten de kopie, de rule_files-vergelijking en de toetsen vallen. Geen `-printf`: dat kent de find
+  # van macOS niet.
+  vreemd=$(find "$MELDINGEN" -mindepth 1 \( ! -path "$MELDINGEN/*.yml" -o ! -type f -o -path "$MELDINGEN/*/*" \) -print \
+    | while IFS= read -r pad; do printf '%s ' "${pad#"$MELDINGEN"/}"; done)
 
   if [ -n "$vreemd" ]; then
     echo "in beheer/meldingen/ hoort alleen <naam>.yml, gevonden: $vreemd" >&2
