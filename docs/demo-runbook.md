@@ -118,7 +118,7 @@ van de eerste meting staan in `docs/plans/2026-08-21-magazijn-simulator-design.m
 Openen na start: <http://127.0.0.1:8097/bediening/> — de berichtenbox met het bedieningspaneel
 ernaast (§5b). Het kale paneel op `:8095` is een debugadres.
 
-Afsluiten: `demo/up.sh down` (voeg `-v` toe om de Postgres-volumes te wissen).
+Afsluiten: `demo/up.sh down` (voeg `-v` toe om de volumes te wissen: Postgres en de meetgegevens van Prometheus).
 
 > **Geen CORS in de lokale demo.** Het portaal praat server-side met de uitvraag en stuurt geen
 > `Origin` mee, en het paneel roept de uitvraag niet vanuit de browser aan. Op ZAD staat CORS als env
@@ -190,7 +190,7 @@ Berichtenbox op die versie, een opnieuw gezette variabele wordt het nieuwe vastg
 Op Fedora/RHEL met SELinux enforcing heeft elke bind-mount het label `:z` nodig; dat staat in
 `compose.podman.yaml`, en een CI-job eist het voor elke mount in de gerenderde merges.
 
-In `hostnet` delen alle containers één netwerknamespace: de zes Toxiproxy-proxy-listeners, die in
+In `hostnet` delen alle containers één netwerknamespace: de zeven Toxiproxy-proxy-listeners, die in
 `bridge` alleen intern bestonden, zijn dan ook op de machine zelf zichtbaar. Ze binden — net als
 alle andere services in deze modus — op `127.0.0.1`, dus ze zijn niet van buiten de machine
 bereikbaar. Een CI-job (`demo-stack-op-loopback`) bewaakt dat: elke listener in de gerenderde merge
@@ -237,9 +237,12 @@ demo/up.sh down
 | aanmeld-stub / notificatie-stub | 8083 / 8084 | Downstreams van de publicatiestroom |
 | postgres-a / -b | 5432 / 5433 | Databases van de echte magazijnen, inclusief hun eigen logboek |
 | postgres-uitvraag | 5434 | Logboek Dataverwerkingen (LDV) van de uitvraag |
+| prometheus | 9095 | Leest de beheerpoorten van uitvraag, magazijnen en stelselregister, en evalueert de alertregels uit `beheer/meldingen/` |
+| grafana | 3095 | De dashboards uit `beheer/dashboards/`, zonder inloggen te bekijken (§9b) |
 
-De uitvraag loopt in de demo door Toxiproxy voor redis, profiel en de twee echte magazijnen; de
-magazijn-downstreams (aanmeld, notificatie) lopen óók door Toxiproxy zodat ze per knop uit kunnen.
+De uitvraag loopt in de demo door Toxiproxy voor redis, profiel, de twee echte magazijnen en zijn
+logboek (`logboek`, :15434 naar postgres-uitvraag); de magazijn-downstreams (aanmeld, notificatie)
+lopen óók door Toxiproxy zodat ze per knop uit kunnen.
 
 ---
 
@@ -474,7 +477,7 @@ niets meer aanwijst. Een tweede klik meldt dat er niets meer te beëindigen was.
   tweede start vervangt de lopende stroom in plaats van te stapelen.
 
 **Tabblad Storingen** — *Alles normaal* bovenaan, daaronder de twee echte magazijnen (traag ~6 s of
-uit) en de omliggende diensten (Redis, profielservice, notificatie, uitvraag/aanmeld). Knoppen voor
+uit) en de omliggende diensten (Redis, profielservice, notificatie, uitvraag/aanmeld, en lokaal het logboek van de uitvraag). Knoppen voor
 een proxy die deze omgeving niet heeft, staan er niet: op ZAD krijgen de magazijnen hun gedrag uit
 de simulator.
 
@@ -549,6 +552,8 @@ van klonen. Op een preview raakt legen alleen die preview.
 | `demo/genereer-magazijnen.py` of `DEMO_MAGAZIJNEN` | `DEMO_MAGAZIJNEN=<n> demo/up.sh` (genereert voor de vastgelegde modus, §3) → `demo/up.sh compose up -d --force-recreate magazijn-simulator berichtenuitvraag` |
 | `compose.yaml` (env/mount) | `demo/up.sh compose up -d --force-recreate <service>` (geen rebuild) |
 | `toxiproxy/proxies.json` | `demo/up.sh compose up -d --force-recreate toxiproxy` |
+| `beheer/meldingen/` of `demo/beheer/prometheus*.yml` | `demo/up.sh compose restart prometheus` (Prometheus laadt regels en scrape-configuratie niet vanzelf opnieuw) |
+| `beheer/dashboards/` | niets: Grafana leest de dashboards elke tien seconden opnieuw |
 | WireMock-mappings onder `wiremock/magazijn-a/` of `-b/` | `demo/up.sh compose restart magazijn-a` (of `-b`) — raakt de demo niet; die containers worden door niets bevraagd |
 
 De uitvraag leest het stub-register uit een gemount bestand (`SMALLRYE_CONFIG_LOCATIONS`) bij boot —
@@ -559,7 +564,7 @@ de simulator herstarten na regenereren.
 
 ## 9. De scenario's spelen
 
-De demo dekt de 14 scenario's uit de eisen, plus #15 (niet alles opgehaald). 14 zijn nu speelbaar; #14 (load/stress) en de rode vlag
+De demo dekt de 14 scenario's uit de eisen, plus #15 (niet alles opgehaald) en #16 (logboek weg). 15 zijn nu speelbaar; #14 (load/stress) en de rode vlag
 volgen in fase 7.
 
 **Elk scenario speel je in de Berichtenbox van het portaal**, lokaal via §5b of op ZAD, met het
@@ -589,8 +594,26 @@ de persona-keuze van het portaal staat de naam uit §6.
 | 13 | Ontdubbeling | Berichtenbox open → Scenario's → kies dezelfde persona → *Tweemaal hetzelfde event sturen* → precies één nieuw bericht verschijnt |
 | 14 | Load/stress | **Fase 7** — k6-script, nog te bouwen |
 | 15 | Niet alles opgehaald | Kies Grootbedrijf. De Autoriteit Persoonsgegevens noemt meer berichten dan ze levert (simulator-modus `ONVOLLEDIG`); de uitvraag geeft dat door als `afgekapt` (27 van 507). Het portaal toont alle meldingen tegelijk in één waarschuwing, met een alinea per soort: welke organisaties niet bereikbaar waren, en "Hier staan 27 van uw 507 berichten van Autoriteit Persoonsgegevens." (of, bij meer organisaties, "Hier staan niet al uw berichten van deze organisaties: …"), met daaronder *Berichten opnieuw ophalen*. In de log van de uitvraag: `leverde minder dan er beschikbaar` |
+| 16 | Logboek weg | *Logboek uitvraag uit* → nieuwe ronde: de uitvraag geeft een 500, want het logboek is fail-closed. Een sessie starten is een wijziging die al is doorgevoerd als het logboek faalt, net als een aanmelding van een magazijn: dat telt als `LDV_ZONDER_LOGREGEL`. In Grafana (§9b) lopen *Waarschuwingen per code* en *Foutpercentage (5xx)* op; `UitvraagLogboekWaarschuwing` gaat meteen af, `UitvraagFoutpercentageHoog` na vijf minuten. *Geweigerd door het logboek* telt alleen lezende verzoeken (de lijst of een bericht opvragen in een sessie die al liep). *Alles normaal* → de volgende ronde slaagt weer |
 
 **Rode vlag (markeren als belangrijk):** nog te bouwen (fase 7 — productiecode door de hele keten).
+
+### 9b. Meekijken in Grafana
+
+Grafana draait mee op <http://localhost:3095>, zonder inloggen, met de dashboards "Berichtenuitvraag",
+"Berichtenmagazijn" en "Stelselregister" uit `beheer/dashboards/`. Prometheus op
+<http://localhost:9095> laadt de alertregels uit `beheer/meldingen/`; onder *Alerts* zie je welke
+afgaan. Het zijn dezelfde bestanden die het product meelevert: wat hier op het scherm komt, komt bij
+een organisatie met een eigen magazijn ook op het scherm.
+
+| Knop in het paneel | Wat je ziet | Melding |
+|---|---|---|
+| *Magazijn A* → *Uit*, nieuwe ronde | Dashboard Berichtenuitvraag: *Aandeel mislukt per magazijn* stijgt voor magazijn A naar 100% (*Aanroepen per uitkomst* laat weinig zien: na drie storingen slaat de circuit breaker het magazijn een halve minuut over); Berichtenmagazijn: A verdwijnt niet, want alleen de verbinding ernaartoe is dicht | `UitvraagMagazijnFaalt` na vijf minuten aanhoudende fouten |
+| *Uitvraag/aanmeld uit*, *Bericht plaatsen* | Dashboard Berichtenmagazijn: *Oudste wachtende aanmelding* loopt op, *Afleverpogingen per uitkomst* toont `netwerkfout` | `MagazijnPublicatieStaatStil` als het langer dan een kwartier duurt |
+| *Logboek uitvraag uit*, nieuwe ronde | Dashboard Berichtenuitvraag: *Waarschuwingen per code* (`LDV_ZONDER_LOGREGEL`) en *Foutpercentage (5xx)* lopen op; *Geweigerd door het logboek* alleen bij een lezend verzoek in een sessie die al liep | `UitvraagLogboekWaarschuwing` meteen, `UitvraagFoutpercentageHoog` na vijf minuten; `UitvraagLogboekWeigert` alleen bij dat lezende verzoek |
+
+Een melding staat in de demo onder *Alerts* van Prometheus; er is geen meldkanaal aangesloten. De
+`omgeving` is hier `lokaal`, dus de regels sluiten niets uit.
 
 Na een storingsscenario altijd *Alles normaal* (tabblad Storingen) en voor de gesimuleerde
 magazijnen *Legen en gedrag terugzetten* (tabblad Scenario's). De toestandsbalk bovenaan het paneel zegt of dat gelukt is:
