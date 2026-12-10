@@ -97,7 +97,7 @@ jobs:
 
   # De modules draaiden achter elkaar in één reactor: 8 minuten, waarvan berichtenmagazijn
   # alleen al 4,5. Dat maakte deze controle de traagste van de keten en daarmee de wachttijd
-  # per wijziging, want de uitrol wacht erop. Over drie machines verdeeld bepaalt die ene module
+  # per wijziging, want de uitrol wacht erop. Over meer machines verdeeld bepaalt die ene module
   # nog wel de vloer, maar loopt de rest ernaast in plaats van erna. De dekking blijft gelijk: elke
   # module wordt precies zo getest als eerst, alleen niet meer op dezelfde machine.
   shard:
@@ -114,13 +114,17 @@ jobs:
       fail-fast: false
       matrix:
         # De shard-verdeling volgt de reactor-tijd per module op een runner. Berichtenmagazijn is
-        # met fbs-common erbij de vloer (~4,5 min); een shard die daarboven uitkomt, wordt zelf de
+        # met fbs-common erbij de vloer (~5 min); een shard die daarboven uitkomt, wordt zelf de
         # wachttijd. Alles buiten berichtenmagazijn in één shard deed precies dat (~6 min), met
-        # fbs-berichtensessiecache (~2:10) en magazijn-simulator (~1:40) als grootste posten. Die
-        # twee staan daarom elk in een andere shard.
+        # fbs-berichtensessiecache en magazijn-simulator (~1:40) als grootste posten. Die twee staan
+        # daarom elk in een andere shard.
         #
-        # De berichtenuitvraag-shard noemt zijn bibliotheken zelf, ook al trekt `-am` ze toch mee:
-        # zo hangt hun dekking niet aan de afhankelijkheden van die service.
+        # fbs-berichtensessiecache en berichtenuitvraag duren elk ~3 min; in één shard na elkaar
+        # werden ze samen de traagste (~8 min). Ze staan daarom elk in een eigen shard, met de
+        # bibliotheken van de uitvraag bij de sessiecache. De uitvraag-shard bouwt die met `-am`
+        # wel mee, maar draait alleen zijn eigen tests: `tests` gaat als `-Dtest` naar Surefire en
+        # herhaalt de standaard-includes binnen het pakket van de service. Zonder dat filter
+        # draaiden de bibliotheektests er opnieuw en was de splitsing niets waard.
         #
         # De laatste shard is het COMPLEMENT van wat de andere shards noemen, geen opsomming: zo
         # valt een nieuwe reactor-module er per constructie in. Met een handmatige lijst zou een
@@ -150,13 +154,13 @@ jobs:
           ${{ fromJSON(
             (inputs.demo-only || needs.changes.outputs.demo-only) == 'true'
             && '[{"id":"demo","modules":"demo/*"}]'
-            || '[{"id":"berichtenmagazijn","modules":"services/berichtenmagazijn"},{"id":"berichtenuitvraag","modules":"libraries/fbs-common,libraries/fbs-magazijnregister,libraries/fbs-berichtensessiecache,services/berichtenuitvraag"},{"id":"stelselregister","modules":"services/stelselregister,services/beheerconsole"},{"id":"overig","modules":"!services/berichtenmagazijn,!libraries/fbs-common,!libraries/fbs-magazijnregister,!libraries/fbs-berichtensessiecache,!services/berichtenuitvraag,!services/stelselregister,!services/beheerconsole"}]'
+            || '[{"id":"berichtenmagazijn","modules":"services/berichtenmagazijn"},{"id":"berichtensessiecache","modules":"libraries/fbs-common,libraries/fbs-magazijnregister,libraries/fbs-berichtensessiecache"},{"id":"berichtenuitvraag","modules":"services/berichtenuitvraag","tests":"nl/rijksoverheid/moz/fbs/berichtenuitvraag/**/*Test,nl/rijksoverheid/moz/fbs/berichtenuitvraag/**/Test*,nl/rijksoverheid/moz/fbs/berichtenuitvraag/**/*Tests,nl/rijksoverheid/moz/fbs/berichtenuitvraag/**/*TestCase"},{"id":"stelselregister","modules":"services/stelselregister,services/beheerconsole"},{"id":"overig","modules":"!services/berichtenmagazijn,!libraries/fbs-common,!libraries/fbs-magazijnregister,!libraries/fbs-berichtensessiecache,!services/berichtenuitvraag,!services/stelselregister,!services/beheerconsole"}]'
           ) }}
     runs-on: ubuntu-latest
     # Vangnet tegen een hangende test: een request tegen een niet-bestaande route
     # wordt met 405/404 beantwoord zónder de request-body te lezen, waarna een
     # test die megabytes uploadt blijft schrijven tot GitHub de job na 6 uur kapt.
-    # 30 min is ruim boven de reguliere looptijd (~8 min).
+    # 30 min is ruim boven de reguliere looptijd (~5 min).
     timeout-minutes: 30
     permissions:
       contents: read
@@ -183,6 +187,7 @@ jobs:
       - name: Test
         env:
           MODULES: ${{ matrix.shard.modules }}
+          TESTS: ${{ matrix.shard.tests }}
         # `-pl` kent geen globs; de demo-shard geeft er wel een mee. De lijst komt uit
         # demo-modules.sh — hetzelfde script dat de grensbewaking gebruikt en dat door
         # test-demo-grens.sh gedekt is. Een lijst die hier ter plekke wordt afgeleid zou
@@ -195,7 +200,14 @@ jobs:
             echo "Demo-shard test: $MODULES"
           fi
 
-          ./mvnw -B test -pl "$MODULES" -am
+          if [ -n "$TESTS" ]; then
+            # De upstream-modules draaien zo nul tests; zonder failIfNoSpecifiedTests=false
+            # breekt Surefire daar af. Dat er in de eigen modules wél iets draaide, toetst de
+            # rapport-eis hieronder.
+            ./mvnw -B test -pl "$MODULES" -am -Dtest="$TESTS" -Dsurefire.failIfNoSpecifiedTests=false
+          else
+            ./mvnw -B test -pl "$MODULES" -am
+          fi
 
           # Had Quinoa toch zelf Node gedownload, dan faalt de shard: zie het script.
           .github/scripts/quinoa-zonder-download.sh
@@ -219,7 +231,14 @@ jobs:
           # Eerst de lijst, dan de lus: `done < <(…)` gooit de status van de aanroep weg, en dan
           # wordt deze controle stil een lege lus — waarna alleen de shard-brede terugval eronder
           # overblijft en één rapport van een zustermodule volstaat.
-          modules=$(.github/scripts/pom-artifactids.py --reactor pom.xml)
+          #
+          # Met een `tests`-filter draaien de upstream-modules bewust niets, terwijl ze wel
+          # testklassen bouwen; dan geldt de eis alleen voor de modules die de shard noemt.
+          if [ -n "$TESTS" ]; then
+            modules=$(tr ',' '\n' <<<"$MODULES")
+          else
+            modules=$(.github/scripts/pom-artifactids.py --reactor pom.xml)
+          fi
 
           [ -n "$modules" ] \
             || { echo "::error::Geen enkele reactor-module — deze controle meet niets."; exit 1; }
