@@ -62,6 +62,10 @@ niet met `QUARKUS_PROFILE=dev`.
 
 ## Bewaken
 
+- **Meetgegevens** staan op de beheerpoort (28094), niet via het publieke adres:
+  [operations/meetgegevens.md](operations/meetgegevens.md). Voor een melding vóór het verlopen:
+  `fbs_stelseldocument_sleutel_geldig_tot_seconds` (de keten) en `fbs_stelseldocument_geldig_tot_seconds` (het
+  document; `0` = geen geldend exemplaar, gelijk aan "niet gereed").
 - **Readiness** (`/q/health/ready`, check `stelseldocument`) is `UP` zolang er een onverlopen
   document klaarstaat. De check zegt niets over de sleutel: het pad is publiek bereikbaar.
 - **Bij elke uitgifte** staat er een regel `Stelseldocument uitgegeven` in de log met `kid`,
@@ -90,6 +94,26 @@ niet met `QUARKUS_PROFILE=dev`.
   `Het stelseldocument wijst voor ... organisatie(s) naar een adres zonder TLS`. Het register
   weigert zulke adressen, behalve onder de profielen `dev` en `test`; in een uitgerolde omgeving
   hoort deze regel dus niet voor te komen.
+
+## Meldingen
+
+De alertregels staan in [`beheer/meldingen/stelselregister.yml`](../beheer/meldingen/stelselregister.yml) en horen bij
+het product; een organisatie laadt ze op haar eigen Prometheus, Mimir of Grafana. Elke regel noemt
+deze sectie als `runbook_url`. Previews melden niet (`omgeving=~"pr-.*"` valt erbuiten), en elke
+regel behalve `…LevertGeenMeetgegevens` telt per omgeving. De ernst staat als label `severity`: `critical` of `warning`, de
+gangbare waarden waarop routeringsregels meestal kiezen. Een `…Verdwenen` die na zeven dagen vanzelf
+oplost, is geen herstel; zet bij een bewust opgeheven of hernoemde omgeving een silence. Drempels en de reden ervoor:
+[`beheer/README.md`](../beheer/README.md).
+
+| Melding | Ernst | Wat het betekent | Wat te doen |
+|---|---|---|---|
+| `StelselregisterLevertGeenMeetgegevens` | critical | Vijf minuten lang levert geen instantie meetgegevens | Draait de dienst (`/q/health`, logs)? Bereikt de scrape de beheerpoort? |
+| `StelselregisterVerdwenen` | critical | Het stelselregister in één omgeving leverde de afgelopen zeven dagen wel meetgegevens, nu niet meer | Zelfde als hierboven, voor die omgeving |
+| `StelselregisterHerstartSteeds` | warning | Drie of meer herstarts in een uur | De log vlak voor elke herstart, en of het geheugen op is (OOM) |
+| `StelselregisterFoutpercentageHoog` | critical | Meer dan 5% van de verzoeken eindigt in een 5xx; afnemers krijgen het document niet | De log op `errorId`; zonder geldend document zie `StelseldocumentVerloopt` |
+| `StelseldocumentVerloopt` | critical | Het document verloopt binnen een uur, of er is geen geldend exemplaar (een 503) | Zoek `Het stelseldocument is niet ververst` in de log; zie [Bewaken](#bewaken) |
+| `OndertekensleutelVerloopt` | warning | De keten van de sleutel uit de keystore verloopt binnen 30 dagen | Een nieuwe sleutel en keten in de keystore zetten; zie [Sleutelbeheer](#sleutelbeheer) |
+| `OndertekensleutelBijnaVerlopen` | critical | Idem, binnen 7 dagen | De sleutel vandaag vervangen |
 
 ## Sleutelbeheer
 

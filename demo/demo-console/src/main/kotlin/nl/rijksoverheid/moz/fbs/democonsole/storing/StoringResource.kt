@@ -11,7 +11,7 @@ import nl.rijksoverheid.moz.fbs.democonsole.HERSTELTIJD_MELDING
 
 /**
  * De storingsknoppen die op een netwerkverbinding werken: de twee echte magazijnen, de sessiecache,
- * de profielservice, de notificatiedienst en de aanmeld-webhook.
+ * de profielservice, de notificatiedienst, de aanmeld-webhook en (lokaal) het logboek van de uitvraag.
  *
  * Voor de gesimuleerde magazijnen zijn deze knoppen er niet, en dat is geen omissie. Een proxy kan
  * een verbinding alleen traag maken of dichtzetten; de simulator kan een magazijn traag, haperend,
