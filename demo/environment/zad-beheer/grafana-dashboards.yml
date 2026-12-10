@@ -1,0 +1,11 @@
+# De dashboards uit beheer/dashboards/, als attachment gemount. Alleen-lezen: een wijziging hoort in
+# de repo, en `inrichten.sh` zet hem opnieuw.
+apiVersion: 1
+providers:
+  - name: fbs
+    folder: Federatief Berichtenstelsel
+    type: file
+    allowUiUpdates: false
+    disableDeletion: true
+    options:
+      path: /etc/fbs-dashboards
