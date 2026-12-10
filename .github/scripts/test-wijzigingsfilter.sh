@@ -711,6 +711,7 @@ fi
 declare -A AANROEPER_BEDRADING=(
   [checks-test.wijzigingen-relevant]=run
   [checks-test.demo-only]=demo-only
+  [checks-test.al-getest]=getest
   [checks-detekt.wijzigingen-relevant]=run
   [checks-fuzz.fuzz-relevant]=fuzz
 )

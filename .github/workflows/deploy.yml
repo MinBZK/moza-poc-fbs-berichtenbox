@@ -247,12 +247,15 @@ jobs:
       deploy: ${{ steps.filter.outputs.deploy }}
       demo-only: ${{ steps.filter.outputs.demo-only }}
       fuzz: ${{ steps.filter.outputs.fuzz }}
+      getest: ${{ steps.getest.outputs.getest }}
     # Alleen lezen, en expliciet in plaats van de `read-all` van de workflow: deze job checkt de
     # PR uit en voert er een script uit. De uitkomst stuurt de build- en deploy-jobs aan, dus de
     # PR bepaalt hier mede wat er daarna draait. Dat is aanvaardbaar omdat de trigger
     # `pull_request` is (geen `pull_request_target`): een fork krijgt een read-only token en komt
     # niet aan de secrets van de deploy-jobs.
+    # `actions: read` voor de merge-queue-runs die merge-queue-getest.sh opvraagt.
     permissions:
+      actions: read
       contents: read
       pull-requests: read
     steps:
@@ -293,6 +296,28 @@ jobs:
           # slaan stil over. Het valideren en publiceren zit daarom in één script met eigen
           # fixtures — inline stond het vier keer en kon geen enkele test het gedrag rood krijgen.
           .github/scripts/publiceer-uitkomsten.sh
+
+      # Op een push naar main: kwam deze tree al groen door de merge queue? Dan wacht de uitrol naar
+      # `test` niet nogmaals op dezelfde tests; test.yml toetst main daarnaast in een eigen
+      # push-run, die ook de Maven-caches van de tests bewaart. Een mislukte stap laat de output
+      # leeg, en leeg betekent testen zoals altijd — vandaar `continue-on-error`. Het filter op de
+      # regelvorm om dezelfde reden als hierboven: één verkeerde regel en de runner weigert het
+      # hele outputbestand.
+      - name: Al getest in de merge queue
+        id: getest
+        if: github.event_name == 'push'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          REPO: ${{ github.repository }}
+          TREE: ${{ github.event.head_commit.tree_id }}
+          WORKFLOW: deploy.yml
+        run: |
+          set -euo pipefail
+
+          .github/scripts/merge-queue-getest.sh | grep -xE 'getest=(true|false)' >> "$GITHUB_OUTPUT"
 
   # Afgeleide waarden op één plek: image-tag + lowercase GHCR-owner (GHCR eist lowercase).
   #
@@ -804,6 +829,7 @@ jobs:
     with:
       wijzigingen-relevant: ${{ needs.changes.outputs.run }}
       demo-only: ${{ needs.changes.outputs.demo-only }}
+      al-getest: ${{ needs.changes.outputs.getest }}
     # De aangeroepen workflow mag nooit meer rechten hebben dan de aanroeper-job toekent;
     # pull-requests: write is voor de JaCoCo-coverage-comment.
     permissions:
