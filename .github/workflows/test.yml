@@ -25,6 +25,21 @@ on:
         type: string
         required: false
         default: ""
+      al-getest:
+        description: >-
+          'true' wanneer deploy.yml op een push naar main heeft vastgesteld dat deze tree al groen
+          door de merge queue kwam (merge-queue-getest.sh). De shards slaan dan over, zodat de
+          uitrol naar `test` niet nogmaals op dezelfde tests wacht; de push-trigger hieronder toetst
+          main los daarvan. Elke andere waarde, en elk ander event dan een push, betekent testen.
+        type: string
+        required: false
+        default: ""
+  # Toetst main ook buiten deploy.yml om, zonder dat de uitrol erop wacht. Dit is ook de run die
+  # op main de Maven-caches van de tests bewaart; PR's en de merge queue lezen die alleen. Slaat
+  # deploy.yml zijn tests niet over (de tree is niet als getest aan te tonen), dan draaien ze op
+  # main twee keer: zeldzaam, want elke commit op main komt uit de merge queue.
+  push:
+    branches: [main]
   # Het complement van deploy.yml's `branches: [main]`, dat op de DOELbranch filtert. Een
   # gestapelde PR (base = een feature-branch) draait deploy.yml niet en heeft deze workflow dus
   # zelfstandig nodig: zo'n PR wordt op eigen merites gereviewd en gemerged, en zonder tests komt
@@ -42,8 +57,11 @@ permissions:
   contents: read
   pull-requests: read
 
+# Met `github.workflow` in de groep: een aangeroepen workflow erft de context van de aanroeper,
+# dus de eigen push-run ("Test") en de aanroep uit deploy.yml ("Deploy ZAD") delen op main
+# anders één groep, en annuleren ze elkaar. Een geannuleerde aanroep blokkeert de uitrol.
 concurrency:
-  group: test-${{ github.ref }}
+  group: test-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -106,7 +124,7 @@ jobs:
     # lege of ontbrekende uitkomst (detectie faalde) betekent draaien. `!cancelled()` zodat een
     # overgeslagen `changes` deze job niet meesleept — een overgeslagen job ín deze workflow
     # telt wél als succes voor branch protection.
-    if: "!cancelled() && inputs.wijzigingen-relevant != 'false' && needs.changes.outputs.run != 'false'"
+    if: "!cancelled() && inputs.wijzigingen-relevant != 'false' && needs.changes.outputs.run != 'false' && !(inputs.al-getest == 'true' && github.event_name == 'push')"
     name: test-${{ matrix.shard.id }}
     strategy:
       # Een gevallen shard mag de andere niet afkappen: anders is na een fout maar de helft
@@ -297,6 +315,8 @@ jobs:
           # De meegegeven uitkomst wint; alleen als die leeg is draaide `changes` zelf.
           RUN: ${{ inputs.wijzigingen-relevant || needs.changes.outputs.run }}
           MEEGEGEVEN: ${{ inputs.wijzigingen-relevant }}
+          AL_GETEST: ${{ inputs.al-getest }}
+          EVENT: ${{ github.event_name }}
         run: |
           set -euo pipefail
 
@@ -328,12 +348,16 @@ jobs:
               # Overslaan is alleen legitiem als de wijzigingsdetectie dat besloot. Een lege
               # matrix levert óók 'skipped' op, en dan zou dit groen rapporteren terwijl er geen
               # enkele test heeft gedraaid.
-              if [ "$RUN" != "false" ]; then
+              # Alleen op een push: daar heeft deploy.yml de tree tegen de merge queue gehouden.
+              # Elders zou dezelfde input stil een PR of de queue zelf ongetoetst laten.
+              if [ "$AL_GETEST" = "true" ] && [ "$EVENT" = "push" ]; then
+                echo "::notice::Testshards overgeslagen — deze tree kwam al groen door de merge queue; test.yml toetst main in een eigen push-run."
+              elif [ "$RUN" != "false" ]; then
                 echo "::error::Shards overgeslagen terwijl er wél getest moest worden (run=$RUN) — testresultaat onbepaald."
                 exit 1
+              else
+                echo "::warning::Testshards overgeslagen — als OK geteld (alleen documentatie of repo-meta gewijzigd)."
               fi
-
-              echo "::warning::Testshards overgeslagen — als OK geteld (alleen documentatie of repo-meta gewijzigd)."
               ;;
             *)
               echo "::error::Een testshard eindigde als '$SHARDS'."
