@@ -32,6 +32,12 @@ updates:
         update-types: ["version-update:semver-major"]
       - dependency-name: "io.quarkus:quarkus-maven-plugin"
         update-types: ["version-update:semver-major"]
+      # Quinoa 4 is gebouwd tegen Quarkus 4 en gebruikt `ServiceRegistrar`, dat Quarkus 3 niet
+      # kent: de beheerconsole start dan niet meer (`NoClassDefFoundError`). Hij gaat mee in
+      # dezelfde overstap.
+      # TODO(MinBZK/MijnOverheidZakelijk#1744): weghalen bij de overstap naar Quarkus 4.
+      - dependency-name: "io.quarkiverse.quinoa:quarkus-quinoa"
+        update-types: ["version-update:semver-major"]
   # Wekelijks: de ADR-linter draait alleen op een ontwikkelmachine en leest uitsluitend onze eigen
   # specs. Een nieuwe versie brengt soms een nieuwe ADR-versie met strengere regels mee; die PR is
   # dus ook het moment om `npm run lint` in tools/adr-lint opnieuw te draaien.
