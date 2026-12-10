@@ -17,7 +17,7 @@
 
     <properties>
         <!-- Niet in de Quarkus-BOM. 2.9.x is de lijn voor Quarkus 3; 4.x hoort bij Quarkus 4. -->
-        <quinoa.version>2.9.3</quinoa.version>
+        <quinoa.version>4.0.1</quinoa.version>
         <!-- Voeden de gedeelde API-generatie (openapi-generator + ApiInfo-antrun) in de
              parent-pluginManagement: spec-pad en de root package van deze dienst. -->
         <api.spec.file>${project.basedir}/src/main/resources/openapi/beheerconsole-api.yaml</api.spec.file>
