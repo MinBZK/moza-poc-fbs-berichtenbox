@@ -531,7 +531,7 @@ services:
   # alertregels die het product meelevert (beheer/), geprovisioneerd; alleen demo, nooit het
   # stelsel. De meetgegevens staan in een eigen volume: `demo/up.sh down -v` ruimt ze op.
   prometheus:
-    image: docker.io/prom/prometheus:v3.5.0@sha256:63805ebb8d2b3920190daf1cb14a60871b16fd38bed42b857a3182bc621f4996
+    image: docker.io/prom/prometheus:v3.16.0@sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06
     profiles: [demo]
     ports:
       - "${DEMO_BIND:-127.0.0.1}:9095:9095"
