@@ -2,8 +2,8 @@
 
 Voor ontwikkelaars: waar de software nog afwijkt van de use cases, met de plek in de code. De use
 cases zelf beschrijven het stelsel zoals het moet werken; wat voor alle use cases nog niet gebouwd
-is (eHerkenning, pseudoniemen, machtigingen, FSC, autorisatiebeleid), staat op de pagina met
-PoC-afwijkingen.
+is (eHerkenning, pseudoniemen, machtigingen, autorisatiebeleid), staat op de pagina met
+PoC-afwijkingen. Daar staat ook per verbinding of die via FSC loopt, en in welke omgeving.
 
 ## Afwijkingen per use case
 
@@ -12,6 +12,7 @@ PoC-afwijkingen.
 | 1 | Een bericht is vóór zijn publicatiedatum al op te halen; alleen aanmelding en melding wachten | `BerichtRepository.lijstVoorOntvanger` en het detail filteren niet op `publicatietijdstip` | [#1586](https://github.com/MinBZK/MijnOverheidZakelijk/issues/1586) |
 | 1 | Het magazijn controleert niet of de afzender-OIN de eigen organisatie is; de uitvraag kiest bij een aanmelding het magazijn op die OIN | `BerichtOpslagService`, `AanmeldService.parse` | [#1587](https://github.com/MinBZK/MijnOverheidZakelijk/issues/1587) |
 | 1 | Aanmelding en melding bevatten `ontvanger` en `onderwerp` onversleuteld | `CloudEventBuilder.BerichtData`. Het NL GOV-profiel voor CloudEvents wijst versleuteling van `data` of een claim-check via `dataref` aan | [#1588](https://github.com/MinBZK/MijnOverheidZakelijk/issues/1588) |
+| 1, 13 | De aanmelding bij de uitvraag en de melding aan de Notificatie Service lopen op ZAD rechtstreeks, niet via FSC. De applicatie kan het al: een grant-hash per downstream. Wat ontbreekt is een outway voor magazijn A op ZAD, en voor de aanmelding ook een dienst en contract bij logius | `magazijn.publicatie.downstreams.<naam>.grant-hash`, `magazijn.publicatie.outway.host`; deployment `fsc-magazijna` | [#1834](https://github.com/MinBZK/MijnOverheidZakelijk/issues/1834) |
 | 1, 6 | Alleen `application/pdf` als bijlage toegestaan. Geen grens aan het aantal bijlagen, geen controle op de inhoud. Wel 25 MiB per bijlage en 40 MiB per request (inclusief Base64) | `Bijlage.MAX_CONTENT_BYTES`, `quarkus.http.limits.max-body-size` | [#1589](https://github.com/MinBZK/MijnOverheidZakelijk/issues/1589) |
 | 1 | Aanleveren is niet idempotent | `PublicatieOutbox` | – (open vraag) |
 | 1 | De Publicatie Stream geeft na 5 pogingen per bestemming op, in de praktijk na zo'n 5 minuten | `magazijn.publicatie.polling.interval` (60s), `max-pogingen` | – (open vraag) |

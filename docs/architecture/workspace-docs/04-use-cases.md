@@ -93,7 +93,9 @@ geen centraal logboek. Wie wil weten wat er met een bericht gebeurd is, raadplee
 de betrokken diensten (use case 9).
 
 **Nog niet gerealiseerd, voor alle use cases.** Inloggen met DigiD of eHerkenning, de
-pseudoniemen per magazijn, machtigingen en de verbindingen via FSC zijn nog niet (volledig)
-gebouwd. Nu geeft het portaal bij elk verzoek mee om welke ontvanger het gaat, krijgt elk magazijn
-het nummer van de ontvanger, en is per verbinding in te stellen of die via FSC loopt ([#414](https://github.com/MinBZK/MijnOverheidZakelijk/issues/414), [#415](https://github.com/MinBZK/MijnOverheidZakelijk/issues/415), [#552](https://github.com/MinBZK/MijnOverheidZakelijk/issues/552)). De pagina "PoC-afwijkingen"
+pseudoniemen per magazijn en machtigingen zijn nog niet gebouwd, en de verbindingen via FSC nog
+niet allemaal. Nu geeft het portaal bij elk verzoek mee om welke ontvanger het gaat, en krijgt elk
+magazijn het nummer van de ontvanger. Per verbinding is in te stellen of die via FSC loopt. In de
+vaste testomgeving loopt het ophalen bij één magazijn via FSC, net als het opvragen van de
+voorkeuren door de uitvraag; de meldingen van een magazijn nog niet ([#1834](https://github.com/MinBZK/MijnOverheidZakelijk/issues/1834), [#414](https://github.com/MinBZK/MijnOverheidZakelijk/issues/414), [#415](https://github.com/MinBZK/MijnOverheidZakelijk/issues/415), [#552](https://github.com/MinBZK/MijnOverheidZakelijk/issues/552)). De pagina "PoC-afwijkingen"
 houdt bij wat nog niet gebouwd is.

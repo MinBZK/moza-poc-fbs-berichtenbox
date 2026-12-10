@@ -63,7 +63,7 @@ een bronlink.
 | [API Design Rules (ADR)](https://publicatie.centrumvoorstandaarden.nl/api/adr/) | OpenAPI-first, `/api/v1`-prefix, camelCase JSON, `application/problem+json` ([RFC 9457](https://www.rfc-editor.org/rfc/rfc9457)), HAL `_links`, `API-Version`-header; gevalideerd met de Spectral-linter | Verplichte standaard voor REST-API's bij de Nederlandse overheid |
 | [OIN-Stelsel](https://www.logius.nl/diensten/oin) | Deelnemende organisaties worden geïdentificeerd via hun OIN; het `magazijnId` dat door het systeem stroomt *is* de afzender-OIN (publiek, geen PII) | Landelijke identificatie van overheidsorganisaties; basis voor het FSC PeerID |
 | [Digikoppeling](https://www.logius.nl/diensten/digikoppeling) (REST-API, Identificatie & Authenticatie) | Magazijn-koppelvlakken als Digikoppeling REST-API; OIN uit het `subject.serialNumber` van het PKIoverheid-certificaat | Verplichte koppelvlakstandaard voor gegevensuitwisseling tussen overheden |
-| [FSC (Federated Service Connectivity)](https://fsc-standaard.nl/) | mTLS-transportlaag met ondertekende contracten als doel-architectuur; in de PoC nog plain HTTP (zie PoC-afwijkingen) | Opvolger van NLX; verplicht transport bij Digikoppeling REST-API |
+| [FSC (Federated Service Connectivity)](https://fsc-standaard.nl/) | mTLS-transportlaag met ondertekende contracten. Per verbinding in te stellen; op ZAD `test` lopen het ophalen bij magazijn-a en de profielvraag van de uitvraag al via FSC, met certificaten van een eigen testnet in plaats van PKIoverheid. De stand per verbinding staat in PoC-afwijkingen | Opvolger van NLX; verplicht transport bij Digikoppeling REST-API |
 | [OAuth 2.0 / OpenID Connect — NL GOV-profiel](https://publicatie.centrumvoorstandaarden.nl/api/oauth/) | Token-uitgifte door de Interactielaag en JWT-bearer-tokenvalidatie in de Berichten Uitvraag Service (doel-architectuur) | Standaard voor authenticatie/autorisatie bij de overheid |
 | [NL GOV CloudEvents-profiel](https://vng-realisatie.github.io/NL-GOV-profile-for-CloudEvents/) | Notificatie-forwarding via CloudEvents (structured mode, `source` als OIN-URN) | Standaardprofiel voor notificaties tussen overheidsorganisaties |
 | [Logboek Dataverwerkingen (LDV)](https://logius-standaarden.github.io/logboek-dataverwerkingen/) (NEN 7513) | Verwerkingenlogging via OpenTelemetry/OTLP voor elk component dat persoonsgegevens verwerkt | AVG/GDPR-transparantie; vastgelegd in de LDV-standaard |
@@ -110,9 +110,10 @@ zolang die er niet is, parkeren we dat deel en werken we door aan de onderdelen 
 onderzoeksvragen waar we wél controle over hebben.
 
 De nog-niet-gerealiseerde onderdelen hangen alle aan dit ene vraagstuk:
-organisatievertrouwen en -transport via FSC (mTLS, ondertekende contracten),
 token-uitgifte en -validatie (OIDC NL GOV), pseudonimisering (BSNk) en
-keten-autorisatie (AuthZEN PEP/PDP). De actuele stand staat in
+keten-autorisatie (AuthZEN PEP/PDP). Organisatievertrouwen en -transport via FSC
+(mTLS, ondertekende contracten) is deels gebouwd: een deel van de verbindingen
+loopt er in de testomgeving al over, met certificaten van een eigen testnet. De actuele stand staat in
 [PoC-afwijkingen](architecture/workspace-docs/03-poc-afwijkingen.md).
 
 Gebruik in pilot of productie vereist daarnaast aanvullende toetsing (o.a. BIO en
