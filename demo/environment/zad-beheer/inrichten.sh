@@ -34,7 +34,7 @@ readonly BEHEER=fb-bva
 readonly CONSOLE=fb-m6c
 
 readonly SPIEGEL=rcr.rijksapps.nl/dockerhub-rig
-readonly PROMETHEUS_IMAGE=$SPIEGEL/prom/prometheus:v3.5.0@sha256:63805ebb8d2b3920190daf1cb14a60871b16fd38bed42b857a3182bc621f4996
+readonly PROMETHEUS_IMAGE=$SPIEGEL/prom/prometheus:v3.16.0@sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06
 readonly ALERTMANAGER_IMAGE=$SPIEGEL/prom/alertmanager:v0.28.1@sha256:27c475db5fb156cab31d5c18a4251ac7ed567746a2483ff264516437a39b15ba
 readonly GRAFANA_IMAGE=$SPIEGEL/grafana/grafana:12.1.1@sha256:a1701c2180249361737a99a01bc770db39381640e4d631825d38ff4535efa47d
 
