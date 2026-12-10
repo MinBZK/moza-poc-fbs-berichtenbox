@@ -175,6 +175,11 @@ README.md' "$ALLES_UIT"
 # --- wel toetsen, niet uitrollen ------------------------------------------------------------
 verwacht "de Bruno-collectie" 'bruno/berichtenmagazijn/ophalen.bru' "$GEEN_PREVIEW"
 
+verwacht "de dashboards en alertregels — wel toetsen, niet uitrollen" 'beheer/dashboards/berichtenmagazijn.json
+beheer/meldingen/stelselregister.yml' "$GEEN_PREVIEW"
+
+verwacht "een 'beheer'-map bínnen een module blijft uitrol-relevant" 'services/berichtenmagazijn/src/main/kotlin/beheer/X.kt' "$ALLES_AAN"
+
 verwacht "de CI-scripts zelf" '.github/scripts/wijzigingsfilter.sh' "$GEEN_PREVIEW"
 
 verwacht "de fuzz-configuratie — wel toetsen en fuzzen, niet uitrollen" '.clusterfuzzlite/build.sh' 'run=true
@@ -225,6 +230,8 @@ verwacht "een shellscript direct onder demo/" 'demo/smoke.sh' "$DEMO_STACK"
 # jib-builds en drie previews, terwijl geen image hem leest.
 verwacht "de gedeelde modus-keuze onder demo/lib/" 'demo/lib/podman-modus.sh' "$DEMO_STACK"
 
+# Prometheus en Grafana van de demo-stack: alleen compose leest die configuratie, geen image.
+verwacht "de beheer-configuratie van de demo-stack" 'demo/beheer/prometheus.yml' "$DEMO_STACK"
 # De compose-overlays van de lokale stack: geen uitrol leest ze, en ze tellen voor de testscope als
 # demo. compose.yaml zelf wel, want daar staat de pin van de berichtenbox op ZAD; het anker op
 # `compose\.(podman|portaal)` houdt hem erbuiten. Het `^`-anker houdt een gelijknamig bestand in een
@@ -836,7 +843,7 @@ if [ -z "$ci_runs" ]; then
 else
   ci_ontbreekt=""
 
-  for nodig in "find .github/scripts demo/lib charts -name 'test-*.sh'" "shellcheck"; do
+  for nodig in "find .github/scripts demo/lib demo/environment/lib charts -name 'test-*.sh'" "shellcheck"; do
     grep -qF "$nodig" <<<"$ci_runs" || ci_ontbreekt="$ci_ontbreekt '$nodig'"
   done
 

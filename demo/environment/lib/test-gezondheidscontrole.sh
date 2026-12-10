@@ -21,9 +21,10 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 SCRIPT="$(cd "${HERE}/../zad-demo" && pwd)/gezondheidscontrole.sh"
 
 fails=0
+asserties=0
 
 ok() {
-  echo "OK: $1"
+  asserties=$((asserties + 1)); echo "OK: $1"
 }
 
 fout() {
@@ -357,14 +358,14 @@ tel() {
 }
 
 alle="$(tel alle)"
-som=$(( $(tel mpfb-8wh) + $(tel mpfm-w3h) + $(tel mpfpsm-lcl) + $(tel mpfs-rab) ))
+som=$(( $(tel mpfb-8wh) + $(tel mpfm-w3h) + $(tel mpfpsm-lcl) + $(tel mpfs-rab) + $(tel fb-m6c) ))
 
 # De ondergrens apart: zonder deze check zou een script dat meteen afbreekt alle=0 en som=0 geven,
 # en dan is "de filters dekken samen de hele tabel" waar zonder iets te betekenen.
 if [ "$alle" -le 0 ]; then
   fout "de kale plan-run leverde geen enkele regel op; de teller meet niets"
 elif [ "$alle" -eq "$som" ]; then
-  ok "de vier projectfilters samen dekken de hele tabel ($alle regels)"
+  ok "de vijf projectfilters samen dekken de hele tabel ($alle regels)"
 else
   fout "alle=$alle maar de projecten samen $som"
 fi
@@ -689,6 +690,9 @@ rc=0
   || fout "zonder argumenten deed het script iets"
 
 echo
+# Voor ci-scripts.yml: een uitgeholde suite valt zo op aan een dalend aantal.
+echo "ASSERTIES=$asserties"
+
 if [ "$fails" -ne 0 ]; then
   echo "ROOD: ${fails} test(s) gefaald." >&2
   exit 1

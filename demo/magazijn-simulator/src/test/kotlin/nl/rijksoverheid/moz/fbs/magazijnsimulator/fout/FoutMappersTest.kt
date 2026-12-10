@@ -1,6 +1,7 @@
 package nl.rijksoverheid.moz.fbs.magazijnsimulator.fout
 
 import com.fasterxml.jackson.core.JsonGenerationException
+import com.fasterxml.jackson.core.JsonGenerator
 import com.fasterxml.jackson.core.exc.StreamConstraintsException
 import jakarta.validation.ConstraintViolation
 import jakarta.validation.ConstraintViolationException
@@ -203,7 +204,7 @@ class FoutMappersTest {
      */
     @Test
     fun `een fout bij het schrijven van een antwoord is een serverfout`() {
-        val uitkomst = JsonFoutMapper().toResponse(JsonGenerationException("kan niet serialiseren"))
+        val uitkomst = JsonFoutMapper().toResponse(JsonGenerationException("kan niet serialiseren", null as JsonGenerator?))
 
         assertEquals(500, uitkomst.status)
 

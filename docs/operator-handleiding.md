@@ -69,6 +69,7 @@ aanstaan.
 | `magazijn.publicatie.downstreams.<key>.max-pogingen` | `5` | Per downstream; verhoog bij een doel met lange recovery |
 | `magazijn.publicatie.downstreams.<key>.backoff.basis` / `plafond` | `PT1S` / `PT1H` | Per downstream; plafond voorkomt runaway-backoff |
 | `magazijn.publicatie.opschonen.interval` | `24h` | Verlaag interval (bv. `1h`) bij hoog volume voor frequenter opruimen; verhoog (bv. `7d`) bij lage throughput |
+| `magazijn.publicatie.achterstand.interval` | `60s` | Hoe vaak de outbox geteld wordt voor de meetwaarden (`fbs_publicatie_achterstand`). Eén query per pod per ronde over de hele outbox; lager maakt de meetwaarde actueler, hoger spaart de database |
 
 ## Downstream-URL conventies
 
@@ -115,12 +116,24 @@ schendt de aanbeveling om credentials uit URL-paths te houden.
 
 ## Outbox-monitoring
 
-* **`publicatie_deliveries.status = TE_PUBLICEREN` met oude `volgende_poging`**:
-  poller-stilstand of poison-pill (zie ERROR-log "MAX_OPEENVOLGENDE_FOUTEN").
-* **`status = MISLUKT` met `volgende_poging IS NULL`**: definitief mislukt
-  (hetzij na `max-pogingen` retries, hetzij niet-herstelbare fout zoals 4xx).
-  Forensisch onderzoek vereist behoud — opschoner verwijdert deze rijen
-  niet.
+De meetwaarden staan in [operations/meetgegevens.md](operations/meetgegevens.md): de achterstand
+per status en bestemming, en de leeftijd van de oudste aanmelding die al had mogen gaan.
+
+* **`fbs_publicatie_achterstand_oudste_seconds` loopt op**, met als oorzaken, in volgorde van
+  waarschijnlijkheid:
+  1. De bestemming weigert of is onbereikbaar, en de aanmelding wacht in de backoff. Zie
+     `fbs_publicatie_aflevering_seconds_count{uitkomst!="geslaagd"}` per `doel`; in de log staan
+     WARN-regels `Bericht-publicatie mislukt; retry gepland`.
+  2. Een poison-pill of database-uitval in de poller. In de log kan dan
+     `Onverwachte fout in pollronde (opeenvolgendeFouten=…)` (ERROR) staan, en na
+     `magazijn.publicatie.polling.max-opeenvolgende-fouten` keer op rij
+     `Pollronde overgeslagen na … opeenvolgende fouten` (WARN).
+  3. De poller draait niet (geen pod, een hangende scheduler). Daar hoort geen logregel bij.
+* **`status = MISLUKT`** (`fbs_publicatie_achterstand{status="mislukt"}`): definitief mislukt, na
+  `max-pogingen` retries of door een niet-herstelbare fout zoals een 4xx. `laatste_fout` en
+  `pogingen` tonen de laatste poging.
+  Forensisch onderzoek vereist behoud: de opschoner verwijdert deze rijen niet. Ze verdwijnen pas
+  met het bericht zelf, als de retentie dat definitief wist (de FK cascadeert).
 * **`status = GEPUBLICEERD` ouder dan retentie-interval**: `PublicatieDeliveriesOpschoner`
   ruimt deze elke `magazijn.publicatie.opschonen.interval`. Bij DB-uitval
   ziet de operator `ERROR Outbox-opschoning faalde (persistence|transactie)
@@ -198,6 +211,14 @@ niet (Logius-standaarden/logboek-dataverwerkingen#314).
   aanlevering faalde de commit zonder dat vaststaat of de database het bericht vastlegde. De
   aanleveraar kreeg een fout, het logboek toont de verwerking als geslaagd. Ga met het
   `berichtId` na of het bericht er staat; staat het er niet, dan is dit over-rapportage.
+* **`LDV_ZONDER_LOGREGEL`** (ERROR, met methode en pad): een wijzigend verzoek (status bijwerken,
+  verwijderen) kreeg een 500 omdat het logboek niet kon schrijven, maar de wijziging was al
+  doorgevoerd: de wrapper schrijft pas ná de methode. Het logboek mist die verwerking. Meld de
+  ontbrekende regel en herstel hem handmatig; het pad noemt het `berichtId`. Een aanlevering valt
+  hier niet onder: die schrijft het logboek vóór de opslag, en telt als geweigerd.
+* **`LDV_WISSEN_ONTBREEKT`** (ERROR, met `berichtId` en type ontvanger): het definitief wissen
+  slaagde, de logregel daarvan niet. Het bericht is weg en het logboek toont het nog. Meld de
+  ontbrekende regel; de rest van de ronde gaat door.
 
 ### W3C Trace Context (outbound)
 * Alleen `traceparent` wordt naar downstream gestuurd; `tracestate`
@@ -225,10 +246,41 @@ niet (Logius-standaarden/logboek-dataverwerkingen#314).
   worden gereduceerd tot lege string. (Zie `AanleverResource.leverBerichtAan`
   finally-blok + companion `TRACEPARENT_PROCESSOR_PATTERN`.)
 
+## Meetgegevens
+
+Op de beheerpoort (28090, de applicatiepoort met een `2` ervoor) staat `/q/metrics` in
+Prometheus-formaat, niet via het publieke adres. Wat erin zit, en de eigen meetwaarde
+`fbs_publicatie_aflevering_seconds_*` per downstream: [operations/meetgegevens.md](operations/meetgegevens.md).
+
+## Meldingen
+
+De alertregels staan in [`beheer/meldingen/berichtenmagazijn.yml`](../beheer/meldingen/berichtenmagazijn.yml) en horen bij
+het product; een organisatie laadt ze op haar eigen Prometheus, Mimir of Grafana. Elke regel noemt
+deze sectie als `runbook_url`. Previews melden niet (`omgeving=~"pr-.*"` valt erbuiten), en elke
+regel behalve `…LevertGeenMeetgegevens` telt per omgeving en per magazijn (het label `magazijn`, de OIN): twee magazijnen in één omgeving verbergen elkaar dan niet. De ernst staat als label `severity`: `critical` of `warning`, de
+gangbare waarden waarop routeringsregels meestal kiezen. Een `…Verdwenen` die na zeven dagen vanzelf
+oplost, is geen herstel; zet bij een bewust opgeheven magazijn of omgeving, of een gewijzigde OIN, een
+silence. Drempels en de reden ervoor:
+[`beheer/README.md`](../beheer/README.md).
+
+| Melding | Ernst | Wat het betekent | Wat te doen |
+|---|---|---|---|
+| `MagazijnLevertGeenMeetgegevens` | critical | Vijf minuten lang levert geen enkel magazijn meetgegevens | Draait de dienst (`/q/health`, logs)? Bereikt de scrape de beheerpoort? Zonder meetgegevens zijn de andere regels blind |
+| `MagazijnVerdwenen` | critical | Eén magazijn leverde de afgelopen zeven dagen wel meetgegevens, nu niet meer | Zelfde als hierboven, voor dat ene magazijn |
+| `MagazijnHerstartSteeds` | warning | Drie of meer herstarts in een uur | De log vlak voor elke herstart, en of het geheugen op is (OOM) |
+| `MagazijnFoutpercentageHoog` | critical | Meer dan 5% van de verzoeken eindigt in een 5xx; een open circuit breaker (503) telt mee | Gaat `MagazijnLogboekWeigert` ook af, dan is het logboek de oorzaak. Anders de log op `errorId` en de database (databaseverbindingen in het dashboard) |
+| `MagazijnPublicatieStaatStil` | warning | Een aanmelding wacht al meer dan een kwartier op publicatie | Meestal de bestemming: kijk naar de afleverpogingen per uitkomst; zie [Outbox-monitoring](#outbox-monitoring) |
+| `MagazijnPublicatieMislukt` | warning | Een aanmelding is definitief mislukt; het magazijn probeert hem niet opnieuw. Bij `notificatie` krijgt de ontvanger geen melding, bij `aanmeld` ziet hij het bericht pas bij zijn volgende ophaalronde | Zoek `Bericht-publicatie definitief mislukt` in de log (met `berichtId`, `doel` en `reden`) en herstel de bestemming. De rij blijft staan voor onderzoek ([Outbox-monitoring](#outbox-monitoring)) |
+| `MagazijnTellingVerouderd` | warning | De telling van de achterstand loopt meer dan tien minuten achter, of slaagde sinds de start nooit | De log op `Telling van de publicatie-achterstand mislukt`, en de database. Zolang dat zo is, zegt `MagazijnPublicatieStaatStil` niets; `MagazijnPublicatieMislukt` telt los van de telling en blijft werken |
+| `MagazijnWissenStaatStil` | warning | Het definitief wissen loopt meer dan twee dagen achter | `fbs_retentie_fouten_total` per soort, en de log van `HardDeleteJob` |
+| `MagazijnWisrondeBlijftUit` | warning | Er is al meer dan anderhalve dag geen wisronde gedraaid, terwijl het magazijn er toen al was (ook als de pods intussen herstartten) | De log van `HardDeleteJob` en de scheduler (`retentie.hard-delete.cron`). De achterstand hierboven wordt alleen bij een ronde gemeten, dus die regel ziet dit niet |
+| `MagazijnWissenFouten` | warning | Fouten bij het wissen: een bericht niet te wissen, gewist zonder logregel, of een afgebroken ronde | De log van `HardDeleteService`; bij `logboek` ook `LDV_WISSEN_ONTBREEKT` |
+| `MagazijnLogboekWeigert` | critical | Het logboek kon een verwerking niet vastleggen; het magazijn faalt dicht | De database van het logboek, en de log op `Onverwachte exception` met `type=…LogboekWriteException` of `type=…SpanStorageException` |
+| `MagazijnLogboekWaarschuwing` | warning | Een alert-token van het logboek (label `code`) | Per token in [Logging & observability](#logging--observability) |
+
 ## Bekende monitoring-follow-ups (vóór productie)
 
-Twee event-categorieën verdienen een eigen counter zodra Quarkus Micrometer
-toegevoegd wordt (out-of-scope voor publicatie-stream PoC):
+Twee event-categorieën verdienen nog een eigen counter:
 
 * **`traceparent_processor_rejections_total`** (geen labels). Telt elke
   whitelist-rejection in `AanleverResource.leverBerichtAan`, óók die de
