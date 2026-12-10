@@ -19,7 +19,7 @@ class GepubliceerdeSpecTest {
 
     @Test
     fun `het gepubliceerde document is de geschreven spec`() {
-        val geschreven = ObjectMapper(YAMLFactory()).readTree(javaClass.getResource("/openapi/berichtenuitvraag-api.yaml"))
+        val geschreven = ObjectMapper(YAMLFactory()).readTree(javaClass.getResourceAsStream("/openapi/berichtenuitvraag-api.yaml"))
         val gepubliceerd = ObjectMapper().readTree(given().`when`().get("/openapi.json").then().statusCode(200).extract().asString())
 
         assertEquals(geschreven, gepubliceerd)
