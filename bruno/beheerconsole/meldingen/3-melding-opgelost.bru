@@ -1,0 +1,42 @@
+meta {
+  name: 3. Melding opgelost (webhook)
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{beheerpoortBeheerconsole}}/q/meldingen
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{meldingenToken}}
+}
+
+body:json {
+  {
+    "version": "4",
+    "status": "resolved",
+    "receiver": "beheerconsole",
+    "alerts": [
+      {
+        "status": "resolved",
+        "labels": {
+          "alertname": "MagazijnVerdwenen",
+          "severity": "critical",
+          "omgeving": "lokaal",
+          "magazijn": "00000001823288444000"
+        },
+        "annotations": {
+          "summary": "Magazijn 00000001823288444000 levert geen meetgegevens meer",
+          "description": "Kijk of dat magazijn draait (health, logs).",
+          "runbook_url": "https://github.com/MinBZK/moza-poc-fbs-berichtenbox/blob/main/docs/operator-handleiding.md#meldingen"
+        },
+        "startsAt": "2026-11-30T12:00:00Z",
+        "endsAt": "{{$isoTimestamp}}",
+        "fingerprint": "0a1b2c3d4e5f6071"
+      }
+    ]
+  }
+}
