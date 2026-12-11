@@ -10,7 +10,7 @@ Vragen over deze handleiding of over aansluiten: [mijnoverheidzakelijk.nl/contac
 
 Aansluiten gaat in zeven stappen; stap 3 tot en met 5 kun je grotendeels parallel doen.
 
-1. **Aanmelden bij de stelselbeheerder** met jullie OIN, de naam voor ontvangers en de keuze voor een eigen magazijn.
+1. **Aanmelden bij het MOZa-team** met jullie OIN, de naam voor ontvangers en de keuze voor een eigen magazijn.
 2. **Gegevens ontvangen:** de FSC-diensten van Profiel, Aanmeld en Notificatie, en toegang tot de testomgeving en het FSC-testnet.
 3. **Berichten-API bouwen of aanpassen** volgens de specificatie (zie *Wat je magazijn moet aanbieden*).
 4. **Profielcontrole en meldingen inbouwen** (zie *Diensten die je magazijn zelf aanroept*).
@@ -53,7 +53,7 @@ Alles binnen "Jullie omgeving" beheer je zelf; de diensten erbuiten levert het s
 | Aanmeld Service (onderdeel van de Berichten Uitvraag) | vanuit je magazijn | Nieuw bericht aanmelden |
 | Profiel Service | vanuit je magazijn | Wil de ontvanger een melding van berichten van jullie? |
 | Notificatie Service | vanuit je magazijn | Ontvanger een melding laten sturen |
-| Stelselbeheerder | eenmalig | Je magazijn opnemen in het register |
+| MOZa-team | eenmalig | Je magazijn opnemen in het register |
 | Logboek Dataverwerkingen (eigen) | vanuit je magazijn | Elke verwerking van persoonsgegevens vastleggen |
 
 ## Wat je magazijn moet aanbieden: de Berichten-API
@@ -93,7 +93,7 @@ In de pilot verkennen we het [Logboek Dataverwerkingen](https://logius-standaard
 
 ## Opname in het register
 
-De stelselbeheerder neemt je organisatie op in het register; daarna bevraagt de Berichten Uitvraag je magazijn voor elke ontvanger die voor jullie gekozen heeft.
+Het MOZa-team neemt je organisatie op in het register; daarna bevraagt de Berichten Uitvraag je magazijn voor elke ontvanger die voor jullie gekozen heeft.
 
 | Gegeven | Voorbeeld | Toelichting |
 | --- | --- | --- |
@@ -101,7 +101,7 @@ De stelselbeheerder neemt je organisatie op in het register; daarna bevraagt de 
 | Naam | `Gemeente Voorbeeld` | De naam die de ontvanger bij elk bericht ziet |
 | FSC-dienst van het magazijn | peer `00000001234567890000`, dienst `berichtenmagazijn` | De dienst op je inway. De uitvraag sluit er een contract mee en bereikt je magazijn via haar eigen outway; het adres van je magazijn staat in dat contract, niet in het register |
 
-In de pilot werkt de stelselbeheerder het register bij met een nieuwe uitrol van de uitvraag. Reken daarom op een vaste afspraak voor het moment van opname, niet op directe self-service ([#1484](https://github.com/MinBZK/MijnOverheidZakelijk/issues/1484)).
+In de pilot werkt het MOZa-team het register bij met een nieuwe uitrol van de uitvraag. Reken daarom op een vaste afspraak voor het moment van opname, niet op directe self-service ([#1484](https://github.com/MinBZK/MijnOverheidZakelijk/issues/1484)).
 
 ## Verbinding met het stelsel
 
