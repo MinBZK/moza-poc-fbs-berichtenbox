@@ -265,6 +265,7 @@ Wat je hoe dan ook moet weten:
 | `services/beheerconsole/`              | Beheerconsole: Quarkus met Quinoa, de React-app in `src/main/webui` (`shell/` gedeelde opmaak, `onderdelen/<naam>/` de schermen). Opgezet om later met `MinBZK/moza-nmc-portaal` samen te gaan. npm-versies exact gepind, `npm ci` tegen de lockfile |
 | `services/stelselregister/src/main/resources/openapi/stelselregister-api.yaml` | OpenAPI spec stelseldocument, met de verificatiestappen voor afnemers |
 | `docs/stelseldocument-toepassingsprofiel.md` | Hoe FBS het stelseldocument uit BK Connect invult: vorm, geldigheid, verificatie, afwijkingen |
+| `docs/cryptografie.md`                 | Waar het stelsel handtekeningen, sleuteluitwisseling en certificaten gebruikt, wie het algoritme kiest, wat er gebeurt als de 256-bits curves vallen, en hoe het stelseldocument van algoritme wisselt. Wijzig je een algoritme, sleutel of certificaat, werk dan dit overzicht bij |
 | `demo/environment/stelselregister/`    | Sleutelketen voor de demo (`pki/maak-keten.sh`); de inrichting op ZAD staat in `demo/environment/zad-demo/stelselregister.md` |
 | `docs/architecture/`                   | C4 model (Structurizr DSL)                                      |
 | `docs/ontwikkelen.md`                  | Lokale ontwikkelgids: tests, kwaliteitsgates, linting, tweede magazijn, de demo met de Berichtenbox van het portaal, configuratie |
