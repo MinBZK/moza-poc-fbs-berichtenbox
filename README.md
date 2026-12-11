@@ -132,6 +132,7 @@ Verder lezen:
 - [Operator-handleiding uitvraag](docs/operator-handleiding-uitvraag.md) — sessiecache-TLS, timeout-invarianten, sessietermijnen
 - [Operator-handleiding stelselregister](docs/operator-handleiding-stelselregister.md) — de ondertekensleutel, wisselen en bewaken
 - [Toepassingsprofiel stelseldocument](docs/stelseldocument-toepassingsprofiel.md) — hoe een app het stelseldocument ophaalt en verifieert
+- [Cryptografie](docs/cryptografie.md) — welke algoritmen waar zitten, wie ze kiest, en de volgorde van overstappen
 - [`docs/operations/`](docs/operations/) — runbooks per operationele procedure (alerts, schema-bumps)
 - [Vergelijking VoRijk (Blauwe Knop) vs. het Federatief Berichtenstelsel](docs/vergelijking-fbs-vorijk.md)
 - [Vergelijking ERDS en European Business Wallet vs. het Federatief Berichtenstelsel](docs/vergelijking-fbs-erds-ebw.md)

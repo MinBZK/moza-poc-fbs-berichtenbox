@@ -185,6 +185,9 @@ onbruikbaar maakt, ook als een andere omgeving ooit dezelfde root en OIN zou kri
   ondertekencertificaat is daarom het venster, en hoort kort te zijn: `maak-keten.sh` geeft
   90 dagen. Bij een ernstig lek is een nieuwe root de enige harde maatregel.
 - **Nieuwe root:** vraagt een nieuwe build van elke app en wordt vooraf aangekondigd.
+- **Ander ondertekenalgoritme:** komt als nieuwe versie van het pad, met een eigen root, naast de
+  huidige tot een aangekondigde einddatum. Een afnemer legt per versie één algoritme vast. Zie
+  [Cryptografie](cryptografie.md#stelseldocument-overstappen-op-een-ander-ondertekenalgoritme).
 
 ## Afwijkingen van BK Connect draft-00
 
