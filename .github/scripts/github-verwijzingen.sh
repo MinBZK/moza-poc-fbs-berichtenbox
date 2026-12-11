@@ -2,9 +2,9 @@
 # Toont wat GitHub met een tekst gaat doen zodra hij als issue, PR-body, comment of commitbericht
 # geplaatst wordt: welke issues een vermelding krijgen, welke accounts een melding, en wat er bij
 # een merge sluit. Geen van die drie draait een latere bewerking terug, dus lees de lijst vóór het
-# plaatsen. De Claude-hook .claude/hooks/github-tekst-toetsen.sh draait dit script vóór elke
-# gh- en git-commit-aanroep die tekst plaatst; het oordeel of een treffer bedoeld is, blijft bij
-# de schrijver.
+# plaatsen. De Claude-hook .claude/hooks/github-tekst-toetsen.sh draait dit script vóór de gh- en
+# git-commit-aanroepen die hij herkent; het oordeel of een treffer bedoeld is, blijft bij de
+# schrijver.
 #
 #   kale verwijzing  #<n> of GH-<n> wijst altijd naar de repo waarin de tekst staat, ook als de
 #                    schrijver een PR in een andere repo bedoelde.
@@ -64,16 +64,18 @@ fi
 
 tekst=$(cat "${bestand:-/dev/stdin}")
 
-# Een codeblok sluit alleen met dezelfde fence waarmee hij opende; een ~~~ binnen een ```-blok is
-# inhoud. Een niet gesloten blok blijft staan: dan meldt het script te veel, nooit te weinig.
+# Een codeblok sluit alleen met dezelfde fence waarmee hij opende, ingesprongen met hooguit drie
+# spaties; een ~~~ binnen een ```-blok is inhoud. Inline code telt alleen binnen één regel. Een
+# niet gesloten blok, inline code over regels heen en code die alleen ingesprongen is, blijven
+# staan: liever te veel gemeld dan een treffer weggeslikt.
 if [[ $commit -eq 1 ]]; then
     leesbaar=$tekst
 else
     # shellcheck disable=SC2016 # de backticks in de perl-expressie zijn markdown, geen expansie
     leesbaar=$(printf '%s\n' "$tekst" | perl -0pe '
-        s/^[ \t]*(`{3,}|~{3,})[^\n]*\n.*?^[ \t]*\1[ \t]*$//gms;
+        s/^ {0,3}(`{3,}|~{3,})[^\n]*\n.*?^ {0,3}\1[ \t]*$//gms;
         s/<!--.*?-->//gs;
-        s/`[^`]*`//g;
+        s/`[^`\n]*`//g;
         s/\[[^\]]*\]\([^)]*\)//g;
     ')
 fi
@@ -101,12 +103,16 @@ sluitend=$(
         sort -u
 )
 
+tijdslimiet=()
+command -v timeout >/dev/null && tijdslimiet=(timeout 10)
+
 # opvragen <api-pad> <jq> <bij-404>: een 404 is een antwoord, elke andere fout (geen token, rate
 # limit, geen gh) niet — anders leest een mislukte opvraging als "onschadelijk".
 opvragen() {
     local uitvoer
 
-    if uitvoer=$(gh api "$1" --jq "$2" 2>&1); then
+    # Een hook die verloopt blokkeert niet; daarom een grens per opvraging, waar timeout bestaat.
+    if uitvoer=$(${tijdslimiet[@]+"${tijdslimiet[@]}"} gh api "$1" --jq "$2" 2>&1); then
         echo "$uitvoer"
     elif [[ "$uitvoer" == *"HTTP 404"* ]]; then
         echo "$3"
@@ -126,7 +132,7 @@ if [[ -n "$kaal" ]]; then
     while read -r n; do
         echo "  #$n  $(opvragen "repos/$repo/issues/$n" \
             '"\(.title) [\(.state)\(if .pull_request then ", PR" else "" end)]"' \
-            "(bestaat niet)")"
+            "(404: bestaat niet, of niet zichtbaar met dit token)")"
     done <<<"$kaal"
 fi
 
@@ -137,7 +143,7 @@ if [[ -n "$mentions" ]]; then
         if [[ "$naam" == */* ]]; then
             echo "  @$naam  team: elk lid krijgt een melding"
         else
-            echo "  @$naam  $(opvragen "users/$naam" '"\(.login) (\(.type))"' "(geen account)")"
+            echo "  @$naam  $(opvragen "users/$naam" '"\(.login) (\(.type))"' "(404: geen account)")"
         fi
     done <<<"$mentions"
 fi

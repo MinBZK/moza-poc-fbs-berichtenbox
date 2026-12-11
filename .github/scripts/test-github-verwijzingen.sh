@@ -142,7 +142,7 @@ draai "zie #303" --repo MinBZK/MijnOverheidZakelijk
 verwacht "de opvraging gaat naar de opgegeven repo" 1 "Titel 303 in MinBZK/MijnOverheidZakelijk"
 
 draai "zie #1"
-verwacht "onbekend nummer" 1 "#1  (bestaat niet)"
+verwacht "onbekend nummer" 1 "#1  (404: bestaat niet, of niet zichtbaar met dit token)"
 
 # --- wat GitHub niet als verwijzing leest ---
 
@@ -191,13 +191,28 @@ niet "verwijzing in dat langere codeblok blijft weg" "#6"
 draai $'tekst\n```\n#5 zonder sluitende fence'
 verwacht "niet gesloten codeblok telt mee: liever te veel dan te weinig" 1 "#5  Titel 5"
 
+draai $'een `losse\n\n#5 na een lege regel` telt'
+verwacht "inline code loopt niet over een lege regel" 1 "#5  Titel 5"
+
+draai $'`over\n#5 twee regels` is code'
+verwacht "inline code over regels heen telt mee: liever te veel gemeld" 1 "#5  Titel 5"
+
+draai $'    ```\n#5 na een ingesprongen fence\n```'
+verwacht "fence met vier spaties opent geen codeblok" 1 "#5  Titel 5"
+
+draai $'```\ncode\n    ```\n#6 nog in het blok\n```\nna het blok'
+verwacht "fence met vier spaties sluit geen codeblok" 0 "Geen kale verwijzingen"
+
+draai "https://x.nl/p?a=1,#5 en https://x.nl/p?u=b@Inject"
+verwacht "# en @ na een leesteken binnen een URL" 0 "Geen kale verwijzingen"
+
 # --- mentions ---
 
 draai "De bean krijgt @Inject en @Mock."
 verwacht "annotaties die als account bestaan" 1 "@Inject  Inject (User)" "@Mock  Mock (User)"
 
 draai "Met @QuarkusTest."
-verwacht "mention zonder account" 1 "@QuarkusTest  (geen account)"
+verwacht "mention zonder account" 1 "@QuarkusTest  (404: geen account)"
 
 draai "Voor @MinBZK/lovelace."
 verwacht "team-mention" 1 "@MinBZK/lovelace  team: elk lid krijgt een melding"
@@ -249,6 +264,15 @@ verwacht "conventional-commit-voorvoegsel is geen sluitwoord" 0 "Geen kale verwi
 
 draai 'Schrijf `Closes o/r#1` in de body.'
 verwacht "sluitwoord in code" 0 "Geen kale verwijzingen"
+
+draai $'Closes #5\nen nog eens Closes #5'
+verwacht "dubbel sluitwoord" 1 "Closes #5"
+
+if [[ $(grep -c '^  Closes #5$' <<<"$UITVOER") -eq 1 ]]; then
+    ok "een dubbel sluitwoord staat één keer in de lijst"
+else
+    fout "een dubbel sluitwoord staat niet precies één keer in de lijst: $UITVOER"
+fi
 
 draai "Closes GH-5 en Fixes:#6"
 verwacht "sluitwoord met GH-<n> en zonder spatie na de dubbele punt" 1 "Closes GH-5" "Fixes:#6"

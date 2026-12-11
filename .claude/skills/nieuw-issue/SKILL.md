@@ -39,7 +39,8 @@ veld, en laat een optioneel veld zonder inhoud weg. De beschrijving van een veld
 komt. Titel en labels uit het template neem je niet over: de titel is functioneel (hieronder), de
 labels staan in stap 4.
 
-**De velden en de titel zijn functioneel en niet-technisch.** De Product Owner leest mee en moet
+**De titel en alle velden behalve het achtergrond- of contextveld zijn functioneel en
+niet-technisch.** De Product Owner leest mee en moet
 aanleiding, effect voor gebruikers, wenselijk gedrag en acceptatiecriteria kunnen volgen zonder
 Kotlin-, Quarkus- of Redis-kennis. Dus geen klasse-namen, geen `file:line`, geen framework-jargon.
 
@@ -55,7 +56,7 @@ foutgedrag, beschikbaarheid. Niet als implementatie ("gebruik X-pattern").
 schrijf je als `MinBZK/<repo>#<n>` of als volledige link. Zet een `@<naam>`, zoals een
 Kotlin-annotatie, in backticks: `@Inject` en `@Mock` zijn echte accounts. De hook
 `github-tekst-toetsen` houdt een tekst met zulke treffers één keer tegen, met de lijst van wat
-GitHub ermee doet; voer hem alleen ongewijzigd opnieuw uit als elke regel bedoeld is.
+GitHub ermee doet; voer het commando alleen ongewijzigd opnieuw uit als elke regel bedoeld is.
 
 Schrijf de body naar een bestand; dat scheelt quoting-ellende en je kunt hem opnieuw gebruiken als
 `gh` struikelt.

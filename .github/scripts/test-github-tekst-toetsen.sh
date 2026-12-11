@@ -150,8 +150,22 @@ verwacht "opties met =" 2 "#303  Titel 303 in o/r"
 draai "gh issue comment 5 --repo o/r --body-file \"$werkmap/repo/fout.md\"" "$werkmap/geen-repo"
 verwacht "absoluut, gequoot pad buiten de werkmap" 2 "#303"
 
-draai "cd x && gh pr comment 7 --body-file fout.md"
+draai "gh pr comment 7 --body-file fout.md"
 verwacht "zonder --repo: de repo van origin" 2 "#303  Titel 303 in MinBZK/moza-poc-fbs-berichtenbox"
+
+mkdir -p "$werkmap/repo/sub"
+printf 'fix: #306\n' >"$werkmap/repo/sub/bericht.txt"
+draai "cd sub && gh pr comment 7 --body-file bericht.txt"
+verwacht "een cd ervoor geldt voor het relatieve pad" 2 "#306"
+
+draai "cd sub && git commit -q && gh pr comment 7 --body-file bericht.txt"
+verwacht "een cd geldt ook voor latere delen van de keten" 2 "#306"
+
+draai "git -C sub commit -q && gh pr comment 7 --body-file fout.md"
+verwacht "git -C geldt alleen voor zijn eigen deel" 2 "#303"
+
+draai "GH_REPO=o/r gh issue comment 5 --body-file fout.md"
+verwacht "GH_REPO voor het commando bepaalt de repo" 2 "#303  Titel 303 in o/r"
 
 draai "gh pr comment 7 --body-file fout.md" "$werkmap/geen-repo"
 verwacht "zonder --repo en zonder repo: faalt open" 0
@@ -250,8 +264,6 @@ body commit.txt "fix: #305"
 draai "git commit -F commit.txt && gh issue comment 5 --repo o/r --body-file fout.md"
 verwacht "keten: beide teksten in één melding" 2 "#305  Titel 305 in MinBZK/moza-poc-fbs-berichtenbox" "#303  Titel 303 in o/r"
 
-mkdir -p "$werkmap/repo/sub"
-printf 'fix: #306\n' >"$werkmap/repo/sub/bericht.txt"
 draai "git -C sub commit -F bericht.txt"
 verwacht "git -C: het bestand ligt naast de opgegeven map" 2 "#306"
 
@@ -320,6 +332,110 @@ verwacht "staat niet schrijfbaar" 2 "niet schrijfbaar"
 
 STAAT_PAD="$werkmap/staat-is-een-bestand" draai "gh issue create --repo o/r --body-file fout.md"
 verwacht "staat niet schrijfbaar: ook de tweede keer" 2 "niet schrijfbaar"
+
+# --- staat per sessie en per doel ---
+
+draai_sessie() {
+    STATUS=0
+    UITVOER=$(jq -n --arg c "$1" --arg d "$werkmap/repo" --arg s "$2" '{tool_input: {command: $c}, cwd: $d, session_id: $s}' |
+        FBS_HOOK_GITHUB_TEKST_STAAT="$werkmap/staat-sessies" bash "$HOOK" 2>&1) || STATUS=$?
+}
+
+draai_sessie "gh issue comment 5 --repo o/r --body-file fout.md" A
+verwacht "sessie A: eerste keer tegengehouden" 2 "#303"
+
+draai_sessie "gh issue comment 5 --repo o/r --body-file fout.md" A
+verwacht "sessie A: tweede keer door" 0
+
+draai_sessie "gh issue comment 5 --repo o/r --body-file fout.md" B
+verwacht "sessie B heeft de lijst niet gezien" 2 "#303"
+
+draai_sessie "gh issue comment 6 --repo o/r --body-file fout.md" A
+verwacht "dezelfde tekst naar een ander issue" 2 "#303"
+
+body markdown.md "zie #308"
+draai_sessie "gh issue comment 5 --repo o/r --body-file markdown.md" C
+draai_sessie "git commit -F markdown.md" C
+verwacht "dezelfde tekst als commitbericht is een ander doel" 2 "#308"
+
+mkdir -p "$werkmap/staat-opruimen"
+touch -t 202001010000 "$werkmap/staat-opruimen/oud"
+touch "$werkmap/staat-opruimen/vers"
+STAAT_PAD="$werkmap/staat-opruimen" draai "gh issue comment 5 --repo o/r --body-file fout.md"
+
+if [[ ! -e "$werkmap/staat-opruimen/oud" && -e "$werkmap/staat-opruimen/vers" ]]; then
+    ok "staat ouder dan een week wordt opgeruimd, verse blijft"
+else
+    fout "opruimen van de staat klopt niet: $(ls "$werkmap/staat-opruimen")"
+fi
+
+# --- titels, release notes en --input ---
+
+draai "gh pr create --draft --title 'fix: de toets voor #303' --body-file schoon.md"
+verwacht "PR-titel met spaties wordt getoetst" 2 "In de titel" "#303"
+
+draai "gh pr edit 5 -t \"Fixes MinBZK/MijnOverheidZakelijk#12\""
+verwacht "sluitwoord in een PR-titel telt, ook met owner/repo" 2 "Fixes MinBZK/MijnOverheidZakelijk#12"
+
+draai "gh pr merge 5 --squash --subject 'fix: met @Inject'"
+verwacht "onderwerp van gh pr merge" 2 "@Inject"
+
+draai "gh issue create --repo o/r --title 'Over #303' --body-file schoon.md"
+verwacht "een issuetitel wordt niet getoetst" 0
+
+draai "gh release create v1.0 --repo o/r --notes 'met #303'"
+verwacht "release notes inline" 2 "#303  Titel 303 in o/r"
+
+draai "gh release edit v1.0 --repo o/r --notes-file fout.md"
+verwacht "release notes uit bestand" 2 "#303"
+
+draai "gh release view v1.0 --repo o/r"
+verwacht "gh release zonder schrijven" 0
+
+printf '{"title": "t", "body": "zie #303"}\n' >"$werkmap/repo/invoer.json"
+draai "gh api -X POST repos/o/r/issues --input invoer.json"
+verwacht "gh api --input: de body uit het JSON-bestand" 2 "#303  Titel 303 in o/r"
+
+printf '{"title": "Fixes #9", "body": "schoon"}\n' >"$werkmap/repo/pr.json"
+draai "gh api -X POST repos/o/r/pulls --input pr.json"
+verwacht "gh api --input: de titel van een PR" 2 "In de titel" "Fixes #9"
+
+draai "gh api -X POST repos/o/r/pulls -f head=x -f 'title=Over #303' -F body=@schoon.md"
+verwacht "gh api: title-veld van een PR, niet als eerste veld" 2 "In de titel" "#303"
+
+printf 'geen json\n' >"$werkmap/repo/kapot.json"
+draai "gh api -X POST repos/o/r/issues --input kapot.json"
+verwacht "gh api --input met kapotte JSON" 2 "De body is niet te lezen"
+
+# --- inline-vrijstellingen ---
+
+draai "gh pr create --draft --assignee @me -b 'Closes MinBZK/MijnOverheidZakelijk#5'"
+verwacht "inline PR-body: sluitwoord met owner/repo en --assignee @me tellen niet" 0
+
+# --- zonder jq ---
+
+mkdir "$werkmap/zonder-jq"
+
+for gereedschap in bash cat id dirname git perl sha256sum cut mkdir find touch; do
+    ln -s "$(command -v "$gereedschap")" "$werkmap/zonder-jq/$gereedschap"
+done
+
+draai_zonder_jq() {
+    local json
+
+    json=$(jq -n --arg c "$1" --arg d "$werkmap/repo" '{tool_input: {command: $c}, cwd: $d}')
+    STATUS=0
+    UITVOER=$(printf '%s' "$json" | PATH="$werkmap/zonder-jq" bash "$HOOK" 2>&1) || STATUS=$?
+}
+
+draai_zonder_jq "gh pr comment 5 --body-file schoon.md"
+verwacht "zonder jq: een gh-commando wordt tegengehouden" 2 "jq ontbreekt"
+
+draai_zonder_jq "/usr/bin/git commit -m x"
+verwacht "zonder jq: een git-commando wordt tegengehouden" 2 "jq ontbreekt"
+
+draai_zonder_jq "ls -la"
+verwacht "zonder jq: een ander commando gaat door" 0
 
 echo "ASSERTIES=$asserties"
 exit "$mislukt"
