@@ -476,7 +476,7 @@ services:
   # andere versie draaien gaat via compose.portaal-versie.yaml, een lokale checkout via
   # compose.portaal-lokaal.yaml.
   portaal:
-    image: ghcr.io/minbzk/moza-portaal:pr-303-5e4c590@sha256:d9dddaa78e317dbd5890d302c9c6a4319e0d0e4a9f8cef81efa30d5f40c77c54
+    image: ghcr.io/minbzk/moza-portaal:main-643c806@sha256:caf5b29f49869dca232e26f2820327a4722b83835f0cba1a2d565eeb90989992
     profiles: [demo]
     ports:
       - "${DEMO_BIND:-127.0.0.1}:8096:3000"
