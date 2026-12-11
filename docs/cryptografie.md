@@ -179,7 +179,7 @@ niet als het algoritme in de header. De overstap begint daarom bij de regels van
   bij de start; padvalidatie doet dat niet, want het trust anchor valt erbuiten.
 - **Nooit terug naar een zwakkere sleutel.** Naast `iat` uit stap 6 onthoudt de afnemer de
   sterkste sleutel van een ondertekencertificaat in een geaccepteerd document, in de vaste
-  rangorde P-256, P-384, P-521, en weigert daarna een zwakkere. De tussencertificaten vallen
+  rangorde van zwak naar sterk P-256, P-384, P-521, en weigert daarna een zwakkere. De tussencertificaten vallen
   erbuiten, zodat een andere CA mogelijk blijft. Zo sluit
   het venster na een wissel bij de eerste sterkere uitgifte, en niet pas als het oude certificaat
   verloopt. De prijs: daarna kan de stelselbeheerder niet meer terug zonder nieuwe build.
