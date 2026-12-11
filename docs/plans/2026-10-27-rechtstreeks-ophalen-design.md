@@ -209,8 +209,8 @@ Wat geen controle in het protocol tegenhoudt, is script dat al in de origin van 
    scope, de claims in het VC, `typ` in de JWE en de paden wijken af (zie "Afwijkingen").
 
 3. **Browsersleutel: WebCrypto, P-256, niet-exporteerbaar, in IndexedDB.** Past precies in de
-   standaard. Zie "Verkenning" voor de afweging met passkeys, en "Handtekeningen: als P-256
-   klassiek verzwakken" voor P-384.
+   standaard. Zie "Verkenning" voor de afweging met passkeys, en "Handtekeningen: als de
+   256-bits curves klassiek verzwakken" voor P-384.
 
 4. **Eén library voor de Verifier-kant: `libraries/fbs-rechtstreeks`.** Bevat het maken van een
    challenge, de controle van presentatie en VC, en het beheer van sessies.
