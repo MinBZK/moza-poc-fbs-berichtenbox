@@ -484,12 +484,13 @@ Deze tabel gaat als terugkoppeling naar de auteurs, net als die in het toepassin
 ### Handtekeningen: als de 256-bits curves klassiek verzwakken
 
 Het NSA-advies van 1 december 2026 vraagt om alles te inventariseren wat buiten CNSA valt, met
-elliptische curves anders dan P-384 en P-521 als voorbeeld; P-256 valt daar dus onder. Filippo
-Valsorda leest dat als een teken dat de 256-bits curves door een gewone aanval zwakker zijn dan
-gedacht ([analyse](https://words.filippo.io/nsa-advisory/); het advies zelf is hier alleen via die
-analyse gelezen). Hij bedoelt P-256 én Curve25519 (`X25519`, Ed25519). De NSA zegt niet dat ze
-gebroken zijn, en de TLS-richtlijnen van het NCSC (2026-12, informatie tot 27 november) noemen
-beide nog Voldoende. Het is dus niet vastgesteld, maar elke sleutel die wij in deze keten kiezen
+elliptische curves anders dan P-384 en P-521 voor ECDH of ECDSA, en EdDSA, als voorbeeld; P-256,
+`X25519` en Ed25519 vallen daar dus onder. Filippo Valsorda leest dat als een teken dat de 256-bits
+curves door een gewone aanval zwakker zijn dan gedacht
+([analyse](https://words.filippo.io/nsa-advisory/); het advies zelf is hier alleen via die analyse
+gelezen). De NSA zegt niet dat ze gebroken zijn, en de TLS-richtlijnen van het NCSC (2026-12,
+informatie tot 27 november) noemen ECDHE op `x25519` en `secp256r1` en ECDSA op P-256 nog
+Voldoende. Het is dus niet vastgesteld, maar elke sleutel die wij in deze keten kiezen
 staat op P-256, en de aanname dat handtekeningen tijd hebben vervalt als het waar blijkt.
 
 - **Wat op het spel staat,** in het slechtste geval dat de private sleutel uit de publieke te
@@ -511,16 +512,17 @@ staat op P-256, en de aanname dat handtekeningen tijd hebben vervalt als het waa
 - **Ernst:** in de demo nihil. In productie het zwaarste risico van dit ontwerp: een vals VC opent
   de berichten van een ander, zonder dat er iets is opgeslagen.
 - **De standaard laat meer toe dan wij nu doen.** FSC voor Burgers staat in 3.1 ook P-384 toe, en
-  de variant HTTPS-JWT schrijft geen curve voor. Bij ons ligt P-256 voor de App Manager en de
-  browsersleutel wel vast: in het toepassingsprofiel, in `stelselregister-api.yaml` en
+  de variant HTTPS-JWT schrijft geen curve voor. Bij ons ligt P-256 voor elke sleutel in deze keten
+  vast, de App Manager, de magazijnen, de browser en de tijdelijke sleutel: in het toepassingsprofiel, in `stelselregister-api.yaml` en
   `rechtstreeks-ophalen-api.yaml`, in `fbs-rechtstreeks` en in de Berichten-app. Daar is naar P-384
   gaan eerst een wijziging van profiel, contract en code, en pas als elke verifier `ES384`
   accepteert een sleutelwissel met overlap:
   - **App Managers** zetten een sleutel op P-384 in `public_keys`. Het algoritme volgt uit `crv`
     van die sleutel (`P-256` → `ES256`, `P-384` → `ES384`); de `alg` in de header moet daaraan
     gelijk zijn. De JWK draagt dan nog steeds geen `alg`;
-  - **magazijnsleutels** staan nog niet in het profiel en het stelseldocument. Ze kunnen er meteen
-    in met dezelfde regel, en dus ook meteen op P-384;
+  - **magazijnsleutels** staan nog niet in het profiel en het stelseldocument, maar contract en
+    code eisen al `ES256` op P-256. Ze kunnen het profiel en het stelseldocument meteen in met de
+    regel hierboven; P-384 vraagt daarnaast dezelfde wijziging van contract en `fbs-rechtstreeks`;
   - de **browsersleutel** kan in WebCrypto ook op P-384, en ook niet-exporteerbaar. Een app met
     een sleutel in de beveiligde chip van een iPhone blijft op P-256 aangewezen, dus het magazijn
     accepteert per VC de curve uit `cnf.jwk`, uit een vaste lijst. Voor wie een P-256-sleutel
