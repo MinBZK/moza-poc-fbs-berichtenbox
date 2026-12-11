@@ -2,8 +2,9 @@
 # Toont wat GitHub met een tekst gaat doen zodra hij als issue, PR-body, comment of commitbericht
 # geplaatst wordt: welke issues een vermelding krijgen, welke accounts een melding, en wat er bij
 # een merge sluit. Geen van die drie draait een latere bewerking terug, dus lees de lijst vóór het
-# plaatsen. De Claude-skills die naar GitHub schrijven (nieuw-issue, pr-klaarmaken, pr-reeks)
-# draaien dit script; het oordeel of een treffer bedoeld is, blijft bij de schrijver.
+# plaatsen. De Claude-hook .claude/hooks/github-tekst-toetsen.sh draait dit script vóór elke
+# gh- en git-commit-aanroep die tekst plaatst; het oordeel of een treffer bedoeld is, blijft bij
+# de schrijver.
 #
 #   kale verwijzing  #<n> of GH-<n> wijst altijd naar de repo waarin de tekst staat, ook als de
 #                    schrijver een PR in een andere repo bedoelde.

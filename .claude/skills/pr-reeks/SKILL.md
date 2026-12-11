@@ -22,9 +22,8 @@ afsluitcomment; de opdrachtgever leest die bij de review.
 - Lees elk issue: `gh issue view <n> --repo MinBZK/MijnOverheidZakelijk --comments`.
 - Kijk per issue of het al gerealiseerd is (main, gemergde PR's). Zo ja: geen PR, maar een
   issue-comment die per acceptatiecriterium aanwijst waar het staat. Sluiten beslist de opdrachtgever.
-  Een PR van deze repo noem je in die comment met `MinBZK/moza-poc-fbs-berichtenbox#<n>`: een kale
-  `#<n>` wijst daar naar een issue in MijnOverheidZakelijk. Toets de comment vóór het plaatsen met
-  `.github/scripts/github-verwijzingen.sh --repo MinBZK/MijnOverheidZakelijk <bestand>`.
+  Een PR van deze repo noem je daar met `MinBZK/moza-poc-fbs-berichtenbox#<n>`: een kale `#<n>`
+  wijst naar een issue in MijnOverheidZakelijk.
 - Bepaal de snede. Horen issues bij elkaar, knip dan per stap in de keten in plaats van per issue:
   elke PR moet in één zitting te reviewen en te begrijpen zijn. Wordt een PR onderweg te groot,
   knip hem en meld dat.
@@ -104,11 +103,8 @@ review-agents in de werkboom van de hoofdsessie, en gaat lopend werk verloren.
   in de afsluitcomment.
 - Muteer voor elke nieuwe of gewijzigde test de code in een /tmp-kopie en bevestig dat de test
   faalt. Houd het aantal mutaties en vangsten bij.
-- Opnieuw lokaal groen, één commit per ronde (`fix: reviewronde <N>, <kern>`), push. Zet in een
-  commitbericht geen `#<n>`, geen `@<naam>` (ook niet tussen backticks: een commitbericht is platte
-  tekst) en geen sluitwoord: elke push en elke rebase zet een verwijzing opnieuw op het issue.
-  Toets met `git log --format=%B origin/main..HEAD | .github/scripts/github-verwijzingen.sh --repo
-  MinBZK/moza-poc-fbs-berichtenbox --commit`.
+- Opnieuw lokaal groen, één commit per ronde (`fix: reviewronde <N>, <kern>`), push. Geen issues,
+  `@<naam>` of sluitwoorden in een commitbericht (zie `pr-klaarmaken`, stap 6).
 - Iets buiten de scope beslis je niet zelf, maar leg je voor met afwegingen. Een nieuw issue dat we
   nu niet oppakken is werk op de backlog; direct meenemen kan tijd-efficiënter zijn, maar maakt de
   PR groter. Opties: meenemen in deze PR, een aparte PR zonder nieuw issue (met `Refs` naar het
@@ -129,11 +125,9 @@ review-agents in de werkboom van de hoofdsessie, en gaat lopend werk verloren.
 - Werk de PR-body bij met `gh api -X PATCH repos/MinBZK/moza-poc-fbs-berichtenbox/pulls/<n> -F body=@<bestand>`
   en controleer dat hij gewijzigd is.
 - Plaats de afsluitcomment volgens [afsluiting.md](afsluiting.md).
-- Toets body en afsluitcomment vóór het plaatsen:
-  `.github/scripts/github-verwijzingen.sh --repo MinBZK/moza-poc-fbs-berichtenbox <bestand>`.
-  Een kale `#<n>` wijst hier naar een PR in deze repo, een `@<naam>` buiten backticks meldt dat
-  account, en een sluitwoord sluit bij de merge. Exit 1 betekent: lees de lijst. Alleen de
-  `Closes`-regel in de body hoort erin te staan.
+- Houdt de hook `github-tekst-toetsen` een tekst tegen, lees dan de lijst. Voer het commando alleen
+  ongewijzigd opnieuw uit als elke regel bedoeld is; de reeks loopt zonder de opdrachtgever, dus
+  twijfel betekent: de tekst aanpassen.
 - Volg `gh pr checks <n>`. Rood door eigen werk: fixen. Flaky: opnieuw draaien en het melden.
 - Haal de PR nooit uit draft en voeg geen reviewer toe.
 
