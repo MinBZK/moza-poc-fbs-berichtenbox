@@ -127,6 +127,7 @@ Verder lezen:
 
 - [Aanpak en keuzes van de PoC](docs/aanpak-en-keuzes.md) — waarom federatief, welke standaarden
 - [Demo-runbook](docs/demo-runbook.md) — de demo-stack en alle scenario's
+- [Aansluiten met een eigen berichtenmagazijn](docs/aansluiten-eigen-magazijn.md) — voor pilotdeelnemers: stappen, koppelvlakken en verbinding
 - [Operator-handleiding magazijn](docs/operator-handleiding.md) — verplichte productie-overrides, LDV, outbox
 - [Operator-handleiding uitvraag](docs/operator-handleiding-uitvraag.md) — sessiecache-TLS, timeout-invarianten, sessietermijnen
 - [Operator-handleiding stelselregister](docs/operator-handleiding-stelselregister.md) — de ondertekensleutel, wisselen en bewaken
