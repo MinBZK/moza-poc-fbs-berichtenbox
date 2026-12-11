@@ -70,8 +70,9 @@ Sinds de notificatie-push heeft deze peer in de lokale federatie ook een outway
 (`magazijna-fscoutway`): het magazijn is niet alleen aanbieder van `berichtenmagazijn` maar ook
 afnemer van `notificatieservice`, en dat verkeer gaat uit door zijn eigen outway. Op ZAD bestaat het
 component nog niet (`deploy.yml` rolt het niet uit); daar lopen notificatie en aanmelding dus nog
-rechtstreeks (MinBZK/MijnOverheidZakelijk#1834). Het moet nog aangemaakt worden: opnemen in de projectspec, certificaten uit `pki/peers/magazijn-a/outway/` uitgeven en de
-bijlagen koppelen zoals `cert-manifest.md` dat voor de andere componenten beschrijft.
+rechtstreeks (MinBZK/MijnOverheidZakelijk#1834). Het moet nog aangemaakt worden: opnemen in de
+projectspec, certificaten uit `pki/peers/magazijn-a/outway/` uitgeven en de bijlagen koppelen
+zoals `cert-manifest.md` dat voor de andere componenten beschrijft.
 
 De outway heeft geen route vanaf het publieke internet nodig — het mesh-verkeer gaat eruit, niet
 erin. De hop ervóór is dat wél: het magazijn draait in deployment `test`/`pr-<n>` en de outway in

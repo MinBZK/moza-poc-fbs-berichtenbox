@@ -70,9 +70,9 @@ Alternatief (UI): log in op de directory-UI (repo A's `dirui`-component) en zoek
 
 ## (b) Discover + data-pad naar `berichtenmagazijn`
 
-Draait op `test`: het data-pad `uitvraag → logius-fscoutway → magazijna-fscinway → magazijna`. Het
-afnemer-contract (ServiceConnectionGrant) sluiten de bootstrap-componenten van beide peers zelf af
-en houden ze in stand; zie `../../../federatie/contracts/zad-runbook.md`. Previews roepen hun
+Draait op `test`: het data-pad `uitvraag → logius-fscoutway → magazijna-fscinway → magazijna`.
+Het afnemer-contract (ServiceConnectionGrant) sluiten de bootstrap-componenten van beide peers
+zelf af en houden ze in stand; zie `../../../federatie/contracts/zad-runbook.md`. Previews roepen hun
 `magazijna` nog rechtstreeks aan (MinBZK/MijnOverheidZakelijk#1328).
 
 `berichtenuitvraag`'s `MAGAZIJN_A_URL` wijst op `test` naar
@@ -148,8 +148,9 @@ de échte infrastructuur:
 
    Alle drie of geen: alleen de hash, of een URL die niet op `OUTWAY_HOST` wijst, laat het
    magazijn de aflevering buiten `dev` weigeren met een configuratiefout; alleen de URL levert
-   `service not found`. `OUTWAY_HOST` is wat de SSRF-uitzondering op de URL rechtvaardigt. Voorwaarde vooraf: `cross-domain-access` tussen de twee deployments en
-   `LISTEN_HTTPS` op de outway, beide beschreven in `cutover-interne-outway.md`.
+   `service not found`. `OUTWAY_HOST` is wat de SSRF-uitzondering op de URL rechtvaardigt.
+   Voorwaarde vooraf: `cross-domain-access` tussen de twee deployments en `LISTEN_HTTPS` op de
+   outway, beide beschreven in `cutover-interne-outway.md`.
 4. Een smoke voor het pad `berichtenmagazijn → magazijna-fscoutway → logius-fscinway → upstream`.
 
 ## Acceptatiecriteria — afvinklijst

@@ -113,8 +113,8 @@ De nog-niet-gerealiseerde onderdelen hangen alle aan dit ene vraagstuk:
 token-uitgifte en -validatie (OIDC NL GOV), pseudonimisering (BSNk) en
 keten-autorisatie (AuthZEN PEP/PDP). Organisatievertrouwen en -transport via FSC
 (mTLS, ondertekende contracten) is deels gebouwd: een deel van de verbindingen
-loopt er in de testomgeving al over, met certificaten van een eigen testnet. De actuele stand staat in
-[PoC-afwijkingen](architecture/workspace-docs/03-poc-afwijkingen.md).
+loopt er in de testomgeving al over, met certificaten van een eigen testnet. De actuele stand
+staat in [PoC-afwijkingen](architecture/workspace-docs/03-poc-afwijkingen.md).
 
 Gebruik in pilot of productie vereist daarnaast aanvullende toetsing (o.a. BIO en
 DPIA); zie de [AI-verantwoording](ai-verantwoording.md).

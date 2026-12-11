@@ -106,7 +106,8 @@ sequenceDiagram
 - Niet elke verbinding loopt al via FSC. In de vaste testomgeving is er voor één magazijn
   een afspraak met de uitvraag, voor het ophalen en beheren. Die afspraak wordt vanzelf
   afgesloten. Het aanmelden van nieuwe berichten, en de verbindingen met de Profiel Service en de
-  Notificatie Service, lopen vanuit het magazijn nog rechtstreeks ([#1834](https://github.com/MinBZK/MijnOverheidZakelijk/issues/1834)).
+  Notificatie Service, lopen vanuit het magazijn nog rechtstreeks
+  ([#1834](https://github.com/MinBZK/MijnOverheidZakelijk/issues/1834)).
   Zolang een verbinding rechtstreeks loopt, werkt die ook zonder afspraak; de situatie "een
   verbinding is nog niet afgesproken" hierboven geldt alleen voor verbindingen via FSC.
 - De verbindingen via FSC gebruiken certificaten van een eigen testnet, niet van PKIoverheid.

@@ -88,7 +88,10 @@ sequenceDiagram
 ## Nog niet gerealiseerd
 
 - Wat in het overzicht voor alle use cases staat: inloggen met DigiD of eHerkenning, pseudoniemen
-  per magazijn en machtigingen ([#414](https://github.com/MinBZK/MijnOverheidZakelijk/issues/414), [#415](https://github.com/MinBZK/MijnOverheidZakelijk/issues/415), [#552](https://github.com/MinBZK/MijnOverheidZakelijk/issues/552)).
+  per magazijn en machtigingen
+  ([#414](https://github.com/MinBZK/MijnOverheidZakelijk/issues/414),
+  [#415](https://github.com/MinBZK/MijnOverheidZakelijk/issues/415),
+  [#552](https://github.com/MinBZK/MijnOverheidZakelijk/issues/552)).
 - Niet elk magazijn wordt via FSC bevraagd. In de vaste testomgeving loopt het ophalen bij één
   magazijn via FSC; bij de andere magazijnen, en in de tijdelijke testomgevingen bij alle, gaat het
   rechtstreeks ([#1328](https://github.com/MinBZK/MijnOverheidZakelijk/issues/1328)).

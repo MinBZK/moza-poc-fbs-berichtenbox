@@ -10,8 +10,8 @@ dat gedeelde project te voorkomen. Op `test` neemt de `uitvraag` via de outway `
 af bij magazijn-a (contract via `logius-fscbootstrap`) en `profiel-service` bij deze peer zelf. Die
 laatste dienst staat op de inway, met de profielservice (via `toxiproxy-profiel`) als upstream; de
 publicatie en het zelfreferentiële contract zijn met de hand gezet, zie `verify-zad.md`. Previews
-van de app lopen niet door de peer. Bouwt voort op `pki/` (certs) en `deploy/local/` (lokale compose-proof van dezelfde
-peer); zie die README's voor het cert-contract resp. de lokale smokes.
+van de app lopen niet door de peer. Bouwt voort op `pki/` (certs) en `deploy/local/` (lokale
+compose-proof van dezelfde peer); zie die README's voor het cert-contract resp. de lokale smokes.
 
 > **Group-CA komt uit repo A (fsc-testnet), niet uit `init-ca.sh`.** Om aan te sluiten op de
 > échte directory moet logius's group-leaf ketenen naar fsc-testnet's group-root. Draai
