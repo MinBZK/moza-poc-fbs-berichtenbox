@@ -11,10 +11,10 @@ Vragen over deze handleiding of over aansluiten: [mijnoverheidzakelijk.nl/contac
 Aansluiten gaat in acht stappen; stap 3 tot en met 5 kun je grotendeels parallel doen.
 
 1. **Aanmelden bij de stelselbeheerder** met jullie OIN, de naam voor ontvangers en de keuze voor een eigen magazijn.
-2. **Afspraken en gegevens ontvangen:** de stelselafspraken, de adressen van Profiel, Aanmeld en Notificatie per omgeving, en toegang tot de testomgeving en het FSC-testnet.
+2. **Afspraken en gegevens ontvangen:** de stelselafspraken, de FSC-diensten van Profiel, Aanmeld en Notificatie per omgeving, en toegang tot de testomgeving en het FSC-testnet.
 3. **Berichten-API bouwen of aanpassen** volgens de specificatie (zie *Wat je magazijn moet aanbieden*).
 4. **Profielcontrole en meldingen inbouwen** (zie *Diensten die je magazijn zelf aanroept*).
-5. **Logboek inrichten en je magazijn neerzetten** achter een FSC-inway, of als terugvaloptie op een `https://`-adres (zie *Logboek Dataverwerkingen*).
+5. **Logboek inrichten en je magazijn neerzetten** achter een FSC-inway (zie *Logboek Dataverwerkingen*).
 6. **Zelf testen** tegen de specificatie en de testdiensten.
 7. **Melden dat je klaarstaat**, met het adres. De stelselbeheerder controleert bereikbaarheid en gedrag, en neemt je op in het register.
 8. **Ketentest:** een testontvanger kiest in het portaal voor jullie organisatie, jullie leveren een bericht aan, en het bericht verschijnt met melding in de berichtenbox.
@@ -101,15 +101,12 @@ De stelselbeheerder neemt je organisatie op in het register; daarna bevraagt de 
 | OIN | `00000001234567890000` | Het nummer waarmee de overheid jullie organisatie herkent. Per OIN is er precies één magazijn |
 | Naam | `Gemeente Voorbeeld` | De naam die de ontvanger bij elk bericht ziet |
 | FSC-dienst van het magazijn | peer `00000001234567890000`, dienst `berichtenmagazijn` | De dienst op je inway. De uitvraag sluit er een contract mee en bereikt je magazijn via haar eigen outway; het adres van je magazijn staat in dat contract, niet in het register |
-| Adres van het magazijn (alleen bij de terugvaloptie) | `https://berichten.voorbeeld.nl` | Basisadres; de uitvraag plakt er `/api/v1/berichten` achter. Alleen `https://` wordt geaccepteerd |
 
 In de pilot werkt de stelselbeheerder het register bij met een nieuwe uitrol van de uitvraag. Reken daarom op een vaste afspraak voor het moment van opname, niet op directe self-service ([#1484](https://github.com/MinBZK/MijnOverheidZakelijk/issues/1484)).
 
 ## Verbinding met het stelsel
 
-Je magazijn verbindt via [FSC](https://fsc-standaard.nl/) (Federated Service Connectivity) met het stelsel; de testomgeving van het FBS werkt al zo. Rechtstreeks over HTTPS kan als terugvaloptie.
-
-### Via FSC
+Je magazijn verbindt via [FSC](https://fsc-standaard.nl/) (Federated Service Connectivity) met het stelsel; de testomgeving van het FBS werkt al zo.
 
 Voor elke verbinding staat een contract dat beide kanten ondertekenen. Je organisatie draait daarvoor een eigen FSC-peer en sluit aan op het [FSC-testnet](https://github.com/MinBZK/moza-fsc-testnet), met een gedeelde directory en een certificaat van de test-CA. Voor je magazijn betekent dat:
 
@@ -118,13 +115,6 @@ Voor elke verbinding staat een contract dat beide kanten ondertekenen. Je organi
 - een **manager** en een **controller** om contracten af te sluiten met de uitvraag en de andere diensten.
 
 De FSC-opstelling van het FBS-magazijn is een uitgewerkt voorbeeld ([`demo/environment`](../demo/environment), peer `magazijn-a`). Gebruikt je organisatie FSC al voor andere koppelingen, dan is aansluiten vooral een kwestie van contracten.
-
-### Terugvaloptie: rechtstreeks over HTTPS
-
-Lukt FSC (nog) niet, dan kan je magazijn rechtstreeks verbinden. Het stelsel kiest dat per verbinding.
-
-- Je magazijn is vanaf internet bereikbaar op een `https://`-adres met een certificaat van een publiek vertrouwde uitgever.
-- Je magazijn kan zelf naar buiten verbinden met de Profiel Service, de Aanmeld Service en de Notificatie Service; de stelselbeheerder geeft je de adressen.
 
 ## Open punten in het stelsel
 
