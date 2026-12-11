@@ -6,12 +6,11 @@ gebeurt als de 256-bits elliptische curves niet meer veilig zijn, in welke volgo
 aanpakken, en hoe het stelseldocument naar een ander ondertekenalgoritme overstapt zonder dat de
 controle bij afnemers stopt.
 
-| | |
-|---|---|
-| Stand | 11 december 2026 |
-| Aanleiding | issue MinBZK/MijnOverheidZakelijk#1756 |
-| Samenhang | MinBZK/MijnOverheidZakelijk#1703 (versleuteling bij rechtstreeks ophalen), #1704 (TLS op ZAD), #1555 (Java 25) |
-| Ontwerp rechtstreeks ophalen | PR #410 in deze repository |
+- **Stand:** 11 december 2026
+- **Aanleiding:** issue MinBZK/MijnOverheidZakelijk#1756
+- **Samenhang:** MinBZK/MijnOverheidZakelijk#1703 (versleuteling bij rechtstreeks ophalen), #1704
+  (TLS op ZAD), #1555 (Java 25)
+- **Ontwerp rechtstreeks ophalen:** PR #410 in deze repository
 
 Issuenummers zonder repository verwijzen naar MinBZK/MijnOverheidZakelijk; PR-nummers naar deze
 repository.
