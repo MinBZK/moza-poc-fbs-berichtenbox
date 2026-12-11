@@ -10,9 +10,9 @@ issue vraagt — met `/nieuw-issue` of in eigen woorden ("maak hier issues voor 
 eigen initiatief. Hoort er een issue bij dat nog niet bestaat, vraag het dan na in plaats van het
 zelf aan te maken.
 
-Vier dingen gaan hier standaard mis: het issue landt in de verkeerde repo, de labels kloppen niet,
-de titel is technisch waar de Product Owner meeleest, en de koppeling aan de groep ontbreekt omdat
-`gh` daar geen commando voor heeft.
+Vijf dingen gaan hier standaard mis: het issue landt in de verkeerde repo, de labels kloppen niet,
+de body wijkt af van het issue-template van het team, de titel is technisch waar de Product Owner
+meeleest, en de koppeling aan de groep ontbreekt omdat `gh` daar geen commando voor heeft.
 
 ## 1. Bestaat het issue al?
 
@@ -24,14 +24,29 @@ Een bestaand issue aanvullen is beter dan een tweede aanmaken.
 
 ## 2. Schrijf de tekst
 
-**Titel en inleiding zijn functioneel en niet-technisch.** De Product Owner leest mee en moet
-aanleiding, effect voor gebruikers, wenselijk gedrag en acceptatiecriteria kunnen volgen zonder
-Kotlin-, Quarkus- of Redis-kennis. Dus geen klasse-namen, geen `file:line`, geen framework-jargon
-in het bovenste deel.
+**Volg het issue-template "Story/Taak" van MijnOverheidZakelijk.** `gh issue create --body-file`
+slaat het formulier over, dus de body moet er zelf uitzien zoals een ingevuld formulier: elk veld
+als `### <label>`, in de volgorde van het template. Het template verandert; haal het daarom elke
+keer op in plaats van de koppen uit je hoofd te nemen:
 
-**Technische details horen in een aparte sectie verderop** — "Technische context" of
-"Oplossingsrichtingen". Daar mogen code-locaties, klasse-namen, libraries en concrete
-refactor-opties wél staan.
+```bash
+gh api repos/MinBZK/MijnOverheidZakelijk/contents/.github/ISSUE_TEMPLATE/story-task-template.yml \
+  --jq '.content' | base64 -d
+```
+
+Vul elk veld met `required: true`. Bij het schrijven van deze skill waren dat `Waarom`, `Wat` en
+`Acceptatiecriteria`, met `Achtergrond informatie` als optioneel veld ertussen. De `title` en
+`labels` uit het template neem je niet over: de titel is functioneel (hieronder), de labels staan in
+stap 4.
+
+**Waarom, Wat en Acceptatiecriteria zijn functioneel en niet-technisch.** De Product Owner leest
+mee en moet aanleiding, effect voor gebruikers, wenselijk gedrag en acceptatiecriteria kunnen
+volgen zonder Kotlin-, Quarkus- of Redis-kennis. Dus geen klasse-namen, geen `file:line`, geen
+framework-jargon daarin, en ook niet in de titel.
+
+**Technische details horen onder Achtergrond informatie**, met eigen subkoppen als `#### Technische
+context` en `#### Oplossingsrichtingen`. Daar mogen code-locaties, klasse-namen, libraries en
+concrete refactor-opties wél staan.
 
 **Acceptatiecriteria formuleer je als gedrag**, voor de gebruiker of het systeem: latency-grenzen,
 foutgedrag, beschikbaarheid. Niet als implementatie ("gebruik X-pattern").
