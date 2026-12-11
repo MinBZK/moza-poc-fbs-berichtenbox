@@ -8,16 +8,15 @@ Vragen over deze handleiding of over aansluiten: [mijnoverheidzakelijk.nl/contac
 
 ## Stappenplan: van aanmelden tot aangesloten
 
-Aansluiten gaat in acht stappen; stap 3 tot en met 5 kun je grotendeels parallel doen.
+Aansluiten gaat in zeven stappen; stap 3 tot en met 5 kun je grotendeels parallel doen.
 
 1. **Aanmelden bij de stelselbeheerder** met jullie OIN, de naam voor ontvangers en de keuze voor een eigen magazijn.
 2. **Gegevens ontvangen:** de FSC-diensten van Profiel, Aanmeld en Notificatie, en toegang tot de testomgeving en het FSC-testnet.
 3. **Berichten-API bouwen of aanpassen** volgens de specificatie (zie *Wat je magazijn moet aanbieden*).
 4. **Profielcontrole en meldingen inbouwen** (zie *Diensten die je magazijn zelf aanroept*).
 5. **Logboek inrichten en je magazijn neerzetten** achter een FSC-inway (zie *Logboek Dataverwerkingen*).
-6. **Zelf testen** tegen de specificatie en de testdiensten.
-7. **Melden dat je klaarstaat**, met het adres. De stelselbeheerder controleert bereikbaarheid en gedrag, en neemt je op in het register.
-8. **Ketentest:** een testontvanger kiest in het portaal voor jullie organisatie, jullie leveren een bericht aan, en het bericht verschijnt met melding in de berichtenbox.
+6. **Melden dat je klaarstaat**, met het adres. De stelselbeheerder controleert bereikbaarheid en gedrag, en neemt je op in het register.
+7. **Ketentest:** een testontvanger kiest in het portaal voor jullie organisatie, jullie leveren een bericht aan, en het bericht verschijnt met melding in de berichtenbox.
 
 ## Hoe het FBS werkt en wat je magazijn daarin doet
 
