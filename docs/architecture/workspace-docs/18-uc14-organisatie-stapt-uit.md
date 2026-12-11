@@ -114,6 +114,10 @@ Deze use case is nog niet gebouwd en nog niet afgesproken ([#1682](https://githu
 - Een organisatie kan al haar ontvangers geen melding sturen dat ze stopt ([#1684](https://github.com/MinBZK/MijnOverheidZakelijk/issues/1684)).
 - Vervalt een voorkeur, dan verdwijnen ook de berichten die de organisatie eerder rechtmatig
   stuurde uit de berichtenbox ([#1413](https://github.com/MinBZK/MijnOverheidZakelijk/issues/1413)).
+- Een verbinding via FSC opzeggen kan alleen met de hand, in de beheeromgeving van de organisatie
+  die de verbinding aanbiedt of afneemt. Wordt de afspraak automatisch afgesloten, zoals in de vaste
+  testomgeving voor het ophalen, dan moet de organisatie eerst uit de lijst van toegestane afnemers.
+  Anders sluiten de twee kanten de afspraak vanzelf opnieuw af.
 - Het vernietigen van berichten staat nog niet in het logboek van het magazijn (use case 8) ([#549](https://github.com/MinBZK/MijnOverheidZakelijk/issues/549)).
 
 ## Open vragen

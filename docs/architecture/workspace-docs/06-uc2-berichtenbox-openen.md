@@ -88,7 +88,13 @@ sequenceDiagram
 ## Nog niet gerealiseerd
 
 - Wat in het overzicht voor alle use cases staat: inloggen met DigiD of eHerkenning, pseudoniemen
-  per magazijn, machtigingen en FSC ([#414](https://github.com/MinBZK/MijnOverheidZakelijk/issues/414), [#415](https://github.com/MinBZK/MijnOverheidZakelijk/issues/415), [#552](https://github.com/MinBZK/MijnOverheidZakelijk/issues/552)).
+  per magazijn en machtigingen
+  ([#414](https://github.com/MinBZK/MijnOverheidZakelijk/issues/414),
+  [#415](https://github.com/MinBZK/MijnOverheidZakelijk/issues/415),
+  [#552](https://github.com/MinBZK/MijnOverheidZakelijk/issues/552)).
+- Niet elk magazijn wordt via FSC bevraagd. In de vaste testomgeving loopt het ophalen bij één
+  magazijn via FSC; bij de andere magazijnen, en in de tijdelijke testomgevingen bij alle, gaat het
+  rechtstreeks ([#1328](https://github.com/MinBZK/MijnOverheidZakelijk/issues/1328)).
 - Machtigingen bepalen nog niet welke magazijnen bevraagd worden, en dus niet voor wie of namens
   wie de ontvanger berichten ziet; alleen de voorkeuren in de Profiel Service doen dat ([#552](https://github.com/MinBZK/MijnOverheidZakelijk/issues/552)).
 - Loopt het ophalen al, dan geeft de uitvraag nu een algemeen conflict terug. Het portaal kan daaruit
