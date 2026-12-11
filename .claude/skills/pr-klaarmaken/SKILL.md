@@ -61,6 +61,22 @@ endpoints, DTO's, exception mappers of LDV-code, draai dan ook `pii-log-auditor`
 
 ## 6. Open de PR
 
+Loop vóór de push na wat GitHub in de commitberichten en de PR-body leest. Een kale `#<n>` wijst
+hier naar een PR in déze repo, een `@<naam>` buiten backticks meldt dat account (Kotlin-annotaties
+als `@Inject` en `@Mock` zijn echte accounts), en een sluitwoord (`closes`, `fixes`, `resolves`)
+sluit het genoemde issue bij de merge. Geen van drieën draait een latere bewerking terug. Noem in
+commitberichten geen issues: elke push en elke rebase zet de verwijzing opnieuw op het issue. De
+issuekoppeling hoort in de PR-body (stap 7).
+
+```bash
+git log --format=%B origin/main..HEAD | .github/scripts/github-verwijzingen.sh --repo MinBZK/moza-poc-fbs-berichtenbox --commit
+.github/scripts/github-verwijzingen.sh --repo MinBZK/moza-poc-fbs-berichtenbox <bestand>
+```
+
+`--commit` omdat een commitbericht platte tekst is: daar telt ook wat tussen backticks staat, en
+de squash van de merge queue zet de commitberichten op `main`. Exit 1 betekent: lees de lijst.
+Alleen de sluitregel uit stap 7 hoort erin te staan, en dan alleen in de PR-body.
+
 ```bash
 git push -u origin <branch>
 gh pr create --draft --base main --title "<type>: <beschrijving>" --body-file <bestand>
@@ -92,7 +108,8 @@ gebruik dan:
 gh api -X PATCH repos/MinBZK/moza-poc-fbs-berichtenbox/pulls/<n> -F body=@<bestand>
 ```
 
-en controleer achteraf of de body echt gewijzigd is.
+en controleer achteraf of de body echt gewijzigd is. Draai ook vóór zo'n bewerking het script uit
+stap 6 over het nieuwe bestand.
 
 ## 8. Volg CI
 

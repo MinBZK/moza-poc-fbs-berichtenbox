@@ -10,9 +10,10 @@ issue vraagt — met `/nieuw-issue` of in eigen woorden ("maak hier issues voor 
 eigen initiatief. Hoort er een issue bij dat nog niet bestaat, vraag het dan na in plaats van het
 zelf aan te maken.
 
-Vier dingen gaan hier standaard mis: het issue landt in de verkeerde repo, de labels kloppen niet,
-de titel is technisch waar de Product Owner meeleest, en de koppeling aan de groep ontbreekt omdat
-`gh` daar geen commando voor heeft.
+Vijf dingen gaan hier standaard mis: het issue landt in de verkeerde repo, de labels kloppen niet,
+de titel is technisch waar de Product Owner meeleest, een kale `#<n>` of `@<naam>` zet een
+vermelding op een ongerelateerd issue of meldt een vreemde, en de koppeling aan de groep ontbreekt
+omdat `gh` daar geen commando voor heeft.
 
 ## 1. Bestaat het issue al?
 
@@ -35,6 +36,17 @@ refactor-opties wél staan.
 
 **Acceptatiecriteria formuleer je als gedrag**, voor de gebruiker of het systeem: latency-grenzen,
 foutgedrag, beschikbaarheid. Niet als implementatie ("gebruik X-pattern").
+
+**Wat GitHub in de tekst leest, is niet terug te draaien.** Een vermelding of melding blijft
+staan, ook als je de tekst daarna verbetert; hij is alleen te voorkomen. Dat geldt bij het
+aanmaken, bij elke bewerking van de body en bij elke comment.
+
+- Een kale `#<n>` (of `GH-<n>`) wijst altijd naar MijnOverheidZakelijk. Bedoel je een PR of issue
+  in een andere repo (deze repo, `moza-portaal`), schrijf dan `MinBZK/<repo>#<n>` of een volledige
+  link (`[moza-portaal PR #303](https://github.com/MinBZK/moza-portaal/pull/303)`). Een kale `#303`
+  voor die portaal-PR zette eerder een vermelding op het ongerelateerde issue 303.
+- Een `@<naam>` buiten backticks meldt dat account. Kotlin-annotaties zijn vaak echte accounts
+  (`@Inject`, `@Mock`, `@Retry`): zet ze altijd in backticks.
 
 Schrijf de body naar een bestand; dat scheelt quoting-ellende en je kunt hem opnieuw gebruiken als
 `gh` struikelt.
@@ -63,6 +75,15 @@ hang het dan rechtstreeks onder #238 en meld dat bij het opleveren.
 Labels: `Lovelace` (teambord) + precies één van `Story` (wens of gedragsverandering) of `Taak`
 (uitvoerend, ondersteunend werk) + `refine` (blijft staan tot de refinement hem eraf haalt).
 `feature` is voorbehouden aan de groep-issues zelf; gebruik dat hier niet.
+
+Loop eerst na wat GitHub in de body leest. Het script toont per kale `#<n>` het issue waar hij
+naartoe linkt en per `@<naam>` het account dat een melding krijgt; exit 1 betekent: lees de lijst.
+Past een titel niet bij wat je bedoelde, of hoort een mention in backticks, verbeter dan de body
+vóór je aanmaakt. Doe hetzelfde vóór `gh issue edit --body-file` en `gh issue comment --body-file`.
+
+```bash
+.github/scripts/github-verwijzingen.sh --repo MinBZK/MijnOverheidZakelijk <bestand>
+```
 
 ```bash
 gh issue create --repo MinBZK/MijnOverheidZakelijk \

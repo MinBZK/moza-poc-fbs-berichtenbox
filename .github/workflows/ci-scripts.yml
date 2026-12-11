@@ -207,6 +207,7 @@ jobs:
             [.github/scripts/test-preview-resten.sh]=255
             [.github/scripts/test-selinux-label-guard.sh]=22
             [.github/scripts/test-use-case-deelnemers.sh]=102
+            [.github/scripts/test-github-verwijzingen.sh]=61
             [demo/lib/test-podman-modus.sh]=149
             [demo/lib/test-opstellingen.sh]=39
             [demo/environment/lib/test-beheertoegang.sh]=18
