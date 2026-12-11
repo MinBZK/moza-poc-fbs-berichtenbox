@@ -24,29 +24,29 @@ Een bestaand issue aanvullen is beter dan een tweede aanmaken.
 
 ## 2. Schrijf de tekst
 
-**Volg het issue-template "Story/Taak" van MijnOverheidZakelijk.** `gh issue create --body-file`
-slaat het formulier over, dus de body moet er zelf uitzien zoals een ingevuld formulier: elk veld
-als `### <label>`, in de volgorde van het template. Het template verandert; haal het daarom elke
-keer op in plaats van de koppen uit je hoofd te nemen:
+**De body volgt het issue-template "Story/Taak" van MijnOverheidZakelijk, zoals het nú is.**
+`gh issue create --body-file` slaat het formulier over, dus de body moet eruitzien als een ingevuld
+formulier. Lees het template bij elk issue opnieuw; neem geen veldnamen uit een eerder issue of uit
+je hoofd over, want het team past het template aan:
 
 ```bash
-gh api repos/MinBZK/MijnOverheidZakelijk/contents/.github/ISSUE_TEMPLATE/story-task-template.yml \
-  --jq '.content' | base64 -d
+python3 .claude/skills/nieuw-issue/template-velden.py
 ```
 
-Vul elk veld met `required: true`. Bij het schrijven van deze skill waren dat `Waarom`, `Wat` en
-`Acceptatiecriteria`, met `Achtergrond informatie` als optioneel veld ertussen. De `title` en
-`labels` uit het template neem je niet over: de titel is functioneel (hieronder), de labels staan in
-stap 4.
+Het script haalt het template van main en toont per veld de kop, of het verplicht is, en de
+beschrijving van wat erin hoort. Schrijf elk veld als die kop, in die volgorde; vul elk verplicht
+veld, en laat een optioneel veld zonder inhoud weg. De beschrijving van een veld bepaalt wat erin
+komt. Titel en labels uit het template neem je niet over: de titel is functioneel (hieronder), de
+labels staan in stap 4.
 
-**Waarom, Wat en Acceptatiecriteria zijn functioneel en niet-technisch.** De Product Owner leest
-mee en moet aanleiding, effect voor gebruikers, wenselijk gedrag en acceptatiecriteria kunnen
-volgen zonder Kotlin-, Quarkus- of Redis-kennis. Dus geen klasse-namen, geen `file:line`, geen
-framework-jargon daarin, en ook niet in de titel.
+**De velden en de titel zijn functioneel en niet-technisch.** De Product Owner leest mee en moet
+aanleiding, effect voor gebruikers, wenselijk gedrag en acceptatiecriteria kunnen volgen zonder
+Kotlin-, Quarkus- of Redis-kennis. Dus geen klasse-namen, geen `file:line`, geen framework-jargon.
 
-**Technische details horen onder Achtergrond informatie**, met eigen subkoppen als `#### Technische
-context` en `#### Oplossingsrichtingen`. Daar mogen code-locaties, klasse-namen, libraries en
-concrete refactor-opties wél staan.
+**Technische details horen in het veld voor achtergrond of context**, als het template er een heeft,
+met subkoppen als `#### Technische context` en `#### Oplossingsrichtingen`; heeft het er geen, dan
+in een eigen `### Technische context` ná de velden van het template. Daar mogen code-locaties,
+klasse-namen, libraries en concrete refactor-opties wél staan.
 
 **Acceptatiecriteria formuleer je als gedrag**, voor de gebruiker of het systeem: latency-grenzen,
 foutgedrag, beschikbaarheid. Niet als implementatie ("gebruik X-pattern").
