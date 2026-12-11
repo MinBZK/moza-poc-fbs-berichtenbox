@@ -1,0 +1,16 @@
+# Een regel die altijd afgaat: de hartslag van de meldketen. Alertmanager stuurt hem elke minuut naar
+# de beheerconsole; blijft hij uit, dan staan Prometheus of Alertmanager stil, en dan komt er van geen
+# enkele andere regel een melding. De console meldt dat (onder Meldingen), niet deze regel.
+#
+# Alleen voor de eigen Prometheus op ZAD; niet in beheer/meldingen/, want elke voorziening richt haar
+# eigen hartslag in.
+groups:
+  - name: hartslag
+    rules:
+      - alert: Watchdog
+        expr: vector(1)
+        labels:
+          severity: none
+        annotations:
+          summary: De meldketen leeft
+          description: "Altijd actief. Komt hij niet meer binnen, dan staan Prometheus of Alertmanager stil."

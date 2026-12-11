@@ -25,6 +25,21 @@ on:
         type: string
         required: false
         default: ""
+      al-getest:
+        description: >-
+          'true' wanneer deploy.yml op een push naar main heeft vastgesteld dat deze tree al groen
+          door de merge queue kwam (merge-queue-getest.sh). De shards slaan dan over, zodat de
+          uitrol naar `test` niet nogmaals op dezelfde tests wacht; de push-trigger hieronder toetst
+          main los daarvan. Elke andere waarde, en elk ander event dan een push, betekent testen.
+        type: string
+        required: false
+        default: ""
+  # Toetst main ook buiten deploy.yml om, zonder dat de uitrol erop wacht. Dit is ook de run die
+  # op main de Maven-caches van de tests bewaart; PR's en de merge queue lezen die alleen. Slaat
+  # deploy.yml zijn tests niet over (de tree is niet als getest aan te tonen), dan draaien ze op
+  # main twee keer: zeldzaam, want elke commit op main komt uit de merge queue.
+  push:
+    branches: [main]
   # Het complement van deploy.yml's `branches: [main]`, dat op de DOELbranch filtert. Een
   # gestapelde PR (base = een feature-branch) draait deploy.yml niet en heeft deze workflow dus
   # zelfstandig nodig: zo'n PR wordt op eigen merites gereviewd en gemerged, en zonder tests komt
@@ -42,8 +57,11 @@ permissions:
   contents: read
   pull-requests: read
 
+# Met `github.workflow` in de groep: een aangeroepen workflow erft de context van de aanroeper,
+# dus de eigen push-run ("Test") en de aanroep uit deploy.yml ("Deploy ZAD") delen op main
+# anders één groep, en annuleren ze elkaar. Een geannuleerde aanroep blokkeert de uitrol.
 concurrency:
-  group: test-${{ github.ref }}
+  group: test-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -97,7 +115,7 @@ jobs:
 
   # De modules draaiden achter elkaar in één reactor: 8 minuten, waarvan berichtenmagazijn
   # alleen al 4,5. Dat maakte deze controle de traagste van de keten en daarmee de wachttijd
-  # per wijziging, want de uitrol wacht erop. Over drie machines verdeeld bepaalt die ene module
+  # per wijziging, want de uitrol wacht erop. Over meer machines verdeeld bepaalt die ene module
   # nog wel de vloer, maar loopt de rest ernaast in plaats van erna. De dekking blijft gelijk: elke
   # module wordt precies zo getest als eerst, alleen niet meer op dezelfde machine.
   shard:
@@ -106,7 +124,7 @@ jobs:
     # lege of ontbrekende uitkomst (detectie faalde) betekent draaien. `!cancelled()` zodat een
     # overgeslagen `changes` deze job niet meesleept — een overgeslagen job ín deze workflow
     # telt wél als succes voor branch protection.
-    if: "!cancelled() && inputs.wijzigingen-relevant != 'false' && needs.changes.outputs.run != 'false'"
+    if: "!cancelled() && inputs.wijzigingen-relevant != 'false' && needs.changes.outputs.run != 'false' && !(inputs.al-getest == 'true' && github.event_name == 'push')"
     name: test-${{ matrix.shard.id }}
     strategy:
       # Een gevallen shard mag de andere niet afkappen: anders is na een fout maar de helft
@@ -114,13 +132,17 @@ jobs:
       fail-fast: false
       matrix:
         # De shard-verdeling volgt de reactor-tijd per module op een runner. Berichtenmagazijn is
-        # met fbs-common erbij de vloer (~4,5 min); een shard die daarboven uitkomt, wordt zelf de
+        # met fbs-common erbij de vloer (~5 min); een shard die daarboven uitkomt, wordt zelf de
         # wachttijd. Alles buiten berichtenmagazijn in één shard deed precies dat (~6 min), met
-        # fbs-berichtensessiecache (~2:10) en magazijn-simulator (~1:40) als grootste posten. Die
-        # twee staan daarom elk in een andere shard.
+        # fbs-berichtensessiecache en magazijn-simulator (~1:40) als grootste posten. Die twee staan
+        # daarom elk in een andere shard.
         #
-        # De berichtenuitvraag-shard noemt zijn bibliotheken zelf, ook al trekt `-am` ze toch mee:
-        # zo hangt hun dekking niet aan de afhankelijkheden van die service.
+        # fbs-berichtensessiecache en berichtenuitvraag duren elk ~3 min; in één shard na elkaar
+        # werden ze samen de traagste (~8 min). Ze staan daarom elk in een eigen shard, met de
+        # bibliotheken van de uitvraag bij de sessiecache. De uitvraag-shard bouwt die met `-am`
+        # wel mee, maar draait alleen zijn eigen tests: `tests` gaat als `-Dtest` naar Surefire en
+        # herhaalt de standaard-includes binnen het pakket van de service. Zonder dat filter
+        # draaiden de bibliotheektests er opnieuw en was de splitsing niets waard.
         #
         # De laatste shard is het COMPLEMENT van wat de andere shards noemen, geen opsomming: zo
         # valt een nieuwe reactor-module er per constructie in. Met een handmatige lijst zou een
@@ -134,7 +156,8 @@ jobs:
         # niet stil aan met een oude versie.
         #
         # Het stelselregister heeft daarom een eigen shard: het gebruikt fbs-common en
-        # fbs-magazijnregister, die het complement uitsluit.
+        # fbs-magazijnregister, die het complement uitsluit. De beheerconsole gebruikt fbs-common
+        # en draait om dezelfde reden in die shard mee.
         #
         # fbs-kern staat om dezelfde reden juist níét bij de uitsluitingen: de demo-modules in het
         # complement gebruiken hem.
@@ -149,13 +172,13 @@ jobs:
           ${{ fromJSON(
             (inputs.demo-only || needs.changes.outputs.demo-only) == 'true'
             && '[{"id":"demo","modules":"demo/*"}]'
-            || '[{"id":"berichtenmagazijn","modules":"services/berichtenmagazijn"},{"id":"berichtenuitvraag","modules":"libraries/fbs-common,libraries/fbs-magazijnregister,libraries/fbs-berichtensessiecache,services/berichtenuitvraag"},{"id":"stelselregister","modules":"services/stelselregister"},{"id":"overig","modules":"!services/berichtenmagazijn,!libraries/fbs-common,!libraries/fbs-magazijnregister,!libraries/fbs-berichtensessiecache,!services/berichtenuitvraag,!services/stelselregister"}]'
+            || '[{"id":"berichtenmagazijn","modules":"services/berichtenmagazijn"},{"id":"berichtensessiecache","modules":"libraries/fbs-common,libraries/fbs-magazijnregister,libraries/fbs-berichtensessiecache"},{"id":"berichtenuitvraag","modules":"services/berichtenuitvraag","tests":"nl/rijksoverheid/moz/fbs/berichtenuitvraag/**/*Test,nl/rijksoverheid/moz/fbs/berichtenuitvraag/**/Test*,nl/rijksoverheid/moz/fbs/berichtenuitvraag/**/*Tests,nl/rijksoverheid/moz/fbs/berichtenuitvraag/**/*TestCase"},{"id":"stelselregister","modules":"services/stelselregister,services/beheerconsole"},{"id":"overig","modules":"!services/berichtenmagazijn,!libraries/fbs-common,!libraries/fbs-magazijnregister,!libraries/fbs-berichtensessiecache,!services/berichtenuitvraag,!services/stelselregister,!services/beheerconsole"}]'
           ) }}
     runs-on: ubuntu-latest
     # Vangnet tegen een hangende test: een request tegen een niet-bestaande route
     # wordt met 405/404 beantwoord zónder de request-body te lezen, waarna een
     # test die megabytes uploadt blijft schrijven tot GitHub de job na 6 uur kapt.
-    # 30 min is ruim boven de reguliere looptijd (~8 min).
+    # 30 min is ruim boven de reguliere looptijd (~5 min).
     timeout-minutes: 30
     permissions:
       contents: read
@@ -176,9 +199,13 @@ jobs:
       - uses: ./.github/actions/maven-cache
         with:
           scope: test-${{ matrix.shard.id == 'demo' && 'overig' || matrix.shard.id }}
+      # De beheerconsole zit in de stelselregister-shard; test-node-klaarzetten.sh bewaakt dat.
+      - uses: ./.github/actions/node-beheerconsole
+        if: matrix.shard.id == 'stelselregister'
       - name: Test
         env:
           MODULES: ${{ matrix.shard.modules }}
+          TESTS: ${{ matrix.shard.tests }}
         # `-pl` kent geen globs; de demo-shard geeft er wel een mee. De lijst komt uit
         # demo-modules.sh — hetzelfde script dat de grensbewaking gebruikt en dat door
         # test-demo-grens.sh gedekt is. Een lijst die hier ter plekke wordt afgeleid zou
@@ -191,7 +218,17 @@ jobs:
             echo "Demo-shard test: $MODULES"
           fi
 
-          ./mvnw -B test -pl "$MODULES" -am
+          if [ -n "$TESTS" ]; then
+            # De upstream-modules draaien zo nul tests; zonder failIfNoSpecifiedTests=false
+            # breekt Surefire daar af. Dat er in de eigen modules wél iets draaide, toetst de
+            # rapport-eis hieronder.
+            ./mvnw -B test -pl "$MODULES" -am -Dtest="$TESTS" -Dsurefire.failIfNoSpecifiedTests=false
+          else
+            ./mvnw -B test -pl "$MODULES" -am
+          fi
+
+          # Had Quinoa toch zelf Node gedownload, dan faalt de shard: zie het script.
+          .github/scripts/quinoa-zonder-download.sh
 
           # Een module zonder testbronnen levert BUILD SUCCESS met nul tests. Bij een
           # demo-only-run is dit de énige shard, dus de required check zou groen rapporteren
@@ -212,7 +249,14 @@ jobs:
           # Eerst de lijst, dan de lus: `done < <(…)` gooit de status van de aanroep weg, en dan
           # wordt deze controle stil een lege lus — waarna alleen de shard-brede terugval eronder
           # overblijft en één rapport van een zustermodule volstaat.
-          modules=$(.github/scripts/pom-artifactids.py --reactor pom.xml)
+          #
+          # Met een `tests`-filter draaien de upstream-modules bewust niets, terwijl ze wel
+          # testklassen bouwen; dan geldt de eis alleen voor de modules die de shard noemt.
+          if [ -n "$TESTS" ]; then
+            modules=$(tr ',' '\n' <<<"$MODULES")
+          else
+            modules=$(.github/scripts/pom-artifactids.py --reactor pom.xml)
+          fi
 
           [ -n "$modules" ] \
             || { echo "::error::Geen enkele reactor-module — deze controle meet niets."; exit 1; }
@@ -271,6 +315,8 @@ jobs:
           # De meegegeven uitkomst wint; alleen als die leeg is draaide `changes` zelf.
           RUN: ${{ inputs.wijzigingen-relevant || needs.changes.outputs.run }}
           MEEGEGEVEN: ${{ inputs.wijzigingen-relevant }}
+          AL_GETEST: ${{ inputs.al-getest }}
+          EVENT: ${{ github.event_name }}
         run: |
           set -euo pipefail
 
@@ -302,12 +348,16 @@ jobs:
               # Overslaan is alleen legitiem als de wijzigingsdetectie dat besloot. Een lege
               # matrix levert óók 'skipped' op, en dan zou dit groen rapporteren terwijl er geen
               # enkele test heeft gedraaid.
-              if [ "$RUN" != "false" ]; then
+              # Alleen op een push: daar heeft deploy.yml de tree tegen de merge queue gehouden.
+              # Elders zou dezelfde input stil een PR of de queue zelf ongetoetst laten.
+              if [ "$AL_GETEST" = "true" ] && [ "$EVENT" = "push" ]; then
+                echo "::notice::Testshards overgeslagen — deze tree kwam al groen door de merge queue; test.yml toetst main in een eigen push-run."
+              elif [ "$RUN" != "false" ]; then
                 echo "::error::Shards overgeslagen terwijl er wél getest moest worden (run=$RUN) — testresultaat onbepaald."
                 exit 1
+              else
+                echo "::warning::Testshards overgeslagen — als OK geteld (alleen documentatie of repo-meta gewijzigd)."
               fi
-
-              echo "::warning::Testshards overgeslagen — als OK geteld (alleen documentatie of repo-meta gewijzigd)."
               ;;
             *)
               echo "::error::Een testshard eindigde als '$SHARDS'."

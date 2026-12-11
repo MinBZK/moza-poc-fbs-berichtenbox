@@ -209,6 +209,12 @@ jobs:
         with:
           sarif_file: services/stelselregister/target/detekt.sarif
           category: detekt-stelselregister
+      - name: Upload SARIF — beheerconsole
+        if: ${{ always() && hashFiles('services/beheerconsole/target/detekt.sarif') != '' }}
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          sarif_file: services/beheerconsole/target/detekt.sarif
+          category: detekt-beheerconsole
       - name: Upload SARIF — demo-console
         if: ${{ always() && hashFiles('demo/demo-console/target/detekt.sarif') != '' }}
         uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5

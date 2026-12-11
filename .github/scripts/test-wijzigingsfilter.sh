@@ -711,6 +711,7 @@ fi
 declare -A AANROEPER_BEDRADING=(
   [checks-test.wijzigingen-relevant]=run
   [checks-test.demo-only]=demo-only
+  [checks-test.al-getest]=getest
   [checks-detekt.wijzigingen-relevant]=run
   [checks-fuzz.fuzz-relevant]=fuzz
 )
@@ -815,6 +816,10 @@ for shard in volledig[0]:
 
 print("complement=" + ("ja" if len(complementen) == 1 else f"{len(complementen)} complement-shards"))
 
+gefilterd = [shard.get("id", "?") for shard in volledig[0]
+             if shard.get("tests") and all(m.startswith("!") for m in shard.get("modules", "").split(","))]
+print("complementfilter=" + (" ".join(gefilterd) if gefilterd else "ja"))
+
 ongetest = sorted(set().union(*complementen) - genoemd)
 print("uitsluitingen=" + (" ".join(ongetest) if ongetest else "ja"))
 PY
@@ -833,6 +838,85 @@ shardwaarde() { sed -n "s/^$1=//p" <<<"$shardcontrole"; }
 [ "$(shardwaarde uitsluitingen)" = ja ] \
   && ok "elke uitsluiting van het complement noemt een andere shard expliciet" \
   || fout "het complement sluit uit wat geen andere shard noemt: $(shardwaarde uitsluitingen) — die modules worden nergens getest terwijl elke shard slaagt"
+
+# Een `tests`-filter beperkt de rapport-eis in test.yml tot de modules die de shard noemt. Het
+# complement noemt alleen uitsluitingen, dus daar zou die eis op niets meer slaan.
+[ "$(shardwaarde complementfilter)" = ja ] \
+  && ok "het complement draagt geen tests-filter" \
+  || fout "het complement draagt een tests-filter ($(shardwaarde complementfilter)) — de rapport-eis toetst die shard dan niet meer"
+
+# Het filter gaat als `-Dtest` naar Surefire en overschrijft daarmee de includes en excludes van de
+# module. De rapport-eis vangt alleen een module die niets draait, niet een die een deel verliest:
+# een testklasse buiten het pakket van het filter, of eigen Surefire-includes in de pom, vallen dan
+# stil weg. Daarom per gefilterde shard: elke testbron in een genoemde module ligt onder een
+# pakket uit het filter, en de pom van die module kiest zelf geen testklassen.
+filterdekking=$(python3 - "$REPO_ROOT" <<'PY' || echo "niet te bepalen"
+import json
+import pathlib
+import re
+import sys
+import xml.etree.ElementTree as ET
+
+import yaml
+
+
+def lokaal(tag):
+    return tag.rsplit("}", 1)[-1]
+
+
+root = pathlib.Path(sys.argv[1])
+jobs = yaml.safe_load((root / ".github/workflows/test.yml").read_text(encoding="utf-8"))["jobs"]
+expressie = str(jobs["shard"]["strategy"]["matrix"]["shard"])
+gaten = []
+gefilterd = 0
+bronnen = 0
+
+for matrix in (json.loads(literal) for literal in re.findall(r"'(\[[^']*\])'", expressie)):
+    for shard in matrix:
+        if not shard.get("tests"):
+            continue
+
+        gefilterd += 1
+        patronen = shard["tests"].split(",")
+        prefixen = [patroon.split("**")[0].rstrip("/").replace("/", ".") for patroon in patronen]
+
+        if not all("**" in patroon and prefix for patroon, prefix in zip(patronen, prefixen)):
+            gaten.append(f"{shard['id']}: een patroon zonder pakket vóór **")
+            continue
+
+        for module in shard["modules"].split(","):
+            pom = ET.parse(root / module / "pom.xml")
+            keuzes = {"includes", "excludes", "test", "includesFile", "excludesFile"}
+
+            for plugin in pom.iter():
+                if lokaal(plugin.tag) != "plugin":
+                    continue
+
+                artifact = next((kind.text for kind in plugin if lokaal(kind.tag) == "artifactId"), "")
+
+                if artifact == "maven-surefire-plugin" and any(lokaal(el.tag) in keuzes for el in plugin.iter()):
+                    gaten.append(f"{module}/pom.xml kiest zelf testklassen voor Surefire")
+
+            for bron in sorted((root / module / "src/test").rglob("*.kt")) + sorted((root / module / "src/test").rglob("*.java")):
+                pakket = re.search(r"^\s*package\s+([\w.]+)", bron.read_text(encoding="utf-8"), re.M)
+                naam = pakket.group(1) if pakket else ""
+                bronnen += 1
+
+                if not any(naam == prefix or naam.startswith(prefix + ".") for prefix in prefixen):
+                    gaten.append(f"{bron.relative_to(root)} (pakket '{naam}')")
+
+if gaten:
+    print("; ".join(gaten))
+elif gefilterd and bronnen == 0:
+    print("geen enkele testbron gevonden")
+else:
+    print("ja")
+PY
+)
+
+[ "$filterdekking" = ja ] \
+  && ok "elke testbron van een gefilterde shard valt onder het filter, en geen pom kiest zelf testklassen" \
+  || fout "het tests-filter mist testbronnen of wordt door de pom overschreven: $filterdekking"
 
 # ci-scripts.yml is de enige aanroeper van de drie suites, en geen enkele suite zegt iets over dát
 # bestand: de stap eruit knippen laat de check groen (alleen actionlint blijft dan over).
