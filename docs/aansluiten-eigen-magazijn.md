@@ -103,9 +103,7 @@ De stelselbeheerder neemt je organisatie op in het register; daarna bevraagt de 
 | FSC-dienst van het magazijn | peer `00000001234567890000`, dienst `berichtenmagazijn` | De dienst op je inway. De uitvraag sluit er een contract mee en bereikt je magazijn via haar eigen outway; het adres van je magazijn staat in dat contract, niet in het register |
 | Adres van het magazijn (alleen bij de terugvaloptie) | `https://berichten.voorbeeld.nl` | Basisadres; de uitvraag plakt er `/api/v1/berichten` achter. Alleen `https://` wordt geaccepteerd |
 
-Het stelselregister publiceert ook een adres per magazijn in het [stelseldocument](stelseldocument-toepassingsprofiel.md): de door de stelselbeheerder ondertekende lijst van deelnemers (`oin`, `name`, `magazijn_url`). Apps die rechtstreeks bij magazijnen ophalen, lezen daar welke magazijnen er zijn. Of een magazijn dat via FSC aansluit daarvoor ook een publiek adres nodig heeft, ligt nog niet vast.
-
-In de pilot werkt de stelselbeheerder het register bij met een nieuwe uitrol van de uitvraag en het Stelselregister. Reken daarom op een vaste afspraak voor het moment van opname, niet op directe self-service ([#1484](https://github.com/MinBZK/MijnOverheidZakelijk/issues/1484)).
+In de pilot werkt de stelselbeheerder het register bij met een nieuwe uitrol van de uitvraag. Reken daarom op een vaste afspraak voor het moment van opname, niet op directe self-service ([#1484](https://github.com/MinBZK/MijnOverheidZakelijk/issues/1484)).
 
 ## Verbinding met het stelsel
 
