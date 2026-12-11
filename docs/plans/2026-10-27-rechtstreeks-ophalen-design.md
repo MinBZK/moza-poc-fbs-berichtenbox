@@ -209,7 +209,8 @@ Wat geen controle in het protocol tegenhoudt, is script dat al in de origin van 
    scope, de claims in het VC, `typ` in de JWE en de paden wijken af (zie "Afwijkingen").
 
 3. **Browsersleutel: WebCrypto, P-256, niet-exporteerbaar, in IndexedDB.** Past precies in de
-   standaard. Zie "Verkenning" voor de afweging met passkeys.
+   standaard. Zie "Verkenning" voor de afweging met passkeys, en "Handtekeningen: als P-256
+   klassiek verzwakt" voor P-384.
 
 4. **Eén library voor de Verifier-kant: `libraries/fbs-rechtstreeks`.** Bevat het maken van een
    challenge, de controle van presentatie en VC, en het beheer van sessies.
@@ -455,8 +456,9 @@ Deze tabel gaat als terugkoppeling naar de auteurs, net als die in het toepassin
 
 - **Wat op het spel staat:** vertrouwelijkheid tegen *harvest now, decrypt later*. Wie nu verkeer
   opslaat en later een quantumcomputer heeft, haalt uit de presentatie de AES-sleutel van de
-  sessie en leest daarmee de berichten. Handtekeningen (VC, challenge, nonce) raakt dat niet: een
-  vervalsing moet op het moment zelf lukken.
+  sessie en leest daarmee de berichten. Handtekeningen (VC, challenge, nonce) raakt een latere
+  quantumcomputer niet met terugwerkende kracht: een vervalsing moet op het moment zelf lukken.
+  Een klassieke verzwakking van P-256 raakt ze wél, en dan meteen; zie "Handtekeningen" hieronder.
 - **TLS vangt het nu ook niet op.** De ingress van ZAD onderhandelt alleen `X25519` en weigert een
   handshake met alleen `X25519MLKEM768` (gemeten op 13 november 2026 met OpenSSL 3.5). Dat geldt
   voor al het verkeer van het stelsel. Deze route is dus niet zwakker dan de route via de
@@ -478,6 +480,42 @@ Deze tabel gaat als terugkoppeling naar de auteurs, net als die in het toepassin
     daar niet nodig.
 
   Toevoegen breekt niets: het magazijn accepteert dan beide `alg`-waarden.
+
+### Handtekeningen: als P-256 klassiek verzwakt
+
+Het NSA-advies van 1 december 2026 sluit ECDSA en ECDH op P-256 uit. Filippo Valsorda leest dat als
+een teken dat de 256-bits curves door een gewone aanval zwakker zijn dan gedacht
+([analyse](https://words.filippo.io/nsa-advisory/)); de NSA zegt dat niet. De TLS-richtlijnen van
+het NCSC (2026-12, informatie tot 27 november) noemen P-256 nog Voldoende. Het is dus niet
+vastgesteld, maar elke sleutel in deze keten staat op P-256, en de aanname dat handtekeningen tijd
+hebben vervalt als het waar blijkt.
+
+- **Wat op het spel staat,** in het slechtste geval dat de private sleutel uit de publieke te
+  rekenen is:
+  - de **magazijnsleutel**: een nepmagazijn ondertekent een geldige challenge en krijgt de
+    presentatie;
+  - de **sleutel van de App Manager**: een aanvaller geeft zichzelf een VC met elke identiteit;
+  - de **browsersleutel**: wie het VC heeft, rekent uit `cnf.jwk` de sleutel van de app uit en
+    ondertekent de nonce. Het VC reist versleuteld, maar met `ECDH-ES` op P-256 is ook die
+    versleuteling dan open, nu en niet pas later;
+  - de **root van het stelseldocument**: met die sleutel maakt een aanvaller een eigen
+    stelseldocument, en daarmee alle sleutels hierboven tegelijk.
+- **Ernst:** in de demo nihil. In productie het zwaarste risico van dit ontwerp: een vals VC opent
+  de berichten van een ander, zonder dat er iets is opgeslagen.
+- **Binnen de standaard kan het nu al anders.** FSC voor Burgers staat in 3.1 ook P-384 toe:
+  - magazijnen en App Managers kunnen een sleutel op P-384 in `public_keys` zetten. Het
+    algoritme volgt uit `crv` van die sleutel (`P-256` → `ES256`, `P-384` → `ES384`), nooit uit de
+    header. Een wissel naar P-384 is dan een gewone sleutelwissel met overlap;
+  - de browsersleutel kan in WebCrypto ook op P-384, en ook niet-exporteerbaar. De variant
+    HTTPS-JWT schrijft geen curve voor. Een app met een sleutel in de beveiligde chip van een
+    telefoon blijft op P-256 aangewezen, dus het magazijn accepteert per VC de curve uit `cnf.jwk`,
+    uit een vaste lijst;
+  - de tijdelijke sleutel voor `ECDH-ES` kan op P-384. Hybride ML-KEM blijft daarnaast de
+    maatregel tegen een quantumcomputer.
+- **ML-DSA nog niet.** Het staat niet in 3.1, niet in WebCrypto en niet in Java 21.
+- **Besluit:** nog niet genomen. De afweging en de volgorde over het hele stelsel, ook voor de root
+  van het stelseldocument en de certificaten van de ingress, staan in `docs/cryptografie.md` en in
+  MinBZK/MijnOverheidZakelijk#1756.
 
 ## Afwijkingen van de API Design Rules
 
