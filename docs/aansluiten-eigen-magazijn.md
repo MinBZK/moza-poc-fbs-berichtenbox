@@ -114,7 +114,7 @@ Voor elke verbinding staat een contract dat beide kanten ondertekenen. Je organi
 - een **outway** waarlangs je magazijn de Profiel Service, de Aanmeld Service en de Notificatie Service aanroept;
 - een **manager** en een **controller** om contracten af te sluiten met de uitvraag en de andere diensten.
 
-De FSC-opstelling van het FBS-magazijn is een uitgewerkt voorbeeld ([`demo/environment`](../demo/environment), peer `magazijn-a`). Gebruikt je organisatie FSC al voor andere koppelingen, dan is aansluiten vooral een kwestie van contracten.
+De FSC-opstelling van het FBS-magazijn is een uitgewerkt voorbeeld ([`demo/environment`](../demo/environment), peer `magazijn-a`).
 
 ## Open punten in het stelsel
 
