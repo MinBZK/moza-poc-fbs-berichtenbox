@@ -169,7 +169,7 @@ document, dus wie het document kan vervalsen, kan de sleutelset dat ook.
 Voor productie ligt een certificaat van een erkende uitgever voor de hand. Of PKIoverheid een
 certificaat levert dat aan de eisen hier voldoet (EC P-256, de OIN in `subject.serialNumber`,
 sleutelgebruik `digitalSignature`) is niet getoetst. Voor productie ligt P-384 meer voor de hand;
-dan verandert stap 1 mee. Zie [Cryptografie](cryptografie.md#volgorde).
+dan veranderen stap 1 en 2 en de `enum` in de API-beschrijving mee. Zie [Cryptografie](cryptografie.md#volgorde).
 
 De demo-omgeving gebruikt een eigen test-root en een test-OIN (`00000000000000001000`). Een
 document uit die omgeving draagt `environment: demo`; stap 5 is wat het buiten de demo
@@ -177,7 +177,8 @@ onbruikbaar maakt, ook als een andere omgeving ooit dezelfde root en OIN zou kri
 
 ## Sleutelwissel
 
-- **Nieuw ondertekencertificaat onder dezelfde root:** onzichtbaar voor afnemers. Tijdens de
+- **Nieuw ondertekencertificaat onder dezelfde root:** onzichtbaar voor afnemers, zolang de sleutel
+  niet zwakker is dan de vorige. Tijdens de
   overgang toont de sleutelset de oude en de nieuwe sleutel.
 - **Gelekte ondertekensleutel:** de stelselbeheerder vervangt het certificaat en geeft opnieuw uit.
   Er is geen intrekkingslijst. Wie de gelekte sleutel heeft, kan documenten blijven ondertekenen
@@ -187,10 +188,13 @@ onbruikbaar maakt, ook als een andere omgeving ooit dezelfde root en OIN zou kri
   90 dagen. Bij een ernstig lek is een nieuwe root de enige harde maatregel.
 - **Nieuwe root:** vraagt een nieuwe build van elke app. Gepland, bijvoorbeeld voor een ander
   algoritme of omdat de root verloopt, komt hij als nieuwe versie van het pad naast de huidige,
-  tot een aangekondigde einddatum. Na een lek van de rootsleutel is er geen overlap.
-- **Ander ondertekenalgoritme onder dezelfde root:** een nieuw ondertekencertificaat. Dat kan pas
-  als stap 1 het algoritme uit de sleutel haalt in plaats van `ES256` vast te zetten; zolang dat
-  niet zo is, breekt elke wissel de afnemers. Zie
+  tot een aangekondigde einddatum. Na een lek van de rootsleutel stopt de dienst meteen met de
+  oude root; een oude build blijft dan vervalste documenten accepteren tot zijn root verloopt.
+- **Ander ondertekenalgoritme onder dezelfde root:** een nieuw ondertekencertificaat, op alle
+  replica's tegelijk. Dat kan pas als stap 1 het algoritme uit de sleutel haalt in plaats van
+  `ES256` vast te zetten, stap 2 een minimale sterkte vastlegt, en de root (of een vastgelegd
+  tussencertificaat) alleen certificaten voor het stelseldocument uitgeeft; zolang dat niet zo is,
+  breekt elke wissel de afnemers of laat hij een zwakkere sleutel door. Zie
   [Cryptografie](cryptografie.md#stelseldocument-overstappen-op-een-ander-ondertekenalgoritme).
 
 ## Afwijkingen van BK Connect draft-00

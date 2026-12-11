@@ -28,8 +28,8 @@ de geciteerde standaarden. Plekken die niet zijn bekeken, staan als zodanig in d
   #1703 en #1704 alleen over versleuteling.
 - **Een klassieke verzwakking van de 256-bits curves** (P-256, en Curve25519 in X25519 en
   Ed25519) raakt handtekeningen wél meteen. Het NSA-advies van 1 december 2026
-  (`CSA_Immediate_Actions_Push_Toward_PQC.PDF`) vraagt om alles te inventariseren wat buiten CNSA
-  valt, met curves anders dan P-384 en P-521 en EdDSA als voorbeeld; daarmee vallen ze erbuiten.
+  (`CSA_Immediate_Actions_Push_Toward_PQC.PDF`) vraagt volgens de analyse hieronder om alles te
+  inventariseren wat buiten CNSA valt, met curves anders dan P-384 en P-521 en EdDSA als voorbeeld; daarmee vallen ze erbuiten.
   Filippo Valsorda leest dat als een teken dat ze "likely broken or significantly weaker than we thought" zijn, door een gewone
   aanval ([analyse](https://words.filippo.io/nsa-advisory/)). Dat is zijn interpretatie; de NSA zegt
   niet dat ze gebroken zijn. Het advies zelf is hier niet gelezen, alleen via die analyse.
@@ -59,7 +59,7 @@ Logius.
 | Plek | Nu | Wie kiest | Wat de standaard toestaat | Waar |
 |---|---|---|---|---|
 | Handtekening op het stelseldocument | JWS `ES256`: ECDSA op P-256 met SHA-256. Vastgezet in de spec (`enum: [ES256]`), bij het ondertekenen en bij elke afnemer | wij, in het toepassingsprofiel | FSC voor Burgers 3.1: ECDSA op P-256, P-384 of "P-512", of EdDSA op Ed25519 of Ed448. Geen RSA, geen ML-DSA | `Ondertekensleutel.kt`, `StelseldocumentOndertekenaar.kt`, `stelselregister-api.yaml`; afnemers: `Stelseldocumentlezer.kt` (beheerconsole), `Afnemer.kt` (test) |
-| Root van het stelseldocument | demo: root op P-256 die het ondertekencertificaat direct uitgeeft, zonder tussencertificaat (`maak-keten.sh`, `prime256v1`); de wegwerpketen in ontwikkel- en testmodus ook (`Wegwerpketen.kt`, `secp256r1`). Productie: nog niet ingericht | de stelselbeheerder; bij een publieke uitgever als PKIoverheid kiest die het algoritme van root en tussencertificaten | geen eis in FSC voor Burgers; het NSA-advies vraagt RSA 3072 of P-384 voor roots | `demo/environment/stelselregister/pki/`, `docs/stelseldocument-toepassingsprofiel.md` |
+| Root van het stelseldocument | demo: root op P-256 die het ondertekencertificaat direct uitgeeft, zonder tussencertificaat (`maak-keten.sh`, `prime256v1`); de wegwerpketen in ontwikkel- en testmodus ook (`Wegwerpketen.kt`, `secp256r1`). Productie: nog niet ingericht | de stelselbeheerder; bij een publieke uitgever als PKIoverheid kiest die het algoritme van root en tussencertificaten | geen eis in FSC voor Burgers; het NSA-advies vraagt volgens die analyse RSA 3072 of P-384 voor roots | `demo/environment/stelselregister/pki/`, `docs/stelseldocument-toepassingsprofiel.md` |
 | Browsersleutel bij rechtstreeks ophalen | ontwerp: ECDSA P-256 (`ES256`), WebCrypto, niet-exporteerbaar | wij binnen de standaard | 3.1 als hierboven. De variant HTTPS-JWT, die het ontwerp volgt, noemt `ES256` alleen in voorbeelden (4.3.4). De variant OpenID4VCI eist voor het bewijs van sleutelbezit `ES256` met een P-256-sleutel (4.4.2, stap 22 en 29). Volgens de standaard kennen de beveiligde chips van iPhones en Android-telefoons alleen P-256 | ontwerp in PR #410 |
 | Bewijs van de App Manager (VC) | ontwerp: JWS `ES256`, sleutel op P-256 in `app_managers` van het stelseldocument | wij binnen de standaard | 3.1 | PR #410 |
 | Challenge van het magazijn | ontwerp: JWS `ES256` met de magazijnsleutel uit het stelseldocument | wij binnen de standaard | 3.1 | PR #410 |
@@ -73,7 +73,7 @@ Logius.
 | Versleuteling bij rechtstreeks ophalen | ontwerp: JWE `ECDH-ES` op P-256 naar een tijdelijke sleutel, daarna `dir` met `A256GCM` | wij binnen de standaard | 3.3: ECIES (`ECDH-ES`) op een curve uit 3.1, of hybride `ML-KEM-768+ECDH-ES`, en die laatste "ZOU MOETEN". 3.2 en 3.4: AES-256. De variant OpenID4VCI staat voor het credential alleen `ECDH-ES` toe (4.4.2.4.1) | #1703, PR #410 |
 | mTLS tussen organisaties (FSC) | demo-testnet: certificaten op RSA 4096. De sleuteluitwisseling is ECDHE, met de groep die de implementatie (OpenFSC) kiest; niet gemeten | de groep (group rules), de implementatie, de organisatie (PKIoverheid-certificaat) | FSC Core 1.3.2 en 4.1.6: de groep bepaalt TLS-versies en cipher suites; over groepen zegt de standaard niets | `demo/environment/*/pki/*.json` |
 | TLS op Fundament | certificaat van cert-manager via een `Issuer` in de namespace, zonder sleutelalgoritme, dus de standaard van cert-manager (RSA 2048) | wij in `charts/demo-op-fundament/`, het platform voor de Gateway | als ZAD | `charts/demo-op-fundament/lib.sh`; niet gemeten |
-| Binnen een omgeving op ZAD en Fundament | de diensten termineren zelf geen TLS (`HTTP_TLS_TERMINATION=mesh`): het stuk van de ingress of Gateway naar de pod is platte HTTP. Op ZAD lopen ook Redis (`redis://`) en het logboek (klep `FBS_LDV_UNSAFE_ALLOW_PLAINTEXT_ENDPOINT`) zonder TLS | het platform (pod-netwerk), wij (de kleppen) | NCSC: `X25519MLKEM768` Goed | `.github/workflows/deploy.yml`, `demo/environment/zad-demo/`, `charts/README.md` |
+| Binnen een omgeving op ZAD en Fundament | de diensten termineren zelf geen TLS (`HTTP_TLS_TERMINATION=mesh`): het stuk van de ingress of Gateway naar de pod is platte HTTP. Op ZAD lopen ook Redis (`redis://`) en het logboek (klep `FBS_LDV_UNSAFE_ALLOW_PLAINTEXT_ENDPOINT`) zonder TLS, en de database van het magazijn zonder `sslmode`, waarmee pgJDBC terugvalt op `prefer`. Op Fundament loopt Redis als `redis://` (klep `FBS_REDIS_UNSAFE_ALLOW_PLAINTEXT`); database en logboek staan daar op `verify-full` | het platform (pod-netwerk), wij (de kleppen) | geen cryptografische eis: dit verkeer heeft geen TLS. BIO 13.2.1 vraagt versleuteling van persoonsgegevens over het netwerk | `.github/workflows/deploy.yml`, `demo/environment/zad-demo/`, `charts/README.md` |
 | TLS die een dienst zelf termineert (`app`) | de standaard in `%prod`, maar nu nergens in gebruik. De JVM kiest de groep. Java 21, en ook Java 25, biedt `X25519MLKEM768` niet aan; welke groepen hij aanbiedt is wel in te stellen met `jdk.tls.namedGroups` | wij, met de JDK | NCSC: `X25519MLKEM768` Goed | `HttpTlsValidator.kt` |
 | Verbindingen die onze diensten opzetten, waar TLS aan staat | Redis: `rediss://` met certificaatcontrole verplicht buiten dev/test (`RedisVerbindingValidator`). Logboek: TLS verplicht tenzij de klep aanstaat, maar `sslmode=require` volstaat, en dat controleert het certificaat niet (`OutboundTlsValidator`). Database van het magazijn: geen eis in de code; het voorbeeld voor CloudNativePG zet `verify-full` met een eigen CA van CloudNativePG. Profiel, notificatie, magazijnen: `https` verplicht (`OutboundTlsValidator`, `OutwayTlsValidator`). De client is Java 21, met de groepen hierboven | wij voor de eis; de server en de JDK voor de groep en het certificaat | NCSC: `X25519MLKEM768` Goed | niet gemeten |
 
@@ -110,12 +110,13 @@ private sleutel uitrekenen. Een publieke sleutel is per definitie bekend.
 |---|---|---|
 | Root en ondertekensleutel van het stelseldocument | Een aanvaller ondertekent een eigen stelseldocument met een nepmagazijn of een eigen App Manager erin, en elke afnemer accepteert het. Een nieuw algoritme voor het ondertekencertificaat helpt niet zolang de root op P-256 staat: met de rootsleutel maakt de aanvaller zelf een nieuw certificaat | hoog zodra er apps zijn; nu leest alleen de beheerconsole het document |
 | Servercertificaten op het web | Een aanvaller met een plek in het netwerk doet zich voor als de dienst. Daarvoor is het eindcertificaat van ZAD niet eens nodig: elke vertrouwde CA met een P-256-sleutel kan dan een certificaat voor het domein uitgeven, en zulke roots staan in de gangbare trust stores. Een app kan een magazijn dus niet via TLS alleen vertrouwen; de magazijnsleutel in het stelseldocument moet dat dragen | hoog, en niet door ons op te lossen |
-| Sleuteluitwisseling `X25519` op ZAD | Verkeer is te ontsleutelen, opgeslagen verkeer ook. Met `X25519MLKEM768` blijft het geheim zolang ML-KEM standhoudt | hoog; #1704 lost het op |
+| Sleuteluitwisseling `X25519` op ZAD | Verkeer is te ontsleutelen, opgeslagen verkeer ook. Met `X25519MLKEM768` blijft het geheim zolang ML-KEM standhoudt | hoog; voor verkeer van browsers lost #1704 het op. Waar onze eigen dienst de client is, biedt Java 21 geen hybride groep aan (punt 5 van de volgorde) |
 | Browsersleutel, VC, challenge (ontwerp) | Een aanvaller doet zich voor als de app van een ondernemer (browsersleutel), geeft zichzelf een identiteit (sleutel van de App Manager), of doet zich voor als magazijn (magazijnsleutel) | nog niet in productie; nu aanpassen is het goedkoopst |
 | `ECDH-ES` bij rechtstreeks ophalen (ontwerp) | Presentatie en sessiesleutel zijn te lezen, en daarmee de berichten | nog niet in productie; #1703 |
 | FSC tussen organisaties | De certificaten op RSA zijn niet geraakt, de sleuteluitwisseling wel: zonder hybride groep is het verkeer tussen organisaties te ontsleutelen, ook opgeslagen verkeer. Een peer met een P-256-certificaat kan bovendien worden nagedaan. Contracten binden de outway aan de vingerafdruk van zijn publieke sleutel (FSC Core 4.1.6.2): een ander sleuteltype vraagt nieuwe contracten | hoog voor de vertrouwelijkheid, want hier gaan persoonsgegevens over; niet gemeten |
-| Verbindingen binnen een omgeving | Op ZAD en Fundament lopen ze nu al grotendeels zonder TLS; een zwakkere curve verandert daar niets, de bescherming ligt bij het pod-netwerk. Waar wel TLS loopt, is het verkeer te ontsleutelen zolang de JDK `x25519` of `secp256r1` kiest. Een logboekverbinding met `sslmode=require` is bovendien over te nemen, ook zonder verzwakte curve | los van dit advies: zonder TLS binnen een omgeving vraagt productie een versleuteld pod-netwerk |
-| Fundament | Zoals ZAD voor de sleuteluitwisseling; de certificaten op RSA 2048 vallen onder het advies om RSA 2048 uit te faseren | laag; alleen de demo draait daar |
+| Verbindingen binnen een deployment | Op ZAD en Fundament lopen ze nu al grotendeels zonder TLS; een zwakkere curve verandert daar niets, de bescherming ligt bij het pod-netwerk. Waar wel TLS loopt, is het verkeer te ontsleutelen zolang de JDK `x25519` of `secp256r1` kiest. Een database- of logboekverbinding zonder certificaatcontrole is bovendien over te nemen, ook zonder verzwakte curve | los van dit advies: zonder TLS binnen een deployment vraagt productie een versleuteld pod-netwerk |
+| Aanroepen van onze diensten via een publieke route | Op ZAD lopen uitvraag naar Profiel en naar de magazijnen, en magazijn naar notificatie en aanmelding, via de publieke route op 443, met het BSN in `X-Ontvanger`. De client is Java 21 zonder hybride groep: opgeslagen verkeer is later te ontsleutelen, en bij een verzwakte curve meteen | hoog; persoonsgegevens; punt 5 van de volgorde |
+| Fundament | Zoals ZAD voor de sleuteluitwisseling; het NCSC waardeert certificaten op RSA 2048 als Uit te faseren | laag; alleen de demo draait daar |
 
 ### Volgorde
 
@@ -132,8 +133,8 @@ het niet gebouwd of ingericht is, gaat voor.
    welke sleutels de root en de tussencertificaten staan. De demo-keten gaat tegelijk naar P-384.
    Kies ook bewust de **looptijd van de root**: na een breuk is dat de enige harde grens aan een
    oude build, en een kortere looptijd betekent vaker een verplichte nieuwe build. Bij een publieke
-   uitgever bepaalt die de looptijd; dan kan de afnemer een eigen tussencertificaat met een kortere
-   looptijd vastleggen.
+   uitgever bepaalt die de looptijd; dan legt de afnemer naast de root een eigen datum "vertrouwen
+   tot" in de build vast.
 3. **Het ontwerp voor rechtstreeks ophalen.** Magazijnen en App Managers kunnen binnen de standaard
    een sleutel op P-384 in het stelseldocument zetten, en de browser kan ook een niet-exporteerbare
    sleutel op P-384 maken; de variant HTTPS-JWT schrijft geen curve voor. Bij ons ligt P-256 wel
@@ -145,8 +146,10 @@ het niet gebouwd of ingericht is, gaat voor.
    op P-256 bestaan. Dat tweede is een nieuw verzoek aan het platformteam.
 5. **Sleuteluitwisseling tussen organisaties en van onze eigen diensten:** de FSC-verbinding tussen
    inway en outway meten. Voor onze eigen clients, en waar een dienst zelf TLS termineert, kan nu
-   al `jdk.tls.namedGroups` met `secp384r1` voorop; dat dekt de klassieke verzwakking, niet de
-   quantumcomputer. Hybride sleuteluitwisseling vraagt een andere TLS-implementatie (Bouncy
+   al `jdk.tls.namedGroups` met alleen `secp384r1` en `secp521r1`. Staan `x25519` of `secp256r1`
+   er nog in, dan kan een server toch daarop uitkomen; een server die alleen die groepen kent,
+   weigert dan, en dat is de bedoeling. Het dekt de sleuteluitwisseling bij een klassieke
+   verzwakking, niet de authenticatie en niet de quantumcomputer. Hybride sleuteluitwisseling vraagt een andere TLS-implementatie (Bouncy
    Castle JSSE) of een latere JDK: Java 25 (#1555) biedt `X25519MLKEM768` niet aan. De
    logboekverbinding naar `verify-full`.
 6. **ML-DSA als eindbeeld,** na de overstap naar Java 25 (#1555, JEP 497) en zodra FSC voor
@@ -175,24 +178,39 @@ niet als het algoritme in de header. De overstap begint daarom bij de regels van
   certificaat op P-384 met de OIN van de stelselbeheerder uitgeven. De vastgelegde root toetst hij
   bij de start; padvalidatie doet dat niet, want het trust anchor valt erbuiten.
 - **Nooit terug naar een zwakkere sleutel.** Naast `iat` uit stap 6 onthoudt de afnemer de
-  sterkste sleutel die in een geaccepteerd document zat, en weigert daarna een zwakkere. Zo sluit
+  sterkste sleutel van een ondertekencertificaat in een geaccepteerd document, in de vaste
+  rangorde P-256, P-384, P-521, en weigert daarna een zwakkere. De tussencertificaten vallen
+  erbuiten, zodat een andere CA mogelijk blijft. Zo sluit
   het venster na een wissel bij de eerste sterkere uitgifte, en niet pas als het oude certificaat
   verloopt. De prijs: daarna kan de stelselbeheerder niet meer terug zonder nieuwe build.
 - **De geldigheid van de root zelf.** Padvalidatie in Java (PKIX) controleert het trust anchor
   niet: een verlopen root met een geldig ondertekencertificaat slaagt. De afnemer controleert de
-  einddatum van de root daarom zelf; die is de enige harde grens aan een oude build.
+  einddatum van de root daarom zelf, of een eerdere datum "vertrouwen tot" die in de build ligt;
+  die datum is de enige harde grens aan een oude build.
+
+Deze regels beschermen een app waarvan de code niet over het kanaal komt dat ze bewaken. Een
+webapp krijgt zijn code, en dus zijn vastgelegde root, via TLS van zijn eigen adres, en zijn
+toestand verdwijnt als de opslag van de browser wordt gewist. Valt P-256, dan kan elke CA op P-256
+een certificaat voor dat adres uitgeven (zie de gevolgen hierboven); voor een webapp is de TLS van
+zijn herkomst dus de bovengrens.
 
 Deze regels gaan in het toepassingsprofiel en de API-beschrijving **vóór de eerste afnemer buiten
 ons eigen beheer**. Een afnemer die nog `alg` exact `ES256` eist, weigert na elke wissel elk
-document; voor hem is ook een wissel onder dezelfde root een nieuwe versie.
+document.
 
 ### Drie soorten wissels
 
 | Wissel | Hoe | Overgang |
 |---|---|---|
-| Ander algoritme voor het ondertekencertificaat, onder een sterke root | een nieuw ondertekencertificaat | geen nieuwe build; afnemers volgen met de regels hierboven |
-| Geplande nieuwe root: ander algoritme (de demo-root op P-256, later ML-DSA) of een root die verloopt | een nieuwe versie van het pad | v1 en v2 naast elkaar tot een aangekondigde einddatum |
-| Nieuwe root na een lek van de rootsleutel | een nieuwe build van elke afnemer | geen overlap: zolang de oude root geaccepteerd wordt, staat het lek open |
+| Ander algoritme voor het ondertekencertificaat, onder een sterke root die alleen voor het stelseldocument uitgeeft | een nieuw ondertekencertificaat, op alle replica's tegelijk | geen nieuwe build, mits de afnemer het nieuwe algoritme al accepteert; afnemers volgen met de regels hierboven |
+| Geplande nieuwe root: ander algoritme (in productie, later ML-DSA) of een root die verloopt | een nieuwe versie van het pad | v1 en v2 naast elkaar tot een aangekondigde einddatum |
+| Nieuwe root na een lek van de rootsleutel | een nieuwe build van elke afnemer | de dienst stopt meteen met de oude root, maar dat sluit het lek niet: een oude build accepteert vervalste documenten tot zijn root of datum "vertrouwen tot" verloopt, en weigert de echte |
+
+Bij een lek van de rootsleutel kan een regel helpen die alleen nu, vóór de eerste afnemer buiten ons
+beheer, nog goedkoop is: een **intrekking die blijft hangen**. De dienst levert na het lek nog één
+document onder de oude root met een intrekkingsmarkering; een afnemer die dat ziet, weigert daarna
+alles van die root. Dat helpt niet wie al wordt aangevallen, wel elke afnemer die de dienst eerder
+bereikt dan de aanvaller. Dit is een voorstel, geen besluit.
 
 ### Wisselen onder dezelfde root
 
@@ -236,8 +254,9 @@ nieuwe major versie bij, met een aangekondigde einddatum en een vaste overgangsp
 - **Aankondigen.** Elk v1-antwoord draagt `Deprecation` (RFC 9745) en `Sunset` (RFC 8594) met de
   einddatum; daarna antwoordt v1 met `410 Gone`. Dat is een signaal aan eerlijke afnemers, geen
   bescherming: wie de oude root breekt, levert een oude build zelf een vervalst v1-document. Een
-  oude build is pas veilig als hij is bijgewerkt of als de oude root verloopt. De looptijd van een
-  root ligt vast zodra hij gemaakt is; kies hem dus bij het maken (Volgorde, punt 2).
+  oude build is pas veilig als hij is bijgewerkt of als de oude root, of zijn datum "vertrouwen
+  tot", verloopt. De looptijd van een root ligt vast zodra hij gemaakt is; kies hem dus bij het
+  maken, of leg een eigen datum in de build vast (Volgorde, punt 2).
 
 Stappen: v2 publiceren naast v1 (niemand merkt iets); afnemers bouwen een versie met de nieuwe root
 die v2 leest; de einddatum aankondigen; v1 uitzetten. Tot die einddatum werken het oude en het
@@ -257,14 +276,14 @@ anders tien jaar vervalsbaar (`maak-keten.sh` geeft de root 3650 dagen).
   afnemer vertrouwt er toch maar één, en de regels voor de header en de compacte vorm veranderen
   voor iedereen. Het levert hetzelfde op als twee versies, met meer werk aan de kant van de afnemer.
 - **Een nieuwe versie voor elke wissel.** Onder een sterke root die alleen voor het
-  stelseldocument uitgeeft, volstaat een nieuw certificaat; een nieuwe versie is alleen nodig als
-  de root wisselt.
+  stelseldocument uitgeeft, volstaat een nieuw certificaat, mits de afnemers de regels hierboven
+  volgen; een nieuwe versie is alleen nodig als de root wisselt.
 
 ### Wat het in code vraagt
 
 Niet in deze wijziging gebouwd.
 
-- **Regels van de afnemer:** stap 1 en 2 in het toepassingsprofiel en in `stelselregister-api.yaml`
+- **Regels van de afnemer:** stap 1, 2 en 6 in het toepassingsprofiel en in `stelselregister-api.yaml`
   (algoritme uit de sleutel, minimale sterkte, nooit terug, geldigheid van de root); de lezer in de
   beheerconsole en `Afnemer.kt` in de tests volgen.
 - **Ondertekenen:** `Ondertekensleutel` accepteert naast P-256 ook P-384, leidt `alg` af uit de
