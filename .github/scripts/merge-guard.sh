@@ -114,6 +114,11 @@ bind_mist=$(jq -r '.services | to_entries[] | . as $s
     elif ($img | test("grafana")) then
       (if (($env.GF_SERVER_HTTP_ADDR // "") | tostring | test("^127\\.")) then empty
        else "\($s.key): GF_SERVER_HTTP_ADDR=\($env.GF_SERVER_HTTP_ADDR // "<niet gezet>") staat niet op 127.x (image-default is elke interface)" end)
+    elif ($img | test("alertmanager")) then
+      # Twee listeners: de web-poort, en de cluster-poort (9094) die standaard op elke interface
+      # staat. Een lege --cluster.listen-address zet die laatste uit.
+      (if ($cmd | test("--web.listen-address=127\\.")) and ($cmd | test("--cluster.listen-address=( |$)")) then empty
+       else "\($s.key): alertmanager zonder `--web.listen-address=127.x` en een lege `--cluster.listen-address=` (image-default is elke interface)" end)
     elif ($img | test("prometheus")) then
       (if ($cmd | test("--web.listen-address=127\\.")) then empty
        else "\($s.key): prometheus zonder `--web.listen-address=127.x` (image-default is elke interface)" end)

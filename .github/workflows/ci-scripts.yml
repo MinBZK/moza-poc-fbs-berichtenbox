@@ -186,7 +186,7 @@ jobs:
             [.github/scripts/test-demo-grens.sh]=62
             [.github/scripts/test-cross-domain-preview.sh]=67
             [.github/scripts/test-preview-klaarzetten.sh]=105
-            [.github/scripts/test-beheer-meldingen.sh]=40
+            [.github/scripts/test-beheer-meldingen.sh]=42
             [.github/scripts/test-meetgegevens-scraper.sh]=114
             [.github/scripts/test-zad-taak-lib.sh]=45
             [.github/scripts/test-zad-deployment-bestaat.sh]=29
@@ -201,6 +201,7 @@ jobs:
             [.github/scripts/test-merge-queue-getest.sh]=34
             [.github/scripts/test-fuzz-basis-pin.sh]=76
             [.github/scripts/test-portaal-image.sh]=53
+            [.github/scripts/test-compose-image.sh]=30
             [.github/scripts/test-portaal-pin-pr.sh]=129
             [.github/scripts/test-pin-pr-teststubs.sh]=40
             [.github/scripts/test-portaal-pin.sh]=217

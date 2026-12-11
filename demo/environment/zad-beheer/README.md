@@ -77,7 +77,9 @@ demo/environment/zad-beheer/inrichten.sh <basis> uitrol     # deployment test, r
 ```
 
 Elke stap is opnieuw te draaien en zet dan dezelfde toestand: env, geheugen, bestanden en images
-worden overschreven, wat er al staat wordt niet dubbel toegevoegd. Een gewijzigde bijlage of env
+worden overschreven, wat er al staat wordt niet dubbel toegevoegd. De images zijn de pins uit
+`compose.yaml`, die Dependabot bijwerkt, met de spiegel `rcr.rijksapps.nl/dockerhub-rig` als
+register: na een gemergde bump zet `uitrol` de nieuwe versie neer. Een gewijzigde bijlage of env
 komt pas binnen als de pod herstart (ZAD mount bijlagen met subPath); daarvoor zet `beheer` per
 component een revisie-bijlage met de hash van alle invoer in het mount-pad. `beheer` maakt de twee geheimen
 aan als ze er nog niet zijn, in `<basis>/fbs-beheer-geheimen/` (`GEHEIMEN`); ze komen nooit op het

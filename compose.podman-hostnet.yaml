@@ -280,6 +280,16 @@ services:
       - --web.listen-address=127.0.0.1:9095
       - --storage.tsdb.retention.time=7d
 
+  alertmanager:
+    network_mode: host
+    ports: !reset []
+    # Ook hier vervangt command de hele lijst.
+    command:
+      - --config.file=/etc/fbs-beheer/alertmanager.yml
+      - --storage.path=/alertmanager
+      - --web.listen-address=127.0.0.1:9096
+      - --cluster.listen-address=
+
   grafana:
     network_mode: host
     ports: !reset []

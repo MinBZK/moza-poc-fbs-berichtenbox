@@ -238,6 +238,7 @@ demo/up.sh down
 | postgres-a / -b | 5432 / 5433 | Databases van de echte magazijnen, inclusief hun eigen logboek |
 | postgres-uitvraag | 5434 | Logboek Dataverwerkingen (LDV) van de uitvraag |
 | prometheus | 9095 | Leest de beheerpoorten van uitvraag, magazijnen en stelselregister, en evalueert de alertregels uit `beheer/meldingen/` |
+| alertmanager | 9096 | Bundelt de meldingen die Prometheus afgeeft, zoals op ZAD; er is geen meldkanaal aangesloten. Altijd op loopback, ook met `DEMO_BIND`: de API is zonder inloggen schrijfbaar |
 | grafana | 3095 | De dashboards uit `beheer/dashboards/`, zonder inloggen te bekijken (§9b) |
 
 De uitvraag loopt in de demo door Toxiproxy voor redis, profiel, de twee echte magazijnen en zijn
@@ -553,6 +554,7 @@ van klonen. Op een preview raakt legen alleen die preview.
 | `compose.yaml` (env/mount) | `demo/up.sh compose up -d --force-recreate <service>` (geen rebuild) |
 | `toxiproxy/proxies.json` | `demo/up.sh compose up -d --force-recreate toxiproxy` |
 | `beheer/meldingen/` of `demo/beheer/prometheus*.yml` | `demo/up.sh compose restart prometheus` (Prometheus laadt regels en scrape-configuratie niet vanzelf opnieuw) |
+| `demo/beheer/alertmanager.yml` | `demo/up.sh compose restart alertmanager` |
 | `beheer/dashboards/` | niets: Grafana leest de dashboards elke tien seconden opnieuw |
 | WireMock-mappings onder `wiremock/magazijn-a/` of `-b/` | `demo/up.sh compose restart magazijn-a` (of `-b`) — raakt de demo niet; die containers worden door niets bevraagd |
 
@@ -612,7 +614,8 @@ een organisatie met een eigen magazijn ook op het scherm.
 | *Uitvraag/aanmeld uit*, *Bericht plaatsen* | Dashboard Berichtenmagazijn: *Oudste wachtende aanmelding* loopt op, *Afleverpogingen per uitkomst* toont `netwerkfout` | `MagazijnPublicatieStaatStil` als het langer dan een kwartier duurt |
 | *Logboek uitvraag uit*, nieuwe ronde | Dashboard Berichtenuitvraag: *Waarschuwingen per code* (`LDV_ZONDER_LOGREGEL`) en *Foutpercentage (5xx)* lopen op; *Geweigerd door het logboek* alleen bij een lezend verzoek in een sessie die al liep | `UitvraagLogboekWaarschuwing` meteen, `UitvraagFoutpercentageHoog` na vijf minuten; `UitvraagLogboekWeigert` alleen bij dat lezende verzoek |
 
-Een melding staat in de demo onder *Alerts* van Prometheus; er is geen meldkanaal aangesloten. De
+Een melding staat in de demo onder *Alerts* van Prometheus, en gebundeld in Alertmanager op
+<http://localhost:9096>; er is geen meldkanaal aangesloten. De
 `omgeving` is hier `lokaal`, dus de regels sluiten niets uit.
 
 Na een storingsscenario altijd *Alles normaal* (tabblad Storingen) en voor de gesimuleerde
