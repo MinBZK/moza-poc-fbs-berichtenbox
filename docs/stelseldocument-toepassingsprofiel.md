@@ -169,7 +169,7 @@ document, dus wie het document kan vervalsen, kan de sleutelset dat ook.
 Voor productie ligt een certificaat van een erkende uitgever voor de hand. Of PKIoverheid een
 certificaat levert dat aan de eisen hier voldoet (EC P-256, de OIN in `subject.serialNumber`,
 sleutelgebruik `digitalSignature`) is niet getoetst. Voor productie ligt P-384 meer voor de hand;
-zie [Cryptografie](cryptografie.md#volgorde).
+dan verandert stap 1 mee. Zie [Cryptografie](cryptografie.md#volgorde).
 
 De demo-omgeving gebruikt een eigen test-root en een test-OIN (`00000000000000001000`). Een
 document uit die omgeving draagt `environment: demo`; stap 5 is wat het buiten de demo
@@ -185,10 +185,12 @@ onbruikbaar maakt, ook als een andere omgeving ooit dezelfde root en OIN zou kri
   beschermt daar niet tegen, want de aanvaller geeft zelf nieuwe uit. De looptijd van het
   ondertekencertificaat is daarom het venster, en hoort kort te zijn: `maak-keten.sh` geeft
   90 dagen. Bij een ernstig lek is een nieuwe root de enige harde maatregel.
-- **Nieuwe root:** vraagt een nieuwe build van elke app en wordt vooraf aangekondigd.
-- **Ander ondertekenalgoritme:** onder dezelfde root een nieuw ondertekencertificaat, mits de
-  afnemer het algoritme uit de sleutel haalt; bij een nieuwe root een nieuwe versie van het pad,
-  naast de huidige tot een aangekondigde einddatum. Zie
+- **Nieuwe root:** vraagt een nieuwe build van elke app. Gepland, bijvoorbeeld voor een ander
+  algoritme of omdat de root verloopt, komt hij als nieuwe versie van het pad naast de huidige,
+  tot een aangekondigde einddatum. Na een lek van de rootsleutel is er geen overlap.
+- **Ander ondertekenalgoritme onder dezelfde root:** een nieuw ondertekencertificaat. Dat kan pas
+  als stap 1 het algoritme uit de sleutel haalt in plaats van `ES256` vast te zetten; zolang dat
+  niet zo is, breekt elke wissel de afnemers. Zie
   [Cryptografie](cryptografie.md#stelseldocument-overstappen-op-een-ander-ondertekenalgoritme).
 
 ## Afwijkingen van BK Connect draft-00
