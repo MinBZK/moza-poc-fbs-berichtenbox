@@ -11,7 +11,7 @@ Vragen over deze handleiding of over aansluiten: [mijnoverheidzakelijk.nl/contac
 Aansluiten gaat in acht stappen; stap 3 tot en met 5 kun je grotendeels parallel doen.
 
 1. **Aanmelden bij de stelselbeheerder** met jullie OIN, de naam voor ontvangers en de keuze voor een eigen magazijn.
-2. **Gegevens ontvangen:** de FSC-diensten van Profiel, Aanmeld en Notificatie per omgeving, en toegang tot de testomgeving en het FSC-testnet.
+2. **Gegevens ontvangen:** de FSC-diensten van Profiel, Aanmeld en Notificatie, en toegang tot de testomgeving en het FSC-testnet.
 3. **Berichten-API bouwen of aanpassen** volgens de specificatie (zie *Wat je magazijn moet aanbieden*).
 4. **Profielcontrole en meldingen inbouwen** (zie *Diensten die je magazijn zelf aanroept*).
 5. **Logboek inrichten en je magazijn neerzetten** achter een FSC-inway (zie *Logboek Dataverwerkingen*).
