@@ -544,6 +544,8 @@ services:
         condition: service_started
       stelselregister:
         condition: service_started
+      alertmanager:
+        condition: service_started
     environment:
       TZ: Europe/Amsterdam
     command:
@@ -556,12 +558,33 @@ services:
       - ./beheer/meldingen:/etc/fbs-meldingen:ro
       - prometheus-data:/prometheus
 
+  # Toont welke meldingen er naar een meldkanaal zouden gaan, gegroepeerd zoals op ZAD; er is geen
+  # kanaal aangesloten. Dit is ook de pin die Dependabot bijwerkt: demo/environment/zad-beheer/
+  # inrichten.sh leest hem voor de Alertmanager van `test` op ZAD.
+  alertmanager:
+    image: docker.io/prom/alertmanager:v0.28.1@sha256:27c475db5fb156cab31d5c18a4251ac7ed567746a2483ff264516437a39b15ba
+    profiles: [demo]
+    # Altijd loopback, ook met DEMO_BIND=0.0.0.0: de API is zonder inloggen schrijfbaar (silences,
+    # meldingen inschieten).
+    ports:
+      - "127.0.0.1:9096:9096"
+    environment:
+      TZ: Europe/Amsterdam
+    command:
+      - --config.file=/etc/fbs-beheer/alertmanager.yml
+      - --storage.path=/alertmanager
+      - --web.listen-address=0.0.0.0:9096
+      # Eén instantie, dus geen cluster. Anders luistert de cluster-poort (9094) op elke interface.
+      - --cluster.listen-address=
+    volumes:
+      - ./demo/beheer:/etc/fbs-beheer:ro
+
   # Kijken zonder inloggen, alleen lezen; dashboards en datasource zijn geprovisioneerd, dus er is
   # geen login en geen pluginbeheer. Met DEMO_BIND=0.0.0.0 zou een admin/admin anders een omweg
   # zijn om de bedieningsgrens heen. Geen plugins, nieuws- of updatecontrole van buiten: alleen wat
   # het gepinde image meebrengt draait.
   grafana:
-    image: docker.io/grafana/grafana:12.1.1@sha256:a1701c2180249361737a99a01bc770db39381640e4d631825d38ff4535efa47d
+    image: docker.io/grafana/grafana:13.3.2@sha256:81556409ba48b2b922e0adb69a2511337d8ba7578f11962eefa6149a2d815101
     profiles: [demo]
     ports:
       - "${DEMO_BIND:-127.0.0.1}:3095:3095"

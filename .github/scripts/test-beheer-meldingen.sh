@@ -20,10 +20,6 @@ REPO_ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 readonly REPO_ROOT
 readonly MELDINGEN="$REPO_ROOT/beheer/meldingen"
 
-# De multi-arch index; dezelfde pin als de Prometheus van de demo-stack (compose.yaml), en
-# infra-image-pins in pin-consistency.yml eist dat die twee gelijk blijven.
-readonly PROMETHEUS_IMAGE='docker.io/prom/prometheus:v3.16.0@sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06'
-
 if [ -n "${CONTAINER_HOST:-}" ]; then
   CONTAINER=(podman --remote)
 else
@@ -59,18 +55,31 @@ if ! python3 -c 'import yaml' 2>/dev/null; then
   exit 1
 fi
 
+# De pins van de demo-stack in compose.yaml, die Dependabot bijwerkt. Zo toetst de CI regels en
+# configuratie met de versies die de demo en ZAD draaien, ook direct na een bump.
+if ! PROMETHEUS_IMAGE=$("$REPO_ROOT/.github/scripts/compose-image.sh" docker.io/prom/prometheus) \
+  || ! ALERTMANAGER_IMAGE=$("$REPO_ROOT/.github/scripts/compose-image.sh" docker.io/prom/alertmanager); then
+  fout "geen bruikbare pin voor Prometheus of Alertmanager in compose.yaml"
+  echo "ASSERTIES=$asserties"
+  exit 1
+fi
+
+readonly PROMETHEUS_IMAGE ALERTMANAGER_IMAGE
+
 WERK=$(mktemp -d)
 trap 'rm -rf "$WERK"' EXIT
 
 # Ophalen met een eigen grens: een hangende pull zou anders de hele job tot zijn timeout vasthouden,
 # met de uitkomst van elke andere suite erbij.
-if ! "${CONTAINER[@]}" image inspect "$PROMETHEUS_IMAGE" >/dev/null 2>&1; then
-  if ! "$TIMEOUT_BIN" 180 "${CONTAINER[@]}" pull -q "$PROMETHEUS_IMAGE" >/dev/null; then
-    fout "kon $PROMETHEUS_IMAGE niet binnen drie minuten ophalen"
-    echo "ASSERTIES=$asserties"
-    exit 1
+for image in "$PROMETHEUS_IMAGE" "$ALERTMANAGER_IMAGE"; do
+  if ! "${CONTAINER[@]}" image inspect "$image" >/dev/null 2>&1; then
+    if ! "$TIMEOUT_BIN" 180 "${CONTAINER[@]}" pull -q "$image" >/dev/null; then
+      fout "kon $image niet binnen drie minuten ophalen"
+      echo "ASSERTIES=$asserties"
+      exit 1
+    fi
   fi
-fi
+done
 
 # Kopie van de regels plus een aangevulde toetsen.yml in $1; drukt per regel "positief <naam>" af.
 klaarzetten() {
@@ -218,7 +227,7 @@ for naam, cfg in [*configs.items(), ("zad-beheer/prometheus.yml", yaml.safe_load
     if genoemd != bestanden:
         sys.exit(f"{naam}: rule_files {sorted(genoemd)} is niet gelijk aan de regelbestanden {sorted(bestanden)}")
 for cfg in configs.values():
-    for job in cfg.get("scrape_configs", []):
+    for job in cfg.get("scrape_configs", []) + cfg.get("alerting", {}).get("alertmanagers", []):
         job.pop("static_configs", None)
 if configs["prometheus.yml"] != configs["prometheus-hostnet.yml"]:
     sys.exit("prometheus.yml en prometheus-hostnet.yml verschillen buiten hun targets")
@@ -228,6 +237,17 @@ PY
 else
   fout "$uitvoer"
 fi
+
+# De Alertmanager-configuraties, met de versie uit compose.yaml: een bump die een veld weigert, valt
+# anders pas op bij de start van de demo of bij een uitrol op ZAD.
+for cfg in "$DEMO_BEHEER/alertmanager.yml" "$ZAD_BEHEER/alertmanager.yml"; do
+  if uitvoer=$("${CONTAINER[@]}" run --rm --pull=never -v "$cfg:/etc/alertmanager/alertmanager.yml:ro,z" \
+    --entrypoint /bin/amtool "$ALERTMANAGER_IMAGE" check-config /etc/alertmanager/alertmanager.yml 2>&1); then
+    ok "amtool check-config: ${cfg#"$REPO_ROOT"/}"
+  else
+    fout "amtool check-config faalt op ${cfg#"$REPO_ROOT"/}: $(grep -v '^[[:space:]]*$' <<<"$uitvoer" | head -c 300)"
+  fi
+done
 
 # --- mutaties: een kapotte regel moet een toets laten falen ---------------------------------------
 
