@@ -210,7 +210,7 @@ Wat geen controle in het protocol tegenhoudt, is script dat al in de origin van 
 
 3. **Browsersleutel: WebCrypto, P-256, niet-exporteerbaar, in IndexedDB.** Past precies in de
    standaard. Zie "Verkenning" voor de afweging met passkeys, en "Handtekeningen: als P-256
-   klassiek verzwakt" voor P-384.
+   klassiek verzwakken" voor P-384.
 
 4. **Eén library voor de Verifier-kant: `libraries/fbs-rechtstreeks`.** Bevat het maken van een
    challenge, de controle van presentatie en VC, en het beheer van sessies.
@@ -481,21 +481,24 @@ Deze tabel gaat als terugkoppeling naar de auteurs, net als die in het toepassin
 
   Toevoegen breekt niets: het magazijn accepteert dan beide `alg`-waarden.
 
-### Handtekeningen: als P-256 klassiek verzwakt
+### Handtekeningen: als de 256-bits curves klassiek verzwakken
 
 Het NSA-advies van 1 december 2026 vraagt om alles te inventariseren wat buiten CNSA valt, met
 elliptische curves anders dan P-384 en P-521 als voorbeeld; P-256 valt daar dus onder. Filippo
 Valsorda leest dat als een teken dat de 256-bits curves door een gewone aanval zwakker zijn dan
 gedacht ([analyse](https://words.filippo.io/nsa-advisory/); het advies zelf is hier alleen via die
-analyse gelezen). De NSA zegt niet dat ze gebroken zijn, en de TLS-richtlijnen van het NCSC
-(2026-12, informatie tot 27 november) noemen P-256 nog Voldoende. Het is dus niet vastgesteld, maar
-elke sleutel in deze keten staat op P-256, en de aanname dat handtekeningen tijd hebben vervalt als
-het waar blijkt.
+analyse gelezen). Hij bedoelt P-256 én Curve25519 (`X25519`, Ed25519). De NSA zegt niet dat ze
+gebroken zijn, en de TLS-richtlijnen van het NCSC (2026-12, informatie tot 27 november) noemen
+beide nog Voldoende. Het is dus niet vastgesteld, maar elke sleutel die wij in deze keten kiezen
+staat op P-256, en de aanname dat handtekeningen tijd hebben vervalt als het waar blijkt.
 
 - **Wat op het spel staat,** in het slechtste geval dat de private sleutel uit de publieke te
   rekenen is:
-  - **TLS:** de ingress onderhandelt `X25519` en heeft een eindcertificaat op P-256. Een passieve
-    aanvaller leest dan het verkeer meteen, zonder iets te hoeven vervalsen;
+  - **TLS, passief:** de ingress onderhandelt `X25519`. Valt Curve25519, dan leest een aanvaller
+    het verkeer mee, ook opgenomen verkeer;
+  - **TLS, actief:** het eindcertificaat van de ingress staat op P-256, en ook elke andere CA met
+    een P-256-sleutel kan een certificaat voor het domein uitgeven. Valt P-256, dan doet een
+    aanvaller zich voor als de ingress;
   - de **magazijnsleutel:** een nepmagazijn ondertekent een geldige challenge en krijgt de
     presentatie;
   - de **sleutel van de App Manager:** een aanvaller geeft zichzelf een VC met elke identiteit;
@@ -508,24 +511,31 @@ het waar blijkt.
 - **Ernst:** in de demo nihil. In productie het zwaarste risico van dit ontwerp: een vals VC opent
   de berichten van een ander, zonder dat er iets is opgeslagen.
 - **De standaard laat meer toe dan wij nu doen.** FSC voor Burgers staat in 3.1 ook P-384 toe, en
-  de variant HTTPS-JWT schrijft geen curve voor. Bij ons ligt P-256 wel vast: in het
-  toepassingsprofiel, in `stelselregister-api.yaml` en `rechtstreeks-ophalen-api.yaml`, in
-  `fbs-rechtstreeks` en in de Berichten-app. Naar P-384 gaan is dus eerst een wijziging van profiel,
-  contract en code, en pas als elke verifier `ES384` accepteert een sleutelwissel met overlap:
-  - **magazijnen en App Managers** zetten een sleutel op P-384 in `public_keys`. Het algoritme
-    volgt uit `crv` van die sleutel (`P-256` → `ES256`, `P-384` → `ES384`); de `alg` in de header
-    moet daaraan gelijk zijn. De JWK draagt dan nog steeds geen `alg`;
+  de variant HTTPS-JWT schrijft geen curve voor. Bij ons ligt P-256 voor de App Manager en de
+  browsersleutel wel vast: in het toepassingsprofiel, in `stelselregister-api.yaml` en
+  `rechtstreeks-ophalen-api.yaml`, in `fbs-rechtstreeks` en in de Berichten-app. Daar is naar P-384
+  gaan eerst een wijziging van profiel, contract en code, en pas als elke verifier `ES384`
+  accepteert een sleutelwissel met overlap:
+  - **App Managers** zetten een sleutel op P-384 in `public_keys`. Het algoritme volgt uit `crv`
+    van die sleutel (`P-256` → `ES256`, `P-384` → `ES384`); de `alg` in de header moet daaraan
+    gelijk zijn. De JWK draagt dan nog steeds geen `alg`;
+  - **magazijnsleutels** staan nog niet in het profiel en het stelseldocument. Ze kunnen er meteen
+    in met dezelfde regel, en dus ook meteen op P-384;
   - de **browsersleutel** kan in WebCrypto ook op P-384, en ook niet-exporteerbaar. Een app met
     een sleutel in de beveiligde chip van een iPhone blijft op P-256 aangewezen, dus het magazijn
     accepteert per VC de curve uit `cnf.jwk`, uit een vaste lijst. Voor wie een P-256-sleutel
     heeft, blijft het risico dan bestaan; de aanvaller kan de curve niet zelf kiezen, want de App
     Manager bindt de sleutel;
   - de **tijdelijke sleutel** voor `ECDH-ES` kan op P-384.
-- **Hybride ML-KEM helpt ook hier,** niet alleen tegen een quantumcomputer: met
-  `X25519MLKEM768` op de ingress (#1704) en `ML-KEM-768+ECDH-ES` in de JWE (#1703) blijft het
-  verkeer geheim zolang ML-KEM standhoudt, ook als de curve valt.
-- **ML-DSA nog niet.** Het staat niet in 3.1. Java 21 heeft het niet (Bouncy Castle wel), en in
-  de browser alleen via een JavaScript-bibliotheek, waarmee de sleutel exporteerbaar wordt.
+- **Hybride ML-KEM helpt ook hier, maar alleen tegen meelezen.** Met `X25519MLKEM768` op de
+  ingress (#1704) en `ML-KEM-768+ECDH-ES` in de JWE (#1703) blijft opgenomen of meegelezen verkeer
+  geheim zolang ML-KEM standhoudt, ook als de curve valt. Tegen een actieve aanvaller helpt het
+  niet: de sleutel voor de JWE staat in een challenge die het magazijn met P-256 ondertekent, en
+  bij TLS vervalst hij het certificaat. Daarvoor is een sterkere handtekening nodig.
+- **ML-DSA nog niet.** Het staat niet in 3.1, en het JOSE-`alg` staat nog in een IETF-draft. De
+  JDK heeft het vanaf Java 24 (JEP 497), voor ons met de overstap naar Java 25
+  (MinBZK/MijnOverheidZakelijk#1555); Bouncy Castle kan het ook op Java 21. In de browser alleen
+  via een JavaScript-bibliotheek, waarmee de sleutel exporteerbaar wordt.
 - **Besluit:** nog niet genomen. De afweging en de volgorde over het hele stelsel, ook voor de root
   van het stelseldocument en de certificaten van de ingress, staan in `docs/cryptografie.md` (vanaf
   de merge van PR #559 op `main`) en in MinBZK/MijnOverheidZakelijk#1756.
