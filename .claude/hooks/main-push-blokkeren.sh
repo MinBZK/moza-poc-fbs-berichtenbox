@@ -20,7 +20,21 @@ if [[ "${FBS_HOOK_MAIN_PUSH:-1}" == "0" ]]; then
     exit 0
 fi
 
-commando=$(jq -r '.tool_input.command // empty')
+invoer=$(cat)
+
+if ! command -v jq >/dev/null; then
+    # Zonder jq is het commando niet te ontleden; een push houdt hij dan liever tegen dan dat hij
+    # hem ongezien doorlaat.
+    if [[ "$invoer" == *push* ]]; then
+        echo "GEBLOKKEERD: jq ontbreekt, dus deze guard kan niet zien of dit commando naar main pusht." >&2
+        echo "Installeer jq, of zet de guard voor deze sessie uit met FBS_HOOK_MAIN_PUSH=0." >&2
+        exit 2
+    fi
+
+    exit 0
+fi
+
+commando=$(jq -r '.tool_input.command // empty' <<<"$invoer")
 
 if [[ -z "$commando" ]]; then
     exit 0
