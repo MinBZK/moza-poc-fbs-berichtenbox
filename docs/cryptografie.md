@@ -52,34 +52,36 @@ platform. De standaarden zijn [FSC voor Burgers](https://docs.fsc4b.nl/specs/pro
 doorverwijst) en [FSC Core 2.0.0](https://gitdocumentatie.logius.nl/publicatie/fsc/core/2.0.0/) van
 Logius.
 
+
 ### Handtekeningen
 
 | Plek | Nu | Wie kiest | Wat de standaard toestaat | Waar |
 |---|---|---|---|---|
 | Handtekening op het stelseldocument | JWS `ES256`: ECDSA op P-256 met SHA-256. Vastgezet in de spec (`enum: [ES256]`), bij het ondertekenen en bij elke afnemer | wij, in het toepassingsprofiel | FSC voor Burgers 3.1: ECDSA op P-256, P-384 of "P-512", of EdDSA op Ed25519 of Ed448. Geen RSA, geen ML-DSA | `Ondertekensleutel.kt`, `StelseldocumentOndertekenaar.kt`, `stelselregister-api.yaml`; afnemers: `Stelseldocumentlezer.kt` (beheerconsole), `Afnemer.kt` (test) |
-| Root en tussencertificaten van het stelseldocument | demo: root en ondertekensleutel op P-256 (`maak-keten.sh`, `prime256v1`); de wegwerpketen in ontwikkel- en testmodus ook (`Wegwerpketen.kt`, `secp256r1`). Productie: nog niet ingericht | de stelselbeheerder | geen eis in FSC voor Burgers; het NSA-advies vraagt RSA 3072 of P-384 voor roots | `demo/environment/stelselregister/pki/`, `docs/stelseldocument-toepassingsprofiel.md` |
-| Browsersleutel bij rechtstreeks ophalen | ontwerp: ECDSA P-256 (`ES256`), WebCrypto, niet-exporteerbaar | wij binnen de standaard | 3.1 als hierboven. De variant HTTPS-JWT (4.4.1), die het ontwerp volgt, noemt `ES256` alleen in voorbeelden. De variant OpenID4VCI eist voor het bewijs van sleutelbezit `ES256` met een P-256-sleutel (4.4.2, stap 22 en 29). De standaard wijst erop dat de beveiligde chip van iPhones en Android-telefoons alleen P-256 kent | ontwerp in PR #410 |
+| Root van het stelseldocument | demo: root op P-256 die het ondertekencertificaat direct uitgeeft, zonder tussencertificaat (`maak-keten.sh`, `prime256v1`); de wegwerpketen in ontwikkel- en testmodus ook (`Wegwerpketen.kt`, `secp256r1`). Productie: nog niet ingericht | de stelselbeheerder; bij een publieke uitgever als PKIoverheid kiest die het algoritme van root en tussencertificaten | geen eis in FSC voor Burgers; het NSA-advies vraagt RSA 3072 of P-384 voor roots | `demo/environment/stelselregister/pki/`, `docs/stelseldocument-toepassingsprofiel.md` |
+| Browsersleutel bij rechtstreeks ophalen | ontwerp: ECDSA P-256 (`ES256`), WebCrypto, niet-exporteerbaar | wij binnen de standaard | 3.1 als hierboven. De variant HTTPS-JWT, die het ontwerp volgt, noemt `ES256` alleen in voorbeelden (4.3.4, 4.4.1). De variant OpenID4VCI eist voor het bewijs van sleutelbezit `ES256` met een P-256-sleutel (4.4.2, stap 22 en 29). Volgens de standaard kennen de beveiligde chips van iPhones en Android-telefoons alleen P-256 | ontwerp in PR #410 |
 | Bewijs van de App Manager (VC) | ontwerp: JWS `ES256`, sleutel op P-256 in `app_managers` van het stelseldocument | wij binnen de standaard | 3.1 | PR #410 |
 | Challenge van het magazijn | ontwerp: JWS `ES256` met de magazijnsleutel uit het stelseldocument | wij binnen de standaard | 3.1 | PR #410 |
-| FSC-contracten en access tokens | het algoritme volgt de sleutel van het certificaat van de peer. Demo-testnet: RSA 4096 | Logius (de lijst), de groep en de organisatie (het certificaat) | FSC Core 4.2 en 4.3: `RS256`, `RS384`, `RS512`, `ES256`, `ES384`, `ES512` | `demo/environment/*/pki/` |
+| FSC-contracten en access tokens | het algoritme volgt de sleutel van het certificaat van de peer. Demo-testnet: RSA 4096 | Logius (de lijst), de groep en de organisatie (het certificaat) | FSC Core 4.2.3 en 4.3: `RS256`, `RS384`, `RS512`, `ES256`, `ES384`, `ES512` | `demo/environment/*/pki/` |
 
 ### Sleuteluitwisseling en versleuteling
 
 | Plek | Nu | Wie kiest | Wat de standaard toestaat | Waar |
 |---|---|---|---|---|
 | TLS naar alle publieke diensten op ZAD | gemeten: TLS 1.3 met `X25519`. Met alleen `X25519MLKEM768` aangeboden weigert de ingress (alert 40); met alleen `secp384r1` aangeboden onderhandelt hij die | het platform (ZAD, OpenShift Router) | FSC voor Burgers 3.5: minstens TLS 1.3. NCSC: `X25519MLKEM768` Goed | #1704 |
-| Versleuteling bij rechtstreeks ophalen | ontwerp: JWE `ECDH-ES` op P-256 naar een tijdelijke sleutel, daarna `dir` met `A256GCM` | wij binnen de standaard | 3.3: ECIES (`ECDH-ES`) op een curve uit 3.1, of hybride `ML-KEM-768+ECDH-ES`, en die laatste "ZOU MOETEN". 3.2 en 3.4: AES-256 | #1703, PR #410 |
-| mTLS tussen organisaties (FSC) | demo-testnet: RSA 4096 voor root, intermediate en peers. Groepen en cipher suites niet vastgelegd | de groep (group rules), de organisatie (PKIoverheid-certificaat) | FSC Core 1.3.2 en 4.1.6: de groep bepaalt TLS-versies en cipher suites | `demo/environment/*/pki/*.json` |
-| TLS op Fundament | certificaat van cert-manager via een `Issuer` in de namespace; het sleutelalgoritme is niet gezet, dus de standaard van cert-manager (RSA 2048) | wij in de chart, het platform voor de Gateway | als ZAD | `charts/`, niet gemeten |
-| Verbindingen binnen een omgeving: Redis, PostgreSQL van magazijn en logboek, Profiel, notificatie, uitvraag naar magazijn | TLS waar het profiel dat eist (`rediss://`, TLS naar het logboek, `https`); groepen en certificaten bepaalt de server | het platform of de tegenpartij | — | `RedisVerbindingValidator`, `LdvEndpointValidator`, `OutboundTlsValidator`, `OutwayTlsValidator`; niet gemeten |
+| Versleuteling bij rechtstreeks ophalen | ontwerp: JWE `ECDH-ES` op P-256 naar een tijdelijke sleutel, daarna `dir` met `A256GCM` | wij binnen de standaard | 3.3: ECIES (`ECDH-ES`) op een curve uit 3.1, of hybride `ML-KEM-768+ECDH-ES`, en die laatste "ZOU MOETEN". 3.2 en 3.4: AES-256. De variant OpenID4VCI staat voor het credential alleen `ECDH-ES` toe (4.4.2.4.1) | #1703, PR #410 |
+| mTLS tussen organisaties (FSC) | demo-testnet: certificaten op RSA 4096. De sleuteluitwisseling is ECDHE, met de groep die de implementatie (OpenFSC) kiest; niet gemeten | de groep (group rules), de implementatie, de organisatie (PKIoverheid-certificaat) | FSC Core 1.3.2 en 4.1.6: de groep bepaalt TLS-versies en cipher suites; over groepen zegt de standaard niets | `demo/environment/*/pki/*.json` |
+| TLS die een dienst zelf termineert | `fbs.http.tls.termination=app` is de standaard in `%prod`; dan kiest de JVM (Java 21) de groep. Java 21 kent geen ML-KEM, dus geen hybride sleuteluitwisseling | wij, met de JDK | NCSC: `X25519MLKEM768` Goed | `HttpTlsValidator.kt`, #1555 |
+| TLS op Fundament | certificaat van cert-manager via een `Issuer` in de namespace, zonder sleutelalgoritme, dus de standaard van cert-manager (RSA 2048). Het laatste stuk van de Gateway naar de pod loopt via het pod-netwerk (`tlsTermination: mesh`) | wij in `charts/demo-op-fundament/`, het platform voor Gateway en pod-netwerk | als ZAD | `charts/demo-op-fundament/lib.sh`, `charts/README.md`; niet gemeten |
+| Verbindingen die onze diensten opzetten | Redis: `rediss://` met certificaatcontrole verplicht buiten dev/test (`RedisVerbindingValidator`). Logboek: TLS verplicht, maar `sslmode=require` volstaat, en dat controleert het certificaat niet (`OutboundTlsValidator`). Database van het magazijn: geen eis in de code; het voorbeeld voor CloudNativePG zet `verify-full` met een eigen CA van CloudNativePG. Profiel, notificatie, magazijnen: `https` verplicht (`OutboundTlsValidator`, `OutwayTlsValidator`). De client is telkens Java 21, dus zonder hybride sleuteluitwisseling | wij voor de eis; de server en de JDK voor de groep en het certificaat | — | niet gemeten |
 
 ### Certificaten
 
-| Plek | Nu | Wie kiest | Waar |
-|---|---|---|---|
-| Servercertificaat op ZAD | gemeten: Let's Encrypt, eindcertificaat met een **P-256-sleutel**; tussencertificaat en root op P-384 (`YE2`, `Root YE`, `ISRG Root X2`) | het platform | — |
-| Certificaten in FSC | demo-testnet: eigen CA op RSA 4096. Productie: PKIoverheid, het sleuteltype ligt bij uitgever en organisatie | de organisatie | `demo/environment/*/pki/` |
-| Testketens in tests en scripts | P-256 en RSA 2048, zelfondertekend, kort geldig | wij | `Testketens.kt`, `test-federatie-helpers.sh`, `test-consume-service.sh`, `test-fsc-harness.sh` |
+| Plek | Nu | Wie kiest | Wat de standaard toestaat | Waar |
+|---|---|---|---|---|
+| Servercertificaat op ZAD | gemeten: Let's Encrypt, eindcertificaat met een **P-256-sleutel**; tussencertificaat en root op P-384 (`YE2`, `Root YE`, `ISRG Root X2`) | het platform | NCSC: ECDSA op `secp256r1`, `secp384r1`, `secp521r1` Voldoende; RSA vanaf 3072 bit Voldoende, 2048 tot 3071 Uit te faseren | — |
+| Certificaten in FSC | demo-testnet: eigen CA op RSA 4096. Productie: PKIoverheid, het sleuteltype ligt bij uitgever en organisatie | de organisatie | FSC Core: geen eis; de group rules en PKIoverheid | `demo/environment/*/pki/` |
+| Testketens in tests en scripts | P-256, P-384 en RSA 2048, zelfondertekend, kort geldig; de lokale CA van het Fundament-testcluster op P-256 | wij | n.v.t.: alleen tests en lokale proeven | `Testketens.kt`, `Testketen.kt` (beheerconsole), `HttpsMagazijnResource.kt`, `test-federatie-helpers.sh`, `test-consume-service.sh`, `test-fsc-harness.sh`, `charts/fundament-testcluster/lib.sh` |
 
 ### Niet geraakt
 
@@ -105,98 +107,142 @@ private sleutel uitrekenen. Een publieke sleutel is per definitie bekend.
 | Plek | Gevolg | Hoe erg nu |
 |---|---|---|
 | Root en ondertekensleutel van het stelseldocument | Een aanvaller ondertekent een eigen stelseldocument met een nepmagazijn of een eigen App Manager erin, en elke afnemer accepteert het. Een nieuw algoritme voor het ondertekencertificaat helpt niet zolang de root op P-256 staat: met de rootsleutel maakt de aanvaller zelf een nieuw certificaat | hoog zodra er apps zijn; nu leest alleen de beheerconsole het document |
-| Servercertificaat op ZAD | Met de private sleutel van het eindcertificaat doet een aanvaller met een plek in het netwerk zich voor als de dienst, zonder een nieuw certificaat nodig te hebben. Dat raakt elke dienst, en ook de aanname in het toepassingsprofiel dat een app een magazijn vertrouwt via TLS | hoog, maar niet door ons op te lossen |
+| Servercertificaten op het web | Een aanvaller met een plek in het netwerk doet zich voor als de dienst. Daarvoor is het eindcertificaat van ZAD niet eens nodig: elke vertrouwde CA met een P-256-sleutel kan dan een certificaat voor het domein uitgeven, en zulke roots staan in de gangbare trust stores. Een app kan een magazijn dus niet via TLS alleen vertrouwen; de magazijnsleutel in het stelseldocument moet dat dragen | hoog, en niet door ons op te lossen |
 | Sleuteluitwisseling `X25519` op ZAD | Verkeer is te ontsleutelen, opgeslagen verkeer ook. Met `X25519MLKEM768` blijft het geheim zolang ML-KEM standhoudt | hoog; #1704 lost het op |
-| Browsersleutel, VC, challenge (ontwerp) | Een aanvaller doet zich voor als de app van een ondernemer (browsersleutel), geeft zichzelf een identiteit (sleutel van de App Manager), of doet zich voor als magazijn (magazijnsleutel) | nog niet gebouwd; nu aanpassen kost alleen tekst |
-| `ECDH-ES` bij rechtstreeks ophalen (ontwerp) | Presentatie en sessiesleutel zijn te lezen, en daarmee de berichten | nog niet gebouwd; #1703 |
-| FSC tussen organisaties | Met RSA-certificaten niet geraakt door een verzwakking van de curves. Een peer met een P-256-certificaat wel: dan is een contract of access token namens die peer te maken | laag zolang RSA; afhankelijk van de PKIoverheid-certificaten in productie |
-| Fundament | Niet geraakt door de curves (RSA 2048), wel door het advies om RSA 2048 uit te faseren | laag; alleen de demo draait daar |
+| Browsersleutel, VC, challenge (ontwerp) | Een aanvaller doet zich voor als de app van een ondernemer (browsersleutel), geeft zichzelf een identiteit (sleutel van de App Manager), of doet zich voor als magazijn (magazijnsleutel) | nog niet in productie; nu aanpassen is het goedkoopst |
+| `ECDH-ES` bij rechtstreeks ophalen (ontwerp) | Presentatie en sessiesleutel zijn te lezen, en daarmee de berichten | nog niet in productie; #1703 |
+| FSC tussen organisaties | De certificaten op RSA zijn niet geraakt, de sleuteluitwisseling wel: zonder hybride groep is het verkeer tussen organisaties te ontsleutelen, ook opgeslagen verkeer. Een peer met een P-256-certificaat kan bovendien worden nagedaan. Contracten binden de outway aan de vingerafdruk van zijn publieke sleutel (FSC Core 4.1.6.2): een ander sleuteltype vraagt nieuwe contracten | hoog voor de vertrouwelijkheid, want hier gaan persoonsgegevens over; niet gemeten |
+| TLS die een dienst zelf termineert, en verbindingen die onze diensten opzetten | Te ontsleutelen zolang Java 21 de groep kiest. Een logboekverbinding met `sslmode=require` is bovendien over te nemen, ook zonder verzwakte curve | middel; binnen een omgeving, niet gemeten |
+| Fundament | Zoals ZAD voor de sleuteluitwisseling; de certificaten op RSA 2048 vallen onder het advies om RSA 2048 uit te faseren | laag; alleen de demo draait daar |
 
 ### Volgorde
 
 De volgorde weegt het gevolg tegen wat het kost en wie het kan doen. Wat nu nog niets kost omdat
 het niet gebouwd of ingericht is, gaat voor.
 
-1. **De productie-root van het stelseldocument op P-384.** Die root is nog niet ingericht, dus
-   kiezen kost nu niets en later een nieuwe build van elke app. RSA 3072 mag ook, maar een
-   ondertekencertificaat op P-384 past bij `ES384`. Bij een uitgever als PKIoverheid is te toetsen
-   of die een certificaat op P-384 levert met de OIN in `subject.serialNumber`.
-2. **Het ontwerp voor rechtstreeks ophalen.** Het algoritme komt per sleutel in het
-   stelseldocument te staan, zodat magazijnen en App Managers kunnen wisselen zonder nieuwe
-   afspraak. Voor magazijnen en App Managers kan P-384 meteen, binnen de standaard. Voor de
-   browsersleutel ook: de variant HTTPS-JWT schrijft geen curve voor, en WebCrypto maakt ook een
-   niet-exporteerbare sleutel op P-384. Een app die haar sleutel in de beveiligde chip van een
-   telefoon bewaart, blijft wel op P-256 aangewezen; het magazijn moet dus allebei kunnen
-   accepteren, elk vastgelegd per sleutel (vraag 3 en 5 hieronder).
-3. **De ingress van ZAD.** `X25519MLKEM768` (#1704), en een eindcertificaat op P-384 of RSA 3072.
-   Let's Encrypt geeft eindcertificaten op P-384 uit; de vraag is of de router van ZAD daarom kan
-   vragen. Dat tweede is een nieuw verzoek aan het platformteam.
-4. **Het stelseldocument naar `ES384`,** volgens de overstap hieronder. Uiterlijk bij het
-   inrichten van productie, en eerder zodra er een afnemer buiten de beheerconsole is. De demo-root
-   gaat dan mee.
-5. **De verbindingen binnen een omgeving meten:** Redis, PostgreSQL, Profiel en de FSC-outway.
+1. **De verificatieregels van het stelseldocument aanpassen,** zoals in de overstap hieronder:
+   het algoritme volgt uit de sleutel, de afnemer legt een minimale sterkte vast, en hij controleert
+   de geldigheid van de root zelf. Er zijn nog geen apps, dus dit kost nu alleen de beheerconsole en
+   de tests.
+2. **De productie-root en het ondertekencertificaat op P-384.** Die root is nog niet ingericht, dus
+   kiezen kost nu niets en later een nieuwe build van elke app. Bij een uitgever als PKIoverheid is
+   te toetsen of die een certificaat op P-384 levert met de OIN in `subject.serialNumber`, en op
+   welke sleutels de root en de tussencertificaten staan. De demo-keten gaat tegelijk naar P-384.
+3. **Het ontwerp voor rechtstreeks ophalen.** Magazijnen en App Managers kunnen binnen de standaard
+   een sleutel op P-384 in het stelseldocument zetten, en de browser kan ook een niet-exporteerbare
+   sleutel op P-384 maken; de variant HTTPS-JWT schrijft geen curve voor. Bij ons ligt P-256 wel
+   vast in het toepassingsprofiel, de specs en de code; dat is eerst te wijzigen. Het algoritme
+   volgt dan uit `crv` van de sleutel, zoals hieronder voor het stelseldocument. Een app die haar
+   sleutel in de beveiligde chip van een iPhone bewaart, blijft op P-256 aangewezen (vraag 3 en 5).
+4. **Sleuteluitwisseling op de ingress van ZAD:** `X25519MLKEM768` (#1704). Een eindcertificaat op
+   P-384 of RSA 3072 volgt het advies, maar beschermt niet tegen overname zolang er vertrouwde CA's
+   op P-256 bestaan. Dat tweede is een nieuw verzoek aan het platformteam.
+5. **Sleuteluitwisseling tussen organisaties en van onze eigen diensten meten:** de FSC-verbinding
+   tussen inway en outway, en de verbindingen hierboven. Hybride sleuteluitwisseling in onze eigen
+   clients vraagt een nieuwere JDK; JEP 496 (ML-KEM in Java 24) alleen is daarvoor niet genoeg, TLS
+   moet het ook aanbieden. Te toetsen bij #1555. De logboekverbinding naar `verify-full`.
 6. **ML-DSA als eindbeeld,** na de overstap naar Java 25 (#1555, JEP 497) en zodra FSC voor
    Burgers en JOSE het toestaan. Bouncy Castle kan ML-DSA ook op Java 21. Welk JOSE-`alg` erbij
    hoort, staat nog in een IETF-draft. In de browser zit ML-DSA niet in WebCrypto; met een
-   JavaScript-bibliotheek is de sleutel niet meer niet-exporteerbaar.
+   JavaScript-bibliotheek is de sleutel niet meer niet-exporteerbaar. ML-DSA vraagt een nieuwe
+   root, dus de overstap met een nieuwe versie hieronder.
 
 ## Stelseldocument: overstappen op een ander ondertekenalgoritme
 
-Elke afnemer zet nu `alg` vast op `ES256` en legt één root vast. Dat is bewust: een afnemer die het
-algoritme uit de header overneemt, laat de aanvaller kiezen. De overstap moet die eigenschap houden.
+Elke afnemer zet nu `alg` vast op `ES256` en legt één root vast. Dat voorkomt dat een aanvaller het
+algoritme kiest. Maar een afnemer is zo sterk als de **zwakste sleutel die naar zijn root leidt**,
+niet als het algoritme in de header. De overstap begint daarom bij de regels van de afnemer.
 
-### Ontwerp: één algoritme per versie
+### Twee regels voor de afnemer
 
-Een nieuw ondertekenalgoritme is voor een afnemer een brekende wijziging: zijn stap 1 en zijn root
-veranderen. Volgens de API Design Rules hoort daar een nieuwe major versie bij, met een
-aangekondigde einddatum en een vaste overgangsperiode.
+- **Het algoritme volgt uit de sleutel.** Het eerste certificaat in `x5c` bepaalt het algoritme:
+  P-256 geeft `ES256`, P-384 geeft `ES384`. Een ander sleuteltype, of een `alg` in de header die er
+  niet bij hoort, weigert de afnemer. Zonder die koppeling ondertekent een P-256-sleutel een
+  document met `alg` `ES384`: de JCA controleert `SHA384withECDSA` met een P-256-sleutel zonder
+  bezwaar. jose4j weigert dat wel, maar de verificatiestappen eisen het niet van een app.
+- **Een minimale sterkte voor elke sleutel in het pad.** De afnemer legt naast de root vast welke
+  sleutels hij accepteert, bijvoorbeeld alleen P-384 voor het ondertekencertificaat en P-384 of RSA
+  vanaf 3072 bit voor elke CA. Ook de tussencertificaten tellen: een CA op P-256 onder een sterke
+  root kan anders een certificaat op P-384 met de OIN van de stelselbeheerder uitgeven.
 
-| Pad | Algoritme | Root |
+Daarbij hoort een derde, losse eis: **de afnemer controleert zelf de geldigheid van de vastgelegde
+root.** Padvalidatie in Java (PKIX) controleert het trust anchor niet: een verlopen root met een
+geldig ondertekencertificaat slaagt. De einddatum van de root is daarmee de enige harde grens aan
+een oude build.
+
+### Wisselen onder dezelfde root
+
+Staat de root op P-384, dan is een wissel van P-256 naar P-384 voor het ondertekencertificaat
+gewoon een nieuw certificaat:
+
+1. Afnemers die het algoritme uit de sleutel halen, accepteren `ES256` en `ES384`. Hun controle
+   loopt door als de stelselbeheerder wisselt.
+2. De stelselbeheerder geeft een ondertekencertificaat op P-384 uit en ondertekent daarmee. Een
+   P-256-certificaat kan er daarna niet meer bijkomen: daarvoor is de rootsleutel nodig.
+3. Nieuwe builds leggen P-384 als minimum vast. Oude builds accepteren nog een P-256-certificaat
+   onder de root, tot het laatste verloopt (90 dagen bij `maak-keten.sh`). Onder een gedeelde root
+   kunnen er meer P-256-certificaten met dezelfde OIN zijn (zie "Bekende beperking" in het
+   toepassingsprofiel); daar beschermt alleen het minimum in de nieuwe build.
+
+Voor productie is het eenvoudiger: begin op P-384, met P-384 als minimum. Dan is er geen overgang.
+
+### Wisselen naar een nieuwe root: een nieuwe versie
+
+Staat de root zelf op een algoritme dat niet meer voldoet, zoals de demo-root op P-256, of komt er
+een root op ML-DSA, dan moet elke afnemer een nieuwe root vastleggen. Dat is een nieuwe build, en
+voor afnemers buiten ons eigen beheer een brekende wijziging. Volgens de API Design Rules hoort daar
+een nieuwe major versie bij, met een aangekondigde einddatum en een vaste overgangsperiode:
+
+| Pad | Ondertekening | Root |
 |---|---|---|
 | `GET /api/v1/stelseldocument` | `ES256`, P-256 | de huidige |
-| `GET /api/v2/stelseldocument` | `ES384`, P-384 | een nieuwe root op P-384 |
+| `GET /api/v2/stelseldocument` | `ES384` (of later ML-DSA) | een eigen, nieuwe root, die nooit certificaten voor v1 uitgeeft |
 
-- **Dezelfde inhoud.** Beide paden leveren dezelfde payload met dezelfde `version` en `iat`;
-  alleen de envelop verschilt. De zes verificatiestappen blijven, met per versie een eigen
-  waarde in stap 1 en een eigen root.
-- **Een afnemer kent één versie.** Een app die v2 leest, legt alleen `ES384` en de nieuwe root
-  vast, en accepteert `ES256` niet. Een aanvaller die P-256 breekt, kan zo'n app dus niets
-  wijsmaken, ook niet door een v1-document aan te bieden.
+- **Een eigen API-beschrijving per versie,** met `servers` op `/api/v2` en een eigen
+  `/api/v2/openapi.json`, zoals de ADR voor een major versie vraagt.
+- **Dezelfde inhoud.** Beide paden leveren dezelfde payload met dezelfde `version` en `iat`; alleen
+  de envelop verschilt.
+- **Een afnemer kent één versie,** met de twee regels hierboven voor zijn eigen root. Hij valt bij
+  een fout op v2 nooit terug op v1. Cache en de `iat`-toestand van stap 6 zijn per versie, en wat
+  hij van v1 had, vervalt bij de overstap. Anders laat een vervalst v1-document met een `iat` in de
+  toekomst een v2-afnemer echte documenten weigeren.
 - **De sleutelset** (`/.well-known/jwks.json`) toont tijdens de overgang de sleutels van beide
   versies, elk met zijn eigen `alg`.
-- **Aankondigen.** Vanaf het moment dat v2 er is, draagt elk v1-antwoord `Deprecation` (RFC 9745)
-  en `Sunset` (RFC 8594) met de einddatum. Na die datum antwoordt v1 met `410 Gone`.
+- **Aankondigen.** Elk v1-antwoord draagt `Deprecation` (RFC 9745) en `Sunset` (RFC 8594) met de
+  einddatum; daarna antwoordt v1 met `410 Gone`. Dat is een signaal aan eerlijke afnemers, geen
+  bescherming: wie P-256 breekt, levert een oude build zelf een vervalst v1-document. Een oude build
+  is pas veilig als hij is bijgewerkt of als zijn vastgelegde root verloopt. Geef de v1-root daarom
+  een einddatum die bij de overgangsperiode past.
 
-### Stappen
+Stappen: v2 publiceren naast v1 (niemand merkt iets); afnemers bouwen een versie met de nieuwe root
+die v2 leest; de einddatum aankondigen; v1 uitzetten. Tot die einddatum werken het oude en het
+nieuwe algoritme allebei, elk voor zijn eigen afnemers.
 
-1. **v2 publiceren naast v1.** De dienst laadt twee sleutels en ondertekent elk exemplaar twee
-   keer. Niemand leest v2 nog; voor afnemers verandert er niets.
-2. **Afnemers stappen over.** Een nieuwe build van de app bevat de nieuwe root en leest v2. Oude
-   builds lezen v1 en blijven werken.
-3. **Einddatum aankondigen,** met een vaste overgangsperiode, in de headers en bij de deelnemers.
-4. **v1 uitzetten.** Een app die dan nog v1 leest, krijgt geen geldig document meer. Dat is het
-   einde van de overgangsperiode, niet een onderbreking ervan.
-
-Tijdens stap 1 tot en met 3 werken het oude en het nieuwe algoritme allebei, elk voor zijn eigen
-afnemers. Bij een volgende wissel, naar ML-DSA, herhaalt hetzelfde zich met v3.
+Zolang de beheerconsole de enige afnemer is, kan de demo zonder tweede versie wisselen: keten,
+spec en lezer gaan tegelijk om, want beide kanten zijn van ons.
 
 ### Wat we niet doen, en waarom
 
-- **Meer algoritmen toestaan in één versie,** met `alg` uit de header. Een afnemer die `ES256` en
-  `ES384` allebei accepteert, is zo sterk als `ES256`: de aanvaller levert een `ES256`-document.
-  Dat is precies wat de vastzetting nu voorkomt.
+- **`alg` uit de header overnemen,** of een lijst algoritmen zonder koppeling aan het sleuteltype.
+  Dan kiest de aanvaller, zoals hierboven met `ES384` op een P-256-sleutel.
 - **Twee handtekeningen in één document** (JWS JSON-serialisatie, `application/jose+json`). Elke
   afnemer vertrouwt er toch maar één, en de regels voor de header en de compacte vorm veranderen
   voor iedereen. Het levert hetzelfde op als twee versies, met meer werk aan de kant van de afnemer.
-- **Alleen een nieuw ondertekencertificaat.** Dat is onzichtbaar voor afnemers, maar zolang `alg`
-  en de root op P-256 staan, verandert er niets aan het risico.
+- **Een nieuwe versie voor elke wissel.** Onder een sterke root volstaat een nieuw certificaat;
+  een nieuwe versie is alleen nodig als de root wisselt.
 
 ### Wat het in code vraagt
 
-Niet in deze wijziging gebouwd. `Ondertekensleutel` accepteert dan naast P-256 ook P-384 en leidt
-`alg` af uit de curve; `StelseldocumentOndertekenaar` ondertekent per versie; er komt een v2-pad in
-`stelselregister-api.yaml`, een Bruno-request en een v2-sleutel in de keystore. De lezer in de
-beheerconsole krijgt per versie een root en een algoritme in zijn configuratie.
+Niet in deze wijziging gebouwd.
+
+- **Regels van de afnemer:** stap 1 en 2 in het toepassingsprofiel en in `stelselregister-api.yaml`
+  (algoritme uit de sleutel, minimale sterkte, geldigheid van de root); de lezer in de
+  beheerconsole en `Afnemer.kt` in de tests volgen.
+- **Ondertekenen:** `Ondertekensleutel` accepteert naast P-256 ook P-384, leidt `alg` af uit de
+  curve, en weigert bij de start een keten met een zwakkere sleutel dan voor die versie geldt.
+- **Alleen bij een nieuwe root:** een tweede API-beschrijving met eigen `GepubliceerdeSpecTest` en
+  Bruno-requests, een tweede sleutel in de keystore, en in de beheerconsole een root en toestand per
+  versie.
 
 ## Vragen aan de beheerders van de standaarden
 
@@ -211,18 +257,25 @@ staat niet in de standaard.
    (4.4.2, stap 22 en 29). Kan dat een lijst worden, zodat een app zonder beveiligde chip P-384 kan
    gebruiken?
 4. Hoe ziet de standaard een algoritmewissel voor het stelseldocument en voor de sleutels van
-   organisaties en App Managers? Staat het algoritme per sleutel in het document, en is er een
-   afgesproken overgangsperiode?
+   organisaties en App Managers? Volgt het algoritme uit het sleuteltype, en is er een afgesproken
+   overgangsperiode?
 5. Hoe weegt de standaard het NSA-advies van 1 december 2026, nu P-256 voor sleutels in de
-   beveiligde chip van telefoons de enige optie is? Wat is het plan als P-256 vervalt?
-6. Wordt hybride `ML-KEM-768+ECDH-ES` in 3.3 een MOET, en komt er een eis voor hybride
-   sleuteluitwisseling in TLS (3.5)?
+   beveiligde chip van telefoons de enige optie is? Wat is het plan als P-256 vervalt? En klopt 3.1
+   voor Android: volgens onze kennis, niet getoetst, kent alleen StrongBox uitsluitend P-256, en
+   de TEE ook P-384.
+6. Wordt hybride `ML-KEM-768+ECDH-ES` in 3.3 een MOET? De variant OpenID4VCI staat voor het
+   credential nu alleen `ECDH-ES` toe (4.4.2.4.1), wat de hybride vorm daar uitsluit. Komt er een
+   eis voor hybride sleuteluitwisseling in TLS (3.5)?
 
 **FSC Core** (Logius), voor de groep van het berichtenstelsel:
 
-7. Komen er group rules voor TLS-groepen en sleutels van certificaten, bijvoorbeeld hybride
-   sleuteluitwisseling en minimaal P-384 of RSA 3072? Komt ML-DSA in de lijst voor contracten en
-   access tokens (4.2, 4.3)?
+7. Komen er group rules voor de **groepen** van de sleuteluitwisseling, bijvoorbeeld
+   `X25519MLKEM768` of `SecP384r1MLKEM1024`, en voor sleutels van certificaten, bijvoorbeeld
+   minimaal P-384 of RSA 3072? FSC Core 4.1.6 noemt alleen TLS-versies en cipher suites, en in
+   TLS 1.3 bepaalt een cipher suite de sleuteluitwisseling niet.
+8. Komt ML-DSA in de lijst voor contracten en access tokens (4.2.3, 4.3)? En hoe ziet FSC Core een
+   wissel van sleuteltype, nu contracten aan de vingerafdruk van de publieke sleutel hangen
+   (4.1.6.2) en zo'n wissel dus nieuwe contracten vraagt?
 
 Deze vragen zijn opgesteld maar nog niet uitgezet. Waar ze te volgen zijn, komt bij
 MinBZK/MijnOverheidZakelijk#1756 te staan.

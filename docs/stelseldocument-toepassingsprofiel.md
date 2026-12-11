@@ -168,7 +168,8 @@ document, dus wie het document kan vervalsen, kan de sleutelset dat ook.
 
 Voor productie ligt een certificaat van een erkende uitgever voor de hand. Of PKIoverheid een
 certificaat levert dat aan de eisen hier voldoet (EC P-256, de OIN in `subject.serialNumber`,
-sleutelgebruik `digitalSignature`) is niet getoetst.
+sleutelgebruik `digitalSignature`) is niet getoetst. Voor productie ligt P-384 meer voor de hand;
+zie [Cryptografie](cryptografie.md#volgorde).
 
 De demo-omgeving gebruikt een eigen test-root en een test-OIN (`00000000000000001000`). Een
 document uit die omgeving draagt `environment: demo`; stap 5 is wat het buiten de demo
@@ -185,8 +186,9 @@ onbruikbaar maakt, ook als een andere omgeving ooit dezelfde root en OIN zou kri
   ondertekencertificaat is daarom het venster, en hoort kort te zijn: `maak-keten.sh` geeft
   90 dagen. Bij een ernstig lek is een nieuwe root de enige harde maatregel.
 - **Nieuwe root:** vraagt een nieuwe build van elke app en wordt vooraf aangekondigd.
-- **Ander ondertekenalgoritme:** komt als nieuwe versie van het pad, met een eigen root, naast de
-  huidige tot een aangekondigde einddatum. Een afnemer legt per versie één algoritme vast. Zie
+- **Ander ondertekenalgoritme:** onder dezelfde root een nieuw ondertekencertificaat, mits de
+  afnemer het algoritme uit de sleutel haalt; bij een nieuwe root een nieuwe versie van het pad,
+  naast de huidige tot een aangekondigde einddatum. Zie
   [Cryptografie](cryptografie.md#stelseldocument-overstappen-op-een-ander-ondertekenalgoritme).
 
 ## Afwijkingen van BK Connect draft-00
