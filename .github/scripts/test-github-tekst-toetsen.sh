@@ -69,7 +69,7 @@ draai() {
 
     STATUS=0
     UITVOER=$(jq -n --arg c "$commando" --arg d "$map" '{tool_input: {command: $c}, cwd: $d}' |
-        FBS_HOOK_GITHUB_TEKST_STAAT="$werkmap/staat-$teller" bash "$HOOK" 2>&1) || STATUS=$?
+        FBS_HOOK_GITHUB_TEKST_STAAT="${STAAT_PAD:-$werkmap/staat-$teller}" bash "$HOOK" 2>&1) || STATUS=$?
 }
 
 verwacht() {
@@ -78,6 +78,12 @@ verwacht() {
 
     if [[ "$STATUS" -ne "$status" ]]; then
         fout "$wat — exit $STATUS, verwacht $status. Uitvoer: $UITVOER"
+        return
+    fi
+
+    # Doorlaten is stil; uitvoer bij exit 0 betekent dat er onderweg iets misging.
+    if [[ "$status" -eq 0 && -n "$UITVOER" ]]; then
+        fout "$wat — exit 0, maar met uitvoer: $UITVOER"
         return
     fi
 
@@ -151,7 +157,7 @@ draai "gh pr comment 7 --body-file fout.md" "$werkmap/geen-repo"
 verwacht "zonder --repo en zonder repo: faalt open" 0
 
 draai "gh issue create --repo o/r --body-file bestaat-niet.md"
-verwacht "onleesbaar body-bestand: faalt open, gh weigert zelf" 0
+verwacht "onleesbaar body-bestand: eenmalig tegengehouden" 2 "De body is niet te lezen"
 
 # --- sluitregel in een PR-body ---
 
@@ -231,6 +237,89 @@ verwacht "commit zonder bericht" 0
 
 draai "git commit -m 'fix: #303'" "$werkmap/geen-repo"
 verwacht "commit buiten een GitHub-repo: faalt open" 0
+
+# --- samengestelde commando's en paden ---
+
+draai "/usr/bin/git commit -m 'fix: #303'"
+verwacht "git met pad ervoor" 2 "#303"
+
+draai "git commit -F schoon.md && gh pr create --draft --body-file fout.md"
+verwacht "keten: de PR-body na een schone commit wordt gelezen" 2 "#303"
+
+body commit.txt "fix: #305"
+draai "git commit -F commit.txt && gh issue comment 5 --repo o/r --body-file fout.md"
+verwacht "keten: beide teksten in één melding" 2 "#305  Titel 305 in MinBZK/moza-poc-fbs-berichtenbox" "#303  Titel 303 in o/r"
+
+mkdir -p "$werkmap/repo/sub"
+printf 'fix: #306\n' >"$werkmap/repo/sub/bericht.txt"
+draai "git -C sub commit -F bericht.txt"
+verwacht "git -C: het bestand ligt naast de opgegeven map" 2 "#306"
+
+draai "gh api -X PATCH repos/o/r/issues/5 -F title=t -F body=@fout.md"
+verwacht "gh api: body als tweede veld" 2 "#303  Titel 303 in o/r"
+
+draai "gh api repos/o/r/issues/5/comments --field body=@fout.md"
+verwacht "gh api: --field body=@ leest het bestand" 2 "#303  Titel 303 in o/r"
+
+draai "gh api repos/o/r/issues/5/comments -f body=@fout.md"
+verwacht "gh api: -f body=@ is letterlijke tekst, geen bestand" 0
+
+draai "gh api repos/o/r/issues/5/comments -f 'body=zie #303'"
+verwacht "gh api: gequoot inline body-veld" 2 "#303"
+
+draai "gh api 'repos/{owner}/{repo}/issues/5/comments' -F body=@fout.md"
+verwacht "gh api: {owner}/{repo} wordt de repo van origin" 2 "#303  Titel 303 in MinBZK/moza-poc-fbs-berichtenbox"
+
+# --- body die het commando zelf schrijft of die niet te lezen is ---
+
+draai "cat > nieuw.md <<'EOF'
+zie #303
+EOF
+gh pr create --draft --body-file nieuw.md"
+verwacht "body-bestand dat hetzelfde commando schrijft" 2 "#303"
+
+draai "cat > schoon.md <<'EOF'
+zie #307
+EOF
+gh issue create --repo o/r --body-file schoon.md"
+verwacht "bestaand bestand dat het commando overschrijft: de nieuwe inhoud telt" 2 "#307"
+
+draai 'gh issue comment 5 --repo o/r --body-file "$tmp/b.md"'
+verwacht "pad met een variabele" 2 "De body is niet te lezen"
+
+STAAT_HOUDEN=1 draai 'gh issue comment 5 --repo o/r --body-file "$tmp/b.md"'
+verwacht "pad met een variabele: tweede keer door" 0
+
+draai 'gh pr comment 5 --body "$(cat fout.md)"'
+verwacht "body uit cat van een bestand" 2 "De body is niet te lezen"
+
+draai 'git commit -m "$BERICHT"'
+verwacht "commitbericht uit een variabele" 2 "De body is niet te lezen"
+
+# --- platte tekst en sluitregels ---
+
+draai 'gh pr merge 5 --squash --body "zie `#303`"'
+verwacht "body van gh pr merge is een commitbericht: backticks tellen" 2 "#303"
+
+body pr.md $'Closes https://github.com/MinBZK/MijnOverheidZakelijk/issues/12.\nFixes MinBZK/MijnOverheidZakelijk#13'
+draai "gh pr create --draft --body-file pr.md"
+verwacht "sluitregels met URL, punt en meerdere regels in een PR-body tellen niet" 0
+
+# --- de toets of de staat faalt: elke keer tegenhouden ---
+
+printf '#!/usr/bin/env bash\necho kapot >&2\nexit 3\n' >"$werkmap/kapotte-toets.sh"
+FBS_HOOK_GITHUB_TEKST_TOETS="$werkmap/kapotte-toets.sh" draai "gh issue create --repo o/r --body-file schoon.md"
+verwacht "toets faalt" 2 "faalde (exit 3)" "kapot"
+
+STAAT_HOUDEN=1 FBS_HOOK_GITHUB_TEKST_TOETS="$werkmap/kapotte-toets.sh" draai "gh issue create --repo o/r --body-file schoon.md"
+verwacht "toets faalt: ook de tweede keer" 2 "faalde (exit 3)"
+
+touch "$werkmap/staat-is-een-bestand"
+STAAT_PAD="$werkmap/staat-is-een-bestand" draai "gh issue create --repo o/r --body-file fout.md"
+verwacht "staat niet schrijfbaar" 2 "niet schrijfbaar"
+
+STAAT_PAD="$werkmap/staat-is-een-bestand" draai "gh issue create --repo o/r --body-file fout.md"
+verwacht "staat niet schrijfbaar: ook de tweede keer" 2 "niet schrijfbaar"
 
 echo "ASSERTIES=$asserties"
 exit "$mislukt"
