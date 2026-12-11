@@ -8,15 +8,16 @@ Vragen over deze handleiding of over aansluiten: [mijnoverheidzakelijk.nl/contac
 
 ## Stappenplan: van aanmelden tot aangesloten
 
-Aansluiten gaat in zeven stappen; stap 3 tot en met 5 kun je grotendeels parallel doen.
+Aansluiten gaat in acht stappen; stap 3 tot en met 6 kun je grotendeels parallel doen.
 
 1. **Aanmelden bij het MOZa-team** met jullie OIN, de naam voor ontvangers en de keuze voor een eigen magazijn.
 2. **Gegevens ontvangen:** de FSC-diensten van Profiel, Aanmeld en Notificatie, en toegang tot de testomgeving en het FSC-testnet.
-3. **Berichten-API bouwen of aanpassen** volgens de specificatie (zie *Wat je magazijn moet aanbieden*).
-4. **Profielcontrole en meldingen inbouwen** (zie *Diensten die je magazijn zelf aanroept*).
-5. **Logboek inrichten en je magazijn neerzetten** achter een FSC-inway (zie *Logboek Dataverwerkingen*).
-6. **Melden dat je klaarstaat**, met de FSC-dienst van je magazijn.
-7. **Ketentest:** een testontvanger kiest in het portaal voor jullie organisatie, jullie leveren een bericht aan, en het bericht verschijnt met melding in de berichtenbox.
+3. **FSC opzetten:** een eigen FSC-peer met inway, outway, manager en controller, een certificaat van de test-CA, aansluiten op het FSC-testnet, en contracten afsluiten met de uitvraag en met Profiel, Aanmeld en Notificatie (zie *Verbinding met het stelsel*).
+4. **Berichten-API bouwen of aanpassen** volgens de specificatie (zie *Wat je magazijn moet aanbieden*).
+5. **Profielcontrole en meldingen inbouwen** (zie *Diensten die je magazijn zelf aanroept*).
+6. **Logboek inrichten en je magazijn neerzetten** achter je FSC-inway (zie *Logboek Dataverwerkingen*).
+7. **Melden dat je klaarstaat**, met de FSC-dienst van je magazijn.
+8. **Ketentest:** een testontvanger kiest in het portaal voor jullie organisatie, jullie leveren een bericht aan, en het bericht verschijnt met melding in de berichtenbox.
 
 ## Hoe het FBS werkt en wat je magazijn daarin doet
 
