@@ -483,39 +483,52 @@ Deze tabel gaat als terugkoppeling naar de auteurs, net als die in het toepassin
 
 ### Handtekeningen: als P-256 klassiek verzwakt
 
-Het NSA-advies van 1 december 2026 sluit ECDSA en ECDH op P-256 uit. Filippo Valsorda leest dat als
-een teken dat de 256-bits curves door een gewone aanval zwakker zijn dan gedacht
-([analyse](https://words.filippo.io/nsa-advisory/)); de NSA zegt dat niet. De TLS-richtlijnen van
-het NCSC (2026-12, informatie tot 27 november) noemen P-256 nog Voldoende. Het is dus niet
-vastgesteld, maar elke sleutel in deze keten staat op P-256, en de aanname dat handtekeningen tijd
-hebben vervalt als het waar blijkt.
+Het NSA-advies van 1 december 2026 vraagt om alles te inventariseren wat buiten CNSA valt, met
+elliptische curves anders dan P-384 en P-521 als voorbeeld; P-256 valt daar dus onder. Filippo
+Valsorda leest dat als een teken dat de 256-bits curves door een gewone aanval zwakker zijn dan
+gedacht ([analyse](https://words.filippo.io/nsa-advisory/); het advies zelf is hier alleen via die
+analyse gelezen). De NSA zegt niet dat ze gebroken zijn, en de TLS-richtlijnen van het NCSC
+(2026-12, informatie tot 27 november) noemen P-256 nog Voldoende. Het is dus niet vastgesteld, maar
+elke sleutel in deze keten staat op P-256, en de aanname dat handtekeningen tijd hebben vervalt als
+het waar blijkt.
 
 - **Wat op het spel staat,** in het slechtste geval dat de private sleutel uit de publieke te
   rekenen is:
-  - de **magazijnsleutel**: een nepmagazijn ondertekent een geldige challenge en krijgt de
+  - **TLS:** de ingress onderhandelt `X25519` en heeft een eindcertificaat op P-256. Een passieve
+    aanvaller leest dan het verkeer meteen, zonder iets te hoeven vervalsen;
+  - de **magazijnsleutel:** een nepmagazijn ondertekent een geldige challenge en krijgt de
     presentatie;
-  - de **sleutel van de App Manager**: een aanvaller geeft zichzelf een VC met elke identiteit;
-  - de **browsersleutel**: wie het VC heeft, rekent uit `cnf.jwk` de sleutel van de app uit en
+  - de **sleutel van de App Manager:** een aanvaller geeft zichzelf een VC met elke identiteit;
+  - de **browsersleutel:** wie het VC heeft, rekent uit `cnf.jwk` de sleutel van de app uit en
     ondertekent de nonce. Het VC reist versleuteld, maar met `ECDH-ES` op P-256 is ook die
     versleuteling dan open, nu en niet pas later;
-  - de **root van het stelseldocument**: met die sleutel maakt een aanvaller een eigen
-    stelseldocument, en daarmee alle sleutels hierboven tegelijk.
+  - de **root en de ondertekensleutel van het stelseldocument:** met één van beide maakt een
+    aanvaller een eigen stelseldocument, met nepmagazijnen en een eigen App Manager erin. De
+    browsersleutel heeft hij dan niet meer nodig.
 - **Ernst:** in de demo nihil. In productie het zwaarste risico van dit ontwerp: een vals VC opent
   de berichten van een ander, zonder dat er iets is opgeslagen.
-- **Binnen de standaard kan het nu al anders.** FSC voor Burgers staat in 3.1 ook P-384 toe:
-  - magazijnen en App Managers kunnen een sleutel op P-384 in `public_keys` zetten. Het
-    algoritme volgt uit `crv` van die sleutel (`P-256` → `ES256`, `P-384` → `ES384`), nooit uit de
-    header. Een wissel naar P-384 is dan een gewone sleutelwissel met overlap;
-  - de browsersleutel kan in WebCrypto ook op P-384, en ook niet-exporteerbaar. De variant
-    HTTPS-JWT schrijft geen curve voor. Een app met een sleutel in de beveiligde chip van een
-    telefoon blijft op P-256 aangewezen, dus het magazijn accepteert per VC de curve uit `cnf.jwk`,
-    uit een vaste lijst;
-  - de tijdelijke sleutel voor `ECDH-ES` kan op P-384. Hybride ML-KEM blijft daarnaast de
-    maatregel tegen een quantumcomputer.
-- **ML-DSA nog niet.** Het staat niet in 3.1, niet in WebCrypto en niet in Java 21.
+- **De standaard laat meer toe dan wij nu doen.** FSC voor Burgers staat in 3.1 ook P-384 toe, en
+  de variant HTTPS-JWT schrijft geen curve voor. Bij ons ligt P-256 wel vast: in het
+  toepassingsprofiel, in `stelselregister-api.yaml` en `rechtstreeks-ophalen-api.yaml`, in
+  `fbs-rechtstreeks` en in de Berichten-app. Naar P-384 gaan is dus eerst een wijziging van profiel,
+  contract en code, en pas als elke verifier `ES384` accepteert een sleutelwissel met overlap:
+  - **magazijnen en App Managers** zetten een sleutel op P-384 in `public_keys`. Het algoritme
+    volgt uit `crv` van die sleutel (`P-256` → `ES256`, `P-384` → `ES384`); de `alg` in de header
+    moet daaraan gelijk zijn. De JWK draagt dan nog steeds geen `alg`;
+  - de **browsersleutel** kan in WebCrypto ook op P-384, en ook niet-exporteerbaar. Een app met
+    een sleutel in de beveiligde chip van een iPhone blijft op P-256 aangewezen, dus het magazijn
+    accepteert per VC de curve uit `cnf.jwk`, uit een vaste lijst. Voor wie een P-256-sleutel
+    heeft, blijft het risico dan bestaan; de aanvaller kan de curve niet zelf kiezen, want de App
+    Manager bindt de sleutel;
+  - de **tijdelijke sleutel** voor `ECDH-ES` kan op P-384.
+- **Hybride ML-KEM helpt ook hier,** niet alleen tegen een quantumcomputer: met
+  `X25519MLKEM768` op de ingress (#1704) en `ML-KEM-768+ECDH-ES` in de JWE (#1703) blijft het
+  verkeer geheim zolang ML-KEM standhoudt, ook als de curve valt.
+- **ML-DSA nog niet.** Het staat niet in 3.1. Java 21 heeft het niet (Bouncy Castle wel), en in
+  de browser alleen via een JavaScript-bibliotheek, waarmee de sleutel exporteerbaar wordt.
 - **Besluit:** nog niet genomen. De afweging en de volgorde over het hele stelsel, ook voor de root
-  van het stelseldocument en de certificaten van de ingress, staan in `docs/cryptografie.md` en in
-  MinBZK/MijnOverheidZakelijk#1756.
+  van het stelseldocument en de certificaten van de ingress, staan in `docs/cryptografie.md` (vanaf
+  de merge van PR #559 op `main`) en in MinBZK/MijnOverheidZakelijk#1756.
 
 ## Afwijkingen van de API Design Rules
 
