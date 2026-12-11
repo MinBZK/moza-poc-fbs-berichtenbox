@@ -15,7 +15,7 @@ Aansluiten gaat in zeven stappen; stap 3 tot en met 5 kun je grotendeels paralle
 3. **Berichten-API bouwen of aanpassen** volgens de specificatie (zie *Wat je magazijn moet aanbieden*).
 4. **Profielcontrole en meldingen inbouwen** (zie *Diensten die je magazijn zelf aanroept*).
 5. **Logboek inrichten en je magazijn neerzetten** achter een FSC-inway (zie *Logboek Dataverwerkingen*).
-6. **Melden dat je klaarstaat**, met het adres. De stelselbeheerder controleert bereikbaarheid en gedrag, en neemt je op in het register.
+6. **Melden dat je klaarstaat**, met de FSC-dienst van je magazijn. De stelselbeheerder controleert bereikbaarheid en gedrag, en neemt je op in het register.
 7. **Ketentest:** een testontvanger kiest in het portaal voor jullie organisatie, jullie leveren een bericht aan, en het bericht verschijnt met melding in de berichtenbox.
 
 ## Hoe het FBS werkt en wat je magazijn daarin doet
