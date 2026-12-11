@@ -28,8 +28,9 @@ de geciteerde standaarden. Plekken die niet zijn bekeken, staan als zodanig in d
   #1703 en #1704 alleen over versleuteling.
 - **Een klassieke verzwakking van de 256-bits curves** (P-256, en Curve25519 in X25519 en
   Ed25519) raakt handtekeningen wél meteen. Het NSA-advies van 1 december 2026
-  (`CSA_Immediate_Actions_Push_Toward_PQC.PDF`) sluit die curves uit. Filippo Valsorda leest dat als
-  een teken dat ze "likely broken or significantly weaker than we thought" zijn, door een gewone
+  (`CSA_Immediate_Actions_Push_Toward_PQC.PDF`) vraagt om alles te inventariseren wat buiten CNSA
+  valt, met curves anders dan P-384 en P-521 en EdDSA als voorbeeld; daarmee vallen ze erbuiten.
+  Filippo Valsorda leest dat als een teken dat ze "likely broken or significantly weaker than we thought" zijn, door een gewone
   aanval ([analyse](https://words.filippo.io/nsa-advisory/)). Dat is zijn interpretatie; de NSA zegt
   niet dat ze gebroken zijn. Het advies zelf is hier niet gelezen, alleen via die analyse.
 
