@@ -66,14 +66,16 @@ aanleveren, aanmelden, notificeren en het profiel horen hierbij. De standaard vo
 tussen organisaties is [FSC Core 2.0.0](https://gitdocumentatie.logius.nl/publicatie/fsc/core/2.0.0/)
 van Logius.
 
-FSC (Federated Service Connectivity) verbindt organisaties met mTLS en ondertekende contracten. Elke
-deelnemer (peer) heeft een **outway** voor uitgaand en een **inway** voor inkomend verkeer. De
+FSC (Federated Service Connectivity) verbindt organisaties met mTLS en ondertekende contracten. Een
+deelnemer (peer) die diensten afneemt, heeft een **outway**; een deelnemer die diensten aanbiedt, een
+**inway**. FSC beschermt het stuk tussen die twee, niet de weg van de inway naar de dienst erachter. De
 deelnemers vormen samen een **FSC-groep**; de groepsafspraken (group rules) bepalen onder meer de
 TLS-versies en welke CA's vertrouwd zijn.
 
 In het doelbeeld loopt al het verkeer tussen organisaties door FSC. In de code is dat per uitgaande
-verbinding in te stellen met een grant-hash: voor elk magazijn, voor Profiel en voor notificatie, nog
-niet voor aanmelding. Zonder grant-hash gaat de verbinding rechtstreeks. De code eist in beide gevallen
+verbinding in te stellen, met het adres van de eigen outway en een grant-hash samen: voor elk magazijn,
+voor Profiel, voor notificatie en voor aanmelding (voor die laatste is er nog geen eigen
+omgevingsvariabele). Zonder die twee gaat de verbinding rechtstreeks. De code eist in beide gevallen
 `https`, behalve bij ontwikkelen en testen (zie de tabel).
 
 Onze eigen code ondertekent op deze route niets: dat doet de FSC-implementatie. Het zwaartepunt ligt
@@ -88,8 +90,8 @@ lezen.
 | mTLS tussen organisaties (FSC) | demo-testnet: certificaten op RSA 4096. De sleuteluitwisseling is ECDHE, met de TLS-groep die de implementatie (OpenFSC) kiest; niet gemeten. Van onze dienst naar de eigen outway is het TLS met een certificaat van de interne CA, ook op RSA 4096; daar is Java 21 de client | de FSC-groep (group rules), de implementatie, de organisatie (PKIoverheid-certificaat) | FSC Core 1.3.2 en 4.1.6: de FSC-groep bepaalt TLS-versies en cipher suites; over TLS-groepen zegt de standaard niets | `demo/environment/*/pki/*.json` |
 | Verbindingen die onze diensten opzetten, waar TLS aan staat | Redis: `rediss://` met certificaatcontrole verplicht buiten dev/test, tenzij de klep aanstaat (`RedisVerbindingValidator`). Logboek: TLS verplicht tenzij de klep aanstaat, maar `sslmode=require` volstaat, en dat controleert het certificaat niet (`OutboundTlsValidator`). Database van het magazijn: geen eis in de code; het voorbeeld voor CloudNativePG zet `verify-full` met een eigen CA van CloudNativePG. Profiel en magazijnen: `https` verplicht buiten dev/test, getoetst bij de start (`OutboundTlsValidator`). Notificatie en aanmelding: `https` verplicht buiten dev, behalve naar loopback, getoetst bij elke aflevering (`DownstreamClient`). Een eigen trust anchor voor de outway moet certificaten controleren, tenzij de klep aanstaat (`OutwayTlsValidator`). De client is Java 21, met de TLS-groepen uit de rij hieronder | wij voor de eis; de server en de JDK voor de TLS-groep en het certificaat | NCSC: `X25519MLKEM768` Goed | niet gemeten |
 | TLS die een dienst zelf termineert (`app`) | de standaard in `%prod`, maar nu nergens in gebruik. De JVM kiest de TLS-groep. Java 21, en ook Java 25, biedt `X25519MLKEM768` niet aan; welke TLS-groepen hij aanbiedt is wel in te stellen met `jdk.tls.namedGroups` | wij, met de JDK | NCSC: `X25519MLKEM768` Goed | `HttpTlsValidator.kt` |
-| Aanroepen naar onze diensten: portaal naar het BUS, organisaties die aanleveren | op ZAD TLS naar de ingress, zoals de eerste rij. Het portaal is een Next.js-server op Node.js die zelf de verbinding opzet; welke TLS-groepen hij aanbiedt, is niet gemeten. Op Fundament roept het portaal het BUS binnen het cluster aan over platte HTTP | de beheerder van de client, en het platform | als de eerste rij | `demo/environment/zad-demo/portaal-component.sh`, `charts/fbs-demo/templates/_componenten.tpl` |
-| Binnen een omgeving op ZAD en Fundament | de diensten termineren zelf geen TLS (`HTTP_TLS_TERMINATION=mesh`): het stuk van de ingress of Gateway naar de pod is platte HTTP, en op Fundament ook portaal naar BUS. Op ZAD lopen ook Redis (`redis://`) en het logboek (klep `FBS_LDV_UNSAFE_ALLOW_PLAINTEXT_ENDPOINT`) zonder TLS, en de database van het magazijn zonder `sslmode`, waarmee pgJDBC terugvalt op `prefer`. Op Fundament loopt Redis als `redis://` (klep `FBS_REDIS_UNSAFE_ALLOW_PLAINTEXT`); database en logboek staan daar op `verify-full` | het platform (pod-netwerk), wij (de kleppen) | geen cryptografische eis: dit verkeer heeft geen TLS. BIO 13.2.1 vraagt versleuteling van persoonsgegevens over het netwerk | `.github/workflows/deploy.yml`, `demo/environment/zad-demo/`, `charts/README.md` |
+| Aanroepen naar onze diensten: portaal naar het BUS, organisaties die aanleveren | op ZAD TLS naar de ingress, zoals de eerste rij. Het portaal is een Next.js-server op Node.js die zelf de verbinding opzet; welke TLS-groepen hij aanbiedt, is niet gemeten. Op Fundament roept het portaal het BUS binnen het cluster aan over platte HTTP. Het demopaneel levert op beide binnen het cluster aan over platte HTTP, met proefgegevens | de beheerder van de client, en het platform | als de eerste rij | `demo/environment/zad-demo/portaal-component.sh`, `charts/fbs-demo/templates/_componenten.tpl` |
+| Binnen een omgeving op ZAD en Fundament | de diensten termineren zelf geen TLS (`HTTP_TLS_TERMINATION=mesh`): het stuk van de ingress of Gateway naar de pod is platte HTTP, en op Fundament ook portaal naar BUS. Op ZAD lopen ook de FSC-inway naar magazijn A (met `X-Ontvanger`), Redis (`redis://`) en het logboek (klep `FBS_LDV_UNSAFE_ALLOW_PLAINTEXT_ENDPOINT`) zonder TLS, en de database van het magazijn zonder `sslmode`, waarmee pgJDBC terugvalt op `prefer`. Op Fundament loopt Redis als `redis://` (klep `FBS_REDIS_UNSAFE_ALLOW_PLAINTEXT`); database en logboek staan daar op `verify-full` | het platform (pod-netwerk), wij (de kleppen) | geen cryptografische eis: dit verkeer heeft geen TLS. BIO 13.2.1 vraagt versleuteling van persoonsgegevens over het netwerk | `.github/workflows/deploy.yml`, `demo/environment/zad-demo/`, `charts/README.md` |
 | TLS op Fundament | certificaat van cert-manager via een `Issuer` in de namespace, zonder sleutelalgoritme, dus de standaard van cert-manager (RSA 2048) | wij in `charts/demo-op-fundament/`, het platform voor de Gateway | als ZAD | `charts/demo-op-fundament/lib.sh`; niet gemeten |
 
 ### Handtekeningen
@@ -112,6 +114,7 @@ Hashfuncties en symmetrische cryptografie vallen buiten het advies: een quantumc
 sterkte in theorie, maar breekt ze niet. De ingress van ZAD kiest AES-128-GCM. Het NCSC vindt dat
 Voldoende, omdat zo'n aanval in de praktijk nog onpraktisch is, en raadt AES-256-GCM aan om de ruimere
 marge. Dat is geen eigen punt in de volgorde; vraag het mee met het verzoek over de ingress (punt 1).
+De ingress kent AES-256-GCM wel, maar kiest AES-128 ook als de client AES-256 vooraan zet (gemeten).
 
 - SHA-256 voor cache-sleutels, pseudoniemen, het sessie-id in het register en het achtervoegsel van
   `Bsn.toString`.
@@ -133,9 +136,9 @@ private sleutel uitrekenen. Een publieke sleutel is per definitie bekend.
 | Plek | Gevolg | Hoe erg nu |
 |---|---|---|
 | Sleuteluitwisseling `X25519` op ZAD | Verkeer is te ontsleutelen, opgeslagen verkeer ook. Met `X25519MLKEM768` blijft het geheim zolang ML-KEM standhoudt | hoog; voor verkeer van browsers lost [#1704](https://github.com/MinBZK/MijnOverheidZakelijk/issues/1704) het op. Waar onze eigen dienst of het portaal de client is, telt ook wat die aanbiedt (punt 3 van de volgorde) |
-| FSC tussen organisaties | De certificaten op RSA zijn niet geraakt, de sleuteluitwisseling wel: zonder hybride TLS-groep is het verkeer tussen organisaties te ontsleutelen, ook opgeslagen verkeer. Een peer met een P-256-certificaat kan bovendien worden nagedaan. Onze contracten binden de outway aan de vingerafdruk van zijn publieke sleutel, dus een ander sleuteltype vraagt nieuwe contracten (FSC Core 4.2.7). De standaard kent ook een binding aan een domeinnaam (4.2.1.3); onze scripts weigeren die. Op `test` lopen volgens de inrichting uitvraag naar Profiel en naar magazijn A door FSC; niet live bekeken | hoog voor de vertrouwelijkheid, want hier gaan persoonsgegevens over; niet gemeten; punt 2 van de volgorde |
+| FSC tussen organisaties | De certificaten op RSA zijn niet geraakt, de sleuteluitwisseling wel: zonder hybride TLS-groep is het verkeer tussen organisaties te ontsleutelen, ook opgeslagen verkeer. Een peer met een P-256-certificaat kan bovendien worden nagedaan. Onze contracten binden de outway aan de vingerafdruk van zijn publieke sleutel, dus een ander sleuteltype vraagt nieuwe contracten (FSC Core 4.2.7). De standaard kent ook een binding aan een domeinnaam (4.2.1.3); onze scripts weigeren die. Op `test` lopen volgens de inrichting uitvraag naar Profiel en naar magazijn A door FSC. Achter de inway gaat het naar Profiel verder over de publieke ingress, en naar magazijn A over platte HTTP binnen het cluster. Niet live bekeken | hoog voor de vertrouwelijkheid, want hier gaan persoonsgegevens over; niet gemeten; punt 2 van de volgorde |
 | Aanroepen buiten FSC om, via een publieke route | Op `test` lopen volgens de inrichting rechtstreeks over 443: het portaal naar de uitvraag, de uitvraag naar magazijnen zonder contract (zoals magazijn B), en de magazijnen naar Profiel, aanmelding en, zonder grant-hash, notificatie. Het identificatienummer van de ontvanger gaat mee: naar uitvraag en magazijn in `X-Ontvanger`, naar Profiel en in CloudEvents in de body. Onze client is Java 21 zonder hybride TLS-groep: opgeslagen verkeer is later te ontsleutelen, en bij een verzwakte curve meteen | hoog; persoonsgegevens; punt 3 van de volgorde, en in het doelbeeld punt 2 |
-| Servercertificaten op het web | Een aanvaller met een plek in het netwerk doet zich voor als de dienst. Daarvoor is het eindcertificaat van ZAD niet eens nodig: elke vertrouwde CA met een P-256-sleutel kan dan een certificaat voor het domein uitgeven, en zulke roots staan in de gangbare trust stores. Voor verkeer dat door FSC loopt, geldt dat niet: daar tellen alleen de CA's op de lijst van de FSC-groep (FSC Core 4.1.5). Wat buiten FSC om gaat, valt er wel onder | hoog, en niet door ons op te lossen |
+| Servercertificaten op het web | Een aanvaller met een plek in het netwerk doet zich voor als de dienst. Daarvoor is het eindcertificaat van ZAD niet eens nodig: elke vertrouwde CA met een P-256-sleutel kan dan een certificaat voor het domein uitgeven, en zulke roots staan in de gangbare trust stores. Tussen outway en inway geldt dat niet: daar tellen alleen de CA's op de lijst van de FSC-groep (FSC Core 4.1.5). Wat buiten FSC om gaat, valt er wel onder, en ook de weg van de inway naar de dienst als die over een publieke route loopt | hoog, en niet door ons op te lossen |
 | Verbindingen binnen een deployment | Op ZAD en Fundament lopen ze nu al grotendeels zonder TLS; een zwakkere curve verandert daar niets, de bescherming ligt bij het pod-netwerk. Waar wel TLS loopt, is het verkeer te ontsleutelen zolang de JDK `x25519` of `secp256r1` kiest. Een database- of logboekverbinding zonder certificaatcontrole is bovendien over te nemen, ook zonder verzwakte curve | los van dit advies: zonder TLS binnen een deployment vraagt productie een versleuteld pod-netwerk |
 | Fundament | Zoals ZAD voor de sleuteluitwisseling; het NCSC waardeert certificaten op RSA 2048 als Uit te faseren | laag; alleen de demo draait daar |
 
@@ -148,7 +151,9 @@ De volgorde weegt het gevolg tegen wat het kost en wie het kan doen.
    op P-256 bestaan. Dat tweede is een nieuw verzoek aan het platformteam.
 2. **Sleuteluitwisseling tussen organisaties:** de FSC-verbinding tussen inway en outway meten, en
    daarna in de FSC-groep afspreken welke TLS-groepen en sleuteltypen mogen (vraag 1). Verkeer dat nu nog
-   buiten FSC om gaat, valt daar pas onder als het een contract heeft.
+   buiten FSC om gaat, valt daar pas onder als het een contract heeft. De weg van de inway naar de
+   dienst valt er nooit onder: over de ingress van ZAD dekt punt 1 die, binnen het cluster vraagt hij
+   een versleuteld pod-netwerk.
 3. **Sleuteluitwisseling van onze eigen diensten.** Voor onze eigen clients, en waar een dienst zelf
    TLS termineert, kan nu al `jdk.tls.namedGroups` met alleen `secp384r1` en `secp521r1`. Staan
    `x25519` of `secp256r1` er nog in, dan kan een server toch daarop uitkomen; een server die alleen
@@ -226,7 +231,7 @@ Met hetzelfde uitgangspunt als in deel 1.
 | Plek | Gevolg | Hoe erg nu |
 |---|---|---|
 | Root en ondertekensleutel van het stelseldocument | Een aanvaller ondertekent een eigen stelseldocument met een nepmagazijn of een eigen App Manager erin, en elke afnemer accepteert het. Een nieuw algoritme voor het ondertekencertificaat helpt niet zolang de root op P-256 staat: met de rootsleutel maakt de aanvaller zelf een nieuw certificaat | hoog zodra er apps zijn; nu leest alleen de beheerconsole het document. Punt 1 en 2 van de volgorde hieronder |
-| Servercertificaten op het web | Zoals in deel 1: een aanvaller doet zich voor als de dienst. Een app kan een magazijn dus niet via TLS alleen vertrouwen; de magazijnsleutel in het stelseldocument moet dat dragen | hoog zodra er apps zijn; niet via TLS op te lossen, wel met een sterkere magazijnsleutel (punt 3) |
+| Servercertificaten op het web | Zoals in deel 1: een aanvaller doet zich voor als de dienst. Een app kan een magazijn dus niet via TLS alleen vertrouwen; de magazijnsleutel in het stelseldocument moet dat dragen | hoog zodra er apps zijn; niet via TLS op te lossen, wel met een sterkere magazijnsleutel (punt 3), mits het stelseldocument zelf sterk ondertekend is (punt 1 en 2). Voor een webapp blijft de TLS van zijn eigen adres de bovengrens |
 | Browsersleutel, VC, challenge (ontwerp) | Een aanvaller doet zich voor als de app van een ondernemer (browsersleutel), geeft zichzelf een identiteit (sleutel van de App Manager), of doet zich voor als magazijn (magazijnsleutel). Het ontwerp (sectie "Post-quantum") gaat ervan uit dat het ontbreken van ML-KEM de handtekeningen niet raakt, omdat een vervalsing op het moment zelf moet lukken. Dat geldt voor een quantumcomputer, niet voor een klassieke verzwakking: dan lukt de vervalsing meteen | nog niet in productie; nu aanpassen is het goedkoopst (punt 3) |
 | `ECDH-ES` bij rechtstreeks ophalen (ontwerp) | Presentatie en sessiesleutel zijn te lezen, en daarmee de berichten | nog niet in productie; [#1703](https://github.com/MinBZK/MijnOverheidZakelijk/issues/1703) |
 
@@ -306,7 +311,7 @@ document.
 |---|---|---|
 | Ander algoritme voor het ondertekencertificaat, onder een sterke root die alleen voor het stelseldocument uitgeeft | een nieuw ondertekencertificaat, op alle replica's tegelijk | geen nieuwe build, mits de afnemer het nieuwe algoritme al accepteert; afnemers volgen met de regels hierboven |
 | Geplande nieuwe root: ander algoritme (in productie, later ML-DSA) of een root die verloopt | een nieuwe versie van het pad | v1 en v2 naast elkaar tot een aangekondigde einddatum |
-| Nieuwe root na een lek van de rootsleutel | een nieuwe build van elke afnemer | de dienst stopt meteen met de oude root, maar dat sluit het lek niet: een oude build accepteert vervalste documenten tot zijn root of datum "vertrouwen tot" verloopt, en weigert de echte |
+| Nieuwe root na een lek van de rootsleutel | een nieuwe build van elke afnemer | de dienst stopt meteen met de oude root, maar dat sluit het lek niet: een oude build accepteert vervalste documenten tot zijn root of datum "vertrouwen tot" verloopt, mits hij die datum toetst zoals de regels hierboven vragen, en weigert de echte |
 
 Bij een lek van de rootsleutel kan een regel helpen die alleen nu, vóór de eerste afnemer buiten ons
 beheer, nog goedkoop is: een **intrekking die blijft hangen**. De dienst levert na het lek nog één
@@ -357,7 +362,7 @@ nieuwe major versie bij, met een aangekondigde einddatum en een vaste overgangsp
   einddatum; daarna antwoordt v1 met `410 Gone`. Dat is een signaal aan eerlijke afnemers, geen
   bescherming: wie de oude root breekt, levert een oude build zelf een vervalst v1-document. Een
   oude build is pas veilig als hij is bijgewerkt of als de oude root, of zijn datum "vertrouwen
-  tot", verloopt. De looptijd van een root ligt vast zodra hij gemaakt is; kies hem dus bij het
+  tot", verloopt en de build die datum toetst. De looptijd van een root ligt vast zodra hij gemaakt is; kies hem dus bij het
   maken, of leg een eigen datum in de build vast (punt 2 van de volgorde voor FSC voor Burgers).
 
 Stappen: v2 publiceren naast v1 (niemand merkt iets); afnemers bouwen een versie met de nieuwe root
