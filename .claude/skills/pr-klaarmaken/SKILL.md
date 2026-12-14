@@ -61,6 +61,13 @@ endpoints, DTO's, exception mappers of LDV-code, draai dan ook `pii-log-auditor`
 
 ## 6. Open de PR
 
+Noem in commitberichten geen issues en geen `@<naam>`, ook niet tussen backticks: een commitbericht
+is platte tekst, elke push en rebase zet een verwijzing opnieuw op het issue, en de squash van de
+merge queue zet de berichten op `main`. De issuekoppeling hoort in de PR-body (stap 7). Een kale
+`#<n>` in de PR-body wijst naar een PR in déze repo. De hook `github-tekst-toetsen` houdt zulke
+teksten één keer tegen met de lijst; voer het commando alleen ongewijzigd opnieuw uit als elke
+regel bedoeld is.
+
 ```bash
 git push -u origin <branch>
 gh pr create --draft --base main --title "<type>: <beschrijving>" --body-file <bestand>

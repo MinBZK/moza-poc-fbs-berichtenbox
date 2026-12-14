@@ -1,0 +1,12 @@
+# Alertmanager voor de lokale demo-stack (compose.yaml, alle modi). Er is geen meldkanaal: een
+# melding is te zien op http://127.0.0.1:9096. Gegroepeerd zoals op ZAD
+# (demo/environment/zad-beheer/alertmanager.yml), zodat een storing hier in dezelfde bundels
+# verschijnt als bij de beheerconsole van `test`.
+route:
+  receiver: geen-kanaal
+  group_by: [alertname, omgeving, magazijn]
+  group_wait: 30s
+  group_interval: 5m
+
+receivers:
+  - name: geen-kanaal

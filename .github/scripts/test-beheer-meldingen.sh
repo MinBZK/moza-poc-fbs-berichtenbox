@@ -20,10 +20,6 @@ REPO_ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 readonly REPO_ROOT
 readonly MELDINGEN="$REPO_ROOT/beheer/meldingen"
 
-# De multi-arch index; dezelfde pin als de Prometheus van de demo-stack (compose.yaml), en
-# infra-image-pins in pin-consistency.yml eist dat die twee gelijk blijven.
-readonly PROMETHEUS_IMAGE='docker.io/prom/prometheus:v3.5.0@sha256:63805ebb8d2b3920190daf1cb14a60871b16fd38bed42b857a3182bc621f4996'
-
 if [ -n "${CONTAINER_HOST:-}" ]; then
   CONTAINER=(podman --remote)
 else
@@ -59,18 +55,31 @@ if ! python3 -c 'import yaml' 2>/dev/null; then
   exit 1
 fi
 
+# De pins van de demo-stack in compose.yaml, die Dependabot bijwerkt. Zo toetst de CI regels en
+# configuratie met de versies die de demo en ZAD draaien, ook direct na een bump.
+if ! PROMETHEUS_IMAGE=$("$REPO_ROOT/.github/scripts/compose-image.sh" docker.io/prom/prometheus) \
+  || ! ALERTMANAGER_IMAGE=$("$REPO_ROOT/.github/scripts/compose-image.sh" docker.io/prom/alertmanager); then
+  fout "geen bruikbare pin voor Prometheus of Alertmanager in compose.yaml"
+  echo "ASSERTIES=$asserties"
+  exit 1
+fi
+
+readonly PROMETHEUS_IMAGE ALERTMANAGER_IMAGE
+
 WERK=$(mktemp -d)
 trap 'rm -rf "$WERK"' EXIT
 
 # Ophalen met een eigen grens: een hangende pull zou anders de hele job tot zijn timeout vasthouden,
 # met de uitkomst van elke andere suite erbij.
-if ! "${CONTAINER[@]}" image inspect "$PROMETHEUS_IMAGE" >/dev/null 2>&1; then
-  if ! "$TIMEOUT_BIN" 180 "${CONTAINER[@]}" pull -q "$PROMETHEUS_IMAGE" >/dev/null; then
-    fout "kon $PROMETHEUS_IMAGE niet binnen drie minuten ophalen"
-    echo "ASSERTIES=$asserties"
-    exit 1
+for image in "$PROMETHEUS_IMAGE" "$ALERTMANAGER_IMAGE"; do
+  if ! "${CONTAINER[@]}" image inspect "$image" >/dev/null 2>&1; then
+    if ! "$TIMEOUT_BIN" 180 "${CONTAINER[@]}" pull -q "$image" >/dev/null; then
+      fout "kon $image niet binnen drie minuten ophalen"
+      echo "ASSERTIES=$asserties"
+      exit 1
+    fi
   fi
-fi
+done
 
 # Kopie van de regels plus een aangevulde toetsen.yml in $1; drukt per regel "positief <naam>" af.
 klaarzetten() {
@@ -189,29 +198,56 @@ for cfg in prometheus.yml prometheus-hostnet.yml; do
   fi
 done
 
-# Beide configuraties noemen elk regelbestand, en verschillen alleen in hun targets: de hostnet-variant
-# ziet de diensten op 127.0.0.1.
-if uitvoer=$(python3 - "$DEMO_BEHEER" "$MELDINGEN" 2>&1 <<'PY'
+# De Prometheus van `test` op ZAD (demo/environment/zad-beheer): eigen paden en een tokenbestand, dat
+# hier een nep-waarde krijgt.
+readonly ZAD_BEHEER="$REPO_ROOT/demo/environment/zad-beheer"
+neptoken=$(mktemp -p "$WERK")
+echo nep > "$neptoken"
+
+if uitvoer=$("${CONTAINER[@]}" run --rm --pull=never -v "$ZAD_BEHEER/prometheus.yml:/etc/prometheus/prometheus.yml:ro,z" \
+  -v "$MELDINGEN:/etc/prometheus/regels:ro,z" -v "$neptoken:/etc/prometheus/beheerpoort-token:ro,z" \
+  -v "$ZAD_BEHEER/hartslag.yml:/etc/prometheus/regels-zad/hartslag.yml:ro,z" \
+  --entrypoint /bin/promtool "$PROMETHEUS_IMAGE" check config /etc/prometheus/prometheus.yml 2>&1); then
+  ok "promtool check config: demo/environment/zad-beheer/prometheus.yml"
+else
+  fout "promtool check config faalt op demo/environment/zad-beheer/prometheus.yml: $(grep -v '^[[:space:]]*$' <<<"$uitvoer" | head -c 300)"
+fi
+
+# De drie configuraties noemen elk regelbestand; de twee van de demo verschillen alleen in hun targets
+# (de hostnet-variant ziet de diensten op 127.0.0.1).
+if uitvoer=$(python3 - "$DEMO_BEHEER" "$MELDINGEN" "$ZAD_BEHEER" 2>&1 <<'PY'
 import pathlib, sys, yaml
 
-beheer, meldingen = (pathlib.Path(p) for p in sys.argv[1:])
+beheer, meldingen, zad = (pathlib.Path(p) for p in sys.argv[1:])
 bestanden = {p.name for p in meldingen.glob("*.yml") if p.name != "toetsen.yml"}
 configs = {naam: yaml.safe_load((beheer / naam).read_text()) for naam in ("prometheus.yml", "prometheus-hostnet.yml")}
-for naam, cfg in configs.items():
-    genoemd = {pathlib.PurePosixPath(p).name for p in cfg.get("rule_files", [])}
+for naam, cfg in [*configs.items(), ("zad-beheer/prometheus.yml", yaml.safe_load((zad / "prometheus.yml").read_text()))]:
+    # Alleen de regels uit beheer/meldingen/; de ZAD-config laadt daarnaast zijn eigen hartslag.
+    genoemd = {pathlib.PurePosixPath(p).name for p in cfg.get("rule_files", []) if "/regels-zad/" not in p}
     if genoemd != bestanden:
         sys.exit(f"{naam}: rule_files {sorted(genoemd)} is niet gelijk aan de regelbestanden {sorted(bestanden)}")
 for cfg in configs.values():
-    for job in cfg.get("scrape_configs", []):
+    for job in cfg.get("scrape_configs", []) + cfg.get("alerting", {}).get("alertmanagers", []):
         job.pop("static_configs", None)
 if configs["prometheus.yml"] != configs["prometheus-hostnet.yml"]:
     sys.exit("prometheus.yml en prometheus-hostnet.yml verschillen buiten hun targets")
 PY
 ); then
-  ok "de demo-configuraties noemen elk regelbestand en verschillen alleen in hun targets"
+  ok "de Prometheus-configuraties noemen elk regelbestand; die van de demo verschillen alleen in hun targets"
 else
   fout "$uitvoer"
 fi
+
+# De Alertmanager-configuraties, met de versie uit compose.yaml: een bump die een veld weigert, valt
+# anders pas op bij de start van de demo of bij een uitrol op ZAD.
+for cfg in "$DEMO_BEHEER/alertmanager.yml" "$ZAD_BEHEER/alertmanager.yml"; do
+  if uitvoer=$("${CONTAINER[@]}" run --rm --pull=never -v "$cfg:/etc/alertmanager/alertmanager.yml:ro,z" \
+    --entrypoint /bin/amtool "$ALERTMANAGER_IMAGE" check-config /etc/alertmanager/alertmanager.yml 2>&1); then
+    ok "amtool check-config: ${cfg#"$REPO_ROOT"/}"
+  else
+    fout "amtool check-config faalt op ${cfg#"$REPO_ROOT"/}: $(grep -v '^[[:space:]]*$' <<<"$uitvoer" | head -c 300)"
+  fi
+done
 
 # --- mutaties: een kapotte regel moet een toets laten falen ---------------------------------------
 

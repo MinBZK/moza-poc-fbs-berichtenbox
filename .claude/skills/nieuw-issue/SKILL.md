@@ -10,9 +10,9 @@ issue vraagt — met `/nieuw-issue` of in eigen woorden ("maak hier issues voor 
 eigen initiatief. Hoort er een issue bij dat nog niet bestaat, vraag het dan na in plaats van het
 zelf aan te maken.
 
-Vier dingen gaan hier standaard mis: het issue landt in de verkeerde repo, de labels kloppen niet,
-de titel is technisch waar de Product Owner meeleest, en de koppeling aan de groep ontbreekt omdat
-`gh` daar geen commando voor heeft.
+Vijf dingen gaan hier standaard mis: het issue landt in de verkeerde repo, de labels kloppen niet,
+de body wijkt af van het issue-template van het team, de titel is technisch waar de Product Owner
+meeleest, en de koppeling aan de groep ontbreekt omdat `gh` daar geen commando voor heeft.
 
 ## 1. Bestaat het issue al?
 
@@ -24,17 +24,39 @@ Een bestaand issue aanvullen is beter dan een tweede aanmaken.
 
 ## 2. Schrijf de tekst
 
-**Titel en inleiding zijn functioneel en niet-technisch.** De Product Owner leest mee en moet
-aanleiding, effect voor gebruikers, wenselijk gedrag en acceptatiecriteria kunnen volgen zonder
-Kotlin-, Quarkus- of Redis-kennis. Dus geen klasse-namen, geen `file:line`, geen framework-jargon
-in het bovenste deel.
+**De body volgt het issue-template "Story/Taak" van MijnOverheidZakelijk, zoals het nú is.**
+`gh issue create --body-file` slaat het formulier over, dus de body moet eruitzien als een ingevuld
+formulier. Lees het template bij elk issue opnieuw; neem geen veldnamen uit een eerder issue of uit
+je hoofd over, want het team past het template aan:
 
-**Technische details horen in een aparte sectie verderop** — "Technische context" of
-"Oplossingsrichtingen". Daar mogen code-locaties, klasse-namen, libraries en concrete
-refactor-opties wél staan.
+```bash
+python3 .claude/skills/nieuw-issue/template-velden.py
+```
+
+Het script haalt het template van main en toont per veld de kop, of het verplicht is, en de
+beschrijving van wat erin hoort. Schrijf elk veld als die kop, in die volgorde; vul elk verplicht
+veld, en laat een optioneel veld zonder inhoud weg. De beschrijving van een veld bepaalt wat erin
+komt. Titel en labels uit het template neem je niet over: de titel is functioneel (hieronder), de
+labels staan in stap 4.
+
+**De titel en alle velden behalve het achtergrond- of contextveld zijn functioneel en
+niet-technisch.** De Product Owner leest mee en moet
+aanleiding, effect voor gebruikers, wenselijk gedrag en acceptatiecriteria kunnen volgen zonder
+Kotlin-, Quarkus- of Redis-kennis. Dus geen klasse-namen, geen `file:line`, geen framework-jargon.
+
+**Technische details horen in het veld voor achtergrond of context**, als het template er een heeft,
+met subkoppen als `#### Technische context` en `#### Oplossingsrichtingen`; heeft het er geen, dan
+in een eigen `### Technische context` ná de velden van het template. Daar mogen code-locaties,
+klasse-namen, libraries en concrete refactor-opties wél staan.
 
 **Acceptatiecriteria formuleer je als gedrag**, voor de gebruiker of het systeem: latency-grenzen,
 foutgedrag, beschikbaarheid. Niet als implementatie ("gebruik X-pattern").
+
+**Een kale `#<n>` wijst altijd naar MijnOverheidZakelijk.** Een PR of issue in een andere repo
+schrijf je als `MinBZK/<repo>#<n>` of als volledige link. Zet een `@<naam>`, zoals een
+Kotlin-annotatie, in backticks: `@Inject` en `@Mock` zijn echte accounts. De hook
+`github-tekst-toetsen` houdt een tekst met zulke treffers één keer tegen, met de lijst van wat
+GitHub ermee doet; voer het commando alleen ongewijzigd opnieuw uit als elke regel bedoeld is.
 
 Schrijf de body naar een bestand; dat scheelt quoting-ellende en je kunt hem opnieuw gebruiken als
 `gh` struikelt.

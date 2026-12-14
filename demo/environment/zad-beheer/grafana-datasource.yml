@@ -1,0 +1,11 @@
+# De Prometheus naast Grafana in deployment `test` van fb-bva; componenten van één deployment
+# bereiken elkaar zonder netwerkregel.
+apiVersion: 1
+datasources:
+  - name: Prometheus
+    uid: fbs-zad-prometheus
+    type: prometheus
+    access: proxy
+    url: http://test-prometheus:9090
+    isDefault: true
+    editable: false

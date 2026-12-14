@@ -1,0 +1,44 @@
+# Prometheus voor `test` op ZAD, in het eigen project fb-bva ("FBS Beheer"). Laadt de alertregels
+# uit beheer/meldingen/ en leest de beheerpoort van elke stelseldienst van `test`.
+#
+# De Prometheus van het platform leest dezelfde poorten al (metrics-scraper), maar daar kan alleen
+# het platformteam in kijken. Deze leest ze over het cluster heen:
+# - de beheerpoort is een tweede poort van het component, dus de Service van elk component
+#   publiceert hem; de ingress routeert alleen de eerste poort, de beheerpoort blijft intern;
+# - een cross-domain-access-regel per project laat precies deze Prometheus binnen;
+# - het token is het eigen token (BEHEERPOORT_EXTRA_TOKEN bij de diensten): dat van het platform
+#   is geheim, ook voor het project.
+#
+# Via de Service en niet per pod: `test` draait één pod per component. Komt er een tweede pod bij,
+# dan springt de uptime per scrape tussen de pods en meldt …HerstartSteeds onterecht
+# (beheer/README.md, "Elke pod apart scrapen").
+#
+# Geen labels op de targets: de diensten zetten `dienst`, `omgeving` en `magazijn` zelf.
+global:
+  scrape_interval: 30s
+  evaluation_interval: 30s
+
+rule_files:
+  # De hartslag van de meldketen; alleen hier, niet in beheer/meldingen/.
+  - /etc/prometheus/regels-zad/hartslag.yml
+  - /etc/prometheus/regels/berichtenmagazijn.yml
+  - /etc/prometheus/regels/berichtenuitvraag.yml
+  - /etc/prometheus/regels/stelselregister.yml
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: [test-alertmanager:9093]
+
+scrape_configs:
+  - job_name: fbs
+    metrics_path: /q/metrics
+    authorization:
+      type: Bearer
+      credentials_file: /etc/prometheus/beheerpoort-token
+    static_configs:
+      - targets: [test-uitvraag.rig-prd-mpfb-8wh.svc.cluster.local:28086]
+      - targets:
+          - test-magazijna.rig-prd-mpfm-w3h.svc.cluster.local:28090
+          - test-magazijnb.rig-prd-mpfm-w3h.svc.cluster.local:28090
+      - targets: [test-stelselregister.rig-prd-mpfs-rab.svc.cluster.local:28094]

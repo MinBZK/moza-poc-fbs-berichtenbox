@@ -247,12 +247,15 @@ jobs:
       deploy: ${{ steps.filter.outputs.deploy }}
       demo-only: ${{ steps.filter.outputs.demo-only }}
       fuzz: ${{ steps.filter.outputs.fuzz }}
+      getest: ${{ steps.getest.outputs.getest }}
     # Alleen lezen, en expliciet in plaats van de `read-all` van de workflow: deze job checkt de
     # PR uit en voert er een script uit. De uitkomst stuurt de build- en deploy-jobs aan, dus de
     # PR bepaalt hier mede wat er daarna draait. Dat is aanvaardbaar omdat de trigger
     # `pull_request` is (geen `pull_request_target`): een fork krijgt een read-only token en komt
     # niet aan de secrets van de deploy-jobs.
+    # `actions: read` voor de merge-queue-runs die merge-queue-getest.sh opvraagt.
     permissions:
+      actions: read
       contents: read
       pull-requests: read
     steps:
@@ -293,6 +296,28 @@ jobs:
           # slaan stil over. Het valideren en publiceren zit daarom in één script met eigen
           # fixtures — inline stond het vier keer en kon geen enkele test het gedrag rood krijgen.
           .github/scripts/publiceer-uitkomsten.sh
+
+      # Op een push naar main: kwam deze tree al groen door de merge queue? Dan wacht de uitrol naar
+      # `test` niet nogmaals op dezelfde tests; test.yml toetst main daarnaast in een eigen
+      # push-run, die ook de Maven-caches van de tests bewaart. Een mislukte stap laat de output
+      # leeg, en leeg betekent testen zoals altijd — vandaar `continue-on-error`. Het filter op de
+      # regelvorm om dezelfde reden als hierboven: één verkeerde regel en de runner weigert het
+      # hele outputbestand.
+      - name: Al getest in de merge queue
+        id: getest
+        if: github.event_name == 'push'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          REPO: ${{ github.repository }}
+          TREE: ${{ github.event.head_commit.tree_id }}
+          WORKFLOW: deploy.yml
+        run: |
+          set -euo pipefail
+
+          .github/scripts/merge-queue-getest.sh | grep -xE 'getest=(true|false)' >> "$GITHUB_OUTPUT"
 
   # Afgeleide waarden op één plek: image-tag + lowercase GHCR-owner (GHCR eist lowercase).
   #
@@ -804,6 +829,7 @@ jobs:
     with:
       wijzigingen-relevant: ${{ needs.changes.outputs.run }}
       demo-only: ${{ needs.changes.outputs.demo-only }}
+      al-getest: ${{ needs.changes.outputs.getest }}
     # De aangeroepen workflow mag nooit meer rechten hebben dan de aanroeper-job toekent;
     # pull-requests: write is voor de JaCoCo-coverage-comment.
     permissions:
@@ -1065,7 +1091,7 @@ jobs:
       - name: Deploy uitvraag-project
         id: deploy
         continue-on-error: true
-        uses: RijksICTGilde/zad-actions/deploy@0b604742a137d43f6fe8fceb06bdffeb0a1665db # v4.4.1
+        uses: RijksICTGilde/zad-actions/deploy@fca76d85e8b8ba6033f5f1c3a680e99b5ace6a83 # v4.5.0
         with:
           api-key: ${{ secrets.ZAD_API_KEY_UITVRAAG }}
           project-id: ${{ env.PROJECT_UITVRAAG }}
@@ -1116,7 +1142,7 @@ jobs:
       # bij de componentenlijst in `meta`. De inbound-regels voor de Toxiproxy's staan al in het
       # projectbestand (`preview-klaarzetten`), dus deze uitrol rendert ze meteen mee.
       - name: Deploy externe-stubs-project
-        uses: RijksICTGilde/zad-actions/deploy@0b604742a137d43f6fe8fceb06bdffeb0a1665db # v4.4.1
+        uses: RijksICTGilde/zad-actions/deploy@fca76d85e8b8ba6033f5f1c3a680e99b5ace6a83 # v4.5.0
         with:
           api-key: ${{ secrets.ZAD_API_KEY_PROFIEL }}
           project-id: ${{ env.PROJECT_EXTERNE_STUBS }}
@@ -1154,7 +1180,7 @@ jobs:
     steps:
       - name: Deploy stelselregister-project
         id: deploy
-        uses: RijksICTGilde/zad-actions/deploy@0b604742a137d43f6fe8fceb06bdffeb0a1665db # v4.4.1
+        uses: RijksICTGilde/zad-actions/deploy@fca76d85e8b8ba6033f5f1c3a680e99b5ace6a83 # v4.5.0
         with:
           api-key: ${{ secrets.ZAD_API_KEY_STELSELREGISTER }}
           project-id: ${{ env.PROJECT_STELSELREGISTER }}
@@ -1192,7 +1218,7 @@ jobs:
     steps:
       - name: Deploy beheerconsole-project
         id: deploy
-        uses: RijksICTGilde/zad-actions/deploy@0b604742a137d43f6fe8fceb06bdffeb0a1665db # v4.4.1
+        uses: RijksICTGilde/zad-actions/deploy@fca76d85e8b8ba6033f5f1c3a680e99b5ace6a83 # v4.5.0
         with:
           api-key: ${{ secrets.ZAD_API_KEY_BEHEERCONSOLE }}
           project-id: ${{ env.PROJECT_BEHEERCONSOLE }}
@@ -1302,7 +1328,7 @@ jobs:
 
       - name: Deploy magazijnen-project
         id: deploy
-        uses: RijksICTGilde/zad-actions/deploy@0b604742a137d43f6fe8fceb06bdffeb0a1665db # v4.4.1
+        uses: RijksICTGilde/zad-actions/deploy@fca76d85e8b8ba6033f5f1c3a680e99b5ace6a83 # v4.5.0
         with:
           api-key: ${{ secrets.ZAD_API_KEY_MAGAZIJNEN }}
           project-id: ${{ env.PROJECT_MAGAZIJNEN }}
@@ -1427,7 +1453,7 @@ jobs:
       name: test
     steps:
       - name: Deploy uitvraag-project (test)
-        uses: RijksICTGilde/zad-actions/deploy@0b604742a137d43f6fe8fceb06bdffeb0a1665db # v4.4.1
+        uses: RijksICTGilde/zad-actions/deploy@fca76d85e8b8ba6033f5f1c3a680e99b5ace6a83 # v4.5.0
         with:
           api-key: ${{ secrets.ZAD_API_KEY_UITVRAAG }}
           project-id: ${{ env.PROJECT_UITVRAAG }}
@@ -1447,7 +1473,7 @@ jobs:
       # Deze stap doet alleen tag-updates; de eenmalige creatie (env/ports) loopt via
       # demo/environment/logius/deploy/zad/upsert-peer.sh.
       - name: Deploy uitvraag-project (fsc-logius — FSC-peer)
-        uses: RijksICTGilde/zad-actions/deploy@0b604742a137d43f6fe8fceb06bdffeb0a1665db # v4.4.1
+        uses: RijksICTGilde/zad-actions/deploy@fca76d85e8b8ba6033f5f1c3a680e99b5ace6a83 # v4.5.0
         with:
           api-key: ${{ secrets.ZAD_API_KEY_UITVRAAG }}
           project-id: ${{ env.PROJECT_UITVRAAG }}
@@ -1484,7 +1510,7 @@ jobs:
       contents: read
     steps:
       - name: Deploy externe-stubs-project (test)
-        uses: RijksICTGilde/zad-actions/deploy@0b604742a137d43f6fe8fceb06bdffeb0a1665db # v4.4.1
+        uses: RijksICTGilde/zad-actions/deploy@fca76d85e8b8ba6033f5f1c3a680e99b5ace6a83 # v4.5.0
         with:
           api-key: ${{ secrets.ZAD_API_KEY_PROFIEL }}
           project-id: ${{ env.PROJECT_EXTERNE_STUBS }}
@@ -1517,7 +1543,7 @@ jobs:
       contents: read
     steps:
       - name: Deploy stelselregister-project (test)
-        uses: RijksICTGilde/zad-actions/deploy@0b604742a137d43f6fe8fceb06bdffeb0a1665db # v4.4.1
+        uses: RijksICTGilde/zad-actions/deploy@fca76d85e8b8ba6033f5f1c3a680e99b5ace6a83 # v4.5.0
         with:
           api-key: ${{ secrets.ZAD_API_KEY_STELSELREGISTER }}
           project-id: ${{ env.PROJECT_STELSELREGISTER }}
@@ -1544,7 +1570,7 @@ jobs:
       contents: read
     steps:
       - name: Deploy beheerconsole-project (test)
-        uses: RijksICTGilde/zad-actions/deploy@0b604742a137d43f6fe8fceb06bdffeb0a1665db # v4.4.1
+        uses: RijksICTGilde/zad-actions/deploy@fca76d85e8b8ba6033f5f1c3a680e99b5ace6a83 # v4.5.0
         with:
           api-key: ${{ secrets.ZAD_API_KEY_BEHEERCONSOLE }}
           project-id: ${{ env.PROJECT_BEHEERCONSOLE }}
@@ -1575,7 +1601,7 @@ jobs:
       contents: read
     steps:
       - name: Deploy magazijnen-project (test)
-        uses: RijksICTGilde/zad-actions/deploy@0b604742a137d43f6fe8fceb06bdffeb0a1665db # v4.4.1
+        uses: RijksICTGilde/zad-actions/deploy@fca76d85e8b8ba6033f5f1c3a680e99b5ace6a83 # v4.5.0
         with:
           api-key: ${{ secrets.ZAD_API_KEY_MAGAZIJNEN }}
           project-id: ${{ env.PROJECT_MAGAZIJNEN }}
@@ -1597,7 +1623,7 @@ jobs:
       # Deze stap doet alleen tag-updates; de eenmalige creatie (env/ports) loopt via
       # demo/environment/magazijn-a/deploy/zad/upsert-peer.sh.
       - name: Deploy magazijnen-project (fsc-magazijna — FSC-peer)
-        uses: RijksICTGilde/zad-actions/deploy@0b604742a137d43f6fe8fceb06bdffeb0a1665db # v4.4.1
+        uses: RijksICTGilde/zad-actions/deploy@fca76d85e8b8ba6033f5f1c3a680e99b5ace6a83 # v4.5.0
         with:
           api-key: ${{ secrets.ZAD_API_KEY_MAGAZIJNEN }}
           project-id: ${{ env.PROJECT_MAGAZIJNEN }}
@@ -1611,6 +1637,53 @@ jobs:
               {"name": "magazijna-fsctxlog", "image": "ghcr.io/minbzk/moza-fsc-testnet-txlog-migrate:v2.5.2"},
               {"name": "magazijna-fscbootstrap", "image": "${{ env.REGISTRY }}/${{ needs.meta.outputs.owner }}/fbs-fsc-contract-bootstrap:${{ needs.meta.outputs.tag }}"}
             ]
+
+  # De koppeling met de ZAD-dienst `metrics-scraper`: of de Prometheus van het cluster de beheerpoort
+  # van uitvraag, magazijnen en stelselregister leest. Die koppeling staat in het projectbestand, aan
+  # het component, en geldt dus voor `test` en elke preview tegelijk; de deploy-action raakt hem niet
+  # (hij stuurt alleen `{name, image}`). Deze job leest hem en waarschuwt bij een afwijking. Hij draait
+  # naast de uitrol en niet erna: hij leest het projectbestand, niet het cluster. Bewust niet in
+  # `uitrol-poort` (test-uitrol-poort.sh noemt hem bij GEEN_UITROL_JOBS): een ontbrekende koppeling
+  # kost de meetgegevens, niet de dienst. Wél rood als het projectbestand niet te lezen is, want dan
+  # zegt een groene run niets. Inrichten doet een beheerder met hetzelfde script (`plan`/`apply`);
+  # de tabel daarin is de bron.
+  meetgegevens-scraper:
+    needs: changes
+    if: >-
+      !cancelled()
+      && needs.changes.result == 'success'
+      && (github.event_name == 'push'
+        || (github.event_name == 'pull_request' && needs.changes.outputs.deploy == 'true'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+
+      - name: Uitvraag
+        env:
+          ZAD_API_KEY: ${{ secrets.ZAD_API_KEY_UITVRAAG }}
+          PROJECT: ${{ env.PROJECT_UITVRAAG }}
+        run: .github/scripts/meetgegevens-scraper.sh controle "$PROJECT"
+
+      # `!cancelled()`: een project dat niet te lezen is, mag de controle van de andere niet overslaan.
+      - name: Magazijnen
+        if: ${{ !cancelled() }}
+        env:
+          ZAD_API_KEY: ${{ secrets.ZAD_API_KEY_MAGAZIJNEN }}
+          PROJECT: ${{ env.PROJECT_MAGAZIJNEN }}
+        run: .github/scripts/meetgegevens-scraper.sh controle "$PROJECT"
+
+      - name: Stelselregister
+        if: ${{ !cancelled() }}
+        env:
+          ZAD_API_KEY: ${{ secrets.ZAD_API_KEY_STELSELREGISTER }}
+          PROJECT: ${{ env.PROJECT_STELSELREGISTER }}
+        run: .github/scripts/meetgegevens-scraper.sh controle "$PROJECT"
 
   # De check die niet stil kan overslaan — bedoeld als required context op main, naast (niet in
   # plaats van) de bestaande. `gate` en de uitrol-jobs mogen zichzelf legitiem overslaan; deze job

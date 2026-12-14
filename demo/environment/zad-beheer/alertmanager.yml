@@ -1,0 +1,36 @@
+# Alertmanager voor `test` op ZAD (project fb-bva). Er is geen mail- of chatkanaal: elke melding gaat
+# als webhook naar de beheerconsole (project fb-m6c), die ze toont onder "Meldingen". Zo gedraagt
+# de keten zich als een echt meldkanaal, inclusief herstel (`send_resolved`).
+#
+# Naar de beheerpoort van de console (28093), cluster-intern met een cross-domain-access-regel. Niet
+# naar de publieke API: die staat achter de inlogmuur van ZAD, en met de muur publiceert de Service
+# alleen de oauth2-proxy (4180). Een tweede poort van het component komt wel langs de muur.
+#
+# De console bewaart meldingen in het geheugen, dus na haar herstart is een lopende melding pas weer
+# te zien bij de volgende herhaling. Alertmanager herhaalt alleen op een tik van group_interval
+# waarop de vorige melding méér dan repeat_interval geleden is: bij gelijke waarden valt elke tweede
+# tik af. Daarom repeat_interval net onder group_interval, zodat elke tik herhaalt: lopende
+# meldingen elke 5 minuten, de hartslag (Watchdog, hartslag.yml) elke minuut.
+# MELDINGEN_HERHAALINTERVAL in de console (standaard 6m) is die 5 minuten plus marge; pas samen aan.
+route:
+  receiver: beheerconsole
+  group_by: [alertname, omgeving, magazijn]
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 4m
+  routes:
+    - matchers: ['alertname="Watchdog"']
+      receiver: beheerconsole
+      group_wait: 0s
+      group_interval: 1m
+      repeat_interval: 30s
+
+receivers:
+  - name: beheerconsole
+    webhook_configs:
+      - url: http://test-beheerconsole.rig-prd-fb-m6c.svc.cluster.local:28093/q/meldingen
+        send_resolved: true
+        http_config:
+          authorization:
+            type: Bearer
+            credentials_file: /etc/alertmanager/meldingen-token
