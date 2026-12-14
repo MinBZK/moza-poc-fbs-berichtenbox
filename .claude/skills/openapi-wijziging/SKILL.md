@@ -34,9 +34,13 @@ Hieronder is `<service>` steeds `berichtenuitvraag` of `berichtenmagazijn`.
    Houd je aan de NL API Design Rules: `/api/v1`-prefix, camelCase JSON, foutresponses als
    `application/problem+json` (RFC 9457), `API-Version`-header, HAL `_links`.
 
-   Een BSN mag nooit in een pad, query-parameter of in de spec staan. In de specs hierboven gaat hij
-   uitsluitend via de header `X-Ontvanger: BSN:<waarde>`. De app-route (*Rechtstreeks ophalen*) heeft
-   een eigen spec zonder `X-Ontvanger` en `X-Sessie`; lees daarvoor eerst `.claude/rules/app-route.md`.
+   Een BSN mag nooit in een pad, query-parameter of in de spec staan. Bij ophalen en beheren gaat hij
+   uitsluitend via de header `X-Ontvanger: BSN:<waarde>`; aanleveren en aanmelden dragen de ontvanger
+   in de body.
+
+   De app-route heeft een eigen spec, `rechtstreeks-ophalen-api.yaml`, die onderdelen van
+   `berichtenmagazijn-api.yaml` hergebruikt. Wijzig je die spec of zo'n gedeeld onderdeel, lees dan
+   eerst `.claude/rules/app-route.md`.
 
 2. **Genereer de interfaces**
 
@@ -54,8 +58,8 @@ Hieronder is `<service>` steeds `berichtenuitvraag` of `berichtenmagazijn`.
    functionele package-structuur aan (`berichten/`, `magazijn/`, `notificatie/`), niet een
    technische (`controller/`, `service/`).
 
-   Error handling hoort in de resource, niet in de service — zo komen foutresultaten nooit in de
-   Redis-cache terecht.
+   Voor `berichtenuitvraag`: error handling hoort in de resource, niet in de service — zo komen
+   foutresultaten nooit in de Redis-cache terecht.
 
 4. **Lint de spec tegen de ADR-ruleset**
 

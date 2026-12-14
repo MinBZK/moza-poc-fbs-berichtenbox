@@ -14,22 +14,26 @@ patroon, header of begrip over van de andere route.
 | | Uitvraagroute | App-route |
 |---|---|---|
 | Keten | portaal → berichtenuitvraag → magazijnen | Berichten-app → magazijnen, zonder portaal en uitvraag |
-| Stand | gebouwd | verkenning; de code staat in PR 410 en niet op `main` |
+| Stand | gebouwd | verkenning; waar ontwerp en code staan, zegt het regelbestand |
 | Verbinding met het magazijn | FSC tussen organisaties (inway, outway, grant-hash) | HTTPS volgens de standaard *FSC voor Burgers*, zonder inway of outway |
-| Wie is de ontvanger | header `X-Ontvanger` | het credential van de App Manager; nooit een header |
+| Wie is de ontvanger | header `X-Ontvanger` | het credential van de App Manager, nooit `X-Ontvanger` |
 | Sessie | inlogsessie van het portaal, header `X-Sessie` | magazijnsessie, per magazijn, `Authorization: Bearer` |
 | Welke magazijnen | `Magazijnregister`-facade | stelseldocument van het stelselregister |
 | Samenvoegen en bewaren | sessiecache (Redis) | in de app |
 | Eigen code | `services/berichtenuitvraag`, `libraries/fbs-berichtensessiecache` | `libraries/fbs-rechtstreeks`, `demo/app-manager`, `demo/berichten-app` |
 | Regels | `.claude/rules/uitvraagroute.md` | `.claude/rules/app-route.md` |
 
-- **Gedeeld:** het magazijn, de magazijn-simulator, `fbs-kern` en `fbs-common`. Een wijziging daar
-  mag de andere route niet raken; noem in de PR voor welke route hij is.
+- **Gedeeld:** het magazijn, de magazijn-simulator, `demo-personas`, `fbs-kern`, `fbs-common` en
+  `fbs-magazijnregister` (voedt de uitvraag én het stelseldocument dat de app leest). Een wijziging daar
+  voor de ene route verandert het gedrag van de andere niet; noem in de PR voor welke route hij is.
+  Het stelselregister hoort bij de app-route; daarnaast leest de beheerconsole het.
 - **Namen:** schrijf "uitvraagroute" en "app-route". Vermijd "FSC-route" (FSC komt in beide voor),
   "BUS" en, waar beide routes in beeld zijn, kaal "sessie". In de architectuur heet de app-route
-  *Rechtstreeks ophalen*; in code van de uitvraagroute betekent "rechtstreeks" juist "zonder outway".
-- **Regelbestanden** laden pas als je een bestand van die route leest of wijzigt. Gaat een vraag of
-  ontwerp over een route zonder dat je er code van opent, lees het regelbestand dan zelf.
+  *Rechtstreeks ophalen*; in code van de uitvraagroute is "rechtstreeks" een gewoon woord, vaak "zonder
+  outway" en soms "zonder uitvraag". Lees daar de context.
+- **Regelbestanden** laden pas als je een bestand van die route met Read, Edit of Write opent, en niet
+  door `grep`, `sed` of `git show`. Werk je zo, of gaat het om een vraag of ontwerp zonder code, lees
+  het regelbestand dan eerst zelf.
 - **Subagents:** noem de route in de opdracht. De ingebouwde Explore en Plan krijgen dit bestand niet.
 
 ## Taal
@@ -60,7 +64,7 @@ Grens tussen NL en EN — geldt voor identifiers én comments/KDoc:
 - **Functionele packages:** `berichten/`, `magazijn/`, `notificatie/`, `sessie/` — niet technisch (`controller/`, `service/`).
 - **NL API Design Rules:** `/api/v1` prefix, camelCase JSON, `application/problem+json` fouten (RFC 9457), `API-Version` header, HAL `_links`. Spec valideren met de ADR-linter (zie Tooling).
 - **ExceptionMappers in fbs-common:** `ProblemExceptionMapper` (WebApplicationException, maskeert 5xx met correlation-id; een 405 krijgt de `Allow` uit de spec in `fbs.openapi.spec`, want Quarkus REST zet die niet), `ConstraintViolationExceptionMapper` (Bean Validation), `DomainValidationExceptionMapper` (domein-invarianten), `JsonProcessingExceptionMapper`/`MismatchedInputExceptionMapper` (Jackson, zonder originalMessage lek), `UncaughtExceptionMapper` (vangnet voor alle overige `Exception`s, 500 + correlation-id). Gedeelde response-helpers: `problemResponse(...)` en `maskedServerErrorProblem(...)` in `ProblemResponses.kt`.
-- **BSN/PII-handling:** elfproef-validatie via `Bsn`/`Rsin` (in `fbs-kern`). BSN nooit in URL of spec. Op de uitvraagroute gaat hij alleen via de header `X-Ontvanger: BSN:<waarde>`; op de app-route komt de ontvanger uit het credential. BSN nooit in applicatie-logs (`.type` mag, `.waarde` niet), op geen enkel niveau, ook niet via de melding van een bibliotheek-exceptie (Jackson, Bean Validation en JDBC citeren de invoer): een exception mapper en elke andere logregel die zo’n exceptie meekrijgt, geeft `Foutspoor.van(e)` mee in plaats van de exceptie, en een veld als `Veldpad`. Quarkus REST logt een kapotte body of parameter zelf op DEBUG/TRACE (`RequestDeserializeHandler`, `ParameterHandler`, `AbstractResteasyReactiveContext`, `WebApplicationException`): elke dienst zet die vast met `level=INFO` én `min-level=INFO`. De REST-client logt verzoek en antwoord met body op INFO (`org.jboss.resteasy.reactive.client.logging`): die staat vast op `WARN`. De lijsten staan in `fbs-testhulp` (`QUARKUS_REST_MET_INVOER`, `REST_CLIENT_LOGGING`); een canary per dienst eist dat bij een kapotte body of parameter alleen geklemde categorieën de invoer citeren. Een dienst met PostgreSQL zet `logServerErrorDetail=false` op de applicatie-datasource. LDV's `dataSubjectId` mag de waarde bevatten zolang het endpoint TLS gebruikt (BIO 13.2.1, afgedwongen door `fbs-common/LdvEndpointValidator` in `%prod`/`%staging`/`%acceptatie`).
+- **BSN/PII-handling:** elfproef-validatie via `Bsn`/`Rsin` (in `fbs-kern`). BSN nooit in URL of spec. Bij ophalen en beheren op de uitvraagroute gaat hij alleen via de header `X-Ontvanger: BSN:<waarde>`; aanleveren, aanmelden en de Profiel-service dragen hem in de body. Op de app-route komt de ontvanger uit het credential. BSN nooit in applicatie-logs (`.type` mag, `.waarde` niet), op geen enkel niveau, ook niet via de melding van een bibliotheek-exceptie (Jackson, Bean Validation en JDBC citeren de invoer): een exception mapper en elke andere logregel die zo’n exceptie meekrijgt, geeft `Foutspoor.van(e)` mee in plaats van de exceptie, en een veld als `Veldpad`. Quarkus REST logt een kapotte body of parameter zelf op DEBUG/TRACE (`RequestDeserializeHandler`, `ParameterHandler`, `AbstractResteasyReactiveContext`, `WebApplicationException`): elke dienst zet die vast met `level=INFO` én `min-level=INFO`. De REST-client logt verzoek en antwoord met body op INFO (`org.jboss.resteasy.reactive.client.logging`): die staat vast op `WARN`. De lijsten staan in `fbs-testhulp` (`QUARKUS_REST_MET_INVOER`, `REST_CLIENT_LOGGING`); een canary per dienst eist dat bij een kapotte body of parameter alleen geklemde categorieën de invoer citeren. Een dienst met PostgreSQL zet `logServerErrorDetail=false` op de applicatie-datasource. LDV's `dataSubjectId` mag de waarde bevatten zolang het endpoint TLS gebruikt (BIO 13.2.1, afgedwongen door `fbs-common/LdvEndpointValidator` in `%prod`/`%staging`/`%acceptatie`).
 - **Centrale autorisatie:** `opslag/BerichtAutorisatie.vereisOntvanger(...)` voor alle ontvanger-checks in magazijn-services. Niet dupliceren; wordt later vervangen door AuthZEN PEP (Issue 10).
 - **Berichtgrootte = theoretisch plafond, niet realistisch werkpunt:** `Bericht.MAX_INHOUD_BYTES = 1 MiB` is een harde validatiegrens; in de praktijk zijn berichten een paar kilobytes (notificaties, korte mededelingen). Combinaties als "100 berichten × 1 MiB × meegeleverde bijlagen" zijn theoretische worst-cases die in productie niet voorkomen. Geen extra payload-caps, projection-parameters of view-varianten op `GET /berichten` toevoegen "voor het geval dat" — wacht op een concrete productieaanleiding voor je hier complexiteit toevoegt. Wel: `quarkus.http.limits.max-body-size` blijft als vangnet voor inkomende aanlever-requests.
 

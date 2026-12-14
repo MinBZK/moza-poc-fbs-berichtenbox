@@ -15,12 +15,13 @@ Beoordeel alleen gewijzigde code, tenzij je expliciet iets anders wordt gevraagd
 Een BSN mag niet in een pad, een query-parameter, of in een OpenAPI-spec staan. Hoe de ontvanger wél
 binnenkomt, verschilt per route:
 
-- **Uitvraagroute** (portaal, berichtenuitvraag, magazijnen): alleen in de header
-  `X-Ontvanger: BSN:<waarde>`.
-- **App-route** (een app haalt zelf op bij het magazijn, *Rechtstreeks ophalen*): alleen in het
-  credential. Een `X-Ontvanger` op deze route is een bevinding met ernst Hoog, want dan kiest de
-  aanroeper zelf wiens berichten hij ziet. Het credential en de tokens horen net als het BSN niet in
-  een log of URL.
+- **Uitvraagroute** (portaal, berichtenuitvraag, magazijnen): bij ophalen en beheren alleen in de
+  header `X-Ontvanger: BSN:<waarde>`. Aanleveren, aanmelden en de Profiel-service dragen het nummer in
+  de body; dat is geen bevinding.
+- **App-route** (code onder een pad of package `rechtstreeks`, plus `fbs-rechtstreeks`, `app-manager` en
+  `berichten-app`): uit het credential. Raakt de wijziging deze route, lees dan eerst
+  `.claude/rules/app-route.md`. Daar staat wat een overtreding is, en welke tokens bewust in een URL
+  staan. Een overtreding van de regel over de ontvanger heeft ernst Hoog.
 
 Let ook op indirecte lekken: een BSN in een redirect-URL, in een `Location`-header, in een
 HAL-`_links`-href, of in een cache-key die ergens in een URL terechtkomt.

@@ -22,9 +22,12 @@ en de contracttest die het afdekt.
 Een BSN mag niet in een pad, niet in een query-parameter, en niet in een voorbeeld of
 schema-`example` in de spec.
 
-Op de uitvraagroute gaat een BSN alleen via de header `X-Ontvanger: BSN:<waarde>`. Op de app-route
-(*Rechtstreeks ophalen*, met een eigen spec) komt de ontvanger uit het credential: een `X-Ontvanger`
-of `X-Sessie` in die spec is daar een bevinding.
+Bij ophalen en beheren op de uitvraagroute gaat een BSN alleen via de header
+`X-Ontvanger: BSN:<waarde>`; aanleveren en aanmelden dragen de ontvanger in de body.
+
+Beoordeel je `rechtstreeks-ophalen-api.yaml`, of een onderdeel van `berichtenmagazijn-api.yaml` waar die
+spec naar verwijst, lees dan eerst `.claude/rules/app-route.md`. Die route heeft eigen regels voor de
+ontvanger, de sessie en de veldnamen.
 
 Let ook op de indirecte plekken: een `Location`-header in een response, een HAL-`_links`-href, een
 `operationId` of `description` met een echt nummer erin.
@@ -35,7 +38,8 @@ Ontvanger-identificatie in een responsebody valt hier niet onder — die control
 ## 2. De ADR-vormeisen die makkelijk wegvallen
 
 - **`/api/v1`-prefix** op elk pad.
-- **camelCase** in JSON-veldnamen — niet snake_case, niet PascalCase.
+- **camelCase** in JSON-veldnamen — niet snake_case, niet PascalCase. Uitzondering: de berichten die
+  *FSC voor Burgers* vastlegt in `rechtstreeks-ophalen-api.yaml`.
 - **`application/problem+json`** voor élke foutresponse (RFC 9457), niet een eigen foutobject.
 - **`API-Version`-header** in de responses.
 - **HAL `_links`** waar een resource naar een andere verwijst. Optionele links (`next` op de
