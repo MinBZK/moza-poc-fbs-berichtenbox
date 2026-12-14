@@ -12,8 +12,15 @@ Beoordeel alleen gewijzigde code, tenzij je expliciet iets anders wordt gevraagd
 
 ## Invariant 1: BSN nooit in URL of spec
 
-Een BSN mag niet in een pad, een query-parameter, of in een OpenAPI-spec staan. De enige toegestane
-route is de header `X-Ontvanger: BSN:<waarde>`.
+Een BSN mag niet in een pad, een query-parameter, of in een OpenAPI-spec staan. Hoe de ontvanger wél
+binnenkomt, verschilt per route:
+
+- **Uitvraagroute** (portaal, berichtenuitvraag, magazijnen): alleen in de header
+  `X-Ontvanger: BSN:<waarde>`.
+- **App-route** (een app haalt zelf op bij het magazijn, *Rechtstreeks ophalen*): alleen in het
+  credential. Een `X-Ontvanger` op deze route is een bevinding met ernst Hoog, want dan kiest de
+  aanroeper zelf wiens berichten hij ziet. Het credential en de tokens horen net als het BSN niet in
+  een log of URL.
 
 Let ook op indirecte lekken: een BSN in een redirect-URL, in een `Location`-header, in een
 HAL-`_links`-href, of in een cache-key die ergens in een URL terechtkomt.

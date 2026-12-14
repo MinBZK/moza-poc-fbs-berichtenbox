@@ -20,7 +20,11 @@ en de contracttest die het afdekt.
 ## 1. Geen BSN in de spec, en geen in een URL
 
 Een BSN mag niet in een pad, niet in een query-parameter, en niet in een voorbeeld of
-schema-`example` in de spec. De enige route is de header `X-Ontvanger: BSN:<waarde>`.
+schema-`example` in de spec.
+
+Op de uitvraagroute gaat een BSN alleen via de header `X-Ontvanger: BSN:<waarde>`. Op de app-route
+(*Rechtstreeks ophalen*, met een eigen spec) komt de ontvanger uit het credential: een `X-Ontvanger`
+of `X-Sessie` in die spec is daar een bevinding.
 
 Let ook op de indirecte plekken: een `Location`-header in een response, een HAL-`_links`-href, een
 `operationId` of `description` met een echt nummer erin.
