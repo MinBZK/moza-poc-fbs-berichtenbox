@@ -169,7 +169,7 @@ document, dus wie het document kan vervalsen, kan de sleutelset dat ook.
 Voor productie ligt een certificaat van een erkende uitgever voor de hand. Of PKIoverheid een
 certificaat levert dat aan de eisen hier voldoet (EC P-256, de OIN in `subject.serialNumber`,
 sleutelgebruik `digitalSignature`) is niet getoetst. Voor productie ligt P-384 meer voor de hand;
-dan veranderen stap 1 en 2 en de `enum` in de API-beschrijving mee. Zie [Cryptografie](cryptografie.md#volgorde).
+dan veranderen stap 1 en 2 en de `enum` in de API-beschrijving mee. Zie [Cryptografie](cryptografie.md#volgorde-voor-fsc-voor-burgers).
 
 De demo-omgeving gebruikt een eigen test-root en een test-OIN (`00000000000000001000`). Een
 document uit die omgeving draagt `environment: demo`; stap 5 is wat het buiten de demo
