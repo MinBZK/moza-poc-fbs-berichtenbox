@@ -177,9 +177,8 @@ onbruikbaar maakt, ook als een andere omgeving ooit dezelfde root en OIN zou kri
 
 ## Sleutelwissel
 
-- **Nieuw ondertekencertificaat onder dezelfde root:** onzichtbaar voor afnemers, zolang de sleutel
-  niet zwakker is dan de vorige. Tijdens de
-  overgang toont de sleutelset de oude en de nieuwe sleutel.
+- **Nieuw ondertekencertificaat onder dezelfde root:** onzichtbaar voor afnemers, zolang het weer een
+  P-256-sleutel is: stap 1 eist `ES256`. Voor een andere sleutel, zie hieronder. Tijdens de overgang toont de sleutelset de oude en de nieuwe sleutel.
 - **Gelekte ondertekensleutel:** de stelselbeheerder vervangt het certificaat en geeft opnieuw uit.
   Er is geen intrekkingslijst. Wie de gelekte sleutel heeft, kan documenten blijven ondertekenen
   die een afnemer accepteert tot het bijbehorende certificaat verloopt; de geldigheid van 24 uur
@@ -189,7 +188,9 @@ onbruikbaar maakt, ook als een andere omgeving ooit dezelfde root en OIN zou kri
 - **Nieuwe root:** vraagt een nieuwe build van elke app. Gepland, bijvoorbeeld voor een ander
   algoritme of omdat de root verloopt, komt hij als nieuwe versie van het pad naast de huidige,
   tot een aangekondigde einddatum. Na een lek van de rootsleutel stopt de dienst meteen met de
-  oude root; een oude build blijft dan vervalste documenten accepteren tot zijn root verloopt.
+  oude root; een oude build blijft dan vervalste documenten accepteren, ook als zijn
+  root verlopen is, want stap 2 toetst de einddatum van de root niet. De regel die daar een grens aan
+  zet, staat in [Cryptografie](cryptografie.md#regels-voor-de-afnemer).
 - **Ander ondertekenalgoritme onder dezelfde root:** een nieuw ondertekencertificaat, op alle
   replica's tegelijk. Dat kan pas als stap 1 het algoritme uit de sleutel haalt in plaats van
   `ES256` vast te zetten, stap 2 een minimale sterkte vastlegt, en de root (of een vastgelegd
