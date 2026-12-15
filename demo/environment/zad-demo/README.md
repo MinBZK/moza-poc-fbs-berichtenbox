@@ -1178,7 +1178,7 @@ UI-handwerk dat een hercreatie niet overleeft.
   klonen. Op een preview raakt legen alleen die preview: elke deployment heeft zijn eigen database.
 - Elke openstaande PR draagt de hele set mee: de console (~250 Mi), vier Toxiproxy's (~32 Mi elk),
   `demopersonas`, `portaal`, de magazijn-simulator (~450 MB met 98 magazijnen), de twee
-  magazijnportalen (elk 384 Mi plus een oauth2-proxy) en negen ingressen.
+  magazijnportalen (elk een limiet van 384 Mi, plus een oauth2-proxy) en negen ingressen.
   `zadctl resource tune` stelt de aanvragen bij op werkelijk gebruik.
 - Het ketenverkeer loopt voortaan altijd door die proxies, ook als niemand demonstreert. Dat is een
   extra hop in het pad, bewust geaccepteerd omdat de knoppen anders niet bestaan.
