@@ -40,6 +40,10 @@ draaien zet het aan. De backendklassen staan wel in de jar; de schermen niet in 
 - **Image:** de naam volgt uit het portaal (`beheerconsole.image.<portaal>`), zodat een build van
   het magazijnportaal nooit onder de naam van het stelselportaal gepusht wordt.
 
+Op ZAD draait het stelselportaal als `beheerconsole` in `fb-m6c`, het magazijnportaal als
+`magazijnportaala` en `magazijnportaalb` naast de demomagazijnen in `mpfm-w3h`
+([`demo/environment/zad-demo/magazijnportaal.md`](../../demo/environment/zad-demo/magazijnportaal.md)).
+
 Een onderdeel toevoegen: schermen onder `src/main/webui/src/onderdelen/<naam>/`, het onderdeel in de
 lijst van elk portaal dat het heeft (`src/portalen/`), en hoort het bij één portaal, dan
 `@IfBuildProperty` op zijn beans en `x-beheerportaal` op zijn tag en eigen componenten.

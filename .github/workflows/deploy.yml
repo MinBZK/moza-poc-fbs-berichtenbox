@@ -10,7 +10,9 @@
 #                                 demo/environment/logius/
 #   externe-stubs  (mpfpsm-lcl)   componenten: profiel + notificatie (WireMock-stubs)
 #   magazijnen     (mpfm-w3h)     componenten: magazijna + magazijnb in de deployments
-#                                 `test`/`pr-<n>`, plus magazijna-fsc{pg,mgr,ctl,inway,
+#                                 `test`/`pr-<n>`, elk met zijn magazijnportaal ernaast
+#                                 (magazijnportaala, magazijnportaalb; inrichting in
+#                                 demo/environment/zad-demo/magazijnportaal.md), plus magazijna-fsc{pg,mgr,ctl,inway,
 #                                 txlog} (FSC-provider-peer) in de EIGEN, preview-loze
 #                                 deployment `fsc-magazijna` — zie
 #                                 demo/environment/magazijn-a/
@@ -138,7 +140,7 @@ env:
       "berichtenuitvraag": ["fbs-berichtenuitvraag"],
       "berichtenmagazijn": ["fbs-berichtenmagazijn"],
       "stelselregister": ["fbs-stelselregister"],
-      "beheerconsole": ["fbs-beheerconsole"],
+      "beheerconsole": ["fbs-beheerconsole", "fbs-magazijnportaal"],
       "externe-stubs": ["fbs-externe-stubs", "fbs-demo-profiel"],
       "contract-bootstrap": ["fbs-fsc-contract-bootstrap"],
       "demo-images": ["fbs-demo-console", "fbs-demo-personas", "fbs-magazijn-simulator"]
@@ -455,9 +457,12 @@ jobs:
 
           magazijnen=$(jq -nc --arg magazijn "$(eigen fbs-berichtenmagazijn)" \
             --arg console "$(eigen fbs-demo-console)" --arg simulator "$(eigen fbs-magazijn-simulator)" \
-            --arg personas "$(eigen fbs-demo-personas)" --arg berichtenbox "$BERICHTENBOX" '[
+            --arg personas "$(eigen fbs-demo-personas)" --arg berichtenbox "$BERICHTENBOX" \
+            --arg magazijnportaal "$(eigen fbs-magazijnportaal)" '[
               {name: "magazijna", image: $magazijn},
               {name: "magazijnb", image: $magazijn},
+              {name: "magazijnportaala", image: $magazijnportaal},
+              {name: "magazijnportaalb", image: $magazijnportaal},
               {name: "democonsole", image: $console},
               {name: "magazijnsimulator", image: $simulator},
               {name: "demopersonas", image: $personas},
@@ -541,6 +546,21 @@ jobs:
             -Dquarkus.container-image.group="$GROUP" \
             -Dquarkus.container-image.tag="$TAG" \
             -Dquarkus.container-image.username="$GHCR_USER"
+
+          # Uit dezelfde module komt ook het magazijnportaal: dezelfde build met een ander portaal.
+          # De image-naam volgt uit het portaal (beheerconsole.image.<portaal> in
+          # application.properties), dus deze build kan fbs-beheerconsole niet overschrijven.
+          if [ "$SERVICE" = beheerconsole ]; then
+            ./mvnw -B package -DskipTests \
+              -pl "services/$SERVICE" -am \
+              -Dbeheerconsole.portaal=magazijn \
+              -Dquarkus.container-image.build=true \
+              -Dquarkus.container-image.push=true \
+              -Dquarkus.container-image.registry="$REGISTRY" \
+              -Dquarkus.container-image.group="$GROUP" \
+              -Dquarkus.container-image.tag="$TAG" \
+              -Dquarkus.container-image.username="$GHCR_USER"
+          fi
 
           # Na de build: had Quinoa toch zelf Node gedownload, dan faalt de job (alle services).
           .github/scripts/quinoa-zonder-download.sh
@@ -1610,6 +1630,8 @@ jobs:
             [
               {"name": "magazijna", "image": "${{ env.REGISTRY }}/${{ needs.meta.outputs.owner }}/fbs-berichtenmagazijn:${{ needs.meta.outputs.tag }}"},
               {"name": "magazijnb", "image": "${{ env.REGISTRY }}/${{ needs.meta.outputs.owner }}/fbs-berichtenmagazijn:${{ needs.meta.outputs.tag }}"},
+              {"name": "magazijnportaala", "image": "${{ env.REGISTRY }}/${{ needs.meta.outputs.owner }}/fbs-magazijnportaal:${{ needs.meta.outputs.tag }}"},
+              {"name": "magazijnportaalb", "image": "${{ env.REGISTRY }}/${{ needs.meta.outputs.owner }}/fbs-magazijnportaal:${{ needs.meta.outputs.tag }}"},
               {"name": "democonsole", "image": "${{ env.REGISTRY }}/${{ needs.meta.outputs.owner }}/fbs-demo-console:${{ needs.meta.outputs.tag }}"},
               {"name": "magazijnsimulator", "image": "${{ env.REGISTRY }}/${{ needs.meta.outputs.owner }}/fbs-magazijn-simulator:${{ needs.meta.outputs.tag }}"},
               {"name": "demopersonas", "image": "${{ env.REGISTRY }}/${{ needs.meta.outputs.owner }}/fbs-demo-personas:${{ needs.meta.outputs.tag }}"},

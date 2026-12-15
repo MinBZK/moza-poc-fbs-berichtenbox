@@ -15,7 +15,7 @@ matrix van `.github/workflows/cleanup-preview.yml` — wijzig een id op beide pl
 ruimt de opruiming een ánder project op en verifieert ze daar: zolang dat project bestaat is de
 run groen en blijft de preview staan):**
 `berichtenuitvraag` = `mpfb-8wh` (`redis`, `uitvraag`, `toxiproxy-aanmeld`, `toxiproxy-redis`),
-`magazijnen` = `mpfm-w3h` (`magazijna`, `magazijnb`, `democonsole`, `demopersonas`,
+`magazijnen` = `mpfm-w3h` (`magazijna`, `magazijnb`, `magazijnportaala`, `magazijnportaalb`, `democonsole`, `demopersonas`,
 `magazijnsimulator`, `portaal`), `externe-stubs` = `mpfpsm-lcl` (`profiel`, `notificatie`,
 `toxiproxy-profiel`, `toxiproxy-notificatie`), `stelselregister` = `mpfs-rab` (`stelselregister`), `beheerconsole` = `fb-m6c` (`beheerconsole`).
 Deployment-namen: `test` (baseline, push→main) en `pr-<n>` (previews, clone-from `test`).
