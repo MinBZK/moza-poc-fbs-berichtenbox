@@ -264,6 +264,7 @@ Wat je hoe dan ook moet weten:
 | `services/stelselregister/`            | Het magazijnregister als ondertekend stelseldocument (JWS, ES256). Sleutel uit een PKCS#12-keystore; een wegwerpketen alleen in ontwikkel- en testmodus, gekoppeld aan de launch mode |
 | `services/beheerconsole/`              | Beheerconsole: Quarkus met Quinoa, de React-app in `src/main/webui` (`shell/` gedeelde opmaak, `onderdelen/<naam>/` de schermen). Opgezet om later met `MinBZK/moza-nmc-portaal` samen te gaan. npm-versies exact gepind, `npm ci` tegen de lockfile |
 | `services/stelselregister/src/main/resources/openapi/stelselregister-api.yaml` | OpenAPI spec stelseldocument, met de verificatiestappen voor afnemers |
+| `docs/analyse-rollen-beheerportalen.md` | De rollen in de beheerportalen (meekijker, beheerder, logboekinzage), waar ze vandaan komen en hoe ze op de keten-autorisatie (AuthZEN) aansluiten |
 | `docs/stelseldocument-toepassingsprofiel.md` | Hoe FBS het stelseldocument uit BK Connect invult: vorm, geldigheid, verificatie, afwijkingen |
 | `demo/environment/stelselregister/`    | Sleutelketen voor de demo (`pki/maak-keten.sh`); de inrichting op ZAD staat in `demo/environment/zad-demo/stelselregister.md` |
 | `docs/architecture/`                   | C4 model (Structurizr DSL)                                      |
