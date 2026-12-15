@@ -11,6 +11,6 @@
     "lint:beheerconsole": "don-checker validate --standard adr --input ../../services/beheerconsole/src/main/resources/openapi/beheerconsole-api.yaml"
   },
   "devDependencies": {
-    "@developer-overheid-nl/don-checker": "1.5.0"
+    "@developer-overheid-nl/don-checker": "1.5.1"
   }
 }
