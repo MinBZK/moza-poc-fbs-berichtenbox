@@ -65,7 +65,10 @@ Overwogen en afgewezen:
      ZAD voegt de aliassen van alle componenten in een deployment samen tot één secret dat elk
      component ziet; twee magazijnen met elk een eigen alias-waarde laten de uitrol falen, en met
      verschillende alias-namen ziet elk component in de deployment alle tokens. Controleer na de
-     inrichting het gerenderde manifest: de pod van portaal B bevat het token van A niet.
+     inrichting in de gerenderde repo dat de `envFrom` van elk portaal alleen
+     `<deployment>-<eigen component>-user` noemt, en dat `BEHEERPORTAAL_TOKEN` in geen
+     `*-platform-secret.yaml` staat. De waarde zelf staat daar alleen versleuteld. Het secret van de
+     meetgegevens deelt elk component in de deployment; dat kan zolang die tokens hier niet gelden.
    - **De meetgegevens-tokens gelden er niet.** `METRICS_AUTH_TOKEN` en `BEHEERPOORT_EXTRA_TOKEN`
      liggen bij Prometheus en de scraper van het platform; die mogen meetwaarden lezen, geen
      beheerhandeling doen. Nu laat `BeheerpoortBeveiliging` elk ingesteld token op de hele beheerpoort
@@ -87,14 +90,15 @@ Overwogen en afgewezen:
      of mTLS). Dat is bewust: authenticatie en autorisatie over de hele keten krijgen eerst een
      oplossingsrichting, en mTLS of een token van een autorisatieserver vervangt dit geheim dan.
 3. **Transport.** Token en identiteit (punt 5) gaan niet onversleuteld over het netwerk. De ADR eist
-   TLS op elke verbinding. De beheerpoort krijgt daarom TLS (`quarkus.management.ssl.*` of
-   `quarkus.management.tls-configuration-name`), tenzij de operator verklaart dat het pod-netwerk
-   versleutelt, met dezelfde `fbs.http.tls.termination=mesh` als voor de applicatiepoort
-   (`HttpTlsValidator`). De eerste route krijgt die controle bij de start: buiten `dev`/`test` zonder
-   TLS en zonder die verklaring geen beheerportaal-API. Op ZAD geldt de verklaring al voor de
-   applicatiepoort. Op Fundament is niet vastgesteld dat het pod-netwerk versleutelt
-   (`charts/README.md`); daar is het een open risico, zie "Wat dit nog niet regelt". Dit is een
-   bewuste afwijking van de ADR zolang de beheerpoort geen eigen TLS heeft.
+   TLS op elke verbinding. De beheerpoort krijgt daarom een eigen instelling, los van de
+   applicatiepoort en zonder standaardwaarde: `fbs.beheerpoort.tls=app|podnetwerk`. Met `app` eist de
+   startcontrole buiten `dev`/`test` `quarkus.management.ssl.*` of
+   `quarkus.management.tls-configuration-name`. `podnetwerk` is een bewuste klep, met bij elke start
+   een alert-token in de log (`BEHEERPOORT_ONVERSLEUTELD`), zoals `FBS_REDIS_UNSAFE_ALLOW_PLAINTEXT`.
+   De `fbs.http.tls.termination=mesh` van de applicatiepoort telt hier niet: die zegt dat de ingress
+   TLS termineert, niet dat het verkeer tussen pods versleuteld is. Op ZAD is dat niet vastgesteld
+   (`deploy.yml`), op Fundament evenmin (`charts/README.md`). Zolang de beheerpoort geen eigen TLS
+   heeft, staat de klep daar dus open: een bewuste afwijking van de ADR, zichtbaar in de log.
 4. **Alleen lezen, tot er rollen zijn.** Het portaal staat achter de inlogmuur van het platform, en
    die laat nu iedereen met een rijksaccount binnen (`restrict-access.enabled=false` in `fb-m6c` en
    `mpfm-w3h`). Daarom krijgt de beheerportaal-API eerst alleen `GET`, en alleen gegevens die elk
@@ -111,10 +115,14 @@ Overwogen en afgewezen:
    buiten de proxy om bereikt. Achter de inlogmuur van ZAD heeft het portaal geen eigen sessie; het
    token komt dan van de muur (`Authorization` of `X-Forwarded-Access-Token`), gecontroleerd tegen de
    JWKS van Keycloak, met `iss` gelijk aan de realm en `aud`/`azp` gelijk aan de client van de muur,
-   en die client is projectbreed. Geeft de muur geen token door, dan krijgt het portaal een eigen
-   OIDC-login (`authorization_code` met PKCE, OIDC NL GOV). Bij voorkeur
-   gaat er een token mee dat de dienst zelf kan controleren (token exchange, RFC 8693, met de dienst
-   als `aud`), zodat de vastlegging niet alleen "het portaal zei het" bewijst. De dienst legt de
+   en die client is projectbreed. Zo'n token is dus niet aan het portaal gebonden: elk component achter
+   dezelfde muur krijgt hetzelfde token van de gebruiker, en binnen een deployment kan elk component
+   de pod van het portaal buiten de muur om bereiken. Voor toestand is dat genoeg. **Voor een
+   beheerhandeling niet**: daar is, naast de vastlegging uit #1799, een token dat aan de dienst
+   gebonden is een harde voorwaarde, via token exchange (RFC 8693, met de dienst als `aud`) of via
+   een eigen OIDC-client per portaal (`authorization_code` met PKCE, OIDC NL GOV, `aud` = dat portaal).
+   Dan bewijst de vastlegging meer dan "het portaal zei het", en kan wie `BEHEERPORTAAL_TOKEN` heeft
+   geen willekeurige beheerder opgeven. De dienst legt de
    pseudonieme `sub` vast, niet het e-mailadres, en weigert een waarde buiten het vastgelegde patroon
    en de maximale lengte. De vorm beslist #1799.
 6. **CSRF in het portaal.** Een handeling start in de browser, met de sessiecookie van de inlogmuur,
@@ -144,20 +152,25 @@ Daarom:
   dwingen de gegenereerde interface en Bean Validation het contract af; hier doen de contracttest en
   de validatie in de handler dat samen.
 - **Wat JAX-RS op de applicatiepoort vanzelf doet, doet hier één gedeelde Vert.x-handler per
-  dienst:** de security-headers met de strikte API-policy (`SecurityHeaders.CSP_STRIKT`, niet de
-  soepelere policy die `voorPad` aan alles onder `/q` geeft; `Filters` en `SecurityHeadersRegistratie`
-  bereiken de beheerpoort niet), `API-Version` uit een eigen versieconstante van de beheerportaal-spec (de
-  bestaande `ApiInfo` komt alleen uit de publieke spec), fouten als `application/problem+json` met de
+  dienst:** de security-headers met de strikte API-policy (`default-src 'none'`), niet de soepelere
+  policy die `SecurityHeaders.voorPad` aan alles onder `/q` geeft. `CSP_STRIKT` is nu `private`;
+  `SecurityHeaders` krijgt daarvoor een functie `voorApi()`, met een test die op
+  `/q/beheerportaal/v1/*` `default-src 'none'` verwacht. `Filters` en `SecurityHeadersRegistratie`
+  bereiken de beheerpoort niet. Verder: `API-Version` uit een eigen versieconstante van de
+  beheerportaal-spec (de bestaande `ApiInfo` komt alleen uit de publieke spec), fouten als `application/problem+json` met de
   bestaande foutcodes, een vangnet dat een 5xx maskeert met correlation-id, en **validatie van de
-  invoer**: Bean Validation draait op de beheerpoort niet vanzelf. Elk pad, elke query-parameter en
-  elke body wordt getypeerd gelezen en met `Validator.validate` gecontroleerd; een fout wordt een 400
-  als problem+json, zonder de invoer te citeren. Per parameter is er een test die een 400 verwacht.
-  `MeldingenWebhook` doet dit al voor zijn body en heeft een eigen problem-antwoord; dat wordt de
+  invoer**: Bean Validation draait op de beheerpoort niet vanzelf, en met `generateApis=false` komen
+  de regels voor pad- en query-parameters (`pattern`, `maxLength`, `enum`) in geen gegenereerde klasse
+  terecht. De handler toetst daarom elk verzoek bij het draaien aan de beheerportaal-spec zelf, met
+  `OpenApiInteractionValidator` (swagger-request-validator, al op het classpath), en de body daarnaast
+  met `Validator.validate` op het gegenereerde model. Een fout wordt een 400 als problem+json met een
+  vaste `detail`, zonder de invoer of het rapport van de validator te citeren, ook niet in de log. Per
+  parameter is er een test die een 400 verwacht. `MeldingenWebhook` doet dit al voor zijn body en heeft een eigen problem-antwoord; dat wordt de
   basis.
 - **Geen persoonsgegevens.** Over de beheerportaal-API gaan toestand en beheerhandelingen, geen
   gegevens van ondernemers: het logboekfilter (`LogboekContextDefaultFilter`) draait op de beheerpoort
   niet. Een route die toch persoonsgegevens raakt, zoals het opvragen van verwerkingen (#1494), krijgt
-  eerst een eigen vastlegging in het logboek.
+  eerst een eigen vastlegging in het logboek, en wacht op rollen (#1798), zie hoofdstuk 1, punt 4.
 - **Verder dezelfde afspraken** als de publieke API: `/v1` in het pad, camelCase JSON, `GET` leest
   toestand, en een beheerhandeling is een `POST` op een eigen pad (`.../_<handeling>`, zoals
   `_verlengen` bij de sessies), idempotent waar dat kan. De spec gaat door de ADR-lint
@@ -218,8 +231,8 @@ dezelfde vragen, #1472 en #1473.
   dat scherm, de aansluitstatus (#1802) of de publicatie-wachtrij (#1803), en brengt mee: het token per
   pad in `BeheerpoortToegang` met de padtest uit hoofdstuk 1, de gedeelde Vert.x-handler, de
   startcontrole op transport, en de netwerkregel.
-- **Transport op Fundament.** Of het pod-netwerk daar versleutelt, is niet vastgesteld. Tot dan geen
-  beheerportaal-API op Fundament zonder TLS op de beheerpoort.
+- **TLS op de beheerpoort.** Tot die er is, draait de beheerportaal-API op ZAD en Fundament met de
+  klep `podnetwerk` open, en logt elke start `BEHEERPOORT_ONVERSLEUTELD`.
 - **Fundament.** `charts/fbs-dienst` kent de beheerpoort nog niet: geen `containerPort`, geen
   Service-poort, en de `NetworkPolicy` laat alleen de applicatiepoort binnen. Daar is de beheerpoort nu
   voor niemand bereikbaar, ook niet voor Prometheus. De chart krijgt een poort `beheer` met een
