@@ -1,0 +1,78 @@
+package nl.rijksoverheid.moz.fbs.beheerconsole.portaal
+
+import io.quarkus.test.junit.QuarkusTest
+import io.quarkus.test.junit.QuarkusTestProfile
+import io.quarkus.test.junit.TestProfile
+import io.restassured.RestAssured.given
+import nl.rijksoverheid.moz.fbs.beheerconsole.Portaal
+import org.eclipse.microprofile.config.ConfigProvider
+import org.hamcrest.Matchers.containsString
+import org.hamcrest.Matchers.not
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+
+/**
+ * Het magazijnportaal: gebouwd met `beheerconsole.portaal=magazijn`. De instellingen van het
+ * stelsel-onderdeel zijn leeg, zodat de start zelf bewijst dat dit portaal ze niet vraagt.
+ */
+class MagazijnportaalProfiel : QuarkusTestProfile {
+    override fun getConfigOverrides(): Map<String, String> = mapOf(
+        Portaal.SLEUTEL to Portaal.MAGAZIJN,
+        "beheerconsole.stelseldocument.root" to "",
+        "beheerconsole.stelseldocument.uitgever" to "",
+        "beheerconsole.stelseldocument.omgeving" to "",
+        "quarkus.rest-client.stelselregister.url" to "",
+    )
+}
+
+@QuarkusTest
+@TestProfile(MagazijnportaalProfiel::class)
+class MagazijnportaalTest {
+
+    @Test
+    fun `de API van het stelsel ontbreekt`() {
+        given().`when`().get("/api/v1/stelsel").then().statusCode(404)
+    }
+
+    @Test
+    fun `de meldingen zijn er wel`() {
+        given().`when`().get("/api/v1/meldingen").then().statusCode(200)
+    }
+
+    @Test
+    fun `de spec beschrijft alleen dit portaal`() {
+        val spec = Specboom.gepubliceerd()
+
+        assertEquals(setOf("/meldingen", "/openapi.json"), spec.paden)
+        assertEquals(setOf("Meldingen", "Specificatie"), spec.tags)
+        assertTrue(spec.componenten.none { "Stelsel" in it || it == "responses/BadGateway" }, spec.componenten.toString())
+    }
+
+    @Test
+    fun `de spec laat geen component van het stelsel achter`() {
+        assertEquals(Specboom.geschreven().onbereikbaar, Specboom.gepubliceerd().onbereikbaar)
+    }
+
+    @Test
+    fun `de spec noemt het stelselonderdeel niet`() {
+        given().`when`().get("/openapi.json").then()
+            .body(not(containsString("/stelsel")))
+            .body(not(containsString("stelselregister")))
+    }
+
+    @Test
+    fun `de schermen zijn die van het magazijnportaal`() {
+        val app = PortaalBundel.lees()
+
+        assertTrue("Beheer berichtenmagazijn" in app, "geen magazijnportaal in de bundel")
+        assertFalse("Beheer berichtenstelsel" in app, "het stelselportaal zit in de bundel")
+        assertFalse("api/v1/stelsel" in app, "de bundel roept de API van het stelsel aan")
+    }
+
+    @Test
+    fun `het image heeft een eigen naam`() {
+        assertEquals("fbs-magazijnportaal", ConfigProvider.getConfig().getValue("quarkus.container-image.name", String::class.java))
+    }
+}

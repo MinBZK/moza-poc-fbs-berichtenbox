@@ -6,16 +6,9 @@ info:
     De API achter de beheerschermen van het Federatief Berichtenstelsel (FBS). Hij levert de
     schermen van de beheerconsole hun gegevens; hij is geen koppelvlak voor andere systemen.
 
-    ## Stelseloverzicht
-
-    `GET /stelsel` haalt het stelseldocument op bij het stelselregister en verifieert het zoals een
-    afnemer dat doet: de zes stappen uit de API-beschrijving van het stelselregister, tegen de
-    vastgelegde root van de stelselbeheerder. Het antwoord geeft de deelnemende organisaties, de
-    geldigheid van het document en het verloopmoment van het ondertekencertificaat, met de uitkomst
-    van de verificatie erbij.
-
-    Ook een document dat de verificatie niet doorstaat, wordt getoond, met de reden: juist dan wil
-    een beheerder zien wat er gepubliceerd staat. De velden zijn dan niet te vertrouwen.
+    Er zijn twee beheerportalen uit dezelfde bron: het stelselportaal van de stelselbeheerder en
+    het magazijnportaal naast elk magazijn. Elk portaal publiceert alleen zijn eigen deel van dit
+    document; wat bij één portaal hoort, staat bij de tag van dat onderdeel.
 
     ## Meldingen
 
@@ -34,7 +27,6 @@ info:
     |---|---|---|
     | `urn:fbs:fout:niet-gevonden` | 404 | Het opgevraagde pad onder `/api/v1` bestaat niet |
     | `urn:fbs:fout:ongeldig-verzoek` | 405, 406 | Een methode die het pad niet kent, of een `Accept` die `application/json` uitsluit |
-    | `urn:fbs:fout:keten-fout` | 502 | Het stelselregister gaf geen document |
     | `urn:fbs:fout:interne-fout` | 500 | Onverwachte fout; `instance` draagt de correlatie-id |
   contact:
     name: MijnOverheid Zakelijk
@@ -55,7 +47,21 @@ servers:
 
 tags:
   - name: Stelsel
-    description: De deelnemende organisaties en de geldigheid van het stelseldocument
+    description: |
+      De deelnemende organisaties en de geldigheid van het stelseldocument. Alleen in het
+      stelselportaal.
+
+      `GET /stelsel` haalt het stelseldocument op bij het stelselregister en verifieert het zoals een
+      afnemer dat doet: de zes stappen uit de API-beschrijving van het stelselregister, tegen de
+      vastgelegde root van de stelselbeheerder. Het antwoord geeft de deelnemende organisaties, de
+      geldigheid van het document en het verloopmoment van het ondertekencertificaat, met de uitkomst
+      van de verificatie erbij.
+
+      Ook een document dat de verificatie niet doorstaat, wordt getoond, met de reden: juist dan wil
+      een beheerder zien wat er gepubliceerd staat. De velden zijn dan niet te vertrouwen.
+
+      Gaf het stelselregister geen document, dan volgt `502` met type `urn:fbs:fout:keten-fout`.
+    x-beheerportaal: stelsel
   - name: Meldingen
     description: Meldingen uit de alertregels, van Alertmanager naar de beheerschermen
   - name: Specificatie
@@ -151,6 +157,7 @@ components:
 
   schemas:
     Stelseloverzicht:
+      x-beheerportaal: stelsel
       type: object
       required: [verificatie, organisaties, _links]
       properties:
@@ -169,6 +176,7 @@ components:
           $ref: '#/components/schemas/Links'
 
     Verificatie:
+      x-beheerportaal: stelsel
       type: object
       required: [status]
       properties:
@@ -184,6 +192,7 @@ components:
           maxLength: 500
 
     Documentgegevens:
+      x-beheerportaal: stelsel
       type: object
       required: [uitgever, omgeving, versie, uitgegevenOp, geldigTot]
       properties:
@@ -205,6 +214,7 @@ components:
           format: date-time
 
     Ondertekening:
+      x-beheerportaal: stelsel
       type: object
       required: [kid, onderwerp, certificaatGeldigTot]
       properties:
@@ -220,6 +230,7 @@ components:
           description: Het vroegste `notAfter` in de meegeleverde keten; daarna is geen document meer uit te geven
 
     Organisatie:
+      x-beheerportaal: stelsel
       type: object
       description: |
         Zoals gepubliceerd. Bij `ONGELDIG` of `NIET_GETOETST` is niets gecontroleerd, ook de vorm niet:
@@ -415,6 +426,7 @@ components:
           schema:
             $ref: '#/components/schemas/Problem'
     BadGateway:
+      x-beheerportaal: stelsel
       description: Het stelselregister gaf geen document (onbereikbaar, time-out of foutantwoord)
       headers:
         API-Version:

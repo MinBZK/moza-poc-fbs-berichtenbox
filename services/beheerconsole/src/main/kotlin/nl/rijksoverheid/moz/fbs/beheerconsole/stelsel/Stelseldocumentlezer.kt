@@ -2,8 +2,10 @@ package nl.rijksoverheid.moz.fbs.beheerconsole.stelsel
 
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
+import io.quarkus.arc.properties.IfBuildProperty
 import io.quarkus.runtime.Startup
 import jakarta.enterprise.context.ApplicationScoped
+import nl.rijksoverheid.moz.fbs.beheerconsole.Portaal
 import org.jose4j.jwa.AlgorithmConstraints
 import org.jose4j.jws.JsonWebSignature
 import org.jose4j.lang.JoseException
@@ -32,6 +34,7 @@ import javax.security.auth.x500.X500Principal
  *
  * `@Startup`: een onleesbare root laat zo de start falen, en niet pas elk verzoek met een 500.
  */
+@IfBuildProperty(name = Portaal.SLEUTEL, stringValue = Portaal.STELSEL)
 @Startup
 @ApplicationScoped
 class Stelseldocumentlezer(config: StelseldocumentConfig) {

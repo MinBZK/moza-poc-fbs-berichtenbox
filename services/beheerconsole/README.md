@@ -4,6 +4,42 @@ Beheerschermen voor het berichtenstelsel, gebouwd met het NLDD-designsysteem
 (`@nldd/design-system`). Achtergrond, keuzes en de weg naar samenvoegen met het NMC-portaal:
 [`docs/plans/2026-11-27-beheerconsole.md`](../../docs/plans/2026-11-27-beheerconsole.md).
 
+## Twee portalen uit één bron
+
+Uit deze module komen twee beheerportalen. Welk portaal een build is, kiest de build-time-property
+`beheerconsole.portaal`:
+
+| `beheerconsole.portaal` | Portaal | Onderdelen | Image |
+|---|---|---|---|
+| `stelsel` (standaard) | Stelselportaal, bij de stelselbeheerder | stelsel, meldingen | `fbs-beheerconsole` |
+| `magazijn` | Magazijnportaal, naast elk magazijn | meldingen | `fbs-magazijnportaal` |
+
+```bash
+./mvnw package -pl services/beheerconsole -am                                   # stelselportaal
+./mvnw package -pl services/beheerconsole -am -Dbeheerconsole.portaal=magazijn  # magazijnportaal
+./mvnw compile quarkus:dev -pl services/beheerconsole -am -Dbeheerconsole.portaal=magazijn
+```
+
+Wat niet bij het portaal hoort, zit niet in de build: geen instelling bij het draaien zet het aan.
+
+- **Backend:** de beans en resources van een onderdeel dragen `@IfBuildProperty` met hun portaal
+  (zie `stelsel/`). Een portaal vraagt bij de start dus alleen de instellingen van zijn eigen
+  onderdelen.
+- **Schermen:** Quinoa geeft de keuze door als `BEHEERCONSOLE_PORTAAL`. `vite.config.ts` laat
+  `@portaal` wijzen naar `src/portalen/<portaal>.tsx`, en alleen wat dat bestand importeert, komt in
+  de bundel.
+- **Spec:** één bron voor beide. Een tag, schema of response die maar bij één portaal hoort, draagt
+  `x-beheerportaal: <portaal>`; `specificatie/Portaalspec` laat hem bij het bouwen weg uit het
+  document van het andere portaal. Een tag neemt zijn paden mee. Zet tekst die alleen over één
+  onderdeel gaat in de beschrijving van zijn tag, niet in `info`.
+- **Image:** de naam volgt uit het portaal (`beheerconsole.image.<portaal>`), zodat een build van
+  het magazijnportaal nooit onder de naam van het stelselportaal gepusht wordt.
+
+Een onderdeel toevoegen: schermen onder `src/main/webui/src/onderdelen/<naam>/`, het onderdeel in de
+lijst van elk portaal dat het heeft (`src/portalen/`), en hoort het bij één portaal, dan
+`@IfBuildProperty` op zijn beans en `x-beheerportaal` op zijn tag en eigen componenten.
+`StelselportaalTest` en `MagazijnportaalTest` toetsen per portaal wat er wel en niet in zit.
+
 ## Draaien
 
 ```bash
@@ -13,7 +49,8 @@ Beheerschermen voor het berichtenstelsel, gebouwd met het NLDD-designsysteem
 Quarkus start de Vite-devserver erachter (Quinoa); een wijziging in `src/main/webui` is direct
 zichtbaar. Quinoa installeert zelf Node `24.22.2` in `.quinoa/`, dus een eigen Node is niet nodig.
 
-Het stelseloverzicht (`/stelsel`) leest het stelseldocument bij een stelselregister. Lokaal:
+Het stelseloverzicht (`/stelsel`, alleen in het stelselportaal) leest het stelseldocument bij een
+stelselregister. Lokaal:
 
 | Variabele | Standaard in dev | Betekenis |
 |---|---|---|
@@ -44,7 +81,8 @@ of start het stelselregister met een eigen keystore (`docs/operator-handleiding-
 |---|---|
 | `src/main/webui/src/shell/` | Opmaak die elk beheerportaal deelt: navigatiebalk, pagina, voet. Geen FBS-begrippen. |
 | `src/main/webui/src/onderdelen/<naam>/` | De schermen van één onderdeel; `onderdeel.tsx` exporteert ze. |
-| `src/main/webui/src/main.tsx` | Voegt de onderdelen samen. |
+| `src/main/webui/src/portalen/` | Per portaal de titel en de onderdelen. |
+| `src/main/webui/src/main.tsx` | Start het portaal waarvoor de build is gemaakt (`@portaal`). |
 | `src/main/kotlin/` | De backend: security-headers en de API van de schermen, per onderdeel een package (`stelsel/`, `meldingen/`). |
 
 ## Afhankelijkheden

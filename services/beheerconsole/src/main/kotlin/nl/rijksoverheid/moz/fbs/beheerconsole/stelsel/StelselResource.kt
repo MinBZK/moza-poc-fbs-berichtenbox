@@ -1,8 +1,10 @@
 package nl.rijksoverheid.moz.fbs.beheerconsole.stelsel
 
+import io.quarkus.arc.properties.IfBuildProperty
 import jakarta.ws.rs.ProcessingException
 import jakarta.ws.rs.WebApplicationException
 import jakarta.ws.rs.core.Response
+import nl.rijksoverheid.moz.fbs.beheerconsole.Portaal
 import nl.rijksoverheid.moz.fbs.beheerconsole.api.StelselApi
 import nl.rijksoverheid.moz.fbs.beheerconsole.api.model.Documentgegevens
 import nl.rijksoverheid.moz.fbs.beheerconsole.api.model.Link
@@ -17,6 +19,7 @@ import org.eclipse.microprofile.rest.client.inject.RestClient
 import org.jboss.logging.Logger
 import java.time.Clock
 
+@IfBuildProperty(name = Portaal.SLEUTEL, stringValue = Portaal.STELSEL)
 class StelselResource(
     @param:RestClient private val stelselregister: StelselregisterClient,
     private val lezer: Stelseldocumentlezer,

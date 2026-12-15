@@ -12,7 +12,10 @@
     "isolatedModules": true,
     "skipLibCheck": true,
     "noEmit": true,
-    "types": ["vite/client"]
+    "types": ["vite/client"],
+    // Alleen voor de typecheck: elk portaal exporteert een Portaal. Welk bestand de build neemt,
+    // bepaalt vite.config.ts.
+    "paths": { "@portaal": ["./src/portalen/stelsel.tsx"] }
   },
   "include": ["src"]
 }
