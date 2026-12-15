@@ -42,7 +42,7 @@ componenten noemt, zet ze neer.
 Ingericht op 2026-12-15, met deze stappen: `magazijnportaala` en `magazijnportaalb` in `mpfm-w3h`,
 poorten 8093 en 28093, geheugenlimiet 384Mi, `HTTP_TLS_TERMINATION=mesh`, de health-check, het
 publieke adres, `keycloak` en `authorization-wall`. Nog in geen deployment: de eerste uitrol die ze
-noemt, zet ze neer. Het ghcr-pakket bestaat pas na de eerste build (hoofdstuk 3).
+noemt, zet ze neer.
 
 ## 1. De componenten
 
@@ -99,12 +99,11 @@ niet zonder ook de stakeholders van de demo buiten te sluiten.
 
 ## 3. Het ghcr-pakket
 
-**Het pakket `fbs-magazijnportaal` moet publiek zijn.** Het ontstaat bij de eerste build en begint
-mogelijk privé. Dan faalt die run al in `build (beheerconsole)`, bij "Controleer de publicatie", dat
-de images anoniem ophaalt; de uitrol start niet. Zet het pakket op publiek en draai de mislukte jobs
-opnieuw (`gh run rerun <id> --failed`). Raakt een component toch uitgeschakeld na een pull-fout, hef
-dat dan op (met uitrol, dus zonder `--no-rollout`) met `zadctl deployment update-image <deployment> -c magazijnportaal<x> --image <dezelfde
-image>`.
+Het pakket `fbs-magazijnportaal` ontstaat bij de eerste build en is publiek, zoals elk nieuw pakket in
+de organisatie. "Controleer de publicatie" in `build (beheerconsole)` haalt het anoniem op en vangt het
+zodra dat niet zo is. Raakt een component na een pull-fout uitgeschakeld, hef dat dan op (met uitrol,
+dus zonder `--no-rollout`) met `zadctl deployment update-image <deployment> -c magazijnportaal<x>
+--image <dezelfde image>`.
 
 ## Controle
 

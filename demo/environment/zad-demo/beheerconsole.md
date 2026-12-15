@@ -139,9 +139,9 @@ zadctl service assign authorization-wall -c beheerconsole
 Een draft-PR bouwt geen image en krijgt geen preview. Loop bij de eerste run (zodra de PR ready for
 review staat) deze punten na:
 
-- **Het ghcr-pakket `fbs-beheerconsole` moet publiek zijn**, net als de andere images. Een nieuw
-  pakket kan privé beginnen; dan kan ZAD het niet trekken, en schakelt OM het component na de
-  pull-fout uit. Zet het pakket op publiek en hef de uitschakeling op met
+- **Het ghcr-pakket `fbs-beheerconsole` is publiek**, zoals elk nieuw pakket in de organisatie;
+  "Controleer de publicatie" in de build-job haalt het anoniem op en vangt het als dat niet zo is.
+  Raakt het component na een pull-fout uitgeschakeld, hef dat dan op met
   `zadctl deployment update-image <deployment> -c beheerconsole --image <dezelfde image>`.
 - **De eerste preview kloont een lege `test`.** Env, alias, attachment en health-check staan op het
   component en gaan dus mee; het image geeft de action zelf mee. Faalt de kloon toch, zet het
