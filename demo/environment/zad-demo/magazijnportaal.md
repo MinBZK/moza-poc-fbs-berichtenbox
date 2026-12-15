@@ -32,7 +32,7 @@ loopt** (`gh run list --workflow "Deploy ZAD"`): OM vergrendelt op project.
 project (OM geeft sinds 2026-11 geen projectsleutels meer), uitgegeven na een step-up met 2FA en
 bewaard in de `.env.zadctl` van een eigen map voor dit project.
 
-Alle commando's hieronder draaien met `--no-rollout`: de componenten staan nog in geen deployment,
+De commando's in hoofdstuk 1 en 2 draaien met `--no-rollout`: de componenten staan nog in geen deployment,
 dus een uitrol levert niets op en vergrendelt telkens het hele project, met `test`, `fsc-magazijna` en
 elke preview. Ook een `project refresh` aan het eind is niet nodig: de eerste uitrol die de
 componenten noemt, zet ze neer.
@@ -67,13 +67,14 @@ done
 ```
 
 **Controleer de muur vóór ready for review.** `authorization-wall` neemt de koppeling met `keycloak`
-niet altijd mee ([`README.md`](README.md), hoofdstuk 1); zonder die koppeling komt er geen oauth2-proxy
+niet altijd mee ([`README.md`](README.md), hoofdstuk 2, en hoofdstuk 10 voor de controle); zonder die koppeling komt er geen oauth2-proxy
 en staat het portaal open op het internet. Daarom staat `keycloak` hierboven apart, en:
 
 ```bash
-zadctl -p mpfm-w3h -o json component list \
-  | jq -r '.[] | select(.component | startswith("magazijnportaal")) | "\(.component) \(.services | join(","))"'
-# per component: keycloak én authorization-wall
+zadctl -p mpfm-w3h -o json component list | jq -e '
+  [.[] | select(.component | startswith("magazijnportaal"))]
+  | length == 2 and all(.services | any(. == "keycloak") and any(. == "authorization-wall"))'
+# true en exitcode 0: beide portalen bestaan en hebben keycloak én authorization-wall
 ```
 
 De probes staan ook in `gezondheidscontrole.sh` hiernaast. `keycloak` en het `restrict-access`-blok
@@ -87,7 +88,7 @@ niet zonder ook de stakeholders van de demo buiten te sluiten.
 mogelijk privé. Dan faalt die run al in `build (beheerconsole)`, bij "Controleer de publicatie", dat
 de images anoniem ophaalt; de uitrol start niet. Zet het pakket op publiek en draai de mislukte jobs
 opnieuw (`gh run rerun <id> --failed`). Raakt een component toch uitgeschakeld na een pull-fout, hef
-dat dan op met `zadctl deployment update-image <deployment> -c magazijnportaal<x> --image <dezelfde
+dat dan op (met uitrol, dus zonder `--no-rollout`) met `zadctl deployment update-image <deployment> -c magazijnportaal<x> --image <dezelfde
 image>`.
 
 ## Controle
