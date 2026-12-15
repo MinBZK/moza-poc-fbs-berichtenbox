@@ -10,11 +10,13 @@ import org.eclipse.microprofile.openapi.models.OpenAPI
 /**
  * Publiceert alleen het deel van de spec dat bij dit portaal hoort. De spec is één bron voor beide
  * portalen; wat maar bij één portaal hoort, draagt [EXTENSIE] met de naam van dat portaal: een tag
- * (en daarmee elk pad met die tag), een schema of een response. Wat geen [EXTENSIE] heeft, hoort bij
- * elk portaal.
+ * (en daarmee elke operatie met die tag), een pad, een operatie, een schema of een response. Een pad
+ * dat geen operatie overhoudt, verdwijnt. Wat geen [EXTENSIE] heeft, hoort bij elk portaal.
  *
  * Bij het bouwen, net als de schermen en de resources: zo beschrijft het document precies wat er in
- * deze build zit, en kan een instelling bij het draaien het niet anders maken.
+ * deze build zit, en kan een instelling bij het draaien het niet anders maken. Een onbekend portaal,
+ * als property of als waarde van [EXTENSIE], laat de build falen in plaats van stil te veel of te
+ * weinig weg te laten.
  */
 @OpenApiFilter(stages = [OpenApiFilter.RunStage.BUILD])
 class Portaalspec : OASFilter {
@@ -29,24 +31,36 @@ class Portaalspec : OASFilter {
         const val EXTENSIE = "x-beheerportaal"
 
         fun filter(openAPI: OpenAPI, portaal: String) {
-            val vreemd = { element: Extensible<*> -> element.extensions?.get(EXTENSIE)?.let { it != portaal } ?: false }
+            require(portaal in Portaal.ALLE) { "${Portaal.SLEUTEL}='$portaal', verwacht een van ${Portaal.ALLE}" }
 
-            val vreemdeTags = openAPI.tags.orEmpty().filter(vreemd).map { it.name }.toSet()
+            val anders = { element: Extensible<*>, naam: String -> vreemd(element, naam, portaal) }
+
+            val vreemdeTags = openAPI.tags.orEmpty().filter { anders(it, "tag ${it.name}") }.map { it.name }.toSet()
 
             openAPI.tags = openAPI.tags?.filterNot { it.name in vreemdeTags }
 
             openAPI.paths?.pathItems?.forEach { (pad, item) ->
                 item.operations.forEach { (methode, operatie) ->
-                    if (operatie.tags.orEmpty().any { it in vreemdeTags }) item.setOperation(methode, null)
+                    val vreemdeTag = operatie.tags.orEmpty().any { it in vreemdeTags }
+
+                    if (anders(operatie, "$methode $pad") || vreemdeTag) item.setOperation(methode, null)
                 }
 
-                if (item.operations.isEmpty()) openAPI.paths.removePathItem(pad)
+                if (anders(item, "pad $pad") || item.operations.isEmpty()) openAPI.paths.removePathItem(pad)
             }
 
             openAPI.components?.let { componenten ->
-                componenten.schemas = componenten.schemas?.filterValues { !vreemd(it) }
-                componenten.responses = componenten.responses?.filterValues { !vreemd(it) }
+                componenten.schemas = componenten.schemas?.filter { (naam, schema) -> !anders(schema, "schema $naam") }
+                componenten.responses = componenten.responses?.filter { (naam, response) -> !anders(response, "response $naam") }
             }
+        }
+
+        private fun vreemd(element: Extensible<*>, naam: String, portaal: String): Boolean {
+            val waarde = element.extensions?.get(EXTENSIE) ?: return false
+
+            require(waarde in Portaal.ALLE) { "$EXTENSIE van $naam is '$waarde', verwacht een van ${Portaal.ALLE}" }
+
+            return waarde != portaal
         }
     }
 }

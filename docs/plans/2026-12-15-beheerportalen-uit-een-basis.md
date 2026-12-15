@@ -44,7 +44,7 @@ hetzelfde resultaat bij het draaien. Het issue kiest `@IfBuildProperty`.
 
 **Schermen: een Vite-alias per portaal.** `@portaal` wijst naar `src/portalen/<portaal>.tsx`;
 alleen wat dat bestand importeert, komt in de bundel. Een `if` op een omgevingsvariabele zou de
-bundler laten snoeien, maar de side-effect-imports van een weggesnoeid scherm (NLDD-componenten)
+bundler laten tree-shaken, maar de side-effect-imports van een scherm dat tree-shaking weghaalt (NLDD-componenten)
 blijven dan staan. Quinoa geeft de property door als `BEHEERCONSOLE_PORTAAL`; zonder geldige waarde
 faalt de build in plaats van stil het stelselportaal te leveren.
 
@@ -52,11 +52,13 @@ faalt de build in plaats van stil het stelselportaal te leveren.
 bronnen van waarheid geven, en de generator, de 405-afhandeling en de ADR-lint lezen er één. Een
 tag, schema of response die bij één portaal hoort, draagt `x-beheerportaal: <portaal>`;
 `Portaalspec` (een `@OpenApiFilter` op `BUILD`) laat hem weg uit het document van het andere
-portaal, met de paden van zo'n tag. Tekst die alleen over één onderdeel gaat, staat in de
+portaal, met de operaties van zo'n tag (een pad dat leeg raakt, verdwijnt mee). Een onbekend
+portaal of een onbekende markering laat de build falen. Tekst die alleen over één onderdeel gaat, staat in de
 beschrijving van zijn tag en verdwijnt zo mee. Quarkus' eigen `DisabledRestEndpointsFilter`
 dekt dit niet: hij haalde het pad niet weg (gemeten), en schema's en tekst laat hij hoe dan ook
 staan. `MagazijnportaalTest` vergelijkt de onbereikbare componenten van beide documenten, zodat een
-vergeten markering opvalt.
+vergeten markering opvalt, en eist dat geen `$ref` naar een weggelaten component wijst, zodat een
+markering op een gedeeld component opvalt.
 
 **Image-naam volgt uit het portaal.** `quarkus.container-image.name=${beheerconsole.image.${beheerconsole.portaal}}`:
 een build van het magazijnportaal kan niet onder `fbs-beheerconsole` gepusht worden. Het

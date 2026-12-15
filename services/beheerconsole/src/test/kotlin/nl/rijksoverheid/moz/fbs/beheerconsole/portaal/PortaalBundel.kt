@@ -2,16 +2,36 @@ package nl.rijksoverheid.moz.fbs.beheerconsole.portaal
 
 import io.restassured.RestAssured.given
 
-/** De gebouwde app zoals een browser hem laadt: index.html en elk script dat die noemt. */
+/**
+ * De gebouwde app zoals een browser hem kan laden: index.html en elk script dat daarin of in een
+ * ander script genoemd wordt, ook de stukken die pas later geladen worden (`import("./…js")`).
+ * Zonder die stukken zou een scherm dat de app pas later laadt, buiten de bundeltests vallen.
+ */
 object PortaalBundel {
-    private val SCRIPT = Regex("src=\"(/assets/[^\"]+\\.js)\"")
+    class Bundel(val tekst: String, val scripts: Set<String>)
 
-    fun lees(): String {
+    private val VERWIJZING = Regex("""(?:/assets/|\./)([A-Za-z0-9_.-]+\.js)""")
+
+    fun lees(): Bundel {
         val index = given().`when`().get("/").then().statusCode(200).extract().asString()
-        val scripts = SCRIPT.findAll(index).map { it.groupValues[1] }.toList()
+        val gelezen = linkedMapOf<String, String>()
+        val open = ArrayDeque(scripts(index))
 
-        check(scripts.isNotEmpty()) { "geen script in index.html: $index" }
+        check(open.isNotEmpty()) { "geen script in index.html: $index" }
 
-        return index + scripts.joinToString("") { given().`when`().get(it).then().statusCode(200).extract().asString() }
+        while (open.isNotEmpty()) {
+            val naam = open.removeFirst()
+
+            if (naam in gelezen) continue
+
+            val inhoud = given().`when`().get("/assets/$naam").then().statusCode(200).extract().asString()
+
+            gelezen[naam] = inhoud
+            open.addAll(scripts(inhoud))
+        }
+
+        return Bundel(index + gelezen.values.joinToString(""), gelezen.keys)
     }
+
+    private fun scripts(tekst: String): List<String> = VERWIJZING.findAll(tekst).map { it.groupValues[1] }.toList()
 }

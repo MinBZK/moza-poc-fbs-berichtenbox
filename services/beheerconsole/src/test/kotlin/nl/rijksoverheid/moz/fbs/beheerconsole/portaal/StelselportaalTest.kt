@@ -25,10 +25,22 @@ class StelselportaalTest {
     }
 
     @Test
+    fun `de spec verwijst alleen naar wat er is`() {
+        val spec = Specboom.gepubliceerd()
+
+        assertEquals(emptySet<String>(), spec.ontbrekend)
+        spec.valideer()
+    }
+
+    @Test
     fun `de schermen zijn die van het stelselportaal`() {
-        val app = PortaalBundel.lees()
+        val bundel = PortaalBundel.lees()
+        val app = bundel.tekst
 
         assertTrue("Beheer berichtenstelsel" in app, "geen stelselportaal in de bundel")
+        assertTrue("Beheer van het berichtenstelsel" in app, "geen eigen startscherm in de bundel")
+        assertFalse("Beheer van het berichtenmagazijn" in app, "het startscherm van het andere portaal zit in de bundel")
+        assertTrue(bundel.scripts.size > 1, "alleen het startscript gelezen: ${bundel.scripts}")
         assertFalse("Beheer berichtenmagazijn" in app, "het magazijnportaal zit in de bundel")
         assertTrue("api/v1/stelsel" in app, "de bundel roept de API van het stelsel niet aan")
     }

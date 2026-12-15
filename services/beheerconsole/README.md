@@ -20,7 +20,8 @@ Uit deze module komen twee beheerportalen. Welk portaal een build is, kiest de b
 ./mvnw compile quarkus:dev -pl services/beheerconsole -am -Dbeheerconsole.portaal=magazijn
 ```
 
-Wat niet bij het portaal hoort, zit niet in de build: geen instelling bij het draaien zet het aan.
+Wat niet bij het portaal hoort, heeft in de build geen bean, route of scherm: geen instelling bij het
+draaien zet het aan. De backendklassen staan wel in de jar; de schermen niet in de bundel.
 
 - **Backend:** de beans en resources van een onderdeel dragen `@IfBuildProperty` met hun portaal
   (zie `stelsel/`). Een portaal vraagt bij de start dus alleen de instellingen van zijn eigen
@@ -30,7 +31,8 @@ Wat niet bij het portaal hoort, zit niet in de build: geen instelling bij het dr
   de bundel.
 - **Spec:** één bron voor beide. Een tag, schema of response die maar bij één portaal hoort, draagt
   `x-beheerportaal: <portaal>`; `specificatie/Portaalspec` laat hem bij het bouwen weg uit het
-  document van het andere portaal. Een tag neemt zijn paden mee. Zet tekst die alleen over één
+  document van het andere portaal. Een tag neemt zijn operaties mee, en een pad dat leeg raakt ook; de markering mag ook op een pad of
+  operatie staan. Een onbekende waarde laat de build falen. Zet tekst die alleen over één
   onderdeel gaat in de beschrijving van zijn tag, niet in `info`.
 - **Image:** de naam volgt uit het portaal (`beheerconsole.image.<portaal>`), zodat een build van
   het magazijnportaal nooit onder de naam van het stelselportaal gepusht wordt.

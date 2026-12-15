@@ -1,16 +1,23 @@
 package nl.rijksoverheid.moz.fbs.beheerconsole.specificatie
 
+import nl.rijksoverheid.moz.fbs.beheerconsole.Portaal
 import org.eclipse.microprofile.openapi.OASFactory
 import org.eclipse.microprofile.openapi.models.OpenAPI
 import org.eclipse.microprofile.openapi.models.Operation
 import org.junit.jupiter.api.Assertions.assertDoesNotThrow
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
 
 class PortaalspecTest {
+
+    private companion object {
+        const val EIGEN = Portaal.MAGAZIJN
+        const val ANDER = Portaal.STELSEL
+    }
 
     private fun tag(naam: String, portaal: String? = null) = OASFactory.createTag().name(naam).apply {
         if (portaal != null) addExtension(Portaalspec.EXTENSIE, portaal)
@@ -22,7 +29,7 @@ class PortaalspecTest {
         val vreemd = (1..vreemdeTags).map { "Vreemd$it" }
 
         return OASFactory.createOpenAPI()
-            .tags(listOf(tag("Gedeeld"), tag("Eigen", "eigen")) + vreemd.map { tag(it, "ander") })
+            .tags(listOf(tag("Gedeeld"), tag("Eigen", EIGEN)) + vreemd.map { tag(it, ANDER) })
             .paths(
                 OASFactory.createPaths()
                     .addPathItem("/gedeeld", OASFactory.createPathItem().GET(operatie("Gedeeld")))
@@ -37,7 +44,7 @@ class PortaalspecTest {
     fun `alleen wat bij een ander portaal hoort, verdwijnt`(vreemdeTags: Int) {
         val openAPI = spec(vreemdeTags)
 
-        Portaalspec.filter(openAPI, "eigen")
+        Portaalspec.filter(openAPI, EIGEN)
 
         assertEquals(listOf("Gedeeld", "Eigen"), openAPI.tags.map { it.name })
         assertEquals(setOf("/gedeeld", "/eigen", "/zonder-tag"), openAPI.paths.pathItems.keys)
@@ -49,7 +56,7 @@ class PortaalspecTest {
             paths.addPathItem("/gemengd", OASFactory.createPathItem().GET(operatie("Gedeeld")).POST(operatie("Vreemd1")))
         }
 
-        Portaalspec.filter(openAPI, "eigen")
+        Portaalspec.filter(openAPI, EIGEN)
 
         val gemengd = openAPI.paths.getPathItem("/gemengd")
 
@@ -62,7 +69,7 @@ class PortaalspecTest {
             paths.addPathItem("/beide", OASFactory.createPathItem().GET(operatie("Gedeeld", "Vreemd1")))
         }
 
-        Portaalspec.filter(openAPI, "eigen")
+        Portaalspec.filter(openAPI, EIGEN)
 
         assertNull(openAPI.paths.getPathItem("/beide"))
     }
@@ -72,13 +79,13 @@ class PortaalspecTest {
         val openAPI = OASFactory.createOpenAPI().components(
             OASFactory.createComponents()
                 .addSchema("Gedeeld", OASFactory.createSchema())
-                .addSchema("Eigen", OASFactory.createSchema().addExtension(Portaalspec.EXTENSIE, "eigen"))
-                .addSchema("Vreemd", OASFactory.createSchema().addExtension(Portaalspec.EXTENSIE, "ander"))
+                .addSchema("Eigen", OASFactory.createSchema().addExtension(Portaalspec.EXTENSIE, EIGEN))
+                .addSchema("Vreemd", OASFactory.createSchema().addExtension(Portaalspec.EXTENSIE, ANDER))
                 .addResponse("Gedeeld", OASFactory.createAPIResponse())
-                .addResponse("Vreemd", OASFactory.createAPIResponse().addExtension(Portaalspec.EXTENSIE, "ander")),
+                .addResponse("Vreemd", OASFactory.createAPIResponse().addExtension(Portaalspec.EXTENSIE, ANDER)),
         )
 
-        Portaalspec.filter(openAPI, "eigen")
+        Portaalspec.filter(openAPI, EIGEN)
 
         assertEquals(setOf("Gedeeld", "Eigen"), openAPI.components.schemas.keys)
         assertEquals(setOf("Gedeeld"), openAPI.components.responses.keys)
@@ -88,8 +95,46 @@ class PortaalspecTest {
     fun `een spec zonder tags, paden of componenten blijft leeg`() {
         val openAPI = OASFactory.createOpenAPI()
 
-        assertDoesNotThrow { Portaalspec.filter(openAPI, "eigen") }
+        assertDoesNotThrow { Portaalspec.filter(openAPI, EIGEN) }
         assertNull(openAPI.tags)
         assertNull(openAPI.components)
+    }
+
+    @Test
+    fun `een operatie of pad met een markering volgt die markering`() {
+        val openAPI = spec(0).apply {
+            paths.addPathItem(
+                "/gemengd",
+                OASFactory.createPathItem()
+                    .GET(operatie("Gedeeld"))
+                    .POST(operatie("Gedeeld").addExtension(Portaalspec.EXTENSIE, ANDER)),
+            )
+            paths.addPathItem("/vreemd-pad", OASFactory.createPathItem().GET(operatie("Gedeeld")).addExtension(Portaalspec.EXTENSIE, ANDER))
+            paths.addPathItem("/eigen-pad", OASFactory.createPathItem().GET(operatie("Gedeeld")).addExtension(Portaalspec.EXTENSIE, EIGEN))
+        }
+
+        Portaalspec.filter(openAPI, EIGEN)
+
+        assertEquals(setOf("GET"), openAPI.paths.getPathItem("/gemengd").operations.keys.map { it.name }.toSet())
+        assertNull(openAPI.paths.getPathItem("/vreemd-pad"))
+        assertEquals(setOf("GET"), openAPI.paths.getPathItem("/eigen-pad").operations.keys.map { it.name }.toSet())
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["", "magazjn", "Magazijn"])
+    fun `een onbekend portaal laat de build falen`(portaal: String) {
+        val fout = assertThrows(IllegalArgumentException::class.java) { Portaalspec.filter(spec(1), portaal) }
+
+        assertEquals("beheerconsole.portaal='$portaal', verwacht een van [stelsel, magazijn]", fout.message)
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["magazjn", "[stelsel, magazijn]", ""])
+    fun `een onbekende markering laat de build falen, met het element erbij`(markering: String) {
+        val openAPI = spec(0).apply { components(OASFactory.createComponents().addSchema("Fout", OASFactory.createSchema().addExtension(Portaalspec.EXTENSIE, markering))) }
+
+        val fout = assertThrows(IllegalArgumentException::class.java) { Portaalspec.filter(openAPI, EIGEN) }
+
+        assertEquals("x-beheerportaal van schema Fout is '$markering', verwacht een van [stelsel, magazijn]", fout.message)
     }
 }

@@ -3,6 +3,7 @@ import { portaal } from "@portaal";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
+import { NietGevonden } from "./shell/NietGevonden";
 import { Shell } from "./shell/Shell";
 
 const root = document.getElementById("root");
@@ -21,6 +22,7 @@ createRoot(root).render(
               <Route key={scherm.pad} path={scherm.pad} element={scherm.inhoud} />
             )),
           )}
+          <Route path="*" element={<NietGevonden />} />
         </Routes>
       </Shell>
     </BrowserRouter>

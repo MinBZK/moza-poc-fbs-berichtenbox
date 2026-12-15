@@ -56,6 +56,14 @@ class MagazijnportaalTest {
     }
 
     @Test
+    fun `de spec haalt niets weg waar nog naar verwezen wordt`() {
+        val spec = Specboom.gepubliceerd()
+
+        assertEquals(emptySet<String>(), spec.ontbrekend)
+        spec.valideer()
+    }
+
+    @Test
     fun `de spec noemt het stelselonderdeel niet`() {
         given().`when`().get("/openapi.json").then()
             .body(not(containsString("/stelsel")))
@@ -64,9 +72,13 @@ class MagazijnportaalTest {
 
     @Test
     fun `de schermen zijn die van het magazijnportaal`() {
-        val app = PortaalBundel.lees()
+        val bundel = PortaalBundel.lees()
+        val app = bundel.tekst
 
         assertTrue("Beheer berichtenmagazijn" in app, "geen magazijnportaal in de bundel")
+        assertTrue("Beheer van het berichtenmagazijn" in app, "geen eigen startscherm in de bundel")
+        assertFalse("Beheer van het berichtenstelsel" in app, "het startscherm van het andere portaal zit in de bundel")
+        assertTrue(bundel.scripts.size > 1, "alleen het startscript gelezen: ${bundel.scripts}")
         assertFalse("Beheer berichtenstelsel" in app, "het stelselportaal zit in de bundel")
         assertFalse("api/v1/stelsel" in app, "de bundel roept de API van het stelsel aan")
     }
