@@ -1,7 +1,9 @@
 package nl.rijksoverheid.moz.fbs.beheerconsole.portaal
 
 import io.quarkus.runtime.StartupEvent
+import nl.rijksoverheid.moz.fbs.beheerconsole.MagazijnportaalStart
 import nl.rijksoverheid.moz.fbs.beheerconsole.Portaal
+import nl.rijksoverheid.moz.fbs.beheerconsole.StelselportaalStart
 import java.util.logging.Handler
 import java.util.logging.LogRecord
 import java.util.logging.Logger
@@ -36,3 +38,9 @@ object Startmelding {
         return gevangen
     }
 }
+
+/** De startbeans van beide portalen; een test zoekt hun observers op tussen alle startobservers. */
+val PORTAALSTARTS = setOf(
+    StelselportaalStart::class.java,
+    MagazijnportaalStart::class.java,
+)

@@ -1,9 +1,9 @@
 package nl.rijksoverheid.moz.fbs.beheerconsole.portaal
 
+import io.quarkus.runtime.StartupEvent
 import io.quarkus.test.junit.QuarkusTest
-import jakarta.enterprise.inject.Instance
+import jakarta.enterprise.inject.spi.BeanManager
 import jakarta.inject.Inject
-import nl.rijksoverheid.moz.fbs.beheerconsole.MagazijnportaalStart
 import nl.rijksoverheid.moz.fbs.beheerconsole.StelselportaalStart
 import org.eclipse.microprofile.config.ConfigProvider
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -19,15 +19,14 @@ import org.junit.jupiter.api.Test
 class StelselportaalTest {
 
     @Inject
-    lateinit var stelselStart: Instance<StelselportaalStart>
-
-    @Inject
-    lateinit var magazijnStart: Instance<MagazijnportaalStart>
+    lateinit var beans: BeanManager
 
     @Test
     fun `de start meldt het stelselportaal`() {
-        assertTrue(magazijnStart.isUnsatisfied, "het magazijnportaal meldt zich ook")
-        assertEquals(listOf("Beheerportaal: stelsel"), Startmelding.van(stelselStart.get()::meld))
+        val observers = beans.resolveObserverMethods(StartupEvent()).filter { it.beanClass in PORTAALSTARTS }
+
+        assertEquals(listOf(StelselportaalStart::class.java), observers.map { it.beanClass }, "observeert de start niet, of het andere portaal ook")
+        assertEquals(listOf("Beheerportaal: stelsel"), Startmelding.van { observers.single().notify(it) })
     }
 
     @Test

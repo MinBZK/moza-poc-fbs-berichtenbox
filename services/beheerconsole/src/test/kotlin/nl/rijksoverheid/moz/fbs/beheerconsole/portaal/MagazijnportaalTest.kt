@@ -1,13 +1,13 @@
 package nl.rijksoverheid.moz.fbs.beheerconsole.portaal
 
+import io.quarkus.runtime.StartupEvent
 import io.quarkus.test.junit.QuarkusTest
 import io.quarkus.test.junit.QuarkusTestProfile
 import io.quarkus.test.junit.TestProfile
 import io.restassured.RestAssured.given
-import jakarta.enterprise.inject.Instance
+import jakarta.enterprise.inject.spi.BeanManager
 import jakarta.inject.Inject
 import nl.rijksoverheid.moz.fbs.beheerconsole.MagazijnportaalStart
-import nl.rijksoverheid.moz.fbs.beheerconsole.StelselportaalStart
 import nl.rijksoverheid.moz.fbs.beheerconsole.Portaal
 import org.eclipse.microprofile.config.ConfigProvider
 import org.hamcrest.Matchers.containsString
@@ -36,19 +36,18 @@ class MagazijnportaalProfiel : QuarkusTestProfile {
 class MagazijnportaalTest {
 
     @Inject
-    lateinit var magazijnStart: Instance<MagazijnportaalStart>
-
-    @Inject
-    lateinit var stelselStart: Instance<StelselportaalStart>
+    lateinit var beans: BeanManager
 
     @Test
     fun `de start meldt het magazijnportaal`() {
-        assertTrue(stelselStart.isUnsatisfied, "het stelselportaal meldt zich ook")
-        assertEquals(listOf("Beheerportaal: magazijn"), Startmelding.van(magazijnStart.get()::meld))
+        val observers = beans.resolveObserverMethods(StartupEvent()).filter { it.beanClass in PORTAALSTARTS }
+
+        assertEquals(listOf(MagazijnportaalStart::class.java), observers.map { it.beanClass }, "observeert de start niet, of het andere portaal ook")
+        assertEquals(listOf("Beheerportaal: magazijn"), Startmelding.van { observers.single().notify(it) })
     }
 
     @Test
-    fun `een link naar een scherm van het stelselportaal krijgt de app, die meldt dat de pagina er niet is`() {
+    fun `een link naar een scherm van het stelselportaal krijgt de app`() {
         given().accept("text/html").`when`().get("/stelsel").then().statusCode(200).body(containsString("<div id=\"root\">"))
     }
 
