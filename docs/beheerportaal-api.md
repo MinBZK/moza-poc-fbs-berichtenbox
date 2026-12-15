@@ -13,8 +13,8 @@ van berichten wordt bijgewerkt al de Ophaal- en Beheer API.
 | Vraag | Besluit |
 |---|---|
 | Waar draait de API? | Op de **beheerpoort** van de dienst (`2<applicatiepoort>`), onder `/q/beheerportaal/v1/` |
-| Hoe is hij afgeschermd? | Geen publieke route; een netwerkregel per portaal; een **eigen bearer-token per instantie** dat alleen voor dat pad geldt, beslist op het genormaliseerde pad; TLS of een versleuteld pod-netwerk |
-| Wat mag er eerst? | **Alleen lezen.** Een beheerhandeling komt pas met rollen (#1798) en vastleggen wie wat deed (#1799), of minstens een rol op de inlogmuur |
+| Hoe is hij afgeschermd? | Geen publieke route; een netwerkregel per portaal; een **eigen bearer-token per instantie** dat alleen voor dat pad geldt, beslist op het genormaliseerde pad; TLS op de beheerpoort, of een verklaard versleuteld pod-netwerk |
+| Wat mag er eerst? | **Alleen lezen**, en alleen wat elk rijksaccount mag zien. Een beheerhandeling komt pas met vastleggen wie wat deed (#1799), en met rollen (#1798) of minstens een rol op de inlogmuur |
 | Hoe ligt het contract vast? | Een eigen OpenAPI-spec per dienst, buiten de map van de publieke spec; modellen gegenereerd, routes met de hand, een contracttest per route |
 | Waar komt de toestand vandaan? | Meetwaarden uit de **HTTP-API van Prometheus**; wat geen meetwaarde is, uit de beheerportaal-API |
 | Hoe linkt het portaal door? | Naar de dashboards uit `beheer/dashboards/` op hun vaste `uid`, met de variabelen in de URL |
@@ -56,11 +56,16 @@ Overwogen en afgewezen:
    `meldingen-naar-beheerconsole` nu: het stelselportaal (`fb-m6c`) naar de uitvraag (`mpfb-8wh`) en het
    stelselregister (`mpfs-rab`). Het magazijnportaal draait naast zijn magazijn in dezelfde deployment
    van `mpfm-w3h` en bereikt `<deployment>-<component>:28090` (bijvoorbeeld `test-magazijna:28090`)
-   zonder extra regel. Daar scheidt het netwerk de magazijnen van de demo niet van elkaar: dat doet het
-   token (punt 2).
+   zonder extra regel. Daar scheidt het netwerk de magazijnen van de demo niet van elkaar: dat moet het
+   token doen (punt 2).
 2. **Token, per instantie.** De dienst eist een eigen bearer-token, `BEHEERPORTAAL_TOKEN`, op elk pad
    onder `/q/beheerportaal/`. Eén waarde per instantie van een dienst en per omgeving: het portaal van
    magazijn A heeft niet het token van magazijn B, en `test` en een preview delen er geen. Daarbij:
+   - **Op ZAD per component via de env-laag** (`zadctl env set -c <component>`), **niet als alias.**
+     ZAD voegt de aliassen van alle componenten in een deployment samen tot één secret dat elk
+     component ziet; twee magazijnen met elk een eigen alias-waarde laten de uitrol falen, en met
+     verschillende alias-namen ziet elk component in de deployment alle tokens. Controleer na de
+     inrichting het gerenderde manifest: de pod van portaal B bevat het token van A niet.
    - **De meetgegevens-tokens gelden er niet.** `METRICS_AUTH_TOKEN` en `BEHEERPOORT_EXTRA_TOKEN`
      liggen bij Prometheus en de scraper van het platform; die mogen meetwaarden lezen, geen
      beheerhandeling doen. Nu laat `BeheerpoortBeveiliging` elk ingesteld token op de hele beheerpoort
@@ -69,9 +74,9 @@ Overwogen en afgewezen:
      beheerportaal-token alleen onder `/q/beheerportaal/`, en elk ander pad zonder geldend token dicht.
    - **Beslissen op het genormaliseerde pad** (`RoutingContext.normalizedPath()`), niet op het ruwe.
      Vert.x kiest de route op het genormaliseerde pad, dus `/q/metrics/../beheerportaal/v1/x`,
-     `/q/%62eheerportaal/v1/x` en `//q/beheerportaal/v1/x` komen bij de beheerportaal-route uit. Een
-     controle op het ruwe pad laat daar het meetgegevens-token door. De eerste route krijgt een test
-     met deze varianten.
+     `/q/%62eheerportaal/v1/x`, `/q/metrics/%2e%2e/beheerportaal/v1/x`, `//q/beheerportaal/v1/x` en
+     `/q//beheerportaal/v1/x` komen bij de beheerportaal-route uit. Een controle op het ruwe pad laat
+     daar het meetgegevens-token door. De eerste route krijgt een test met deze varianten.
    - **Dezelfde regels als nu** voor het token zelf: zonder token dicht buiten `dev`/`test`,
      vergelijken in constante tijd, willekeurig gegenereerd (`openssl rand -base64 32`) en minimaal 32
      tekens, en een greppable regel in de log (`BEHEERPORTAAL_ZONDER_TOKEN`).
@@ -81,22 +86,33 @@ Overwogen en afgewezen:
    - Een gedeeld geheim wijkt af van het OAuth NL-profiel (`client_credentials` met `private_key_jwt`,
      of mTLS). Dat is bewust: authenticatie en autorisatie over de hele keten krijgen eerst een
      oplossingsrichting, en mTLS of een token van een autorisatieserver vervangt dit geheim dan.
-3. **Transport.** Token en identiteit (punt 5) gaan niet onversleuteld over het netwerk. Dezelfde
-   aanname als voor de applicatiepoort (`HTTP_TLS_TERMINATION=mesh`): op ZAD en Fundament levert het
-   platform een versleuteld pod-netwerk of mesh. Waar dat niet zo is, krijgt de beheerpoort TLS
-   (`quarkus.management.ssl.*`). De eerste route krijgt een controle bij de start, zoals
-   `RedisVerbindingValidator`: buiten `dev`/`test` geen beheerportaal-API zonder TLS, tenzij een
-   bewuste klep met een alert-token in de log aan staat.
+3. **Transport.** Token en identiteit (punt 5) gaan niet onversleuteld over het netwerk. De ADR eist
+   TLS op elke verbinding. De beheerpoort krijgt daarom TLS (`quarkus.management.ssl.*` of
+   `quarkus.management.tls-configuration-name`), tenzij de operator verklaart dat het pod-netwerk
+   versleutelt, met dezelfde `fbs.http.tls.termination=mesh` als voor de applicatiepoort
+   (`HttpTlsValidator`). De eerste route krijgt die controle bij de start: buiten `dev`/`test` zonder
+   TLS en zonder die verklaring geen beheerportaal-API. Op ZAD geldt de verklaring al voor de
+   applicatiepoort. Op Fundament is niet vastgesteld dat het pod-netwerk versleutelt
+   (`charts/README.md`); daar is het een open risico, zie "Wat dit nog niet regelt". Dit is een
+   bewuste afwijking van de ADR zolang de beheerpoort geen eigen TLS heeft.
 4. **Alleen lezen, tot er rollen zijn.** Het portaal staat achter de inlogmuur van het platform, en
    die laat nu iedereen met een rijksaccount binnen (`restrict-access.enabled=false` in `fb-m6c` en
-   `mpfm-w3h`). Daarom krijgt de beheerportaal-API eerst alleen `GET`. Een beheerhandeling komt er pas
-   met rollen (#1798) en vastleggen wie wat deed (#1799), of minstens met `restrict-access` op een
-   `realm-role` in het project van het portaal. In `mpfm-w3h` sluit zo'n rol ook de stakeholders van
-   de demo buiten; dat vraagt dan een besluit over een eigen project voor de magazijnportalen.
+   `mpfm-w3h`). Daarom krijgt de beheerportaal-API eerst alleen `GET`, en alleen gegevens die elk
+   rijksaccount mag zien: geen vrije tekst uit een fout en geen bericht-id's. Elke route zegt in de
+   spec welke gegevens hij geeft; een route die meer laat zien, wacht op rollen. Een beheerhandeling
+   komt er pas met vastleggen wie wat deed (#1799), dat is een harde voorwaarde, en daarnaast rollen
+   (#1798) of minstens `restrict-access` op een `realm-role` in het project van het portaal. Die rol
+   geldt voor het hele project: in `mpfm-w3h` kan elke rolhouder dan elk magazijnportaal bedienen, en
+   de rol sluit ook de stakeholders van de demo buiten. Dat vraagt een besluit over een eigen project
+   voor de magazijnportalen.
 5. **De identiteit van de beheerder.** Bij een beheerhandeling neemt de dienst op wie hem deed
-   (#1799). Het portaal haalt die identiteit uit zijn eigen gevalideerde sessie of token (handtekening,
-   `iss`, `aud`, `exp`), nooit uit een header die het binnenkrijgt; een header als
-   `X-Forwarded-Email` is te vervalsen door alles wat de pod buiten de proxy om bereikt. Bij voorkeur
+   (#1799). Het portaal haalt die identiteit uit een ondertekend token dat het zelf controleert, nooit
+   uit een onondertekende header als `X-Forwarded-Email`: die is te vervalsen door alles wat de pod
+   buiten de proxy om bereikt. Achter de inlogmuur van ZAD heeft het portaal geen eigen sessie; het
+   token komt dan van de muur (`Authorization` of `X-Forwarded-Access-Token`), gecontroleerd tegen de
+   JWKS van Keycloak, met `iss` gelijk aan de realm en `aud`/`azp` gelijk aan de client van de muur,
+   en die client is projectbreed. Geeft de muur geen token door, dan krijgt het portaal een eigen
+   OIDC-login (`authorization_code` met PKCE, OIDC NL GOV). Bij voorkeur
    gaat er een token mee dat de dienst zelf kan controleren (token exchange, RFC 8693, met de dienst
    als `aud`), zodat de vastlegging niet alleen "het portaal zei het" bewijst. De dienst legt de
    pseudonieme `sub` vast, niet het e-mailadres, en weigert een waarde buiten het vastgelegde patroon
@@ -124,14 +140,20 @@ Daarom:
   van de publieke spec zou hij gelijknamige modellen, zoals `Problem`, overschrijven.
 - **De routes** schrijft de dienst met de hand op de `ManagementInterface`, zoals `MeldingenWebhook`.
 - **Een contracttest per route** valideert verzoek en antwoord tegen de spec met
-  `openapi-request-validator-restassured`, voor succes en voor elke fout. Daarmee vangt de build wat
-  de compiler bij de publieke API vangt.
+  `openapi-request-validator-restassured`, voor succes en voor elke fout. Bij de publieke API
+  dwingen de gegenereerde interface en Bean Validation het contract af; hier doen de contracttest en
+  de validatie in de handler dat samen.
 - **Wat JAX-RS op de applicatiepoort vanzelf doet, doet hier één gedeelde Vert.x-handler per
-  dienst:** de security-headers (`Filters` en `SecurityHeadersRegistratie` bereiken alleen de
-  applicatiepoort), `API-Version` uit een eigen versieconstante van de beheerportaal-spec (de
+  dienst:** de security-headers met de strikte API-policy (`SecurityHeaders.CSP_STRIKT`, niet de
+  soepelere policy die `voorPad` aan alles onder `/q` geeft; `Filters` en `SecurityHeadersRegistratie`
+  bereiken de beheerpoort niet), `API-Version` uit een eigen versieconstante van de beheerportaal-spec (de
   bestaande `ApiInfo` komt alleen uit de publieke spec), fouten als `application/problem+json` met de
-  bestaande foutcodes, en een vangnet dat een 5xx maskeert met correlation-id. `MeldingenWebhook` heeft
-  al een eigen problem-antwoord; dat wordt de basis.
+  bestaande foutcodes, een vangnet dat een 5xx maskeert met correlation-id, en **validatie van de
+  invoer**: Bean Validation draait op de beheerpoort niet vanzelf. Elk pad, elke query-parameter en
+  elke body wordt getypeerd gelezen en met `Validator.validate` gecontroleerd; een fout wordt een 400
+  als problem+json, zonder de invoer te citeren. Per parameter is er een test die een 400 verwacht.
+  `MeldingenWebhook` doet dit al voor zijn body en heeft een eigen problem-antwoord; dat wordt de
+  basis.
 - **Geen persoonsgegevens.** Over de beheerportaal-API gaan toestand en beheerhandelingen, geen
   gegevens van ondernemers: het logboekfilter (`LogboekContextDefaultFilter`) draait op de beheerpoort
   niet. Een route die toch persoonsgegevens raakt, zoals het opvragen van verwerkingen (#1494), krijgt
@@ -196,6 +218,8 @@ dezelfde vragen, #1472 en #1473.
   dat scherm, de aansluitstatus (#1802) of de publicatie-wachtrij (#1803), en brengt mee: het token per
   pad in `BeheerpoortToegang` met de padtest uit hoofdstuk 1, de gedeelde Vert.x-handler, de
   startcontrole op transport, en de netwerkregel.
+- **Transport op Fundament.** Of het pod-netwerk daar versleutelt, is niet vastgesteld. Tot dan geen
+  beheerportaal-API op Fundament zonder TLS op de beheerpoort.
 - **Fundament.** `charts/fbs-dienst` kent de beheerpoort nog niet: geen `containerPort`, geen
   Service-poort, en de `NetworkPolicy` laat alleen de applicatiepoort binnen. Daar is de beheerpoort nu
   voor niemand bereikbaar, ook niet voor Prometheus. De chart krijgt een poort `beheer` met een
