@@ -16,7 +16,7 @@ import org.jboss.logging.Logger
 object Portaal {
     const val SLEUTEL = "beheerconsole.portaal"
 
-    /** De stelselbeheerder: de berichtenuitvraag, het stelseldocument en de meldingen. */
+    /** De stelselbeheerder: de aangesloten magazijnen, het stelseldocument en de meldingen. */
     const val STELSEL = "stelsel"
 
     /** Een organisatie met een magazijn, naast dat magazijn. */
@@ -42,5 +42,5 @@ class MagazijnportaalStart {
 }
 
 private fun meldPortaal(portaal: String) {
-    Logger.getLogger(Portaal::class.java).infof("Beheerportaal: %s", portaal)
+    Logger.getLogger(Portaal::class.java).info("Beheerportaal: $portaal")
 }

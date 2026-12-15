@@ -1,6 +1,10 @@
 package nl.rijksoverheid.moz.fbs.beheerconsole.portaal
 
 import io.quarkus.test.junit.QuarkusTest
+import jakarta.enterprise.inject.Instance
+import jakarta.inject.Inject
+import nl.rijksoverheid.moz.fbs.beheerconsole.MagazijnportaalStart
+import nl.rijksoverheid.moz.fbs.beheerconsole.StelselportaalStart
 import org.eclipse.microprofile.config.ConfigProvider
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -13,6 +17,23 @@ import org.junit.jupiter.api.Test
  */
 @QuarkusTest
 class StelselportaalTest {
+
+    @Inject
+    lateinit var stelselStart: Instance<StelselportaalStart>
+
+    @Inject
+    lateinit var magazijnStart: Instance<MagazijnportaalStart>
+
+    @Test
+    fun `de start meldt het stelselportaal`() {
+        assertTrue(magazijnStart.isUnsatisfied, "het magazijnportaal meldt zich ook")
+        assertEquals(listOf("Beheerportaal: stelsel"), Startmelding.van(stelselStart.get()::meld))
+    }
+
+    @Test
+    fun `de spec laat geen component van het andere portaal achter`() {
+        assertEquals(Specboom.geschreven().onbereikbaar, Specboom.gepubliceerd().onbereikbaar)
+    }
 
     @Test
     fun `de spec beschrijft beide onderdelen`() {
@@ -41,6 +62,7 @@ class StelselportaalTest {
         assertTrue("Beheer van het berichtenstelsel" in app, "geen eigen startscherm in de bundel")
         assertFalse("Beheer van het berichtenmagazijn" in app, "het startscherm van het andere portaal zit in de bundel")
         assertTrue(bundel.scripts.size > 1, "alleen het startscript gelezen: ${bundel.scripts}")
+        assertTrue("Deze pagina bestaat niet" in app, "geen melding voor een pad zonder scherm")
         assertFalse("Beheer berichtenmagazijn" in app, "het magazijnportaal zit in de bundel")
         assertTrue("api/v1/stelsel" in app, "de bundel roept de API van het stelsel niet aan")
     }

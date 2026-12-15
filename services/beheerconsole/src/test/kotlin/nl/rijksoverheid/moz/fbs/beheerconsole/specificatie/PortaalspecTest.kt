@@ -2,6 +2,7 @@ package nl.rijksoverheid.moz.fbs.beheerconsole.specificatie
 
 import nl.rijksoverheid.moz.fbs.beheerconsole.Portaal
 import org.eclipse.microprofile.openapi.OASFactory
+import org.eclipse.microprofile.openapi.models.Extensible
 import org.eclipse.microprofile.openapi.models.OpenAPI
 import org.eclipse.microprofile.openapi.models.Operation
 import org.junit.jupiter.api.Assertions.assertDoesNotThrow
@@ -136,5 +137,24 @@ class PortaalspecTest {
         val fout = assertThrows(IllegalArgumentException::class.java) { Portaalspec.filter(openAPI, EIGEN) }
 
         assertEquals("x-beheerportaal van schema Fout is '$markering', verwacht een van [stelsel, magazijn]", fout.message)
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["tag Fout", "pad /fout", "GET /fout", "schema Fout", "response Fout"])
+    fun `een onbekende markering wordt op elke plek die het filter kent gevonden`(element: String) {
+        val markeer = { e: Extensible<*> -> e.addExtension(Portaalspec.EXTENSIE, "magazjn") }
+        val openAPI = spec(0).components(OASFactory.createComponents())
+
+        when (element) {
+            "tag Fout" -> openAPI.addTag(tag("Fout").also { markeer(it) })
+            "pad /fout" -> openAPI.paths.addPathItem("/fout", OASFactory.createPathItem().GET(operatie("Gedeeld")).also { markeer(it) })
+            "GET /fout" -> openAPI.paths.addPathItem("/fout", OASFactory.createPathItem().GET(operatie("Gedeeld").also { markeer(it) }))
+            "schema Fout" -> openAPI.components.addSchema("Fout", OASFactory.createSchema().also { markeer(it) })
+            else -> openAPI.components.addResponse("Fout", OASFactory.createAPIResponse().also { markeer(it) })
+        }
+
+        val fout = assertThrows(IllegalArgumentException::class.java) { Portaalspec.filter(openAPI, EIGEN) }
+
+        assertEquals("x-beheerportaal van $element is 'magazjn', verwacht een van [stelsel, magazijn]", fout.message)
     }
 }

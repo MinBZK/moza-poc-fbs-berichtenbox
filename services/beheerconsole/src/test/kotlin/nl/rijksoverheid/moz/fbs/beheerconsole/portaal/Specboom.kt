@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.fasterxml.jackson.dataformat.yaml.YAMLFactory
 import io.restassured.RestAssured.given
+import nl.rijksoverheid.moz.fbs.beheerconsole.specificatie.Portaalspec
 
 /** De spec als boom, met wat de portaaltests erover willen weten. */
 class Specboom(private val boom: JsonNode) {
@@ -44,10 +45,27 @@ class Specboom(private val boom: JsonNode) {
     /** Elke `$ref` die naar een component wijst dat er niet is: dan is een gedeeld component gemarkeerd. */
     val ontbrekend: Set<String> get() = verwijzingen(boom).toSet() - componenten
 
+    /** Elke `x-beheerportaal` in het document, als JSON-pointer naar het element dat hem draagt. */
+    val markeringen: Map<String, JsonNode>
+        get() = buildMap { verzamel(boom, "", this) }
+
+    private fun verzamel(knoop: JsonNode, pad: String, uit: MutableMap<String, JsonNode>) {
+        knoop.properties().forEach { (naam, waarde) ->
+            val hier = "$pad/${naam.replace("~", "~0").replace("/", "~1")}"
+
+            if (naam == Portaalspec.EXTENSIE) uit[pad] = waarde else verzamel(waarde, hier, uit)
+        }
+
+        if (knoop.isArray) knoop.forEachIndexed { i, kind -> verzamel(kind, "$pad/$i", uit) }
+    }
+
     private fun verwijzingen(knoop: JsonNode): List<String> =
         knoop.findValues("\$ref").map { it.asText().removePrefix("#/components/") }
 
-    /** Het document zoals een afnemer het leest; faalt op een `$ref` die niet op te lossen is. */
+    /**
+     * Leest het document zoals een afnemer; faalt op een ontbrekend schema of een document dat geen
+     * OpenAPI is. Een ontbrekende response of header laat de validator door: die vangt [ontbrekend].
+     */
     fun valideer() {
         OpenApiInteractionValidator.createForInlineApiSpecification(boom.toString()).build()
     }

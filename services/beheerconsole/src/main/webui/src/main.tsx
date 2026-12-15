@@ -22,7 +22,7 @@ createRoot(root).render(
               <Route key={scherm.pad} path={scherm.pad} element={scherm.inhoud} />
             )),
           )}
-          <Route path="*" element={<NietGevonden />} />
+          <Route path="*" element={<NietGevonden paginatitel={portaal.paginatitel} />} />
         </Routes>
       </Shell>
     </BrowserRouter>

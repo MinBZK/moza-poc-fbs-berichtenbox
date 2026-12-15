@@ -16,7 +16,8 @@ import org.eclipse.microprofile.openapi.models.OpenAPI
  * Bij het bouwen, net als de schermen en de resources: zo beschrijft het document precies wat er in
  * deze build zit, en kan een instelling bij het draaien het niet anders maken. Een onbekend portaal,
  * als property of als waarde van [EXTENSIE], laat de build falen in plaats van stil te veel of te
- * weinig weg te laten.
+ * weinig weg te laten. Op andere plekken (een parameter, een header, een property van een schema)
+ * kijkt het filter niet; `SpecmarkeringenTest` eist dat de spec daar geen [EXTENSIE] heeft.
  */
 @OpenApiFilter(stages = [OpenApiFilter.RunStage.BUILD])
 class Portaalspec : OASFilter {

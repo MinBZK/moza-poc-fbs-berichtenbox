@@ -4,6 +4,10 @@ import io.quarkus.test.junit.QuarkusTest
 import io.quarkus.test.junit.QuarkusTestProfile
 import io.quarkus.test.junit.TestProfile
 import io.restassured.RestAssured.given
+import jakarta.enterprise.inject.Instance
+import jakarta.inject.Inject
+import nl.rijksoverheid.moz.fbs.beheerconsole.MagazijnportaalStart
+import nl.rijksoverheid.moz.fbs.beheerconsole.StelselportaalStart
 import nl.rijksoverheid.moz.fbs.beheerconsole.Portaal
 import org.eclipse.microprofile.config.ConfigProvider
 import org.hamcrest.Matchers.containsString
@@ -30,6 +34,23 @@ class MagazijnportaalProfiel : QuarkusTestProfile {
 @QuarkusTest
 @TestProfile(MagazijnportaalProfiel::class)
 class MagazijnportaalTest {
+
+    @Inject
+    lateinit var magazijnStart: Instance<MagazijnportaalStart>
+
+    @Inject
+    lateinit var stelselStart: Instance<StelselportaalStart>
+
+    @Test
+    fun `de start meldt het magazijnportaal`() {
+        assertTrue(stelselStart.isUnsatisfied, "het stelselportaal meldt zich ook")
+        assertEquals(listOf("Beheerportaal: magazijn"), Startmelding.van(magazijnStart.get()::meld))
+    }
+
+    @Test
+    fun `een link naar een scherm van het stelselportaal krijgt de app, die meldt dat de pagina er niet is`() {
+        given().accept("text/html").`when`().get("/stelsel").then().statusCode(200).body(containsString("<div id=\"root\">"))
+    }
 
     @Test
     fun `de API van het stelsel ontbreekt`() {
@@ -79,6 +100,7 @@ class MagazijnportaalTest {
         assertTrue("Beheer van het berichtenmagazijn" in app, "geen eigen startscherm in de bundel")
         assertFalse("Beheer van het berichtenstelsel" in app, "het startscherm van het andere portaal zit in de bundel")
         assertTrue(bundel.scripts.size > 1, "alleen het startscript gelezen: ${bundel.scripts}")
+        assertTrue("Deze pagina bestaat niet" in app, "geen melding voor een pad zonder scherm")
         assertFalse("Beheer berichtenstelsel" in app, "het stelselportaal zit in de bundel")
         assertFalse("api/v1/stelsel" in app, "de bundel roept de API van het stelsel aan")
     }
