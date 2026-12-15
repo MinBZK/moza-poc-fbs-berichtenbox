@@ -37,17 +37,32 @@ dus een uitrol levert niets op en vergrendelt telkens het hele project, met `tes
 elke preview. Ook een `project refresh` aan het eind is niet nodig: de eerste uitrol die de
 componenten noemt, zet ze neer.
 
+## Wat er staat
+
+Ingericht op 2026-12-15, met deze stappen: `magazijnportaala` en `magazijnportaalb` in `mpfm-w3h`,
+poorten 8093 en 28093, geheugenlimiet 384Mi, `HTTP_TLS_TERMINATION=mesh`, de health-check, het
+publieke adres, `keycloak` en `authorization-wall`. Nog in geen deployment: de eerste uitrol die ze
+noemt, zet ze neer. Het ghcr-pakket bestaat pas na de eerste build (hoofdstuk 3).
+
 ## 1. De componenten
 
 Twee keer hetzelfde, voor `a` en `b`. De beheerpoort (28093) gaat er nu al bij, voor meldingen van
 Alertmanager later. De app-poort eerst: alleen die krijgt de publieke route.
 
+Eerst een kaal component, dan de rest apart: `component add` met `--ports`, `--memory-limit` en `-e`
+tegelijk gaf op 2026-12-15 een HTTP 500 (kenmerk `req-0c121888`), ook na herhalen.
+
 ```bash
 for x in a b; do
-  zadctl -p mpfm-w3h --no-rollout component add "magazijnportaal$x" --ports 8093 --ports 28093 \
-    --memory-limit 384Mi -e HTTP_TLS_TERMINATION=mesh
+  zadctl -p mpfm-w3h --no-rollout component add "magazijnportaal$x" --port 8093
+  zadctl -p mpfm-w3h --no-rollout component update "magazijnportaal$x" --ports 8093 --ports 28093
+  zadctl -p mpfm-w3h --no-rollout component update "magazijnportaal$x" --memory-limit 384Mi
+  zadctl -p mpfm-w3h --no-rollout env add -c "magazijnportaal$x" HTTP_TLS_TERMINATION=mesh
 done
 ```
+
+De geheugenlimiet staat daarna in `rig-cluster-projects`, `projects/mpfm-w3h.yaml`, onder
+`resources` van het component.
 
 Het magazijnportaal vraagt geen stelselregister, OIN, omgeving of root: die horen bij het
 stelselportaal. Zonder `MELDINGEN_TOKEN` logt het bij de start `MELDINGEN_ZONDER_TOKEN` en weigert het
