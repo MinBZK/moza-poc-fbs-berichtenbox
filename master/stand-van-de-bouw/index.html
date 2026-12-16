@@ -41,7 +41,7 @@
       <div class="container is-fluid">
         <div class="content p-3">
           <div><h1>Stand van de bouw</h1>
-<p>Voor ontwikkelaars: waar de software nog afwijkt van de use cases, met de plek in de code. De use cases zelf beschrijven het stelsel zoals het moet werken; wat voor alle use cases nog niet gebouwd is (eHerkenning, pseudoniemen, machtigingen, FSC, autorisatiebeleid), staat op de pagina met PoC-afwijkingen.</p>
+<p>Voor ontwikkelaars: waar de software nog afwijkt van de use cases, met de plek in de code. De use cases zelf beschrijven het stelsel zoals het moet werken; wat voor alle use cases nog niet gebouwd is (eHerkenning, pseudoniemen, machtigingen, autorisatiebeleid), staat op de pagina met PoC-afwijkingen. Daar staat ook per verbinding of die via FSC loopt, en in welke omgeving.</p>
 <h2>Afwijkingen per use case</h2>
 <table>
  <thead>
@@ -70,6 +70,12 @@
    <td>Aanmelding en melding bevatten <code>ontvanger</code> en <code>onderwerp</code> onversleuteld</td>
    <td><code>CloudEventBuilder.BerichtData</code>. Het NL GOV-profiel voor CloudEvents wijst versleuteling van <code>data</code> of een claim-check via <code>dataref</code> aan</td>
    <td><a href="https://github.com/MinBZK/MijnOverheidZakelijk/issues/1588" target="blank">#1588</a></td>
+  </tr>
+  <tr>
+   <td>1, 13</td>
+   <td>De aanmelding bij de uitvraag en de melding aan de Notificatie Service lopen op ZAD rechtstreeks, niet via FSC. De applicatie kan het al: een grant-hash per downstream. Wat ontbreekt is een outway voor magazijn A op ZAD, en voor de aanmelding ook een dienst en contract bij logius</td>
+   <td><code>magazijn.publicatie.downstreams.&lt;naam&gt;.grant-hash</code>, <code>magazijn.publicatie.outway.host</code>; deployment <code>fsc-magazijna</code></td>
+   <td><a href="https://github.com/MinBZK/MijnOverheidZakelijk/issues/1834" target="blank">#1834</a></td>
   </tr>
   <tr>
    <td>1, 6</td>

@@ -167,7 +167,9 @@
  <li>Een organisatie kan een magazijn nog niet met één handeling neerzetten en aanmelden. Op Fundament wordt dat beproefd als plug-in (<a href="https://github.com/MinBZK/MijnOverheidZakelijk/issues/1538" target="blank">#1538</a>).</li>
  <li>Het magazijn controleert nog niet dat een bericht van de eigen organisatie komt (<a href="https://github.com/MinBZK/MijnOverheidZakelijk/issues/1587" target="blank">#1587</a>).</li>
  <li>Een ontvanger die voor een organisatie kiest waarvan het magazijn niet in het register staat, krijgt daar geen melding van (<a href="https://github.com/MinBZK/MijnOverheidZakelijk/issues/1591" target="blank">#1591</a>).</li>
- <li>De verbindingen via FSC en de pseudoniemen per magazijn zijn nog niet gebouwd (zie "Wat voor alle use cases geldt").</li>
+ <li>Niet elke verbinding loopt al via FSC. In de vaste testomgeving is er voor één magazijn een afspraak met de uitvraag, voor het ophalen en beheren. Die afspraak wordt vanzelf afgesloten. Het aanmelden van nieuwe berichten, en de verbindingen met de Profiel Service en de Notificatie Service, lopen vanuit het magazijn nog rechtstreeks (<a href="https://github.com/MinBZK/MijnOverheidZakelijk/issues/1834" target="blank">#1834</a>). Zolang een verbinding rechtstreeks loopt, werkt die ook zonder afspraak; de situatie "een verbinding is nog niet afgesproken" hierboven geldt alleen voor verbindingen via FSC.</li>
+ <li>De verbindingen via FSC gebruiken certificaten van een eigen testnet, niet van PKIoverheid.</li>
+ <li>De pseudoniemen per magazijn zijn nog niet gebouwd (zie "Wat voor alle use cases geldt").</li>
 </ul>
 <h2>Open vragen</h2>
 <ul>
