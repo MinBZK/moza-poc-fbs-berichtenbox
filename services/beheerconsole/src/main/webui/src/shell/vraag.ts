@@ -1,11 +1,18 @@
-const HERLADEN = "beheerportaal-herladen";
+export const HERLADEN = "beheerportaal-herladen";
 
 /** De sessie is verlopen en herladen hielp niet; de melding zegt de gebruiker wat te doen. */
 export class SessieVerlopen extends Error {
   constructor() {
-    super("je sessie is verlopen; laad de pagina opnieuw om opnieuw in te loggen");
+    super("je sessie is verlopen; log opnieuw in");
   }
 }
+/** Geen antwoord van de console: geen netwerk, of de console draait niet. */
+export class NietBereikbaar extends Error {
+  constructor() {
+    super("de console is niet bereikbaar");
+  }
+}
+
 const BINNEN_MS = 60_000;
 
 /**
@@ -16,10 +23,17 @@ const BINNEN_MS = 60_000;
  * probeert het daarna opnieuw, dus ook dan hoogstens één herlaad per minuut.
  */
 export async function vraag(pad: string): Promise<Response> {
-  const antwoord = await fetch(import.meta.env.BASE_URL + pad, {
-    headers: { Accept: "application/json" },
-    redirect: "manual",
-  });
+  let antwoord: Response;
+
+  try {
+    antwoord = await fetch(import.meta.env.BASE_URL + pad, {
+      headers: { Accept: "application/json" },
+      redirect: "manual",
+    });
+  } catch {
+    // fetch wijst alleen af zonder antwoord; de tekst van de browser is Engels en per browser anders.
+    throw new NietBereikbaar();
+  }
 
   if (antwoord.type !== "opaqueredirect") return antwoord;
 

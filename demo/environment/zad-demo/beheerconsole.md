@@ -143,7 +143,8 @@ app alleen headers door die een andere pod in dezelfde deployment kan vervalsen.
 ### 5a. Vóór de eerste uitrol van de versie die zelf inlogt
 
 Dus vóór de PR met het inloggen uit draft gaat: de eerste preview rolt die versie al uit. Zonder
-`OIDC_*`-variabelen start hij niet. Deze stappen raken de huidige versie niet.
+`OIDC_*`-variabelen start hij niet. Deze stappen rollen niet uit en raken de huidige versie niet;
+de eerste uitrol van de nieuwe versie neemt ze mee.
 
 **`keycloak` expliciet aan het component.** Het component heeft de dienst al via de muur (hoofdstuk 4),
 maar de muur neemt de koppeling niet altijd mee ([`README.md`](README.md), hoofdstuk 2). Met de
@@ -162,7 +163,7 @@ dat je niet noemt, verdwijnt, en zonder `restrict-access`-blok weigert de muur. 
 gaat, blijft in Keycloak staan: ZAD maakt alleen aan wat ontbreekt.
 
 ```bash
-zadctl -p fb-m6c service config set keycloak \
+zadctl -p fb-m6c --no-rollout service config set keycloak \
   --set 'restrict-access.enabled=false' \
   --set 'realm-roles=[{name: stelsel-meekijker}, {name: stelsel-beheerder}, {name: stelsel-logboekinzage}]'
 ```
@@ -184,8 +185,9 @@ component, dus voor elke deployment, ook de previews. Daarom in deze volgorde:
    niet, dan kent de client van de deployment de terugkeer-URI `https://<host>/` of de post-logout-URI
    `https://<host>/uitgelogd.html` niet. Voeg ze toe in de config van `keycloak`, met de rest van die
    config erbij (zie 5a); controleer met `config get` hoe de sleutel heet (de beschrijving van de dienst
-   noemt hem `additional_redirect_uris`). Een preview heeft een eigen host; ZAD zet de adressen van
-   een deployment zelf als redirect-URI, dus alleen wat daarbuiten valt, hoort hier.
+   noemt hem `additional_redirect_uris`). Een preview heeft een eigen host. Volgens de beschrijving
+   van de dienst komen de extra URI's naast de deployment-URL's, die ZAD zelf registreert; of de
+   post-logout-URI daarbij hoort, zie je in deze stap.
 3. **De muur eraf**, met uitrol (geen `--no-rollout` en geen `project refresh`):
 
    ```bash

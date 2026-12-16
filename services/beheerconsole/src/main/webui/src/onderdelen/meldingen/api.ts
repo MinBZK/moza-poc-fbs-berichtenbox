@@ -22,16 +22,7 @@ export interface Meldingenoverzicht {
 }
 
 export async function haalMeldingen(): Promise<Meldingenoverzicht> {
-  let antwoord: Response;
-
-  try {
-    antwoord = await vraag("api/v1/meldingen");
-  } catch (fout) {
-    // Alleen een netwerkfout van fetch is "niet bereikbaar"; een verlopen sessie zegt zelf wat er is.
-    if (fout instanceof TypeError) throw new Error("de console is niet bereikbaar");
-
-    throw fout;
-  }
+  const antwoord = await vraag("api/v1/meldingen");
 
   if (!antwoord.ok) throw new Error(`de console kon de meldingen niet ophalen (${antwoord.status})`);
 

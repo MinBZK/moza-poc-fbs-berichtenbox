@@ -13,9 +13,10 @@ class IkResource(private val identiteit: SecurityIdentity, private val voorvoegs
     override fun getIk(): Ik {
         val afgewezen = identiteit.getAttribute<Set<String>>(Rolvertaling.AFGEWEZEN).orEmpty()
 
+        // Alleen wie hier geen rol heeft: rollen voor een ander portaal naast een geldige zijn normaal.
         // Hier en niet in Rolvertaling: die draait bij elk verzoek, /ik één keer per paginalading.
         // Rolnamen zijn geen persoonsgegevens.
-        if (afgewezen.isNotEmpty()) {
+        if (afgewezen.isNotEmpty() && Rol.ALLE.none(identiteit::hasRole)) {
             log.infof("Rollen die in dit portaal niet gelden: %s; hier gelden %s*", afgewezen.sorted(), voorvoegsel.waarde)
         }
 

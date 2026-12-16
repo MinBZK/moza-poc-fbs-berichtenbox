@@ -25,6 +25,7 @@ import org.hamcrest.Matchers.containsInAnyOrder
 import org.hamcrest.Matchers.equalTo
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -180,7 +181,7 @@ class InloggenInDeBrowserTest {
     }
 
     @Test
-    fun `uitloggen met sessie gaat langs Keycloak naar de open pagina, en wist de sessie`() {
+    fun `uitloggen met sessie gaat langs Keycloak naar de open pagina, en laat de browser het sessiecookie wissen`() {
         val sessie = ingelogd(listOf(Testrollen.STELSEL_MEEKIJKER))
 
         val uit = given().redirects().follow(false).cookies(sessie).`when`().get("/uitloggen").then().statusCode(302).extract().response()
@@ -196,7 +197,7 @@ class InloggenInDeBrowserTest {
 
     @Test
     fun `een verlopen ID-token wordt ververst, met de rollen van het nieuwe token`() {
-        val sessie = ingelogd(listOf(Testrollen.STELSEL_BEHEERDER), geldig = 3, refreshToken = "rt-1")
+        val sessie = ingelogd(listOf(Testrollen.STELSEL_BEHEERDER), geldig = GELDIG_S, refreshToken = "rt-1")
 
         stubToken("refresh_token", tokenAntwoord(idToken(null), accessToken(listOf(Testrollen.STELSEL_MEEKIJKER))))
         Thread.sleep(VERLOPEN_MS)
@@ -207,12 +208,77 @@ class InloggenInDeBrowserTest {
 
     @Test
     fun `weigert Keycloak het verversen, dan opnieuw inloggen`() {
-        val sessie = ingelogd(listOf(Testrollen.STELSEL_BEHEERDER), geldig = 3)
+        val sessie = ingelogd(listOf(Testrollen.STELSEL_BEHEERDER), geldig = GELDIG_S, refreshToken = "rt-geweigerd")
 
         stubToken("refresh_token", """{"error":"invalid_grant"}""", status = 400)
         Thread.sleep(VERLOPEN_MS)
 
         given().redirects().follow(false).cookies(sessie).`when`().get("/api/v1/ik").then().statusCode(302)
+        keycloak.verify(postRequestedFor(urlPathEqualTo(TOKEN_PAD)).withRequestBody(containing("refresh_token=rt-geweigerd")))
+    }
+
+    @Test
+    fun `inloggen, de app gebruiken en uitloggen meldt geen mislukking`() {
+        val log = Logvanger().use { logvanger ->
+            val sessie = ingelogd(listOf(Testrollen.STELSEL_MEEKIJKER))
+
+            given().cookies(sessie).`when`().get("/api/v1/ik").then().statusCode(200)
+            given().redirects().follow(false).cookies(sessie).`when`().get("/uitloggen").then().statusCode(302)
+            logvanger.tekst()
+        }
+
+        assertFalse(log.contains("Inloggen mislukt"), log)
+    }
+
+    @Test
+    fun `komt Keycloak terug met een fout, dan staat de OAuth-foutcode in de log, zonder de omschrijving`() {
+        val naar = naarKeycloak("/api/v1/ik")
+        val state = parameters(naar.header("Location")).getValue("state")
+
+        val (status, log, bronnen) = Logvanger().use { logvanger ->
+            val status = given().redirects().follow(false).cookies(cookies(naar, "q_auth"))
+                .queryParam("error", "access_denied").queryParam("error_description", "geweigerd voor $NAAM")
+                .queryParam("state", state)
+                .`when`().get("/").then().extract().statusCode()
+
+            Triple(status, logvanger.tekst(), logvanger.bronnenVan(listOf(NAAM)))
+        }
+
+        assertEquals(401, status)
+        assertTrue(log.contains("foutcode van Keycloak: access_denied"), log)
+        // De omschrijving is vrije tekst; alleen de geklemde categorieën citeren hem.
+        assertTrue(QUARKUS_OIDC_MET_TOKEN.containsAll(bronnen), "omschrijving uit een niet-geklemde categorie: $bronnen")
+    }
+
+    @Test
+    fun `een weigering logt de sub, geen naam of e-mail`() {
+        val sessie = ingelogd(listOf("stelsel-admin"))
+
+        val log = Logvanger().use { logvanger ->
+            given().cookies(sessie).`when`().get("/api/v1/meldingen").then().statusCode(403)
+            given().cookies(sessie).`when`().get("/api/v1/ik").then().statusCode(200)
+            logvanger.tekst()
+        }
+
+        assertTrue(log.contains("(sub sub-alice)"), log)
+        assertTrue(log.contains("niet gelden: [stelsel-admin]"), log)
+        assertFalse(log.contains(NAAM) || log.contains(EMAIL), log)
+    }
+
+    @Test
+    fun `de categorieën van quarkus-oidc die het token citeren, staan uit`() {
+        val config = ConfigProvider.getConfig()
+
+        QUARKUS_OIDC_MET_TOKEN.forEach { categorie ->
+            listOf("level", "min-level").forEach { sleutel ->
+                assertEquals("OFF", config.getValue("quarkus.log.category.\"$categorie\".$sleutel", String::class.java), "$categorie $sleutel")
+            }
+        }
+    }
+
+    @Test
+    fun `introspectie staat uit`() {
+        assertEquals(false, ConfigProvider.getConfig().getValue("quarkus.oidc.token.allow-jwt-introspection", Boolean::class.java))
     }
 
     @ParameterizedTest
@@ -252,6 +318,8 @@ class InloggenInDeBrowserTest {
         const val TOKEN_PAD = "/auth/realms/quarkus/token"
         const val NAAM = "alice-canary"
         const val EMAIL = "alice-canary@voorbeeld.nl"
-        const val VERLOPEN_MS = 4_500L
+        /** Kort genoeg om op te wachten, lang genoeg voor een trage eerste login (JWKS ophalen). */
+        const val GELDIG_S = 5L
+        const val VERLOPEN_MS = GELDIG_S * 1000 + 1_000
     }
 }

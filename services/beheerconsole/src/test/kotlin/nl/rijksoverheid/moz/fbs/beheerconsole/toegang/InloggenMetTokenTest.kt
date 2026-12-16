@@ -1,6 +1,9 @@
 package nl.rijksoverheid.moz.fbs.beheerconsole.toegang
 
 import com.github.tomakehurst.wiremock.WireMockServer
+import com.github.tomakehurst.wiremock.client.WireMock.aResponse
+import com.github.tomakehurst.wiremock.client.WireMock.matchingJsonPath
+import com.github.tomakehurst.wiremock.client.WireMock.post
 import com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor
 import com.github.tomakehurst.wiremock.client.WireMock.urlPathMatching
 import io.quarkus.test.common.QuarkusTestResource
@@ -27,6 +30,8 @@ class MetNagebootsteKeycloak : QuarkusTestProfile {
         "quarkus.oidc.auth-server-url" to "\${keycloak.url}/realms/quarkus/",
         "quarkus.oidc.client-id" to CLIENT,
         "quarkus.oidc.token.issuer" to ISSUER,
+        // Met een geheim kan Quarkus introspecteren; de test op introspectie heeft het nodig.
+        "quarkus.oidc.credentials.secret" to "geheim-van-de-client-van-minstens-32-tekens",
         // Uitloggen, PKCE, nonce, verversen en het vaste terugkeerpad horen bij de authorization-code-flow.
         "quarkus.oidc.logout.path" to "",
         "quarkus.oidc.authentication.redirect-path" to "",
@@ -119,8 +124,21 @@ class InloggenMetTokenTest {
         val onbekend = Jwt.preferredUserName("alice").issuer(MetNagebootsteKeycloak.ISSUER).audience(MetNagebootsteKeycloak.CLIENT)
             .claim("realm_access", mapOf("roles" to listOf(Testrollen.STELSEL_BEHEERDER))).jws().keyId("onbekend").sign(KeyUtils.readSigningKey("privateKey.jwk", "1", SignatureAlgorithm.RS256) as PrivateKey)
 
-        given().auth().oauth2(onbekend).`when`().get("/api/v1/ik").then().statusCode(401)
-        keycloak.verify(0, postRequestedFor(urlPathMatching(".*introspect.*")))
+        // Een Keycloak die het token wel kent: met introspectie zou het hier binnenkomen.
+        keycloak.stubFor(
+            post(urlPathMatching(".*introspect.*")).withMetadata(mapOf("test" to true)).willReturn(
+                aResponse().withHeader("Content-Type", "application/json").withBody(
+                    """{"active":true,"username":"alice","iss":"${MetNagebootsteKeycloak.ISSUER}","realm_access":{"roles":["${Testrollen.STELSEL_BEHEERDER}"]}}""",
+                ),
+            ),
+        )
+
+        try {
+            given().auth().oauth2(onbekend).`when`().get("/api/v1/ik").then().statusCode(401)
+            keycloak.verify(0, postRequestedFor(urlPathMatching(".*introspect.*")))
+        } finally {
+            keycloak.removeStubsByMetadata(matchingJsonPath("$.test"))
+        }
     }
 
 }

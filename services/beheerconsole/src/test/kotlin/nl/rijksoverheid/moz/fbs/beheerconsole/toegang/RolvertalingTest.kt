@@ -25,6 +25,30 @@ class RolvertalingTest {
             Arguments.of(setOf("stelsel-", "stelsel-beheerders", "Stelsel-meekijker", "stelsel-admin"), emptySet<String>()),
             Arguments.of(setOf("meekijker", "beheerder", "logboekinzage"), emptySet<String>()),
         )
+
+        @JvmStatic
+        fun afgewezenGevallen(): List<Arguments> = listOf(
+            Arguments.of(emptySet<String>(), "stelsel-", emptySet<String>()),
+            Arguments.of(setOf(Testrollen.STELSEL_BEHEERDER), "stelsel-", emptySet<String>()),
+            Arguments.of(setOf("stelsel-admin"), "stelsel-", setOf("stelsel-admin")),
+            Arguments.of(setOf("stelsel-"), "stelsel-", setOf("stelsel-")),
+            Arguments.of(
+                setOf(Testrollen.STELSEL_BEHEERDER, Testrollen.MAGAZIJN_A_MEEKIJKER, "offline_access"),
+                "stelsel-",
+                setOf(Testrollen.MAGAZIJN_A_MEEKIJKER),
+            ),
+            Arguments.of(
+                setOf(Testrollen.MAGAZIJN_A_MEEKIJKER, Testrollen.MAGAZIJN_B_MEEKIJKER, Testrollen.STELSEL_BEHEERDER),
+                "magazijn-${Testrollen.MAGAZIJN_A}-",
+                setOf(Testrollen.MAGAZIJN_B_MEEKIJKER, Testrollen.STELSEL_BEHEERDER),
+            ),
+        )
+    }
+
+    @ParameterizedTest
+    @MethodSource("afgewezenGevallen")
+    fun `afgewezen zijn de portaalrollen die hier niet gelden`(uitToken: Set<String>, voorvoegsel: String, verwacht: Set<String>) {
+        assertEquals(verwacht, Rolvertaling.afgewezen(uitToken, voorvoegsel))
     }
 
     @ParameterizedTest

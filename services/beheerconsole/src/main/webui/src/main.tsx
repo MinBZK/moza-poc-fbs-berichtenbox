@@ -7,6 +7,7 @@ import { GeenToegang } from "./shell/GeenToegang";
 import { haalIk, type Ik } from "./shell/ik";
 import { NietGevonden } from "./shell/NietGevonden";
 import { Shell } from "./shell/Shell";
+import { HERLADEN, SessieVerlopen } from "./shell/vraag";
 
 const root = document.getElementById("root");
 
@@ -44,5 +45,16 @@ haalIk().then(toon, (fout: Error) => {
 
   melding.setAttribute("role", "alert");
   melding.textContent = `Het beheerportaal kon niet starten: ${fout.message}`;
+
+  if (fout instanceof SessieVerlopen) {
+    // Wie zelf opnieuw inlogt, wil niet de grens van één herlaad per minuut tegenkomen.
+    sessionStorage.removeItem(HERLADEN);
+    const link = document.createElement("a");
+
+    link.href = import.meta.env.BASE_URL;
+    link.textContent = "Opnieuw inloggen";
+    melding.append(" ", link);
+  }
+
   root.replaceChildren(melding);
 });
