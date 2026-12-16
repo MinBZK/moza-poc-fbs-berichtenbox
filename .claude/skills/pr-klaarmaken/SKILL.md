@@ -68,6 +68,9 @@ merge queue zet de berichten op `main`. De issuekoppeling hoort in de PR-body (s
 teksten één keer tegen met de lijst; voer het commando alleen ongewijzigd opnieuw uit als elke
 regel bedoeld is.
 
+Raakt de PR het ophalen van berichten, noem dan in de body de route: uitvraagroute, app-route of
+gedeeld. Bij gedeelde code ook waarom de andere route hetzelfde blijft werken.
+
 ```bash
 git push -u origin <branch>
 gh pr create --draft --base main --title "<type>: <beschrijving>" --body-file <bestand>
