@@ -1,3 +1,5 @@
+import { vraag } from "../../shell/vraag";
+
 // De typen volgen het schema Meldingenoverzicht in beheerconsole-api.yaml.
 export interface Melding {
   id: string;
@@ -23,7 +25,7 @@ export async function haalMeldingen(): Promise<Meldingenoverzicht> {
   let antwoord: Response;
 
   try {
-    antwoord = await fetch(import.meta.env.BASE_URL + "api/v1/meldingen", { headers: { Accept: "application/json" } });
+    antwoord = await vraag("api/v1/meldingen");
   } catch {
     throw new Error("de console is niet bereikbaar");
   }

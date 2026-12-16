@@ -4,13 +4,19 @@ import io.quarkus.runtime.StartupEvent
 import io.quarkus.test.junit.QuarkusTest
 import io.quarkus.test.junit.QuarkusTestProfile
 import io.quarkus.test.junit.TestProfile
+import io.quarkus.test.security.TestSecurity
 import io.restassured.RestAssured.given
 import jakarta.enterprise.inject.spi.BeanManager
 import jakarta.inject.Inject
 import nl.rijksoverheid.moz.fbs.beheerconsole.MagazijnportaalStart
 import nl.rijksoverheid.moz.fbs.beheerconsole.Portaal
+import nl.rijksoverheid.moz.fbs.beheerconsole.toegang.Rolvertaling
+import nl.rijksoverheid.moz.fbs.beheerconsole.toegang.Testrollen
 import org.eclipse.microprofile.config.ConfigProvider
+import org.hamcrest.Matchers.contains
 import org.hamcrest.Matchers.containsString
+import org.hamcrest.Matchers.empty
+import org.hamcrest.Matchers.equalTo
 import org.hamcrest.Matchers.not
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -33,6 +39,7 @@ class MagazijnportaalProfiel : QuarkusTestProfile {
 
 @QuarkusTest
 @TestProfile(MagazijnportaalProfiel::class)
+@TestSecurity(user = "testgebruiker", roles = [Testrollen.MAGAZIJN_A_MEEKIJKER], augmentors = [Rolvertaling::class])
 class MagazijnportaalTest {
 
     @Inject
@@ -65,8 +72,8 @@ class MagazijnportaalTest {
     fun `de spec beschrijft alleen dit portaal`() {
         val spec = Specboom.gepubliceerd()
 
-        assertEquals(setOf("/meldingen", "/openapi.json"), spec.paden)
-        assertEquals(setOf("Meldingen", "Specificatie"), spec.tags)
+        assertEquals(setOf("/ik", "/meldingen", "/openapi.json"), spec.paden)
+        assertEquals(setOf("Ik", "Meldingen", "Specificatie"), spec.tags)
         assertTrue(spec.componenten.none { "Stelsel" in it || it == "responses/BadGateway" }, spec.componenten.toString())
     }
 
@@ -108,4 +115,28 @@ class MagazijnportaalTest {
     fun `het image heeft een eigen naam`() {
         assertEquals("fbs-magazijnportaal", ConfigProvider.getConfig().getValue("quarkus.container-image.name", String::class.java))
     }
+
+    @Test
+    @TestSecurity(user = "ander-magazijn", roles = [Testrollen.MAGAZIJN_B_MEEKIJKER], augmentors = [Rolvertaling::class])
+    fun `een rol van een ander magazijn geeft hier niets`() {
+        given().`when`().get("/api/v1/meldingen").then().statusCode(403).body("type", equalTo("urn:fbs:fout:geen-toegang"))
+        given().`when`().get("/api/v1/ik").then().statusCode(200).body("rollen", empty<Any>())
+    }
+
+    @Test
+    @TestSecurity(user = "stelselbeheer", roles = [Testrollen.STELSEL_BEHEERDER], augmentors = [Rolvertaling::class])
+    fun `een rol van het stelselportaal geeft hier niets`() {
+        given().`when`().get("/api/v1/meldingen").then().statusCode(403)
+    }
+
+    @Test
+    @TestSecurity(
+        user = "beide-magazijnen",
+        roles = [Testrollen.MAGAZIJN_A_MEEKIJKER, "magazijn-${Testrollen.MAGAZIJN_B}-beheerder"],
+        augmentors = [Rolvertaling::class],
+    )
+    fun `met rollen voor twee magazijnen gelden hier alleen die van dit magazijn`() {
+        given().`when`().get("/api/v1/ik").then().statusCode(200).body("rollen", contains("meekijker"))
+    }
+
 }

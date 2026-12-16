@@ -6,8 +6,11 @@ import com.atlassian.oai.validator.report.ValidationReport
 import com.atlassian.oai.validator.restassured.OpenApiValidationFilter
 import io.quarkus.test.junit.QuarkusTest
 import io.quarkus.test.junit.TestProfile
+import io.quarkus.test.security.TestSecurity
 import io.restassured.RestAssured.given
 import jakarta.ws.rs.WebApplicationException
+import nl.rijksoverheid.moz.fbs.beheerconsole.toegang.Rolvertaling
+import nl.rijksoverheid.moz.fbs.beheerconsole.toegang.Testrollen
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
 import java.time.Instant
@@ -15,6 +18,7 @@ import java.time.Instant
 /** Elk antwoord van `/stelsel` tegen de spec: het overzicht, ook bij een ongeldig document, en de fouten. */
 @QuarkusTest
 @TestProfile(StelselProfiel::class)
+@TestSecurity(user = "testgebruiker", roles = [Testrollen.STELSEL_MEEKIJKER], augmentors = [Rolvertaling::class])
 class OpenApiContractTest {
 
     private val specPad = "openapi/beheerconsole-api.yaml"

@@ -122,10 +122,9 @@ zadctl service assign publish-on-web -c beheerconsole
 Dezelfde probe staat in `gezondheidscontrole.sh` hiernaast. De probes lopen binnen het cluster en
 hebben met de muur hieronder niets te maken.
 
-**De inlogmuur** (gezet op 2026-11-30). Zonder muur toont `GET /api/v1/meldingen` aan iedereen welke
-diensten en magazijnen storing hebben, en wanneer de bewaking stilligt. Iedereen met een rijksaccount
-komt binnen; een rol eisen kan later, met `restrict-access.enabled=true` en een `realm-role` (zie het
-hoofdstuk over Keycloak en de authorization-wall in [`README.md`](README.md)):
+**De inlogmuur** (gezet op 2026-11-30, vervangen door eigen inloggen in hoofdstuk 5). Zonder muur
+toont `GET /api/v1/meldingen` aan iedereen welke diensten en magazijnen storing hebben, en wanneer de
+bewaking stilligt. De dienst `keycloak` blijft ook na hoofdstuk 5 nodig:
 
 ```bash
 zadctl service add keycloak
@@ -133,6 +132,66 @@ zadctl service config set keycloak --set 'restrict-access.enabled=false'
 zadctl service add authorization-wall
 zadctl service assign authorization-wall -c beheerconsole
 ```
+
+## 5. Inloggen, rollen en gebruikersbeheer
+
+Het portaal logt zelf in bij de Keycloak-realm van het project (`quarkus-oidc`), en leest de rollen
+uit het token. De inlogmuur hierboven verdwijnt daarmee: die controleert wel het token, maar geeft de
+app alleen headers door die een andere pod in dezelfde deployment kan vervalsen.
+
+**De rollen** heten in Keycloak `stelsel-meekijker`, `stelsel-beheerder` en `stelsel-logboekinzage`.
+In de app vallen ze terug op meekijker, beheerder en logboekinzage (`services/beheerconsole/README.md`).
+Ze komen uit de config van `keycloak`. **`config set` schrijft die config in zijn geheel**: een veld
+dat je niet noemt, verdwijnt, en zonder `restrict-access`-blok weigert de muur. Kijk dus eerst met
+`zadctl -p fb-m6c service config get keycloak` wat er staat, en zet dat mee. Een rol die uit de lijst
+gaat, blijft in Keycloak staan: ZAD maakt alleen aan wat ontbreekt.
+
+```bash
+zadctl -p fb-m6c service config set keycloak \
+  --set 'restrict-access.enabled=false' \
+  --set 'realm-roles=[{name: stelsel-meekijker}, {name: stelsel-beheerder}, {name: stelsel-logboekinzage}]'
+```
+
+Het component heeft de dienst `keycloak` al (hoofdstuk 4), en krijgt daarmee `OIDC_URL`, `OIDC_REALM`,
+`OIDC_CLIENT_ID` en `OIDC_CLIENT_SECRET`.
+
+**De muur haal je pas weg ná de uitrol van de versie die zelf inlogt.** Een oudere versie zonder muur
+staat open op het internet. Met muur en eigen inloggen tegelijk log je één keer in: de tweede ronde
+gaat stil langs de sessie die Keycloak al heeft. Daarna:
+
+```bash
+zadctl -p fb-m6c service unassign authorization-wall -c beheerconsole
+curl -s -o /dev/null -w '%{http_code} %{redirect_url}\n' "https://beheerconsole-test-fb-m6c.$Z/"
+# 302 naar keycloak.rijksapp.nl/realms/fb-m6c-odcn-production: het portaal logt zelf in
+```
+
+### Gebruikersbeheer
+
+Gebruikers en hun rollen staan in de realm, en die beheer je in de beheerconsole van Keycloak:
+
+1. **Inloggen.** In Operations Manager, project `fb-m6c`, tabblad **Toegang**, staan onder Keycloak
+   het beheeraccount van de realm, het wachtwoord en een gedeelde OTP-code. Daarvoor heb je in het
+   project de rol admin of owner nodig. Log in op `https://keycloak.rijksapp.nl/admin/` met dat
+   account en kies de realm `fb-m6c-odcn-production`.
+2. **Een groep per rol**, eenmalig: *Groups* → *Create group*, bijvoorbeeld "Stelselbeheer –
+   beheerders", en onder *Role mapping* de realm-rol `stelsel-beheerder`. Zo ook voor meekijkers en
+   logboekinzage. Een gebruiker toevoegen is dan één handeling.
+3. **Iemand toegang geven.** Wie met een rijksaccount inlogt, staat daarna onder *Users*. Zet die
+   gebruiker in de groep (*Users* → gebruiker → *Groups* → *Join group*). De rol geldt bij de volgende
+   keer inloggen. Wil je iemand vooraf toevoegen, maak de gebruiker dan aan met hetzelfde e-mailadres
+   en zet `account-link=automatic` in de config van `keycloak` (met de rest van die config erbij, zie
+   hierboven): bij de eerste inlog met het rijksaccount koppelt Keycloak het aan dat account.
+4. **Iemand zonder rijksaccount** krijgt een lokaal account. Daarvoor staat de realm op een template
+   met een inlogscherm voor lokale accounts en een verplichte OTP: `template=sso-support-otp` in de
+   config van `keycloak`, ook met de rest erbij. Maak de gebruiker aan
+   onder *Users*, met een tijdelijk wachtwoord; wachtwoord en OTP stelt de gebruiker zelf in.
+5. **Iemand de toegang afnemen:** uit de groep halen, of de gebruiker uitschakelen, en onder
+   *Sessions* de lopende sessies beëindigen. Wie uit dienst gaat, verliest het rijksaccount en kan
+   dan ook niet meer inloggen.
+
+Het beheeraccount is gedeeld: Keycloak legt vast dát een rol is toegekend, niet wie van het team het
+deed. Laat de realm niet weghalen: een project dat de dienst `keycloak` verliest, verliest de realm
+met alle gebruikers en groepen.
 
 ## De eerste uitrol
 

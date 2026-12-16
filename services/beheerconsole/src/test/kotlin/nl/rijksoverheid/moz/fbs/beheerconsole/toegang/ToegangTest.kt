@@ -1,0 +1,80 @@
+package nl.rijksoverheid.moz.fbs.beheerconsole.toegang
+
+import io.quarkus.test.junit.QuarkusTest
+import io.quarkus.test.security.TestSecurity
+import io.restassured.RestAssured.given
+import org.hamcrest.Matchers.containsInAnyOrder
+import org.hamcrest.Matchers.empty
+import org.hamcrest.Matchers.equalTo
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
+
+/** Het stelselportaal: welke rol wat opent. Het magazijnportaal staat in `MagazijnportaalTest`. */
+@QuarkusTest
+class ToegangTest {
+
+    @Test
+    @TestSecurity(user = "zonder-rol", roles = [], augmentors = [Rolvertaling::class])
+    fun `zonder rol geen toegang, als problem+json`() {
+        given().`when`().get("/api/v1/meldingen").then()
+            .statusCode(403)
+            .contentType("application/problem+json")
+            .header("API-Version", "0.1.0")
+            .body("type", equalTo("urn:fbs:fout:geen-toegang"))
+            .body("status", equalTo(403))
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["/api/v1/stelsel", "/api/v1/meldingen"])
+    @TestSecurity(user = "ander-magazijn", roles = [Testrollen.MAGAZIJN_A_MEEKIJKER], augmentors = [Rolvertaling::class])
+    fun `een rol van een magazijn geeft niets in het stelselportaal`(pad: String) {
+        given().`when`().get(pad).then().statusCode(403).body("type", equalTo("urn:fbs:fout:geen-toegang"))
+    }
+
+    @Test
+    @TestSecurity(user = "logboek", roles = [Testrollen.STELSEL_LOGBOEKINZAGE], augmentors = [Rolvertaling::class])
+    fun `logboekinzage alleen opent de toestand niet`() {
+        given().`when`().get("/api/v1/meldingen").then().statusCode(403)
+    }
+
+    @Test
+    @TestSecurity(user = "beheer", roles = [Testrollen.STELSEL_BEHEERDER], augmentors = [Rolvertaling::class])
+    fun `een beheerder kijkt ook mee`() {
+        given().`when`().get("/api/v1/meldingen").then().statusCode(200)
+    }
+
+    @Test
+    @TestSecurity(user = "zonder-rol", roles = ["uma_authorization"], augmentors = [Rolvertaling::class])
+    fun `ik zonder rol geeft de naam en een lege lijst`() {
+        given().`when`().get("/api/v1/ik").then()
+            .statusCode(200)
+            .header("API-Version", "0.1.0")
+            .body("naam", equalTo("zonder-rol"))
+            .body("rollen", empty<Any>())
+    }
+
+    @Test
+    @TestSecurity(
+        user = "alle",
+        roles = [Testrollen.STELSEL_BEHEERDER, Testrollen.STELSEL_LOGBOEKINZAGE, Testrollen.MAGAZIJN_A_MEEKIJKER],
+        augmentors = [Rolvertaling::class],
+    )
+    fun `ik met meer rollen geeft alleen die van dit portaal`() {
+        given().`when`().get("/api/v1/ik").then()
+            .statusCode(200)
+            .body("rollen", containsInAnyOrder("meekijker", "beheerder", "logboekinzage"))
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["/api/v1/ik", "/api/v1/meldingen", "/api/v1/stelsel", "/", "/meldingen"])
+    fun `zonder inloggen geen toegang`(pad: String) {
+        given().redirects().follow(false).`when`().get(pad).then().statusCode(401)
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["/openapi.json", "/api/v1/openapi.json", "/q/health/ready", "/q/health/live"])
+    fun `health en de spec zijn open`(pad: String) {
+        given().`when`().get(pad).then().statusCode(200)
+    }
+}

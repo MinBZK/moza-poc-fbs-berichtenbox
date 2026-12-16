@@ -97,6 +97,49 @@ staan al op het project, voor het demo-paneel, en bewust open voor iedereen met 
 ([`README.md`](README.md), "Wie er binnenkomt is een projectbrede keuze"). Een rol eisen kan daar dus
 niet zonder ook de stakeholders van de demo buiten te sluiten.
 
+## 2b. Inloggen, rollen en de OIN van het magazijn
+
+Het portaal logt zelf in bij de realm van `mpfm-w3h` en leest de rollen uit het token, net als het
+stelselportaal ([`beheerconsole.md`](beheerconsole.md), hoofdstuk 5). De rollen dragen de OIN van het
+magazijn: `magazijn-<OIN>-meekijker`, `-beheerder` en `-logboekinzage`. Beide portalen delen de realm
+met het demo-paneel; de OIN houdt ze uit elkaar, en een gebruiker kan rollen voor beide magazijnen
+hebben.
+
+Elk portaal krijgt de OIN van zijn magazijn; zonder geldige OIN start het niet:
+
+```bash
+zadctl -p mpfm-w3h --no-rollout env add -c magazijnportaala MAGAZIJN_OIN=00000000000000100000   # RVO
+zadctl -p mpfm-w3h --no-rollout env add -c magazijnportaalb MAGAZIJN_OIN=00000001823288444000   # Belastingdienst
+zadctl -p mpfm-w3h --no-rollout service config set keycloak \
+  --set 'restrict-access.enabled=false' --set 'realm-roles=[
+  {name: magazijn-00000000000000100000-meekijker}, {name: magazijn-00000000000000100000-beheerder},
+  {name: magazijn-00000000000000100000-logboekinzage},
+  {name: magazijn-00000001823288444000-meekijker}, {name: magazijn-00000001823288444000-beheerder},
+  {name: magazijn-00000001823288444000-logboekinzage}]'
+```
+
+De config van `keycloak` geldt voor het hele project, en `config set` schrijft hem in zijn geheel: een
+veld dat je niet noemt, verdwijnt. Daarom staat `restrict-access.enabled=false` erbij; zonder dat blok
+weigert de muur van het demo-paneel. Kijk eerst met `zadctl -p mpfm-w3h service config get keycloak`
+wat er nog meer staat, en zet dat mee.
+
+**De muur haal je pas weg ná de uitrol van de versie die zelf inlogt**, om dezelfde reden als bij het
+stelselportaal. Alleen bij de portalen: het demo-paneel houdt zijn muur.
+
+```bash
+for x in a b; do
+  zadctl -p mpfm-w3h --no-rollout service unassign authorization-wall -c "magazijnportaal$x"
+done
+zadctl -p mpfm-w3h project refresh
+```
+
+**Gebruikersbeheer** gaat zoals bij het stelselportaal ([`beheerconsole.md`](beheerconsole.md),
+"Gebruikersbeheer"), in de realm `mpfm-w3h-odcn-production` en met het beheeraccount van dit project:
+een groep per magazijn en rol, bijvoorbeeld "RVO – beheerders" met `magazijn-00000000000000100000-beheerder`.
+Een organisatie beheert haar mensen nog niet zelf: Keycloak kan beheerrechten alleen voor de hele
+realm uitdelen, dus een beheerder van het ene magazijn zou ook de gebruikers van het andere kunnen
+beheren.
+
 ## 3. Het ghcr-pakket
 
 Het pakket `fbs-magazijnportaal` ontstaat bij de eerste build en is publiek, zoals elk nieuw pakket in

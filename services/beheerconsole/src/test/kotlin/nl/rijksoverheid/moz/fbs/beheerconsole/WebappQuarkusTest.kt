@@ -1,7 +1,10 @@
 package nl.rijksoverheid.moz.fbs.beheerconsole
 
 import io.quarkus.test.junit.QuarkusTest
+import io.quarkus.test.security.TestSecurity
 import io.restassured.RestAssured.given
+import nl.rijksoverheid.moz.fbs.beheerconsole.toegang.Rolvertaling
+import nl.rijksoverheid.moz.fbs.beheerconsole.toegang.Testrollen
 import org.hamcrest.Matchers.containsString
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotEquals
@@ -14,6 +17,7 @@ import org.junit.jupiter.params.provider.ValueSource
  * toelaat; de API en `/q` houden hun eigen, strengere policy.
  */
 @QuarkusTest
+@TestSecurity(user = "testgebruiker", roles = [Testrollen.STELSEL_MEEKIJKER], augmentors = [Rolvertaling::class])
 class WebappQuarkusTest {
 
     private val webappCsp =

@@ -1,10 +1,14 @@
 import type { ReactNode } from "react";
+import type { Rol } from "./ik";
 
 /**
- * Eén scherm van een onderdeel. Het pad is relatief aan het basispad van de app.
+ * Eén scherm van een onderdeel. Het pad is relatief aan het basispad van de app. [rol] is de rol die
+ * het scherm vraagt; zonder rol staat het niet in het menu en toont het "geen toegang". De backend
+ * eist dezelfde rol (`@RolesAllowed`), dit is alleen wat de gebruiker te zien krijgt.
  */
 export interface Scherm {
   pad: string;
+  rol: Rol;
   menutekst: string;
   icoon?: string;
   inhoud: ReactNode;
