@@ -32,7 +32,7 @@ export async function haalMeldingen(): Promise<Meldingenoverzicht> {
 
   if (!antwoord.ok) throw new Error(`de console kon de meldingen niet ophalen (${antwoord.status})`);
 
-  // Achter de inlogmuur komt na een verlopen sessie een HTML-pagina terug in plaats van JSON.
+  // Een HTML-pagina in plaats van JSON (bijvoorbeeld van een proxy ervoor) is geen lijst met meldingen.
   if (!antwoord.headers.get("Content-Type")?.includes("application/json")) {
     throw new Error("het antwoord was geen lijst met meldingen; log mogelijk opnieuw in");
   }

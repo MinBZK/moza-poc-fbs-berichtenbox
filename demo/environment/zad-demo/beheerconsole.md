@@ -28,7 +28,8 @@ Ingericht op 2026-11-27:
 - component `beheerconsole`, poort 8093, geheugenlimiet 384 MiB;
 - de env-namen hieronder, de alias, de attachment met de root, de health-check en `publish-on-web`;
 - de inlogmuur (`keycloak` en `authorization-wall`, hoofdstuk 4), en het token en de netwerkregel
-  voor de meldingen (hoofdstuk 3b);
+  voor de meldingen (hoofdstuk 3b). Met hoofdstuk 5 logt het portaal zelf in en gaat de muur eraf;
+  dat hoofdstuk is nog niet uitgevoerd;
 - deployment `test`, nog zonder component: de eerste uitrol naar main zet het component erin met zijn image.
 
 Poorten zijn alleen bij het aanmaken van een component te zetten. Health staat op dezelfde poort
@@ -155,15 +156,39 @@ zadctl -p fb-m6c service config set keycloak \
 Het component heeft de dienst `keycloak` al (hoofdstuk 4), en krijgt daarmee `OIDC_URL`, `OIDC_REALM`,
 `OIDC_CLIENT_ID` en `OIDC_CLIENT_SECRET`.
 
-**De muur haal je pas weg ná de uitrol van de versie die zelf inlogt.** Een oudere versie zonder muur
-staat open op het internet. Met muur en eigen inloggen tegelijk log je één keer in: de tweede ronde
-gaat stil langs de sessie die Keycloak al heeft. Daarna:
+Koppel `keycloak` expliciet aan het component: de muur neemt die koppeling niet altijd mee
+([`README.md`](README.md), hoofdstuk 2), en zonder de `OIDC_*`-variabelen start het portaal niet.
 
 ```bash
-zadctl -p fb-m6c service unassign authorization-wall -c beheerconsole
-curl -s -o /dev/null -w '%{http_code} %{redirect_url}\n' "https://beheerconsole-test-fb-m6c.$Z/"
-# 302 naar keycloak.rijksapp.nl/realms/fb-m6c-odcn-production: het portaal logt zelf in
+zadctl -p fb-m6c service assign keycloak -c beheerconsole
+zadctl -p fb-m6c -o json component list | jq -e '.[] | select(.component == "beheerconsole") | .services | any(. == "keycloak")'
 ```
+
+**De muur gaat eraf in deze volgorde.** Een versie die niet zelf inlogt, staat zonder muur open op
+internet, en een `unassign` geldt voor het component, dus voor elke deployment, ook de previews.
+
+1. **Elke deployment draait de versie die zelf inlogt.** Kijk in de gerenderde repo naar de tag per
+   deployment (`test` en elke `pr-<n>`), of in de log naar de startregel `Beheerportaal: stelsel, rollen
+   stelsel-*`. Een preview met een oudere versie ruim je eerst op of rol je opnieuw uit.
+2. **Met de muur nog aan werkt inloggen.** In de browser: `/` opent na inloggen het portaal,
+   `/api/v1/ik` toont de rollen die je toekende, en *Uitloggen* eindigt op `/uitgelogd.html`. Lukt dat
+   niet, dan kent de client van de deployment de terugkeer-URI `https://<host>/` of de post-logout-URI
+   `https://<host>/uitgelogd.html` niet; voeg ze toe met `additional_redirect_uris` in de config van
+   `keycloak`.
+3. **De muur eraf**, met uitrol (geen `--no-rollout` en geen `project refresh`):
+
+   ```bash
+   zadctl -p fb-m6c service unassign authorization-wall -c beheerconsole
+   ```
+
+4. **Controle:**
+
+   ```bash
+   curl -s -o /dev/null -w '%{http_code} %{redirect_url}\n' "https://beheerconsole-test-fb-m6c.$Z/"
+   # 302 naar keycloak.rijksapp.nl/realms/fb-m6c-odcn-production: het portaal logt zelf in.
+   # Een 200 betekent: geen inloggen. Zet dan meteen de muur terug:
+   #   zadctl -p fb-m6c service assign authorization-wall -c beheerconsole
+   ```
 
 ### Gebruikersbeheer
 
@@ -180,17 +205,22 @@ Gebruikers en hun rollen staan in de realm, en die beheer je in de beheerconsole
    gebruiker in de groep (*Users* → gebruiker → *Groups* → *Join group*). De rol geldt bij de volgende
    keer inloggen. Wil je iemand vooraf toevoegen, maak de gebruiker dan aan met hetzelfde e-mailadres
    en zet `account-link=automatic` in de config van `keycloak` (met de rest van die config erbij, zie
-   hierboven): bij de eerste inlog met het rijksaccount koppelt Keycloak het aan dat account.
+   hierboven): bij de eerste inlog met het rijksaccount koppelt Keycloak het aan dat account. Alleen
+   voor rijksaccounts: Keycloak koppelt dan op e-mailadres, en dat is alleen veilig als de rijks-IdP dat
+   adres heeft geverifieerd. Liever nog: eerst laten inloggen, dan de rol toekennen.
 4. **Iemand zonder rijksaccount** krijgt een lokaal account. Daarvoor staat de realm op een template
    met een inlogscherm voor lokale accounts en een verplichte OTP: `template=sso-support-otp` in de
    config van `keycloak`, ook met de rest erbij. Maak de gebruiker aan
    onder *Users*, met een tijdelijk wachtwoord; wachtwoord en OTP stelt de gebruiker zelf in.
 5. **Iemand de toegang afnemen:** uit de groep halen, of de gebruiker uitschakelen, en onder
-   *Sessions* de lopende sessies beëindigen. Wie uit dienst gaat, verliest het rijksaccount en kan
-   dan ook niet meer inloggen.
+   *Sessions* de lopende sessies beëindigen. Het portaal merkt dat binnen de levensduur van het
+   ID-token (standaard 5 minuten): verversen lukt dan niet meer. Wie uit dienst gaat, verliest het
+   rijksaccount en kan dan ook niet meer inloggen.
 
 Het beheeraccount is gedeeld: Keycloak legt vast dát een rol is toegekend, niet wie van het team het
-deed. Laat de realm niet weghalen: een project dat de dienst `keycloak` verliest, verliest de realm
+deed. Wil je dat herleidbaar (BIO), maak dan in de realm per beheerder een eigen account met alleen
+de rol `manage-users` van de client `realm-management` en een eigen OTP, en houd het gedeelde account
+voor noodtoegang. Laat de realm niet weghalen: een project dat de dienst `keycloak` verliest, verliest de realm
 met alle gebruikers en groepen.
 
 ## De eerste uitrol
@@ -213,8 +243,10 @@ Daarna:
 
 ```bash
 U=https://beheerconsole-test-fb-m6c.rig.prd1.gn2.quattro.rijksapps.nl
-curl -s -o /dev/null -w '%{http_code}\n' "$U/"               # 403 met de inlogpagina: de muur staat
-curl -s -o /dev/null -w '%{http_code}\n' "$U/api/v1/stelsel"   # 401: de muur geeft op /api/ geen pagina
+# Met de muur (vóór hoofdstuk 5): 403 met de inlogpagina op /, 401 op /api/.
+# Na hoofdstuk 5: 302 naar Keycloak op beide.
+curl -s -o /dev/null -w '%{http_code}\n' "$U/"
+curl -s -o /dev/null -w '%{http_code}\n' "$U/api/v1/stelsel"
 ```
 
 Daarna in de browser, na inloggen: `$U/stelsel` hoort het stelseldocument als geldig te tonen, met

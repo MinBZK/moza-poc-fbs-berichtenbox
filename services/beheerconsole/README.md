@@ -52,8 +52,9 @@ lijst van elk portaal dat het heeft (`src/portalen/`), en hoort het bij één po
 ## Inloggen en rollen
 
 Het portaal logt zelf in bij de Keycloak-realm van zijn ZAD-project (`quarkus-oidc`,
-authorization-code-flow) en leest de rollen uit het access token (`realm_access.roles`, of `groups` bij een realm met de scope
-`microprofile-jwt`, zoals de Dev Service). Alles vraagt
+authorization-code-flow) en leest de rollen uit het access token (`realm_access.roles`; in dev ook `groups`, waar de Dev Service
+ze zet). PKCE en nonce staan aan, de cookies zijn `Secure`, en na uitloggen landt de gebruiker op
+de open pagina `/uitgelogd.html`. Alles vraagt
 een sessie, behalve health, de spec en `/.well-known`; een resource zonder `@RolesAllowed`,
 `@Authenticated` of `@PermitAll` wordt geweigerd.
 
@@ -70,6 +71,9 @@ Een nieuw scherm of endpoint noemt zijn rol op twee plekken:
 
 - **Backend:** `@RolesAllowed(Rol.BEHEERDER)` op de resource. Zonder de rol volgt een 403 als
   problem+json (`urn:fbs:fout:geen-toegang`).
+- **Schrijvend endpoint:** de sessie zit in een cookie met `SameSite=Lax`, en elke app onder
+  `rijksapps.nl` telt daarvoor als dezelfde site. Geef het eerste endpoint dat iets verandert dus
+  CSRF-bescherming mee (`quarkus-rest-csrf`, of een eigen header met een controle op `Origin`).
 - **Schermen:** `rol` in de `Scherm` van het onderdeel. Zonder die rol staat het scherm niet in het
   menu en toont het "Geen toegang". `GET /api/v1/ik` geeft de app naam en rollen.
 

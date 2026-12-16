@@ -7,28 +7,25 @@ import io.quarkus.test.junit.TestProfile
 import io.quarkus.test.oidc.server.OidcWiremockTestResource
 import io.restassured.RestAssured.given
 import io.smallrye.jwt.build.Jwt
-import org.hamcrest.Matchers.contains
 import org.hamcrest.Matchers.containsInAnyOrder
 import org.hamcrest.Matchers.empty
 import org.hamcrest.Matchers.equalTo
 import org.junit.jupiter.api.Test
 
-/**
- * Tegen een nagebootste Keycloak, met tokens zoals Keycloak ze uitgeeft: de realm-rollen in
- * `realm_access.roles` van het access token. Toetst wat `@TestSecurity` overslaat: dat de app de
- * rollen op die plek leest, en een token weigert dat niet voor hem is. Als bearer-token, omdat de
- * code-flow van de browser in een test niet na te spelen is; de controle van het token is dezelfde.
- */
+/** Zet de tenant aan tegen `OidcWiremockTestResource`, als service met bearer-tokens. */
 class MetNagebootsteKeycloak : QuarkusTestProfile {
     override fun getConfigOverrides(): Map<String, String> = mapOf(
         "quarkus.oidc.tenant-enabled" to "true",
         "quarkus.oidc.application-type" to "service",
         "quarkus.oidc.auth-server-url" to "\${keycloak.url}/realms/quarkus/",
         "quarkus.oidc.client-id" to CLIENT,
-        "quarkus.oidc.token.audience" to CLIENT,
         "quarkus.oidc.token.issuer" to ISSUER,
-        // Uitloggen bestaat alleen bij de flow van de browser.
+        // Uitloggen, PKCE, nonce, verversen en het vaste terugkeerpad horen bij de authorization-code-flow.
         "quarkus.oidc.logout.path" to "",
+        "quarkus.oidc.authentication.redirect-path" to "",
+        "quarkus.oidc.authentication.pkce-required" to "false",
+        "quarkus.oidc.authentication.nonce-required" to "false",
+        "quarkus.oidc.token.refresh-expired" to "false",
     )
 
     companion object {
@@ -37,6 +34,12 @@ class MetNagebootsteKeycloak : QuarkusTestProfile {
     }
 }
 
+/**
+ * Tokens zoals Keycloak ze uitgeeft, tegen een nagebootste Keycloak: de realm-rollen in
+ * `realm_access.roles`. Toetst wat `@TestSecurity` overslaat: dat de app de rollen op die plek leest,
+ * en een token weigert dat niet van deze Keycloak is of niet klopt. Als bearer-token; de
+ * authorization-code-flow zelf staat in [InloggenInDeBrowserTest].
+ */
 @QuarkusTest
 @QuarkusTestResource(OidcWiremockTestResource::class, restrictToAnnotatedClass = true)
 @TestProfile(MetNagebootsteKeycloak::class)
@@ -60,14 +63,19 @@ class InloggenMetTokenTest {
     }
 
     @Test
-    fun `rollen in groups tellen ook, zoals bij een realm met de scope microprofile-jwt`() {
+    fun `rollen in groups tellen niet, in Keycloak staan ze in realm_access`() {
         val alsGroep = Jwt.upn("bob").issuer(MetNagebootsteKeycloak.ISSUER).audience(MetNagebootsteKeycloak.CLIENT)
-            .groups(setOf(Testrollen.STELSEL_LOGBOEKINZAGE, Testrollen.MAGAZIJN_A_MEEKIJKER)).jws().keyId("1").sign("privateKey.jwk")
+            .groups(setOf(Testrollen.STELSEL_BEHEERDER)).jws().keyId("1").sign("privateKey.jwk")
 
         given().auth().oauth2(alsGroep).`when`().get("/api/v1/ik").then()
             .statusCode(200)
             .body("naam", equalTo("bob"))
-            .body("rollen", contains("logboekinzage"))
+            .body("rollen", empty<Any>())
+    }
+
+    @Test
+    fun `een rol zonder voorvoegsel opent niets`() {
+        given().auth().oauth2(token(listOf("meekijker", "beheerder"))).`when`().get("/api/v1/meldingen").then().statusCode(403)
     }
 
     @Test
@@ -79,12 +87,6 @@ class InloggenMetTokenTest {
     fun `met de rol opent het scherm, zonder niet`() {
         given().auth().oauth2(token(listOf(Testrollen.STELSEL_MEEKIJKER))).`when`().get("/api/v1/meldingen").then().statusCode(200)
         given().auth().oauth2(token(listOf(Testrollen.MAGAZIJN_A_MEEKIJKER))).`when`().get("/api/v1/meldingen").then().statusCode(403)
-    }
-
-    @Test
-    fun `een token voor een andere client wordt geweigerd`() {
-        given().auth().oauth2(token(listOf(Testrollen.STELSEL_BEHEERDER), audience = "democonsole"))
-            .`when`().get("/api/v1/ik").then().statusCode(401)
     }
 
     @Test

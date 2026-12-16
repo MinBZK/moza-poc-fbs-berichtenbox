@@ -431,7 +431,7 @@ components:
         naam:
           type: string
           maxLength: 255
-          description: De naam waarmee de gebruiker bij Keycloak ingelogd is (`preferred_username`)
+          description: De naam uit het token van Keycloak (`upn`, anders `preferred_username`, anders `sub`)
         rollen:
           type: array
           maxItems: 3

@@ -25,7 +25,7 @@ function toon(ik: Ik) {
                 <Route
                   key={scherm.pad}
                   path={scherm.pad}
-                  element={ik.rollen.includes(scherm.rol) ? scherm.inhoud : <GeenToegang naam={ik.naam} />}
+                  element={ik.rollen.includes(scherm.rol) ? scherm.inhoud : <GeenToegang naam={ik.naam} paginatitel={portaal.paginatitel} />}
                 />
               )),
             )}
@@ -37,7 +37,12 @@ function toon(ik: Ik) {
   );
 }
 
-// Zonder antwoord op "wie ben ik" valt er niets te tonen: dan staat de fout op de pagina.
+// Zonder antwoord op "wie ben ik" valt er niets te tonen: dan staat de fout op de pagina, als melding
+// die een screenreader direct voorleest.
 haalIk().then(toon, (fout: Error) => {
-  root.textContent = `Het beheerportaal kon niet starten: ${fout.message}`;
+  const melding = document.createElement("p");
+
+  melding.setAttribute("role", "alert");
+  melding.textContent = `Het beheerportaal kon niet starten: ${fout.message}`;
+  root.replaceChildren(melding);
 });

@@ -1,9 +1,12 @@
 package nl.rijksoverheid.moz.fbs.beheerconsole.toegang
 
+import com.atlassian.oai.validator.OpenApiInteractionValidator
+import com.atlassian.oai.validator.restassured.OpenApiValidationFilter
 import io.quarkus.test.junit.QuarkusTest
 import io.quarkus.test.security.TestSecurity
 import io.restassured.RestAssured.given
 import org.hamcrest.Matchers.containsInAnyOrder
+import org.hamcrest.Matchers.containsString
 import org.hamcrest.Matchers.empty
 import org.hamcrest.Matchers.equalTo
 import org.junit.jupiter.api.Test
@@ -13,6 +16,8 @@ import org.junit.jupiter.params.provider.ValueSource
 /** Het stelselportaal: welke rol wat opent. Het magazijnportaal staat in `MagazijnportaalTest`. */
 @QuarkusTest
 class ToegangTest {
+
+    private val spec = OpenApiValidationFilter(OpenApiInteractionValidator.createForSpecificationUrl("openapi/beheerconsole-api.yaml").build())
 
     @Test
     @TestSecurity(user = "zonder-rol", roles = [], augmentors = [Rolvertaling::class])
@@ -77,4 +82,41 @@ class ToegangTest {
     fun `health en de spec zijn open`(pad: String) {
         given().`when`().get(pad).then().statusCode(200)
     }
+
+    @Test
+    @TestSecurity(user = "kaal", roles = ["meekijker", "beheerder", "logboekinzage"], augmentors = [Rolvertaling::class])
+    fun `een rol zonder voorvoegsel opent niets`() {
+        given().`when`().get("/api/v1/meldingen").then().statusCode(403)
+        given().`when`().get("/api/v1/ik").then().statusCode(200).body("rollen", empty<Any>())
+    }
+
+    @Test
+    fun `security txt is open, ook zonder inloggen`() {
+        given().`when`().get("/.well-known/security.txt").then().statusCode(404)
+    }
+
+    @Test
+    fun `de pagina na uitloggen is open`() {
+        given().`when`().get("/uitgelogd.html").then().statusCode(200).body(containsString("Je bent uitgelogd"))
+    }
+
+    @Test
+    @TestSecurity(user = "zonder-rol", roles = [], augmentors = [Rolvertaling::class])
+    fun `de 403 volgt de spec`() {
+        given().filter(spec).`when`().get("/api/v1/meldingen").then().statusCode(403)
+        given().filter(spec).`when`().get("/api/v1/stelsel").then().statusCode(403)
+    }
+
+    @Test
+    @TestSecurity(user = "zonder-rol", roles = [], augmentors = [Rolvertaling::class])
+    fun `ik zonder rol volgt de spec`() {
+        given().filter(spec).`when`().get("/api/v1/ik").then().statusCode(200)
+    }
+
+    @Test
+    @TestSecurity(user = "beheer", roles = [Testrollen.STELSEL_BEHEERDER, Testrollen.STELSEL_LOGBOEKINZAGE], augmentors = [Rolvertaling::class])
+    fun `ik met rollen volgt de spec`() {
+        given().filter(spec).`when`().get("/api/v1/ik").then().statusCode(200)
+    }
+
 }

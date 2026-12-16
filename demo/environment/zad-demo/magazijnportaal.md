@@ -12,10 +12,9 @@ de deployment bereiken (`test-magazijna:28090`), zonder netwerkregel tussen proj
 een dienst aanroept, beslist MinBZK/MijnOverheidZakelijk#1800.
 
 Twee portalen en niet één: elk demomagazijn krijgt het zijne, zoals elke organisatie in productie.
-Nu zijn ze nog gelijk, want ze weten niet bij welk magazijn ze horen; dat verschil komt met het
-eerste magazijnscherm (#1802); tot dan is het tweede een exacte kopie. Elk heeft een geheugenlimiet
-van 384 Mi (een limiet, geen meting) en een oauth2-proxy, in `test` en in elke preview: de kosten
-schalen met twee JVM's en twee proxy's maal (1 + het aantal open PR's).
+Elk portaal weet via `MAGAZIJN_OIN` bij welk magazijn het hoort (hoofdstuk 2b); verder zijn ze gelijk tot
+het eerste magazijnscherm (#1802). Elk heeft een geheugenlimiet van 384 Mi (een limiet, geen meting),
+in `test` en in elke preview: de kosten schalen met twee JVM's maal (1 + het aantal open PR's).
 
 Het portaal heeft nu alleen de gedeelde schil, een startpagina en de meldingen. Er stuurt nog geen
 Alertmanager meldingen naartoe, dus die lijst blijft leeg.
@@ -42,7 +41,7 @@ componenten noemt, zet ze neer.
 Ingericht op 2026-12-15, met deze stappen: `magazijnportaala` en `magazijnportaalb` in `mpfm-w3h`,
 poorten 8093 en 28093, geheugenlimiet 384Mi, `HTTP_TLS_TERMINATION=mesh`, de health-check, het
 publieke adres, `keycloak` en `authorization-wall`. Nog in geen deployment: de eerste uitrol die ze
-noemt, zet ze neer.
+noemt, zet ze neer. Hoofdstuk 2b (eigen inloggen, rollen, `MAGAZIJN_OIN`) is nog niet uitgevoerd.
 
 ## 1. De componenten
 
@@ -123,15 +122,25 @@ veld dat je niet noemt, verdwijnt. Daarom staat `restrict-access.enabled=false` 
 weigert de muur van het demo-paneel. Kijk eerst met `zadctl -p mpfm-w3h service config get keycloak`
 wat er nog meer staat, en zet dat mee.
 
-**De muur haal je pas weg ná de uitrol van de versie die zelf inlogt**, om dezelfde reden als bij het
-stelselportaal. Alleen bij de portalen: het demo-paneel houdt zijn muur.
+**De muur gaat eraf volgens de stappen in [`beheerconsole.md`](beheerconsole.md), hoofdstuk 5**: eerst
+nagaan dat elke deployment de versie draait die zelf inlogt (ook de previews: een `unassign` geldt voor
+het component, dus voor elke deployment), dan met de muur nog aan in de browser inloggen en uitloggen,
+dan per portaal de muur eraf, met uitrol, en daarna de controle. Alleen bij de portalen: het
+demo-paneel houdt zijn muur. Geen `project refresh`: die rolt ook alle andere wachtende wijzigingen in
+het project uit.
 
 ```bash
+zadctl -p mpfm-w3h service unassign authorization-wall -c magazijnportaala
+zadctl -p mpfm-w3h service unassign authorization-wall -c magazijnportaalb
 for x in a b; do
-  zadctl -p mpfm-w3h --no-rollout service unassign authorization-wall -c "magazijnportaal$x"
+  curl -s -o /dev/null -w "magazijnportaal$x %{http_code} %{redirect_url}\n" "https://magazijnportaal$x-test-mpfm-w3h.$Z/"
 done
-zadctl -p mpfm-w3h project refresh
+# 302 naar keycloak.rijksapp.nl/realms/mpfm-w3h-odcn-production. Een 200 betekent: geen inloggen.
+# Zet dan meteen de muur terug: zadctl -p mpfm-w3h service assign authorization-wall -c magazijnportaal<x>
 ```
+
+De startregel van elk portaal noemt zijn rollen (`Beheerportaal: magazijn, rollen
+magazijn-<OIN>-*`); controleer in de log dat a de OIN van RVO heeft en b die van de Belastingdienst.
 
 **Gebruikersbeheer** gaat zoals bij het stelselportaal ([`beheerconsole.md`](beheerconsole.md),
 "Gebruikersbeheer"), in de realm `mpfm-w3h-odcn-production` en met het beheeraccount van dit project:
@@ -158,14 +167,14 @@ D=test   # of pr-<n>
 for x in a b; do
   curl -s -o /dev/null -w "magazijnportaal$x %{http_code}\n" "https://magazijnportaal$x-$D-mpfm-w3h.$Z/"
 done
-# 403 met de inlogpagina: de muur staat. 200 zonder in te loggen: de muur ontbreekt.
-# Na inloggen: "Beheer van het berichtenmagazijn".
+# Met de muur (vóór hoofdstuk 2b): 403 met de inlogpagina. Na hoofdstuk 2b: 302 naar Keycloak.
+# 200 zonder in te loggen: er staat niets voor. Na inloggen: "Beheer van het berichtenmagazijn".
 ```
 
 **Geen uitrol en geen bewaking ziet het als een magazijnportaal niet gezond wordt**, niet bij de
 eerste uitrol en niet bij latere. De magazijnen-uitrol wacht niet op gereedheid; de controle erna in
 de preview kijkt alleen naar de uitvraag, en `deploy-test-magazijnen` heeft er geen. Het
-statusdashboard (Gatus) kan niet langs de inlogmuur, net als bij `democonsole`. Dat is aanvaard
+statusdashboard (Gatus) kan niet langs het inloggen, net als bij `democonsole`. Dat is aanvaard
 zolang het portaal alleen een startpagina en meldingen heeft. Kijk na de eerste uitrol zelf, ook in
 het gerenderde manifest: `replicas: 1`, de verwachte tag en een geheugenlimiet van 384Mi. Een
 auto-tune kan bij een nieuw component op een veel te lage limiet uitkomen; onderzoek dat met de gids

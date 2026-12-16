@@ -30,7 +30,7 @@ class StelselportaalTest {
         val observers = beans.resolveObserverMethods(StartupEvent()).filter { it.beanClass in PORTAALSTARTS }
 
         assertEquals(listOf(StelselportaalStart::class.java), observers.map { it.beanClass }, "observeert de start niet, of het andere portaal ook")
-        assertEquals(listOf("Beheerportaal: stelsel"), Startmelding.van { observers.single().notify(it) })
+        assertEquals(listOf("Beheerportaal: stelsel, rollen stelsel-*"), Startmelding.van { observers.single().notify(it) })
     }
 
     @Test

@@ -51,7 +51,10 @@ export function Shell({ titel, ondertitel, onderdelen, ik, children }: ShellProp
               onClick={volgLink(scherm.pad)}
             />
           ))}
-          {/* Een gewone link: uitloggen verlaat de app en gaat langs Keycloak. */}
+        </nldd-menu-bar>
+        {/* In de balk voor het account, los van de schermen; een gewone link, want uitloggen verlaat de
+            app en gaat langs Keycloak. */}
+        <nldd-menu-bar slot="utility" accessible-label="Account">
           <nldd-menu-bar-item text={`Uitloggen (${ik.naam})`} href={import.meta.env.BASE_URL + "uitloggen"} />
         </nldd-menu-bar>
       </nldd-top-navigation-bar>

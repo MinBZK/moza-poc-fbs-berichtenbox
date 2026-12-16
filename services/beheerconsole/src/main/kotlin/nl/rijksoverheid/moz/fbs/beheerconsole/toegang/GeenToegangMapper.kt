@@ -1,38 +1,38 @@
 package nl.rijksoverheid.moz.fbs.beheerconsole.toegang
 
 import io.quarkus.security.ForbiddenException
-import io.quarkus.security.UnauthorizedException
+import io.quarkus.security.identity.SecurityIdentity
+import jakarta.ws.rs.core.Context
 import jakarta.ws.rs.core.Response
+import jakarta.ws.rs.core.UriInfo
 import jakarta.ws.rs.ext.ExceptionMapper
 import jakarta.ws.rs.ext.Provider
 import nl.rijksoverheid.moz.fbs.common.exception.FbsFoutException
 import nl.rijksoverheid.moz.fbs.common.exception.Foutcode
 import nl.rijksoverheid.moz.fbs.common.exception.ProblemExceptionMapper
+import org.jboss.logging.Logger
 
 /**
- * Een geweigerde rol als problem+json, zoals elke andere fout van de API. Zonder deze mapper geeft
- * Quarkus een lege 403.
+ * Een geweigerde rol als problem+json, zoals elke andere fout van de API; zonder deze mapper geeft
+ * Quarkus een lege 403. De log noemt pad en rollen, niet de gebruiker: zo is na te gaan waarom
+ * iemand geen toegang kreeg, zonder persoonsgegevens van de beheerder in de log.
  */
 @Provider
-class GeenToegangMapper : ExceptionMapper<ForbiddenException> {
-    override fun toResponse(exception: ForbiddenException): Response =
-        ProblemExceptionMapper().toResponse(FbsFoutException(Foutcode.GEEN_TOEGANG, Response.Status.FORBIDDEN, GEEN_ROL))
+class GeenToegangMapper(private val identiteit: SecurityIdentity) : ExceptionMapper<ForbiddenException> {
+
+    @field:Context
+    @JvmField
+    var uriInfo: UriInfo? = null
+
+    override fun toResponse(exception: ForbiddenException): Response {
+        log.infof("Geen toegang tot %s met rollen %s", uriInfo?.path, identiteit.roles.sorted())
+
+        return ProblemExceptionMapper().toResponse(FbsFoutException(Foutcode.GEEN_TOEGANG, Response.Status.FORBIDDEN, GEEN_ROL))
+    }
 
     private companion object {
         const val GEEN_ROL = "Je hebt in dit portaal niet de rol die hiervoor nodig is."
-    }
-}
 
-/**
- * Een verzoek zonder sessie op een pad dat er een vraagt. In het portaal stuurt de OIDC-flow zo'n
- * verzoek door naar Keycloak; deze mapper geldt waar dat niet gebeurt, zoals bij een bearer-token.
- */
-@Provider
-class NietIngelogdMapper : ExceptionMapper<UnauthorizedException> {
-    override fun toResponse(exception: UnauthorizedException): Response =
-        ProblemExceptionMapper().toResponse(FbsFoutException(Foutcode.SESSIE_ONGELDIG, Response.Status.UNAUTHORIZED, NIET_INGELOGD))
-
-    private companion object {
-        const val NIET_INGELOGD = "Log eerst in."
+        val log: Logger = Logger.getLogger(GeenToegangMapper::class.java)
     }
 }

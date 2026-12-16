@@ -15,7 +15,9 @@ vervalsen. Daarom logt de app zelf in bij Keycloak.
 
 ## Ontwerpkeuzes
 
-**`quarkus-oidc` als web-app, tegen de realm van het ZAD-project.** De dienst `keycloak` geeft het
+**`quarkus-oidc` als web-app, tegen de realm van het ZAD-project, met PKCE en nonce** (OIDC NL GOV),
+Secure-cookies, één vaste terugkeer-URI, verversen met het refresh-token en een open pagina na
+uitloggen. De dienst `keycloak` geeft het
 component `OIDC_URL`, `OIDC_REALM`, `OIDC_CLIENT_ID` en `OIDC_CLIENT_SECRET`. De app doet de
 authorization-code-flow zelf en controleert handtekening, `iss`, `aud` en `exp`. De muur gaat eraf.
 
@@ -34,7 +36,8 @@ persoonsgegevens van ondernemers in beeld.
 
 **Rollen uit het access token** (`realm_access.roles`). Keycloak zet realm-rollen standaard alleen
 daarin, niet in het ID-token. Een realm met de scope `microprofile-jwt`, zoals de Dev Service van
-Quarkus, zet ze in `groups`; die plek telt ook. Gevonden bij de proef in `quarkus:dev`.
+Quarkus, zet ze in `groups`; die plek telt alleen in dev, zodat in prod geen groep met een rolnaam een
+rol kan geven.
 
 **Alles achter inloggen, behalve health en de spec.** `/q/health/*`, `/openapi.json`,
 `/api/v1/openapi.json` en `/.well-known/*` blijven open; de rest vraagt een sessie. De beheerpoort
@@ -46,16 +49,17 @@ Quarkus, zet ze in `groups`; die plek telt ook. Gevonden bij de proef in `quarku
 schermen waarvoor de gebruiker een rol heeft; een scherm zonder rol toont "geen toegang". Bij een
 verlopen sessie stuurt de API een redirect naar Keycloak; de app herlaadt dan de pagina.
 
-**Dev en test.** In `quarkus:dev` start Keycloak als Dev Service met een gebruiker die alle rollen
-van beide portalen heeft. In de tests staat de OIDC-tenant uit en zet `@TestSecurity` de rollen; één
-testklasse draait tegen een nagebootste Keycloak (`quarkus-test-oidc-server`) om de vertaling met
-echte tokens te toetsen.
+**Dev en test.** In `quarkus:dev` start Keycloak als Dev Service met `alice` (alle rollen van beide
+portalen) en `bob` (alleen meekijker). In de tests staat de OIDC-tenant uit en zet `@TestSecurity` de rollen. Twee
+testklassen draaien tegen een nagebootste Keycloak (`quarkus-test-oidc-server`): `InloggenInDeBrowserTest`
+met de configuratie van prod (authorization-code-flow, PKCE, nonce, Secure-cookies, rollen uit het
+access token) en `InloggenMetTokenTest` met echte tokens als bearer.
 
 ## Gebruikersbeheer
 
 In de beheerconsole van Keycloak, met het beheeraccount van de realm (OM, tabblad Toegang), met een
-groep per magazijn en rol. Een scherm in het portaal waarmee een organisatie haar eigen mensen
-beheert, is een vervolgstap. De instructie staat in `demo/environment/zad-demo/beheerconsole.md` en
+groep per magazijn en rol. Een scherm in het portaal waarmee een organisatie haar eigen mensen beheert,
+valt buiten dit plan. De instructie staat in `demo/environment/zad-demo/beheerconsole.md` en
 `magazijnportaal.md`.
 
 ## Verificatie

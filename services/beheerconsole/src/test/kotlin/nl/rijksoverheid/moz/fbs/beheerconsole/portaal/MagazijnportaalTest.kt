@@ -50,7 +50,7 @@ class MagazijnportaalTest {
         val observers = beans.resolveObserverMethods(StartupEvent()).filter { it.beanClass in PORTAALSTARTS }
 
         assertEquals(listOf(MagazijnportaalStart::class.java), observers.map { it.beanClass }, "observeert de start niet, of het andere portaal ook")
-        assertEquals(listOf("Beheerportaal: magazijn"), Startmelding.van { observers.single().notify(it) })
+        assertEquals(listOf("Beheerportaal: magazijn, rollen magazijn-${Testrollen.MAGAZIJN_A}-*"), Startmelding.van { observers.single().notify(it) })
     }
 
     @Test
@@ -138,5 +138,4 @@ class MagazijnportaalTest {
     fun `met rollen voor twee magazijnen gelden hier alleen die van dit magazijn`() {
         given().`when`().get("/api/v1/ik").then().statusCode(200).body("rollen", contains("meekijker"))
     }
-
 }

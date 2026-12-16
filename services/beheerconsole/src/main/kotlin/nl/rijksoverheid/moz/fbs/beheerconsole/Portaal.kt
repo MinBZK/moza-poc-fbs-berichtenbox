@@ -4,6 +4,7 @@ import io.quarkus.arc.properties.IfBuildProperty
 import io.quarkus.runtime.StartupEvent
 import jakarta.enterprise.context.ApplicationScoped
 import jakarta.enterprise.event.Observes
+import nl.rijksoverheid.moz.fbs.beheerconsole.toegang.Rolvoorvoegsel
 import org.jboss.logging.Logger
 
 /**
@@ -31,16 +32,17 @@ object Portaal {
  */
 @IfBuildProperty(name = Portaal.SLEUTEL, stringValue = Portaal.STELSEL)
 @ApplicationScoped
-class StelselportaalStart {
-    fun meld(@Observes start: StartupEvent) = meldPortaal(Portaal.STELSEL)
+class StelselportaalStart(private val voorvoegsel: Rolvoorvoegsel) {
+    fun meld(@Observes start: StartupEvent) = meldPortaal(Portaal.STELSEL, voorvoegsel)
 }
 
+/** Met de rollen erbij: een verwisselde of verkeerde MAGAZIJN_OIN valt zo in de startregel op. */
 @IfBuildProperty(name = Portaal.SLEUTEL, stringValue = Portaal.MAGAZIJN)
 @ApplicationScoped
-class MagazijnportaalStart {
-    fun meld(@Observes start: StartupEvent) = meldPortaal(Portaal.MAGAZIJN)
+class MagazijnportaalStart(private val voorvoegsel: Rolvoorvoegsel) {
+    fun meld(@Observes start: StartupEvent) = meldPortaal(Portaal.MAGAZIJN, voorvoegsel)
 }
 
-private fun meldPortaal(portaal: String) {
-    Logger.getLogger(Portaal::class.java).info("Beheerportaal: $portaal")
+private fun meldPortaal(portaal: String, voorvoegsel: Rolvoorvoegsel) {
+    Logger.getLogger(Portaal::class.java).info("Beheerportaal: $portaal, rollen ${voorvoegsel.waarde}*")
 }
