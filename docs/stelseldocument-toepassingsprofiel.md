@@ -169,7 +169,7 @@ document, dus wie het document kan vervalsen, kan de sleutelset dat ook.
 Voor productie ligt een certificaat van een erkende uitgever voor de hand. Of PKIoverheid een
 certificaat levert dat aan de eisen hier voldoet (EC P-256, de OIN in `subject.serialNumber`,
 sleutelgebruik `digitalSignature`) is niet getoetst. Voor productie ligt P-384 meer voor de hand;
-dan veranderen stap 1 en 2 en de `enum` in de API-beschrijving mee. Zie [Cryptografie](cryptografie.md#werk-voor-fsc-voor-burgers).
+dan veranderen stap 1 en 2 en de `enum` in de API-beschrijving mee. Zie [MinBZK/MijnOverheidZakelijk#1894](https://github.com/MinBZK/MijnOverheidZakelijk/issues/1894).
 
 De demo-omgeving gebruikt een eigen test-root en een test-OIN (`00000000000000001000`). Een
 document uit die omgeving draagt `environment: demo`; stap 5 is wat het buiten de demo
@@ -190,13 +190,13 @@ onbruikbaar maakt, ook als een andere omgeving ooit dezelfde root en OIN zou kri
   tot een aangekondigde einddatum. Na een lek van de rootsleutel stopt de dienst meteen met de
   oude root; een oude build blijft dan vervalste documenten accepteren, ook als zijn
   root verlopen is, want stap 2 toetst de einddatum van de root niet. De regel die daar een grens aan
-  zet, staat in [Cryptografie](cryptografie.md#regels-voor-de-afnemer).
+  zet, komt met [MinBZK/MijnOverheidZakelijk#1893](https://github.com/MinBZK/MijnOverheidZakelijk/issues/1893).
 - **Ander ondertekenalgoritme onder dezelfde root:** een nieuw ondertekencertificaat, op alle
   replica's tegelijk. Dat kan pas als stap 1 het algoritme uit de sleutel haalt in plaats van
   `ES256` vast te zetten, stap 2 een minimale sterkte vastlegt, en de root (of een vastgelegd
   tussencertificaat) alleen certificaten voor het stelseldocument uitgeeft; zolang dat niet zo is,
   breekt elke wissel de afnemers of laat hij een zwakkere sleutel door. Zie
-  [Cryptografie](cryptografie.md#stelseldocument-overstappen-op-een-ander-ondertekenalgoritme).
+  [MinBZK/MijnOverheidZakelijk#1893](https://github.com/MinBZK/MijnOverheidZakelijk/issues/1893).
 
 ## Afwijkingen van BK Connect draft-00
 
