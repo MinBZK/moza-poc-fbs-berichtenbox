@@ -1,8 +1,10 @@
 # FSC-peer `logius`
 
 Peer van de uitvraag-organisatie (OIN `00000000000000001000`). Neemt af via een outway
-(roept `berichtenmagazijn` bij `magazijn-a` aan) en biedt aan via een inway — die laatste
-heeft nog geen gepubliceerde dienst. Migratie van de losse repo `moza-fsc-testconsumer`;
+(roept `berichtenmagazijn` bij `magazijn-a` aan) en biedt aan via een inway: `profiel-service`,
+die de uitvraag zelf afneemt via een zelfreferentieel contract, en in de lokale federatie ook
+`notificatieservice`. Op ZAD `test` lopen beide afnames van de uitvraag (magazijn-a en
+`profiel-service`) door deze peer. Migratie van de losse repo `moza-fsc-testconsumer`;
 zie `docs/design.md` voor de ontwerpachtergrond en
 `../../../docs/plans/2026-08-06-logius-peer-migratie-design.md` voor de migratiebeslissingen.
 
