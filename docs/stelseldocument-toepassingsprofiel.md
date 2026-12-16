@@ -169,7 +169,8 @@ document, dus wie het document kan vervalsen, kan de sleutelset dat ook.
 Voor productie ligt een certificaat van een erkende uitgever voor de hand. Of PKIoverheid een
 certificaat levert dat aan de eisen hier voldoet (EC P-256, de OIN in `subject.serialNumber`,
 sleutelgebruik `digitalSignature`) is niet getoetst. Voor productie ligt P-384 meer voor de hand;
-dan veranderen stap 1 en 2 en de `enum` in de API-beschrijving mee. Zie [MinBZK/MijnOverheidZakelijk#1894](https://github.com/MinBZK/MijnOverheidZakelijk/issues/1894).
+dan veranderen stap 1 en 2 en de `enum` in de API-beschrijving mee. Zie
+[MinBZK/MijnOverheidZakelijk#1894](https://github.com/MinBZK/MijnOverheidZakelijk/issues/1894).
 
 De demo-omgeving gebruikt een eigen test-root en een test-OIN (`00000000000000001000`). Een
 document uit die omgeving draagt `environment: demo`; stap 5 is wat het buiten de demo
@@ -177,8 +178,9 @@ onbruikbaar maakt, ook als een andere omgeving ooit dezelfde root en OIN zou kri
 
 ## Sleutelwissel
 
-- **Nieuw ondertekencertificaat onder dezelfde root:** onzichtbaar voor afnemers, zolang het weer een
-  P-256-sleutel is: stap 1 eist `ES256`. Voor een andere sleutel, zie hieronder. Tijdens de overgang toont de sleutelset de oude en de nieuwe sleutel.
+- **Nieuw ondertekencertificaat onder dezelfde root:** onzichtbaar voor afnemers, zolang het weer
+  een P-256-sleutel is: stap 1 eist `ES256`. Voor een andere sleutel, zie hieronder. Tijdens de
+  overgang toont de sleutelset de oude en de nieuwe sleutel.
 - **Gelekte ondertekensleutel:** de stelselbeheerder vervangt het certificaat en geeft opnieuw uit.
   Er is geen intrekkingslijst. Wie de gelekte sleutel heeft, kan documenten blijven ondertekenen
   die een afnemer accepteert tot het bijbehorende certificaat verloopt; de geldigheid van 24 uur
