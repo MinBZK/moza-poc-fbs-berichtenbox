@@ -6,11 +6,12 @@ ZAD-rollout van de FSC-peer `logius` (manager `logius-fscmgr`, controller `logiu
 `uitvraag`-componenten die `deploy.yml` beheert. Peer en app delen het project, maar **niet de
 deployment**: de app draait in `test` (en per PR in `pr-<n>`), de peer in zijn eigen deployment
 **`fsc-logius`**. De `logius-fsc*`-componentnamen bestaan om botsingen met de app-componenten in
-dat gedeelde project te voorkomen. De peer heeft nog geen gepubliceerde dienst en geen
-upstream-app (`CreateService` volgt zodra de upstream bekend is): de outway bereikt de aanbiedende
-peer straks rechtstreeks over de FSC-mesh, en de inway staat technisch klaar om zelf een dienst aan
-te bieden. Bouwt voort op `pki/` (certs) en `deploy/local/` (lokale compose-proof van dezelfde
-peer); zie die README's voor het cert-contract resp. de lokale smokes.
+dat gedeelde project te voorkomen. Op `test` neemt de `uitvraag` via de outway `berichtenmagazijn`
+af bij magazijn-a (contract via `logius-fscbootstrap`) en `profiel-service` bij deze peer zelf. Die
+laatste dienst staat op de inway, met de profielservice (via `toxiproxy-profiel`) als upstream; de
+publicatie en het zelfreferentiële contract zijn met de hand gezet, zie `verify-zad.md`. Previews
+van de app lopen niet door de peer. Bouwt voort op `pki/` (certs) en `deploy/local/` (lokale
+compose-proof van dezelfde peer); zie die README's voor het cert-contract resp. de lokale smokes.
 
 > **Group-CA komt uit repo A (fsc-testnet), niet uit `init-ca.sh`.** Om aan te sluiten op de
 > échte directory moet logius's group-leaf ketenen naar fsc-testnet's group-root. Draai
