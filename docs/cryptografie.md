@@ -2,8 +2,8 @@
 
 Dit document zegt waar het berichtenstelsel handtekeningen, sleuteluitwisseling en certificaten
 gebruikt, welk algoritme daar zit, wie die keuze maakt en wat de standaard toestaat. Daarna: wat er
-gebeurt als de 256-bits elliptische curves niet meer veilig zijn, en in welke volgorde we dat
-aanpakken.
+gebeurt als de 256-bits elliptische curves niet meer veilig zijn, en welke tickets het werk dragen.
+Het document is naslag: wat er moet gebeuren en in welke volgorde, staat in de tickets.
 
 Het stelsel kent twee routes naar een bericht, en die staan hier los van elkaar:
 
@@ -18,6 +18,7 @@ Het stelsel kent twee routes naar een bericht, en die staan hier los van elkaar:
 Deel 1 is zonder deel 2 te lezen en uit te voeren. Deel 2 noemt alleen wat er bij die route bijkomt.
 
 - **Stand:** 11 december 2026, deel 1 nagelopen op 14 december
+- **Werk:** epic [#1888](https://github.com/MinBZK/MijnOverheidZakelijk/issues/1888)
 - **Aanleiding:** issue [MinBZK/MijnOverheidZakelijk#1756](https://github.com/MinBZK/MijnOverheidZakelijk/issues/1756)
 - **Samenhang BUS-route:** [#1704](https://github.com/MinBZK/MijnOverheidZakelijk/issues/1704) (TLS op ZAD), [#1555](https://github.com/MinBZK/MijnOverheidZakelijk/issues/1555) (Java 25)
 - **Samenhang FSC voor Burgers:** [#1703](https://github.com/MinBZK/MijnOverheidZakelijk/issues/1703) (versleuteling bij rechtstreeks ophalen), het ontwerp in
@@ -113,7 +114,7 @@ lezen.
 Hashfuncties en symmetrische cryptografie vallen buiten het advies: een quantumcomputer verlaagt hun
 sterkte in theorie, maar breekt ze niet. De ingress van ZAD kiest AES-128-GCM. Het NCSC vindt dat
 Voldoende, omdat zo'n aanval in de praktijk nog onpraktisch is, en raadt AES-256-GCM aan om de ruimere
-marge. Dat is geen eigen punt in de volgorde; vraag het mee met het verzoek over de ingress (punt 1).
+marge. Dat staat in [#1889](https://github.com/MinBZK/MijnOverheidZakelijk/issues/1889).
 De ingress kent AES-256-GCM wel, maar kiest AES-128 ook als de client AES-256 vooraan zet (gemeten).
 
 - SHA-256 voor cache-sleutels, pseudoniemen, het sessie-id in het register en het achtervoegsel van
@@ -133,58 +134,24 @@ het pseudoniem wel een handtekening, zonder algoritme; bij het inrichten horen z
 Uitgangspunt is het slechtste geval: wie een publieke sleutel op P-256 of Curve25519 kent, kan de
 private sleutel uitrekenen. Een publieke sleutel is per definitie bekend.
 
-| Plek | Gevolg | Hoe erg nu |
+| Plek | Gevolg | Ernst en ticket |
 |---|---|---|
-| Sleuteluitwisseling `X25519` op ZAD | Verkeer is te ontsleutelen, opgeslagen verkeer ook. Met `X25519MLKEM768` blijft het geheim zolang ML-KEM standhoudt | hoog; voor verkeer van browsers lost [#1704](https://github.com/MinBZK/MijnOverheidZakelijk/issues/1704) het op. Waar onze eigen dienst of het portaal de client is, telt ook wat die aanbiedt (punt 3 van de volgorde) |
-| FSC tussen organisaties | De certificaten op RSA zijn niet geraakt, de sleuteluitwisseling wel: zonder hybride TLS-groep is het verkeer tussen organisaties te ontsleutelen, ook opgeslagen verkeer. Een peer met een P-256-certificaat kan bovendien worden nagedaan. Onze contracten binden de outway aan de vingerafdruk van zijn publieke sleutel, dus een ander sleuteltype vraagt nieuwe contracten (FSC Core 4.2.7). De standaard kent ook een binding aan een domeinnaam (4.2.1.3); onze scripts weigeren die. Op `test` lopen volgens de inrichting uitvraag naar Profiel en naar magazijn A door FSC. Achter de inway gaat het naar Profiel verder over de publieke ingress, en naar magazijn A over platte HTTP binnen het cluster. Niet live bekeken | hoog voor de vertrouwelijkheid, want hier gaan persoonsgegevens over; niet gemeten; punt 2 van de volgorde |
-| Aanroepen buiten FSC om, via een publieke route | Op `test` lopen volgens de inrichting rechtstreeks over 443: het portaal naar de uitvraag, de uitvraag naar magazijnen zonder contract (zoals magazijn B), en de magazijnen naar Profiel, aanmelding en, zonder grant-hash, notificatie. Het identificatienummer van de ontvanger gaat mee: naar uitvraag en magazijn in `X-Ontvanger`, naar Profiel en in CloudEvents in de body. Onze client is Java 21 zonder hybride TLS-groep: opgeslagen verkeer is later te ontsleutelen, en bij een verzwakte curve meteen | hoog; persoonsgegevens; punt 3 van de volgorde, en in het doelbeeld punt 2 |
-| Servercertificaten op het web | Een aanvaller met een plek in het netwerk doet zich voor als de dienst. Daarvoor is het eindcertificaat van ZAD niet eens nodig: elke vertrouwde CA met een P-256-sleutel kan dan een certificaat voor het domein uitgeven, en zulke roots staan in de gangbare trust stores. Tussen outway en inway geldt dat niet: daar tellen alleen de CA's op de lijst van de FSC-groep (FSC Core 4.1.5). Wat buiten FSC om gaat, valt er wel onder, en ook de weg van de inway naar de dienst als die over een publieke route loopt | hoog, en niet door ons op te lossen |
-| Verbindingen binnen een deployment | Op ZAD en Fundament lopen ze nu al grotendeels zonder TLS; een zwakkere curve verandert daar niets, de bescherming ligt bij het pod-netwerk. Waar wel TLS loopt, is het verkeer te ontsleutelen zolang de JDK `x25519` of `secp256r1` kiest. Een database- of logboekverbinding zonder certificaatcontrole is bovendien over te nemen, ook zonder verzwakte curve | los van dit advies: zonder TLS binnen een deployment vraagt productie een versleuteld pod-netwerk |
+| Sleuteluitwisseling `X25519` op ZAD | Verkeer is te ontsleutelen, opgeslagen verkeer ook. Met `X25519MLKEM768` blijft het geheim zolang ML-KEM standhoudt | hoog; voor verkeer van browsers lost [#1704](https://github.com/MinBZK/MijnOverheidZakelijk/issues/1704) het op. Waar onze eigen dienst of het portaal de client is, telt ook wat die aanbiedt ([#1891](https://github.com/MinBZK/MijnOverheidZakelijk/issues/1891)) |
+| FSC tussen organisaties | De certificaten op RSA zijn niet geraakt, de sleuteluitwisseling wel: zonder hybride TLS-groep is het verkeer tussen organisaties te ontsleutelen, ook opgeslagen verkeer. Een peer met een P-256-certificaat kan bovendien worden nagedaan. Onze contracten binden de outway aan de vingerafdruk van zijn publieke sleutel, dus een ander sleuteltype vraagt nieuwe contracten (FSC Core 4.2.7). De standaard kent ook een binding aan een domeinnaam (4.2.1.3); onze scripts weigeren die. Op `test` lopen volgens de inrichting uitvraag naar Profiel en naar magazijn A door FSC. Achter de inway gaat het naar Profiel verder over de publieke ingress, en naar magazijn A over platte HTTP binnen het cluster. Niet live bekeken | hoog voor de vertrouwelijkheid, want hier gaan persoonsgegevens over; niet gemeten; [#1890](https://github.com/MinBZK/MijnOverheidZakelijk/issues/1890) |
+| Aanroepen buiten FSC om, via een publieke route | Op `test` lopen volgens de inrichting rechtstreeks over 443: het portaal naar de uitvraag, de uitvraag naar magazijnen zonder contract (zoals magazijn B), en de magazijnen naar Profiel, aanmelding en, zonder grant-hash, notificatie. Het identificatienummer van de ontvanger gaat mee: naar uitvraag en magazijn in `X-Ontvanger`, naar Profiel en in CloudEvents in de body. Onze client is Java 21 zonder hybride TLS-groep: opgeslagen verkeer is later te ontsleutelen, en bij een verzwakte curve meteen | hoog; persoonsgegevens; [#1891](https://github.com/MinBZK/MijnOverheidZakelijk/issues/1891), en in het doelbeeld [#1890](https://github.com/MinBZK/MijnOverheidZakelijk/issues/1890) |
+| Servercertificaten op het web | Een aanvaller met een plek in het netwerk doet zich voor als de dienst. Daarvoor is het eindcertificaat van ZAD niet eens nodig: elke vertrouwde CA met een P-256-sleutel kan dan een certificaat voor het domein uitgeven, en zulke roots staan in de gangbare trust stores. Tussen outway en inway geldt dat niet: daar tellen alleen de CA's op de lijst van de FSC-groep (FSC Core 4.1.5). Wat buiten FSC om gaat, valt er wel onder, en ook de weg van de inway naar de dienst als die over een publieke route loopt | hoog, en niet door ons op te lossen; het eigen certificaat: [#1889](https://github.com/MinBZK/MijnOverheidZakelijk/issues/1889) |
+| Verbindingen binnen een deployment | Op ZAD en Fundament lopen ze nu al grotendeels zonder TLS; een zwakkere curve verandert daar niets, de bescherming ligt bij het pod-netwerk. Waar wel TLS loopt, is het verkeer te ontsleutelen zolang de JDK `x25519` of `secp256r1` kiest. Een database- of logboekverbinding zonder certificaatcontrole is bovendien over te nemen, ook zonder verzwakte curve | los van dit advies: zonder TLS binnen een deployment vraagt productie een versleuteld pod-netwerk; [#1892](https://github.com/MinBZK/MijnOverheidZakelijk/issues/1892) |
 | Fundament | Zoals ZAD voor de sleuteluitwisseling; het NCSC waardeert certificaten op RSA 2048 als Uit te faseren | laag; alleen de demo draait daar |
 
-### Volgorde voor de BUS-route
+### Werk voor de BUS-route
 
-De volgorde weegt het gevolg tegen wat het kost en wie het kan doen.
-
-1. **Sleuteluitwisseling op de ingress van ZAD:** `X25519MLKEM768` ([#1704](https://github.com/MinBZK/MijnOverheidZakelijk/issues/1704)). Een eindcertificaat op
-   P-384 of RSA 3072 volgt het advies, maar beschermt niet tegen overname zolang er vertrouwde CA's
-   op P-256 bestaan. Dat tweede is een nieuw verzoek aan het platformteam.
-2. **Sleuteluitwisseling tussen organisaties:** de FSC-verbinding tussen inway en outway meten, en
-   daarna in de FSC-groep afspreken welke TLS-groepen en sleuteltypen mogen (vraag 1). Verkeer dat nu nog
-   buiten FSC om gaat, valt daar pas onder als het een contract heeft. De weg van de inway naar de
-   dienst valt er nooit onder: over de ingress van ZAD dekt punt 1 die, binnen het cluster vraagt hij
-   een versleuteld pod-netwerk.
-3. **Sleuteluitwisseling van onze eigen diensten.** Voor onze eigen clients, en waar een dienst zelf
-   TLS termineert, kan nu al `jdk.tls.namedGroups` met alleen `secp384r1` en `secp521r1`. Staan
-   `x25519` of `secp256r1` er nog in, dan kan een server toch daarop uitkomen; een server die alleen
-   die groepen kent, weigert dan, en dat is de bedoeling. De ingress van ZAD accepteert `secp384r1`
-   (gemeten). Over TLS 1.2 geldt de lijst ook voor het certificaat: een server met een P-256-certificaat
-   valt dan uit, ook als hij P-384 voor de sleuteluitwisseling kent (nagespeeld met Java 21). Over TLS
-   1.3 speelt dat niet; kijk dus per server welke versie hij spreekt, ook intern. Het dekt de
-   sleuteluitwisseling bij een klassieke verzwakking, niet de authenticatie en niet de
-   quantumcomputer. Hybride sleuteluitwisseling vraagt een andere TLS-implementatie (Bouncy Castle
-   JSSE) of een latere JDK: Java 25
-   ([#1555](https://github.com/MinBZK/MijnOverheidZakelijk/issues/1555)) biedt `X25519MLKEM768` niet
-   aan. Het portaal is een eigen client op Node.js: vraag het portaalteam welke TLS-groepen die
-   aanbiedt.
-4. **De logboekverbinding naar `verify-full`.** Dat staat los van het advies, maar zonder
-   certificaatcontrole helpt een sterkere sleuteluitwisseling niet tegen overname.
-5. **ML-DSA als eindbeeld** voor contracten, access tokens en certificaten, zodra FSC Core, de
-   FSC-implementatie en de uitgever van de certificaten het ondersteunen (vraag 2).
-
-### Vragen aan de beheerders van FSC Core
-
-Aan Logius, voor de FSC-groep van het berichtenstelsel. Opgesteld, nog niet uitgezet; waar ze te volgen
-zijn, komt bij [MinBZK/MijnOverheidZakelijk#1756](https://github.com/MinBZK/MijnOverheidZakelijk/issues/1756) te staan.
-
-1. Komen er group rules voor de **TLS-groepen** van de sleuteluitwisseling, bijvoorbeeld
-   `X25519MLKEM768` of `SecP384r1MLKEM1024`, en voor sleutels van certificaten, bijvoorbeeld
-   minimaal P-384 of RSA 3072? FSC Core 1.3.2 en 4.1.6.1 noemen alleen TLS-versies en cipher
-   suites, en in TLS 1.3 bepaalt een cipher suite de sleuteluitwisseling niet.
-2. Komt ML-DSA in de lijst voor contracten en access tokens (4.2.3, 4.3)? En hoe wisselt een hele
-   FSC-groep van sleuteltype? Volgens 4.2.7 vraagt een nieuwe sleutel een nieuw contract als de grant
-   aan de vingerafdruk hangt. Is het de bedoeling dat oude en nieuwe contracten dan een tijd naast
-   elkaar gelden, of raadt FSC Core voor zo'n wissel de binding aan een domeinnaam aan (4.2.1.3)?
+- [#1704](https://github.com/MinBZK/MijnOverheidZakelijk/issues/1704) Hybride sleutelafspraak (`X25519MLKEM768`) op de ingress van ZAD.
+- [#1889](https://github.com/MinBZK/MijnOverheidZakelijk/issues/1889) Certificaat van de diensten op ZAD op een sterkere sleutel, en AES-256 als voorkeur.
+- [#1890](https://github.com/MinBZK/MijnOverheidZakelijk/issues/1890) De sleutelafspraak tussen organisaties meten, en afspraken in de FSC-groep; ML-DSA als
+  eindbeeld.
+- [#1891](https://github.com/MinBZK/MijnOverheidZakelijk/issues/1891) Verbindingen die onze diensten zelf opzetten, alleen op P-384 of sterker; later hybride.
+- [#1892](https://github.com/MinBZK/MijnOverheidZakelijk/issues/1892) Versleuteling binnen een omgeving, en het logboek met certificaatcontrole.
+- [#1897](https://github.com/MinBZK/MijnOverheidZakelijk/issues/1897) Vragen aan Logius over FSC Core.
 
 ## Deel 2: aanvullend, de route FSC voor Burgers
 
@@ -198,7 +165,7 @@ alleen de beheerconsole het document.
 
 **Wat gelijk is aan deel 1.** De app bereikt het stelselregister en de magazijnen via dezelfde
 publieke TLS, dus de rijen over de ingress en het servercertificaat van ZAD gelden ook hier, net als
-punt 1 van de volgorde voor de BUS-route. FSC voor Burgers 3.5 eist minstens TLS 1.3; dat is er.
+de tickets [#1704](https://github.com/MinBZK/MijnOverheidZakelijk/issues/1704) en [#1889](https://github.com/MinBZK/MijnOverheidZakelijk/issues/1889). FSC voor Burgers 3.5 eist minstens TLS 1.3; dat is er.
 
 **Wat anders is.** Het ontwerp gebruikt gewone TLS, zonder clientcertificaat (de standaard laat mTLS
 wel toe), en er is geen FSC-groep met een eigen lijst van CA's. Het vertrouwen hangt hier dus aan de
@@ -228,42 +195,25 @@ Niet geraakt, om dezelfde reden als in deel 1: AES-256-GCM voor de sessie, en SH
 
 Met hetzelfde uitgangspunt als in deel 1.
 
-| Plek | Gevolg | Hoe erg nu |
+| Plek | Gevolg | Ernst en ticket |
 |---|---|---|
-| Root en ondertekensleutel van het stelseldocument | Een aanvaller ondertekent een eigen stelseldocument met een nepmagazijn of een eigen App Manager erin, en elke afnemer accepteert het. Een nieuw algoritme voor het ondertekencertificaat helpt niet zolang de root op P-256 staat: met de rootsleutel maakt de aanvaller zelf een nieuw certificaat | hoog zodra er apps zijn; nu leest alleen de beheerconsole het document. Punt 1 en 2 van de volgorde hieronder |
-| Servercertificaten op het web | Zoals in deel 1: een aanvaller doet zich voor als de dienst. Een app kan een magazijn dus niet via TLS alleen vertrouwen; de magazijnsleutel in het stelseldocument moet dat dragen | hoog zodra er apps zijn; niet via TLS op te lossen, wel met een sterkere magazijnsleutel (punt 3), mits het stelseldocument zelf sterk ondertekend is (punt 1 en 2). Voor een webapp blijft de TLS van zijn eigen adres de bovengrens |
-| Browsersleutel, VC, challenge (ontwerp) | Een aanvaller doet zich voor als de app van een ondernemer (browsersleutel), geeft zichzelf een identiteit (sleutel van de App Manager), of doet zich voor als magazijn (magazijnsleutel). Het ontwerp (sectie "Post-quantum") gaat ervan uit dat het ontbreken van ML-KEM de handtekeningen niet raakt, omdat een vervalsing op het moment zelf moet lukken. Dat geldt voor een quantumcomputer, niet voor een klassieke verzwakking: dan lukt de vervalsing meteen | nog niet in productie; nu aanpassen is het goedkoopst (punt 3) |
+| Root en ondertekensleutel van het stelseldocument | Een aanvaller ondertekent een eigen stelseldocument met een nepmagazijn of een eigen App Manager erin, en elke afnemer accepteert het. Een nieuw algoritme voor het ondertekencertificaat helpt niet zolang de root op P-256 staat: met de rootsleutel maakt de aanvaller zelf een nieuw certificaat | hoog zodra er apps zijn; nu leest alleen de beheerconsole het document. [#1893](https://github.com/MinBZK/MijnOverheidZakelijk/issues/1893), [#1894](https://github.com/MinBZK/MijnOverheidZakelijk/issues/1894) |
+| Servercertificaten op het web | Zoals in deel 1: een aanvaller doet zich voor als de dienst. Een app kan een magazijn dus niet via TLS alleen vertrouwen; de magazijnsleutel in het stelseldocument moet dat dragen | hoog zodra er apps zijn; niet via TLS op te lossen, wel met een sterkere magazijnsleutel ([#1895](https://github.com/MinBZK/MijnOverheidZakelijk/issues/1895)), mits het stelseldocument zelf sterk ondertekend is ([#1893](https://github.com/MinBZK/MijnOverheidZakelijk/issues/1893), [#1894](https://github.com/MinBZK/MijnOverheidZakelijk/issues/1894)). Voor een webapp blijft de TLS van zijn eigen adres de bovengrens |
+| Browsersleutel, VC, challenge (ontwerp) | Een aanvaller doet zich voor als de app van een ondernemer (browsersleutel), geeft zichzelf een identiteit (sleutel van de App Manager), of doet zich voor als magazijn (magazijnsleutel). Het ontwerp (sectie "Post-quantum") gaat ervan uit dat het ontbreken van ML-KEM de handtekeningen niet raakt, omdat een vervalsing op het moment zelf moet lukken. Dat geldt voor een quantumcomputer, niet voor een klassieke verzwakking: dan lukt de vervalsing meteen | nog niet in productie; nu aanpassen is het goedkoopst; [#1895](https://github.com/MinBZK/MijnOverheidZakelijk/issues/1895) |
 | `ECDH-ES` bij rechtstreeks ophalen (ontwerp) | Presentatie en sessiesleutel zijn te lezen, en daarmee de berichten | nog niet in productie; [#1703](https://github.com/MinBZK/MijnOverheidZakelijk/issues/1703) |
 
-### Volgorde voor FSC voor Burgers
+### Werk voor FSC voor Burgers
 
-Deze volgorde staat los van die voor de BUS-route en houdt haar niet op. Punt 1 en 2 horen klaar te
-zijn vóór de eerste app: nu kosten ze weinig, omdat er nog geen apps zijn en de productie-root niet
-is ingericht.
+[#1893](https://github.com/MinBZK/MijnOverheidZakelijk/issues/1893) en [#1894](https://github.com/MinBZK/MijnOverheidZakelijk/issues/1894) horen klaar te zijn vóór de eerste app buiten ons eigen beheer. Nu kosten ze
+weinig: er zijn nog geen apps, en de productie-root is niet ingericht.
 
-1. **De verificatieregels van het stelseldocument aanpassen,** zoals in de overstap hieronder:
-   het algoritme volgt uit de sleutel, de afnemer legt een minimale sterkte vast, gaat nooit terug
-   naar een zwakkere sleutel, en controleert de geldigheid van de root zelf. Er zijn nog geen apps, dus dit kost nu alleen de beheerconsole en
-   de tests.
-2. **De productie-root en het ondertekencertificaat op P-384.** Die root is nog niet ingericht, dus
-   kiezen kost nu niets en later een nieuwe build van elke app. Bij een uitgever als PKIoverheid is
-   te toetsen of die een certificaat op P-384 levert met de OIN in `subject.serialNumber`, en op
-   welke sleutels de root en de tussencertificaten staan. De demo-keten gaat tegelijk naar P-384.
-   Kies ook bewust de **looptijd van de root**: na een breuk is dat de enige harde grens aan een
-   oude build, en een kortere looptijd betekent vaker een verplichte nieuwe build. Bij een publieke
-   uitgever bepaalt die de looptijd; dan legt de afnemer naast de root een eigen datum "vertrouwen
-   tot" in de build vast.
-3. **Het ontwerp voor rechtstreeks ophalen.** Magazijnen en App Managers kunnen binnen de standaard
-   een sleutel op P-384 in het stelseldocument zetten, en de browser kan ook een niet-exporteerbare
-   sleutel op P-384 maken; de variant HTTPS-JWT schrijft geen curve voor. Bij ons ligt P-256 wel
-   vast in het toepassingsprofiel, de specs en de code; dat is eerst te wijzigen. Het algoritme
-   volgt dan uit `crv` van de sleutel, zoals hieronder voor het stelseldocument. Een app die haar
-   sleutel in de beveiligde chip van een iPhone bewaart, blijft op P-256 aangewezen (vraag 3 en 5).
-4. **ML-DSA als eindbeeld,** na de overstap naar Java 25 ([#1555](https://github.com/MinBZK/MijnOverheidZakelijk/issues/1555), JEP 497) en zodra FSC voor
-   Burgers en JOSE het toestaan. Bouncy Castle kan ML-DSA ook op Java 21. Welk JOSE-`alg` erbij
-   hoort, staat nog in een IETF-draft. In de browser zit ML-DSA niet in WebCrypto; met een
-   JavaScript-bibliotheek is de sleutel niet meer niet-exporteerbaar. ML-DSA vraagt een nieuwe
-   root, dus de overstap met een nieuwe versie hieronder.
+- [#1893](https://github.com/MinBZK/MijnOverheidZakelijk/issues/1893) De regels voor de afnemer van het stelseldocument, hieronder beschreven.
+- [#1894](https://github.com/MinBZK/MijnOverheidZakelijk/issues/1894) De productie-root en het ondertekencertificaat op P-384, met een bewust gekozen
+  looptijd; de oude demo-root intrekken.
+- [#1895](https://github.com/MinBZK/MijnOverheidZakelijk/issues/1895) Handtekeningen in het ontwerp voor rechtstreeks ophalen niet vastzetten op P-256.
+- [#1703](https://github.com/MinBZK/MijnOverheidZakelijk/issues/1703) Versleuteling bij rechtstreeks ophalen bestand tegen quantumcomputers.
+- [#1896](https://github.com/MinBZK/MijnOverheidZakelijk/issues/1896) Een tweede versie van het stelseldocument met ML-DSA.
+- [#1897](https://github.com/MinBZK/MijnOverheidZakelijk/issues/1897) Vragen aan de redactie van FSC voor Burgers.
 
 ### Stelseldocument: overstappen op een ander ondertekenalgoritme
 
@@ -302,7 +252,7 @@ een certificaat voor dat adres uitgeven (zie de gevolgen in deel 1); voor een we
 zijn herkomst dus de bovengrens.
 
 Deze regels gaan in het toepassingsprofiel en de API-beschrijving **vóór de eerste afnemer buiten
-ons eigen beheer**. Een afnemer die nog `alg` exact `ES256` eist, weigert na elke wissel elk
+ons eigen beheer** ([#1893](https://github.com/MinBZK/MijnOverheidZakelijk/issues/1893)). Een afnemer die nog `alg` exact `ES256` eist, weigert na elke wissel elk
 document.
 
 #### Drie soorten wissels
@@ -363,7 +313,7 @@ nieuwe major versie bij, met een aangekondigde einddatum en een vaste overgangsp
   bescherming: wie de oude root breekt, levert een oude build zelf een vervalst v1-document. Een
   oude build is pas veilig als hij is bijgewerkt of als de oude root, of zijn datum "vertrouwen
   tot", verloopt en de build die datum toetst. De looptijd van een root ligt vast zodra hij gemaakt is; kies hem dus bij het
-  maken, of leg een eigen datum in de build vast (punt 2 van de volgorde voor FSC voor Burgers).
+  maken, of leg een eigen datum in de build vast ([#1894](https://github.com/MinBZK/MijnOverheidZakelijk/issues/1894)).
 
 Stappen: v2 publiceren naast v1 (niemand merkt iets); afnemers bouwen een versie met de nieuwe root
 die v2 leest; de einddatum aankondigen; v1 uitzetten. Tot die einddatum werken het oude en het
@@ -386,43 +336,3 @@ toetst een afnemer nu nog niet.
 - **Een nieuwe versie voor elke wissel.** Onder een sterke root die alleen voor het
   stelseldocument uitgeeft, volstaat een nieuw certificaat, mits de afnemers de regels hierboven
   volgen; een nieuwe versie is alleen nodig als de root wisselt.
-
-#### Wat het in code vraagt
-
-Niet in deze wijziging gebouwd.
-
-- **Regels van de afnemer:** stap 1, 2 en 6 in het toepassingsprofiel en in `stelselregister-api.yaml`
-  (algoritme uit de sleutel, minimale sterkte, nooit terug, geldigheid van de root); de lezer in de
-  beheerconsole en `Afnemer.kt` in de tests volgen.
-- **Ondertekenen:** `Ondertekensleutel` accepteert naast P-256 ook P-384, leidt `alg` af uit de
-  curve, en weigert bij de start een keten met een zwakkere sleutel dan voor die versie geldt.
-- **Alleen bij een nieuwe root:** een tweede API-beschrijving met eigen `GepubliceerdeSpecTest` en
-  Bruno-requests, een tweede sleutel in de keystore, en in de beheerconsole een root en toestand per
-  versie. De dienst publiceert nu één document: `quarkus.smallrye-openapi.additional-docs-directory`
-  voegt alle bestanden in die map samen, en `fbs.openapi.spec` (voor `Allow` bij een `405`) is
-  enkelvoudig. Per versie is dus een benoemd document nodig, en een keuze welke versie
-  `/openapi.json` levert.
-
-### Vragen aan de beheerders van FSC voor Burgers
-
-Redactie: Team Mijn Betaaloverzicht van het CJIB; contact via
-[digilab.overheid.nl/chat](https://digilab.overheid.nl/chat). Een openbare issuetracker staat niet in
-de standaard. Opgesteld, nog niet uitgezet; waar ze te volgen zijn, komt bij
-[MinBZK/MijnOverheidZakelijk#1756](https://github.com/MinBZK/MijnOverheidZakelijk/issues/1756) te staan.
-
-1. Komt ML-DSA in 3.1, en zo ja met welke parameterset en welk JOSE-`alg`?
-2. 3.1 noemt "P-512 (ook bekend als secp512r1)". Die curve bestaat niet; is P-521 (`secp521r1`)
-   bedoeld?
-3. De variant OpenID4VCI eist `ES256` en een P-256-sleutel voor het bewijs van sleutelbezit
-   (4.4.2, stap 22 en 29). Kan dat een lijst worden, zodat een app zonder beveiligde chip P-384 kan
-   gebruiken?
-4. Hoe ziet de standaard een algoritmewissel voor het stelseldocument en voor de sleutels van
-   organisaties en App Managers? Volgt het algoritme uit het sleuteltype, en is er een afgesproken
-   overgangsperiode?
-5. Hoe weegt de standaard het NSA-advies van 1 december 2026, nu P-256 voor sleutels in de
-   beveiligde chip van telefoons de enige optie is? Wat is het plan als P-256 vervalt? En klopt 3.1
-   voor Android: volgens onze kennis, niet getoetst, kent alleen StrongBox uitsluitend P-256, en
-   de TEE ook P-384.
-6. Wordt hybride `ML-KEM-768+ECDH-ES` in 3.3 een MOET? De variant OpenID4VCI staat voor het
-   credential nu alleen `ECDH-ES` toe (4.4.2.4.1), wat de hybride vorm daar uitsluit. Komt er een
-   eis voor hybride sleuteluitwisseling in TLS (3.5)?
