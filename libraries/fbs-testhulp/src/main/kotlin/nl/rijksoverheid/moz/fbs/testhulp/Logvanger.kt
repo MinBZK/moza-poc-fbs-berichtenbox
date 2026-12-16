@@ -107,5 +107,15 @@ val REST_CLIENT_LOGGING = listOf(
     "org.jboss.resteasy.reactive.client.logging.DefaultClientLogger",
 )
 
+/**
+ * De categorieën van quarkus-oidc die een token dat de controle niet doorstaat, citeren met al zijn
+ * claims (naam, e-mail) als melding van de exceptie. Een dienst met inloggen zet ze uit (`OFF`, met
+ * `level` en `min-level`) en meldt de mislukte controle zelf zonder claims.
+ */
+val QUARKUS_OIDC_MET_TOKEN = listOf(
+    "io.quarkus.oidc.runtime.CodeAuthenticationMechanism",
+    "io.quarkus.oidc.runtime.OidcProvider",
+)
+
 /** Wat een canary openzet: de root, zodat ook een categorie met een kale naam meetelt. */
 val ALLES = listOf("")

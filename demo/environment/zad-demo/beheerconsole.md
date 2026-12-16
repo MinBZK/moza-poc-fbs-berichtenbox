@@ -140,6 +140,20 @@ Het portaal logt zelf in bij de Keycloak-realm van het project (`quarkus-oidc`),
 uit het token. De inlogmuur hierboven verdwijnt daarmee: die controleert wel het token, maar geeft de
 app alleen headers door die een andere pod in dezelfde deployment kan vervalsen.
 
+### 5a. Vóór de eerste uitrol van de versie die zelf inlogt
+
+Dus vóór de PR met het inloggen uit draft gaat: de eerste preview rolt die versie al uit. Zonder
+`OIDC_*`-variabelen start hij niet. Deze stappen raken de huidige versie niet.
+
+**`keycloak` expliciet aan het component.** Het component heeft de dienst al via de muur (hoofdstuk 4),
+maar de muur neemt de koppeling niet altijd mee ([`README.md`](README.md), hoofdstuk 2). Met de
+koppeling krijgt het component `OIDC_URL`, `OIDC_REALM`, `OIDC_CLIENT_ID` en `OIDC_CLIENT_SECRET`.
+
+```bash
+zadctl -p fb-m6c --no-rollout service assign keycloak -c beheerconsole
+zadctl -p fb-m6c -o json component list | jq -e '.[] | select(.component == "beheerconsole") | .services | any(. == "keycloak")'
+```
+
 **De rollen** heten in Keycloak `stelsel-meekijker`, `stelsel-beheerder` en `stelsel-logboekinzage`.
 In de app vallen ze terug op meekijker, beheerder en logboekinzage (`services/beheerconsole/README.md`).
 Ze komen uit de config van `keycloak`. **`config set` schrijft die config in zijn geheel**: een veld
@@ -153,19 +167,14 @@ zadctl -p fb-m6c service config set keycloak \
   --set 'realm-roles=[{name: stelsel-meekijker}, {name: stelsel-beheerder}, {name: stelsel-logboekinzage}]'
 ```
 
-Het component heeft de dienst `keycloak` al (hoofdstuk 4), en krijgt daarmee `OIDC_URL`, `OIDC_REALM`,
-`OIDC_CLIENT_ID` en `OIDC_CLIENT_SECRET`.
+**Sterke authenticatie** regelt de realm, niet de app: wie met een rijksaccount inlogt, volgt de
+eisen van de rijks-IdP; een lokaal account vraagt een OTP met het template `sso-support-otp`
+(hieronder, Gebruikersbeheer).
 
-Koppel `keycloak` expliciet aan het component: de muur neemt die koppeling niet altijd mee
-([`README.md`](README.md), hoofdstuk 2), en zonder de `OIDC_*`-variabelen start het portaal niet.
+### 5b. Na de uitrol: de muur eraf
 
-```bash
-zadctl -p fb-m6c service assign keycloak -c beheerconsole
-zadctl -p fb-m6c -o json component list | jq -e '.[] | select(.component == "beheerconsole") | .services | any(. == "keycloak")'
-```
-
-**De muur gaat eraf in deze volgorde.** Een versie die niet zelf inlogt, staat zonder muur open op
-internet, en een `unassign` geldt voor het component, dus voor elke deployment, ook de previews.
+Een versie die niet zelf inlogt, staat zonder muur open op internet, en een `unassign` geldt voor het
+component, dus voor elke deployment, ook de previews. Daarom in deze volgorde:
 
 1. **Elke deployment draait de versie die zelf inlogt.** Kijk in de gerenderde repo naar de tag per
    deployment (`test` en elke `pr-<n>`), of in de log naar de startregel `Beheerportaal: stelsel, rollen
@@ -173,20 +182,25 @@ internet, en een `unassign` geldt voor het component, dus voor elke deployment, 
 2. **Met de muur nog aan werkt inloggen.** In de browser: `/` opent na inloggen het portaal,
    `/api/v1/ik` toont de rollen die je toekende, en *Uitloggen* eindigt op `/uitgelogd.html`. Lukt dat
    niet, dan kent de client van de deployment de terugkeer-URI `https://<host>/` of de post-logout-URI
-   `https://<host>/uitgelogd.html` niet; voeg ze toe met `additional_redirect_uris` in de config van
-   `keycloak`.
+   `https://<host>/uitgelogd.html` niet. Voeg ze toe in de config van `keycloak`, met de rest van die
+   config erbij (zie 5a); controleer met `config get` hoe de sleutel heet (de beschrijving van de dienst
+   noemt hem `additional_redirect_uris`). Een preview heeft een eigen host; ZAD zet de adressen van
+   een deployment zelf als redirect-URI, dus alleen wat daarbuiten valt, hoort hier.
 3. **De muur eraf**, met uitrol (geen `--no-rollout` en geen `project refresh`):
 
    ```bash
    zadctl -p fb-m6c service unassign authorization-wall -c beheerconsole
    ```
 
-4. **Controle:**
+4. **Controle, voor elke deployment** (`zadctl -p fb-m6c deployment list` geeft ze):
 
    ```bash
-   curl -s -o /dev/null -w '%{http_code} %{redirect_url}\n' "https://beheerconsole-test-fb-m6c.$Z/"
+   for D in test pr-<n>; do
+     curl -s -o /dev/null -w "$D %{http_code} %{redirect_url}\n" "https://beheerconsole-$D-fb-m6c.$Z/"
+   done
    # 302 naar keycloak.rijksapp.nl/realms/fb-m6c-odcn-production: het portaal logt zelf in.
-   # Een 200 betekent: geen inloggen. Zet dan meteen de muur terug:
+   # 403 met de inlogpagina: de muur staat nog, of de uitrol loopt; kijk zo opnieuw.
+   # 200: geen inloggen. Zet dan meteen de muur terug:
    #   zadctl -p fb-m6c service assign authorization-wall -c beheerconsole
    ```
 

@@ -10,12 +10,14 @@ import jakarta.ws.rs.ext.Provider
 import nl.rijksoverheid.moz.fbs.common.exception.FbsFoutException
 import nl.rijksoverheid.moz.fbs.common.exception.Foutcode
 import nl.rijksoverheid.moz.fbs.common.exception.ProblemExceptionMapper
+import org.eclipse.microprofile.jwt.JsonWebToken
 import org.jboss.logging.Logger
 
 /**
  * Een geweigerde rol als problem+json, zoals elke andere fout van de API; zonder deze mapper geeft
- * Quarkus een lege 403. De log noemt pad en rollen, niet de gebruiker: zo is na te gaan waarom
- * iemand geen toegang kreeg, zonder persoonsgegevens van de beheerder in de log.
+ * Quarkus een lege 403. De log noemt pad, rollen en de pseudonieme `sub` van Keycloak, geen naam of
+ * e-mail: zo is een weigering aan een account te koppelen (in Keycloak), zonder die gegevens in de
+ * log van de dienst.
  */
 @Provider
 class GeenToegangMapper(private val identiteit: SecurityIdentity) : ExceptionMapper<ForbiddenException> {
@@ -25,7 +27,9 @@ class GeenToegangMapper(private val identiteit: SecurityIdentity) : ExceptionMap
     var uriInfo: UriInfo? = null
 
     override fun toResponse(exception: ForbiddenException): Response {
-        log.infof("Geen toegang tot %s met rollen %s", uriInfo?.path, identiteit.roles.sorted())
+        val sub = (identiteit.principal as? JsonWebToken)?.subject
+
+        log.infof("Geen toegang tot %s met rollen %s (sub %s)", uriInfo?.path, identiteit.roles.sorted(), sub)
 
         return ProblemExceptionMapper().toResponse(FbsFoutException(Foutcode.GEEN_TOEGANG, Response.Status.FORBIDDEN, GEEN_ROL))
     }

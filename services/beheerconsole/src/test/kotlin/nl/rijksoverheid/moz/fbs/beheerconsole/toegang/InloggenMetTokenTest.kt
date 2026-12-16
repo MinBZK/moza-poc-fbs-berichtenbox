@@ -1,16 +1,23 @@
 package nl.rijksoverheid.moz.fbs.beheerconsole.toegang
 
+import com.github.tomakehurst.wiremock.WireMockServer
+import com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor
+import com.github.tomakehurst.wiremock.client.WireMock.urlPathMatching
 import io.quarkus.test.common.QuarkusTestResource
 import io.quarkus.test.junit.QuarkusTest
 import io.quarkus.test.junit.QuarkusTestProfile
 import io.quarkus.test.junit.TestProfile
+import io.quarkus.test.oidc.server.OidcWireMock
 import io.quarkus.test.oidc.server.OidcWiremockTestResource
 import io.restassured.RestAssured.given
+import io.smallrye.jwt.algorithm.SignatureAlgorithm
 import io.smallrye.jwt.build.Jwt
+import io.smallrye.jwt.util.KeyUtils
 import org.hamcrest.Matchers.containsInAnyOrder
 import org.hamcrest.Matchers.empty
 import org.hamcrest.Matchers.equalTo
 import org.junit.jupiter.api.Test
+import java.security.PrivateKey
 
 /** Zet de tenant aan tegen `OidcWiremockTestResource`, als service met bearer-tokens. */
 class MetNagebootsteKeycloak : QuarkusTestProfile {
@@ -44,6 +51,9 @@ class MetNagebootsteKeycloak : QuarkusTestProfile {
 @QuarkusTestResource(OidcWiremockTestResource::class, restrictToAnnotatedClass = true)
 @TestProfile(MetNagebootsteKeycloak::class)
 class InloggenMetTokenTest {
+
+    @OidcWireMock
+    lateinit var keycloak: WireMockServer
 
     private fun token(rollen: List<String>, audience: String = MetNagebootsteKeycloak.CLIENT, issuer: String = MetNagebootsteKeycloak.ISSUER): String =
         Jwt.preferredUserName("alice")
@@ -103,4 +113,14 @@ class InloggenMetTokenTest {
 
         given().auth().oauth2(vervalst).`when`().get("/api/v1/ik").then().statusCode(401)
     }
+
+    @Test
+    fun `een token met een onbekende sleutel wordt geweigerd zonder introspectie`() {
+        val onbekend = Jwt.preferredUserName("alice").issuer(MetNagebootsteKeycloak.ISSUER).audience(MetNagebootsteKeycloak.CLIENT)
+            .claim("realm_access", mapOf("roles" to listOf(Testrollen.STELSEL_BEHEERDER))).jws().keyId("onbekend").sign(KeyUtils.readSigningKey("privateKey.jwk", "1", SignatureAlgorithm.RS256) as PrivateKey)
+
+        given().auth().oauth2(onbekend).`when`().get("/api/v1/ik").then().statusCode(401)
+        keycloak.verify(0, postRequestedFor(urlPathMatching(".*introspect.*")))
+    }
+
 }

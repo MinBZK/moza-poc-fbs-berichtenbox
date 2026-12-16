@@ -103,6 +103,13 @@
             <artifactId>quarkus-jacoco</artifactId>
             <scope>test</scope>
         </dependency>
+        <!-- Logvanger: toetst dat de claims van een token niet in de log komen. -->
+        <dependency>
+            <groupId>nl.rijksoverheid.moz</groupId>
+            <artifactId>fbs-testhulp</artifactId>
+            <version>${project.version}</version>
+            <scope>test</scope>
+        </dependency>
         <!-- @TestSecurity voor de rollen; een nagebootste Keycloak voor de toets met echte tokens. -->
         <dependency>
             <groupId>io.quarkus</groupId>

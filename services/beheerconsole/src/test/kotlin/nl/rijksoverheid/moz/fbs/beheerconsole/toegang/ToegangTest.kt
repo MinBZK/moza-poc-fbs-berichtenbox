@@ -91,7 +91,7 @@ class ToegangTest {
     }
 
     @Test
-    fun `security txt is open, ook zonder inloggen`() {
+    fun `security txt vraagt geen inloggen, het pad is open`() {
         given().`when`().get("/.well-known/security.txt").then().statusCode(404)
     }
 
@@ -118,5 +118,4 @@ class ToegangTest {
     fun `ik met rollen volgt de spec`() {
         given().filter(spec).`when`().get("/api/v1/ik").then().statusCode(200)
     }
-
 }

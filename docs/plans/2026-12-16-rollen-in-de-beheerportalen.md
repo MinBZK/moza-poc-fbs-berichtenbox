@@ -40,7 +40,7 @@ Quarkus, zet ze in `groups`; die plek telt alleen in dev, zodat in prod geen gro
 rol kan geven.
 
 **Alles achter inloggen, behalve health en de spec.** `/q/health/*`, `/openapi.json`,
-`/api/v1/openapi.json` en `/.well-known/*` blijven open; de rest vraagt een sessie. De beheerpoort
+`/api/v1/openapi.json`, `/.well-known/*` en `/uitgelogd.html` blijven open; de rest vraagt een sessie. De beheerpoort
 (meldingen van Alertmanager) valt erbuiten: die heeft zijn eigen token.
 
 **403 als problem+json** met `urn:fbs:fout:geen-toegang`, zoals de rest van de API.
@@ -54,6 +54,15 @@ portalen) en `bob` (alleen meekijker). In de tests staat de OIDC-tenant uit en z
 testklassen draaien tegen een nagebootste Keycloak (`quarkus-test-oidc-server`): `InloggenInDeBrowserTest`
 met de configuratie van prod (authorization-code-flow, PKCE, nonce, Secure-cookies, rollen uit het
 access token) en `InloggenMetTokenTest` met echte tokens als bearer.
+
+**Bewuste afwijkingen.** De client authenticeert met een geheim (`client_secret_basic`) dat ZAD
+levert; het OAuth NL-profiel vraagt `private_key_jwt`. Dat kan pas als ZAD per client een sleutel
+toelaat; tot dan is het een bewuste afwijking (pas-toe-of-leg-uit). Hetzelfde geheim versleutelt de
+cookies. Sterke authenticatie (MFA) dwingt de realm af, niet de app: de app vraagt geen `acr`.
+
+**Logging zonder claims.** quarkus-oidc citeert bij een mislukte tokencontrole het hele token (naam,
+e-mail); die categorieën staan uit (`QUARKUS_OIDC_MET_TOKEN` in fbs-testhulp), en `InloggenMislukt`
+meldt de mislukking met de foutcodes van jose4j. Een geweigerde rol logt pad, rollen en `sub`.
 
 ## Gebruikersbeheer
 

@@ -6,7 +6,6 @@ import io.quarkus.security.identity.SecurityIdentityAugmentor
 import io.quarkus.security.runtime.QuarkusSecurityIdentity
 import io.smallrye.mutiny.Uni
 import jakarta.enterprise.context.ApplicationScoped
-import org.jboss.logging.Logger
 
 /**
  * Vertaalt de rollen uit het token naar de [Rol]len van dit portaal. Alleen rollen met het
@@ -22,13 +21,6 @@ class Rolvertaling(private val voorvoegsel: Rolvoorvoegsel) : SecurityIdentityAu
 
         val rollen = vertaal(identity.roles, voorvoegsel.waarde)
 
-        // Een rol die op een portaalrol lijkt maar niet geldt (tikfout, ander magazijn, client-rol),
-        // valt stil weg; deze regel maakt na te gaan waarom iemand geen toegang krijgt. Rolnamen zijn
-        // geen persoonsgegevens.
-        if (rollen.isEmpty() && identity.roles.any { it.startsWith(STELSEL) || it.startsWith(MAGAZIJN) }) {
-            log.infof("Geen rol voor dit portaal (%s*) in %s", voorvoegsel.waarde, identity.roles.sorted())
-        }
-
         // Een nieuwe identiteit en niet builder(identity): die zou de rollen uit het token houden, en
         // dan opent een rol die in Keycloak kaal "beheerder" heet @RolesAllowed(Rol.BEHEERDER).
         val vertaald = QuarkusSecurityIdentity.builder()
@@ -36,6 +28,7 @@ class Rolvertaling(private val voorvoegsel: Rolvoorvoegsel) : SecurityIdentityAu
             .addCredentials(identity.credentials)
             .addAttributes(identity.attributes)
             .addRoles(rollen)
+            .addAttribute(AFGEWEZEN, afgewezen(identity.roles, voorvoegsel.waarde))
             .build()
 
         return Uni.createFrom().item(vertaald)
@@ -46,7 +39,17 @@ class Rolvertaling(private val voorvoegsel: Rolvoorvoegsel) : SecurityIdentityAu
 
         private const val MAGAZIJN = "magazijn-"
 
-        private val log: Logger = Logger.getLogger(Rolvertaling::class.java)
+        /**
+         * Rollen die op een portaalrol lijken maar hier niet gelden: een tikfout, een ander magazijn,
+         * het andere portaal. `IkResource` meldt ze, één keer per paginalading in plaats van bij elk
+         * verzoek.
+         */
+        const val AFGEWEZEN = "beheerconsole.afgewezen-rollen"
+
+        fun afgewezen(rollenUitToken: Set<String>, voorvoegsel: String): Set<String> =
+            rollenUitToken.filter { it.startsWith(STELSEL) || it.startsWith(MAGAZIJN) }
+                .filterNot { it.startsWith(voorvoegsel) && it.removePrefix(voorvoegsel) in Rol.ALLE }
+                .toSet()
 
         fun vertaal(rollenUitToken: Set<String>, voorvoegsel: String): Set<String> {
             val eigen = rollenUitToken

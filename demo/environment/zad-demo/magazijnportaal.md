@@ -12,9 +12,10 @@ de deployment bereiken (`test-magazijna:28090`), zonder netwerkregel tussen proj
 een dienst aanroept, beslist MinBZK/MijnOverheidZakelijk#1800.
 
 Twee portalen en niet één: elk demomagazijn krijgt het zijne, zoals elke organisatie in productie.
-Elk portaal weet via `MAGAZIJN_OIN` bij welk magazijn het hoort (hoofdstuk 2b); verder zijn ze gelijk tot
-het eerste magazijnscherm (#1802). Elk heeft een geheugenlimiet van 384 Mi (een limiet, geen meting),
-in `test` en in elke preview: de kosten schalen met twee JVM's maal (1 + het aantal open PR's).
+Met hoofdstuk 2b weet elk portaal via `MAGAZIJN_OIN` bij welk magazijn het hoort; verder zijn ze gelijk
+tot het eerste magazijnscherm (#1802). Elk heeft een geheugenlimiet van 384 Mi (een limiet, geen
+meting), in `test` en in elke preview, en tot hoofdstuk 2b een oauth2-proxy: de kosten schalen met
+twee JVM's maal (1 + het aantal open PR's).
 
 Het portaal heeft nu alleen de gedeelde schil, een startpagina en de meldingen. Er stuurt nog geen
 Alertmanager meldingen naartoe, dus die lijst blijft leeg.
@@ -104,7 +105,9 @@ magazijn: `magazijn-<OIN>-meekijker`, `-beheerder` en `-logboekinzage`. Beide po
 met het demo-paneel; de OIN houdt ze uit elkaar, en een gebruiker kan rollen voor beide magazijnen
 hebben.
 
-Elk portaal krijgt de OIN van zijn magazijn; zonder geldige OIN start het niet:
+**Vóór de eerste uitrol van de versie die zelf inlogt** (dus vóór die PR uit draft gaat): elk portaal
+krijgt de OIN van zijn magazijn, en de versie die zelf inlogt start niet zonder. De rollen en de OIN
+raken de huidige versie niet.
 
 ```bash
 zadctl -p mpfm-w3h --no-rollout env add -c magazijnportaala MAGAZIJN_OIN=00000000000000100000   # RVO
@@ -122,7 +125,8 @@ veld dat je niet noemt, verdwijnt. Daarom staat `restrict-access.enabled=false` 
 weigert de muur van het demo-paneel. Kijk eerst met `zadctl -p mpfm-w3h service config get keycloak`
 wat er nog meer staat, en zet dat mee.
 
-**De muur gaat eraf volgens de stappen in [`beheerconsole.md`](beheerconsole.md), hoofdstuk 5**: eerst
+**Na de uitrol gaat de muur eraf**, volgens de stappen in [`beheerconsole.md`](beheerconsole.md),
+hoofdstuk 5b: eerst
 nagaan dat elke deployment de versie draait die zelf inlogt (ook de previews: een `unassign` geldt voor
 het component, dus voor elke deployment), dan met de muur nog aan in de browser inloggen en uitloggen,
 dan per portaal de muur eraf, met uitrol, en daarna de controle. Alleen bij de portalen: het
@@ -131,12 +135,16 @@ het project uit.
 
 ```bash
 zadctl -p mpfm-w3h service unassign authorization-wall -c magazijnportaala
+# wacht tot die uitrol klaar is (zadctl task status <taak>): OM vergrendelt op project
 zadctl -p mpfm-w3h service unassign authorization-wall -c magazijnportaalb
-for x in a b; do
-  curl -s -o /dev/null -w "magazijnportaal$x %{http_code} %{redirect_url}\n" "https://magazijnportaal$x-test-mpfm-w3h.$Z/"
+for D in test pr-<n>; do   # elke deployment: zadctl -p mpfm-w3h deployment list
+  for x in a b; do
+    curl -s -o /dev/null -w "$D magazijnportaal$x %{http_code} %{redirect_url}\n" "https://magazijnportaal$x-$D-mpfm-w3h.$Z/"
+  done
 done
-# 302 naar keycloak.rijksapp.nl/realms/mpfm-w3h-odcn-production. Een 200 betekent: geen inloggen.
-# Zet dan meteen de muur terug: zadctl -p mpfm-w3h service assign authorization-wall -c magazijnportaal<x>
+# 302 naar keycloak.rijksapp.nl/realms/mpfm-w3h-odcn-production: het portaal logt zelf in.
+# 403 met de inlogpagina: de muur staat nog, of de uitrol loopt; kijk zo opnieuw.
+# 200: geen inloggen. Zet dan meteen de muur terug: zadctl -p mpfm-w3h service assign authorization-wall -c magazijnportaal<x>
 ```
 
 De startregel van elk portaal noemt zijn rollen (`Beheerportaal: magazijn, rollen
