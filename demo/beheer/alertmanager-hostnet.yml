@@ -1,11 +1,6 @@
 # Alertmanager voor de lokale demo-stack in hostnet (compose.podman-hostnet.yaml): alles deelt één netns,
-# dus het stelselportaal staat op 127.0.0.1. Verder gelijk aan alertmanager.yml ernaast.
-#
-# Zoals op ZAD (demo/environment/zad-beheer/alertmanager.yml): elke melding, ook het herstel, gaat als
-# webhook naar de beheerpoort van het stelselportaal, dat ze toont onder "Meldingen". Dezelfde
-# bundels en herhalingen, zodat een storing hier verloopt zoals bij de beheerconsole van `test`: lopende
-# meldingen elke 5 minuten opnieuw, de hartslag (Watchdog) elke minuut. Zonder token: het portaal
-# draait onder dev en vraagt er dan geen.
+# dus het stelselportaal staat op 127.0.0.1. De uitleg staat in alertmanager.yml ernaast;
+# test-beheer-meldingen.sh eist dat de twee alleen in het adres van de webhook verschillen.
 route:
   receiver: beheerconsole
   group_by: [alertname, omgeving, magazijn]

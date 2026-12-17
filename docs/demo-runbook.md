@@ -101,7 +101,9 @@ Alleen de infra, zonder de services — om die zelf in dev-mode te draaien met `
 > zelf aan — als **directory**. `magazijnen-stubs.properties` wordt dan een map,
 > `SMALLRYE_CONFIG_LOCATIONS` wijst naar een map, de uitvraag start niet, en het generatiescript
 > kan dat bestand daarna ook niet meer schrijven (eerst `rm -rf demo/generated/`). Het is één
-> idempotent commando; sla het niet over.
+> idempotent commando; sla het niet over. Ook `demo/generated/beheerconsole.env` met de root voor het
+> stelselportaal schrijft alleen `demo/up.sh`; zonder dat bestand toont het portaal het
+> stelseldocument als niet getoetst.
 
 Controleer de keten met een rookproef: aanleveren bij beide magazijnen, ophalen via de uitvraag, en een
 bijlage ophalen via de demo-proxy zoals de browser dat doet:
@@ -245,7 +247,7 @@ demo/up.sh down
 | aanmeld-stub / notificatie-stub | 8083 / 8084 | Downstreams van de publicatiestroom |
 | postgres-a / -b | 5432 / 5433 | Databases van de echte magazijnen, inclusief hun eigen logboek |
 | postgres-uitvraag | 5434 | Logboek Dataverwerkingen (LDV) van de uitvraag |
-| prometheus | 9095 | Leest de beheerpoorten van uitvraag, magazijnen en stelselregister, en evalueert de alertregels uit `beheer/meldingen/` |
+| prometheus | 9095 | Leest de beheerpoorten van uitvraag, magazijnen en stelselregister, en evalueert de alertregels uit `beheer/meldingen/` plus de hartslag `Watchdog`, die altijd afgaat |
 | alertmanager | 9096 | Bundelt de meldingen die Prometheus afgeeft en stuurt ze naar het stelselportaal, zoals op ZAD. Altijd op loopback, ook met `DEMO_BIND`: de API is zonder inloggen schrijfbaar |
 | grafana | 3095 | De dashboards uit `beheer/dashboards/`, zonder inloggen te bekijken (§9b) |
 | beheerconsole | 8093 | Het stelselportaal, zoals op ZAD (§5c): het stelseldocument, getoetst tegen de root, en de meldingen. Beheerpoort 28093, altijd op loopback |
@@ -378,15 +380,19 @@ Dezelfde beheerportalen als op ZAD, zonder inlogmuur:
 
 **Het stelselportaal** leest het stelseldocument bij het stelselregister op 8094 en toetst het tegen
 de root uit `demo/environment/stelselregister/pki/out/root.pem`; `demo/up.sh` geeft die mee via
-`demo/generated/beheerconsole.env`. Onder *Stelsel* hoort het document als geldig te staan, met de
-twee echte magazijnen en de gesimuleerde. Onder *Meldingen* staan de meldingen van de Alertmanager
+`demo/generated/beheerconsole.env`. Onder *Magazijnen* (`/stelsel`) hoort het document als geldig te
+staan, met de twee echte magazijnen en de gesimuleerde; `demo/up.sh` wacht daarop. Onder *Meldingen* staan de meldingen van de Alertmanager
 op 9096, met dezelfde bundels en herhalingen als op ZAD (`demo/beheer/alertmanager.yml`). Prometheus
 laadt daarvoor ook de hartslag van ZAD (`demo/environment/zad-beheer/hartslag.yml`): die komt elke
-minuut binnen, en blijft hij tien minuten uit, dan meldt het portaal dat de monitoring zwijgt. Een
-storing uit het bedieningspaneel komt hier dus als melding binnen (§9b).
+minuut binnen, en blijft hij tien minuten uit, dan meldt het portaal dat de monitoring zwijgt;
+`demo/up.sh` wacht tot de eerste er is. Een storing uit het bedieningspaneel komt hier dus als
+melding binnen (§9b). Na een herstart van het portaal zijn de meldingen weg tot Alertmanager ze bij
+zijn volgende herhaling opnieuw stuurt (elke 5 minuten).
 
 **De magazijnportalen** hebben alleen de startpagina en de meldingen ("Beheer van het
-berichtenmagazijn"). Er stuurt geen Alertmanager meldingen naartoe, net als op ZAD. Een melding
+berichtenmagazijn"). Er stuurt geen Alertmanager meldingen naartoe, net als op ZAD. Er komt dus ook
+geen hartslag: na ongeveer een kwartier toont *Meldingen* daar in rood dat de monitoring zwijgt. Dat
+is verwacht, ook op ZAD, en zegt niets over de meldketen van het stelselportaal. Een melding
 plaats je zelf op de beheerpoort, in het webhook-formaat van Alertmanager; onder het profiel `dev`
 vraagt die geen token:
 
@@ -399,10 +405,9 @@ curl -sS -X POST http://127.0.0.1:28190/q/meldingen -H 'Content-Type: applicatio
 }'
 ```
 
-De Bruno-collectie doet hetzelfde met de omgeving `demo-stack` (`bruno/beheerconsole/`), die naar
-het portaal naast magazijn A wijst; de omgeving `lokaal` wijst naar het stelselportaal (8093). Een
-portaal bewaart meldingen in het geheugen: na een herstart van de container is de lijst leeg, tot
-Alertmanager ze bij zijn volgende herhaling opnieuw stuurt.
+De Bruno-collectie doet hetzelfde met de omgeving `magazijnportaal-a` (`bruno/beheerconsole/`); de
+omgeving `lokaal` wijst naar het stelselportaal (8093). Een magazijnportaal bewaart meldingen in het
+geheugen: na een herstart van de container is de lijst leeg.
 
 ---
 
@@ -667,7 +672,8 @@ een organisatie met een eigen magazijn ook op het scherm.
 
 Een melding staat in de demo onder *Alerts* van Prometheus, gebundeld in Alertmanager op
 <http://localhost:9096>, en onder *Meldingen* in het stelselportaal op <http://localhost:8093/>
-(§5c), zoals op ZAD. De `omgeving` is hier `lokaal`, dus de regels sluiten niets uit.
+(§5c), zoals op ZAD. `Watchdog` staat er altijd tussen: dat is de hartslag van de meldketen. De
+`omgeving` is hier `lokaal`, dus de regels sluiten niets uit.
 
 Na een storingsscenario altijd *Alles normaal* (tabblad Storingen) en voor de gesimuleerde
 magazijnen *Legen en gedrag terugzetten* (tabblad Scenario's). De toestandsbalk bovenaan het paneel zegt of dat gelukt is:

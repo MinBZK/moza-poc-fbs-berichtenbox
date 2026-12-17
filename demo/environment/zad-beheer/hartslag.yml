@@ -2,8 +2,8 @@
 # de beheerconsole; blijft hij uit, dan staan Prometheus of Alertmanager stil, en dan komt er van geen
 # enkele andere regel een melding. De console meldt dat (onder Meldingen), niet deze regel.
 #
-# Alleen voor de eigen Prometheus op ZAD; niet in beheer/meldingen/, want elke voorziening richt haar
-# eigen hartslag in.
+# Voor de eigen Prometheus op ZAD en die van de lokale demo-stack; niet in beheer/meldingen/, want elke
+# voorziening richt haar eigen hartslag in.
 groups:
   - name: hartslag
     rules:

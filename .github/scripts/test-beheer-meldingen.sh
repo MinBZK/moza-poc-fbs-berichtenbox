@@ -224,10 +224,14 @@ beheer, meldingen, zad = (pathlib.Path(p) for p in sys.argv[1:])
 bestanden = {p.name for p in meldingen.glob("*.yml") if p.name != "toetsen.yml"}
 configs = {naam: yaml.safe_load((beheer / naam).read_text()) for naam in ("prometheus.yml", "prometheus-hostnet.yml")}
 for naam, cfg in [*configs.items(), ("zad-beheer/prometheus.yml", yaml.safe_load((zad / "prometheus.yml").read_text()))]:
-    # Alleen de regels uit beheer/meldingen/; de ZAD-config laadt daarnaast zijn eigen hartslag.
+    # Alleen de regels uit beheer/meldingen/; de hartslag van ZAD toetst de lus hieronder apart.
     genoemd = {pathlib.PurePosixPath(p).name for p in cfg.get("rule_files", []) if "/regels-zad/" not in p}
     if genoemd != bestanden:
         sys.exit(f"{naam}: rule_files {sorted(genoemd)} is niet gelijk aan de regelbestanden {sorted(bestanden)}")
+for naam, cfg in configs.items():
+    # Zonder hartslag meldt het stelselportaal van de demo dat de monitoring zwijgt.
+    if "/etc/regels-zad/hartslag.yml" not in cfg.get("rule_files", []):
+        sys.exit(f"{naam}: laadt de hartslag /etc/regels-zad/hartslag.yml niet")
 for cfg in configs.values():
     for job in cfg.get("scrape_configs", []) + cfg.get("alerting", {}).get("alertmanagers", []):
         job.pop("static_configs", None)
@@ -257,19 +261,25 @@ if uitvoer=$(python3 - "$DEMO_BEHEER" "$ZAD_BEHEER" 2>&1 <<'PY'
 import pathlib, sys, yaml
 
 beheer, zad = (pathlib.Path(p) for p in sys.argv[1:])
-configs = {naam: yaml.safe_load((beheer / naam).read_text()) for naam in ("alertmanager.yml", "alertmanager-hostnet.yml")}
+# Het adres is de beheerpoort van het stelselportaal in compose.yaml, in hostnet op loopback.
+verwacht = {
+    "alertmanager.yml": "http://beheerconsole:28093/q/meldingen",
+    "alertmanager-hostnet.yml": "http://127.0.0.1:28093/q/meldingen",
+}
+configs = {naam: yaml.safe_load((beheer / naam).read_text()) for naam in verwacht}
 zad_route = yaml.safe_load((zad / "alertmanager.yml").read_text())["route"]
 for naam, cfg in configs.items():
     if cfg["route"] != zad_route:
         sys.exit(f"demo/beheer/{naam}: route wijkt af van die van ZAD")
     for ontvanger in cfg["receivers"]:
         for webhook in ontvanger.get("webhook_configs", []):
-            webhook.pop("url")
+            if webhook.pop("url") != verwacht[naam]:
+                sys.exit(f"demo/beheer/{naam}: de webhook gaat niet naar {verwacht[naam]}")
 if configs["alertmanager.yml"] != configs["alertmanager-hostnet.yml"]:
     sys.exit("alertmanager.yml en alertmanager-hostnet.yml verschillen buiten het adres van de webhook")
 PY
 ); then
-  ok "de Alertmanager van de demo routeert zoals die van ZAD; de twee varianten verschillen alleen in het webhook-adres"
+  ok "de Alertmanager van de demo routeert zoals die van ZAD, naar de beheerpoort van het stelselportaal"
 else
   fout "$uitvoer"
 fi

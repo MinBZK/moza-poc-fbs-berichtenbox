@@ -197,6 +197,9 @@ services:
       TZ: Europe/Amsterdam
       QUARKUS_PROFILE: dev
       QUARKUS_HTTP_HOST: 0.0.0.0
+      # Prometheus leest de beheerpoort op `berichtenmagazijn-a:28090`; onder dev gaf die Host een lege
+      # 400, en dan meldt het stelselportaal het magazijn als verdwenen (zie de uitvraag).
+      QUARKUS_HTTP_HOST_VALIDATION_REQUIRE_LOCALHOST: "false"
       DB_JDBC_URL: jdbc:postgresql://postgres-a:5432/berichtenmagazijn
       MAGAZIJN_OIN: "00000000000000100000"
       # Downstreams (aanmeld=echte uitvraag-webhook, notificatie) lopen via Toxiproxy zodat fase 5
@@ -231,6 +234,8 @@ services:
       TZ: Europe/Amsterdam
       QUARKUS_PROFILE: dev
       QUARKUS_HTTP_HOST: 0.0.0.0
+      # Zie magazijn A: Prometheus leest de beheerpoort onder de containernaam.
+      QUARKUS_HTTP_HOST_VALIDATION_REQUIRE_LOCALHOST: "false"
       DB_JDBC_URL: jdbc:postgresql://postgres-b:5432/berichtenmagazijn
       MAGAZIJN_OIN: "00000001823288444000"
       # Downstreams via Toxiproxy (zie magazijn-a). Beide magazijnen delen de proxies aanmeld/notificatie.
@@ -244,14 +249,18 @@ services:
 
   # Het magazijnportaal naast elk magazijn, zoals op ZAD (`magazijnportaala` en `magazijnportaalb`,
   # demo/environment/zad-demo/magazijnportaal.md). Eén image, gebouwd met
-  # -Dbeheerconsole.portaal=magazijn; de twee containers zijn nu nog gelijk.
+  # -Dbeheerconsole.portaal=magazijn.
   #
   # Binnen hun netns luisteren beide op 8093, met de beheerpoort op 28093; alleen de gepubliceerde
   # poorten verschillen: 8190/28190 naast magazijn A (8090), 8191/28191 naast B (8091). In hostnet
   # luisteren ze op die poorten zelf. De beheerpoort draagt de webhook voor meldingen
   # (POST /q/meldingen), die onder dev zonder token open is. Daarom staat hij altijd op loopback,
   # ook met DEMO_BIND=0.0.0.0, net als Alertmanager. Alertmanager stuurt zijn meldingen naar het
-  # stelselportaal, niet hierheen, net als op ZAD: de lijst blijft leeg tot je er zelf een stuurt.
+  # stelselportaal, niet hierheen, net als op ZAD: de lijst blijft leeg tot je er zelf een stuurt, en
+  # zonder hartslag toont het portaal na ongeveer een kwartier dat de monitoring zwijgt.
+  #
+  # De Host-controle staat uit om dezelfde reden als bij de uitvraag: met DEMO_BIND=0.0.0.0 komt een
+  # browser op een ander adres binnen, en dat gaf onder dev een lege 400.
   magazijnportaal-a:
     image: fbs-demo/fbs-magazijnportaal:demo
     profiles: [demo]
@@ -262,6 +271,7 @@ services:
       TZ: Europe/Amsterdam
       QUARKUS_PROFILE: dev
       QUARKUS_HTTP_HOST: 0.0.0.0
+      QUARKUS_HTTP_HOST_VALIDATION_REQUIRE_LOCALHOST: "false"
 
   magazijnportaal-b:
     image: fbs-demo/fbs-magazijnportaal:demo
@@ -273,6 +283,7 @@ services:
       TZ: Europe/Amsterdam
       QUARKUS_PROFILE: dev
       QUARKUS_HTTP_HOST: 0.0.0.0
+      QUARKUS_HTTP_HOST_VALIDATION_REQUIRE_LOCALHOST: "false"
 
   # Netwerk-storingssimulator tussen de uitvraag en zijn afhankelijkheden. Proxies vast uit
   # /proxies.json; de demo-console voegt runtime toxics toe via de admin-API (:8474).
@@ -429,6 +440,7 @@ services:
       # Het document is bedoeld om vanaf elk adres gelezen te worden; zie de toelichting bij de
       # uitvraag over de Host-controle onder dev.
       QUARKUS_HTTP_HOST_VALIDATION_REQUIRE_LOCALHOST: "false"
+      STELSELDOCUMENT_UITGEVER_OIN: "00000000000000001000"
       STELSELDOCUMENT_OMGEVING: demo
       STELSELDOCUMENT_KEYSTORE_PAD: /etc/stelselregister/keystore.p12
       MAGAZIJN_A_URL: http://${DEMO_HOST:-localhost}:8090
@@ -469,7 +481,8 @@ services:
       # een lege 400 (zie de toelichting bij de uitvraag).
       QUARKUS_HTTP_HOST_VALIDATION_REQUIRE_LOCALHOST: "false"
       STELSELREGISTER_URL: http://stelselregister:8094
-      # Dezelfde uitgever en omgeving als waarmee het stelselregister hierboven ondertekent.
+      # Dezelfde uitgever en omgeving als bij het stelselregister hierboven; demo/up.sh eist bij de
+      # start dat het portaal het document daarmee als geldig toetst.
       STELSELDOCUMENT_UITGEVER_OIN: "00000000000000001000"
       STELSELDOCUMENT_OMGEVING: demo
 

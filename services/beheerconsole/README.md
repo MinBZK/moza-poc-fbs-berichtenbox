@@ -81,7 +81,8 @@ lopen geen meldingen". `MELDINGEN_HERHAALINTERVAL` (standaard 6 minuten) is die 
 let op dat Alertmanager pas op tijd herhaalt als `repeat_interval` kleiner is dan `group_interval`. Een
 opgeloste melding blijft een dag staan. Lokaal proberen kan met de Bruno-collectie
 (`bruno/beheerconsole/meldingen/`); op ZAD stuurt de Alertmanager uit
-[`demo/environment/zad-beheer/`](../../demo/environment/zad-beheer/README.md).
+[`demo/environment/zad-beheer/`](../../demo/environment/zad-beheer/README.md), in de demo-stack die uit
+`demo/beheer/`.
 
 Een stelselregister in `quarkus:dev` ondertekent met een wegwerpketen die bij elke start verandert.
 Die root is niet vooraf vast te leggen: laat `STELSELDOCUMENT_ROOT_PEM` dan leeg (`NIET_GETOETST`),

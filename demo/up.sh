@@ -166,9 +166,17 @@ fi
 "$ROOT/demo/environment/stelselregister/pki/maak-keten.sh"
 # De root voor het stelselportaal, dat hem als waarde neemt en niet als bestand: één regel met \n,
 # die compose in een waarde tussen dubbele aanhalingstekens terugzet naar regeleinden.
+# Losse toewijzing: errexit grijpt niet in bij een command substitution binnen een argument, en een
+# lege waarde start het portaal stil zonder root.
 ROOT_PEM="$ROOT/demo/environment/stelselregister/pki/out/root.pem"
-printf 'STELSELDOCUMENT_ROOT_PEM="%s"\n' "$(awk '{ printf "%s\\n", $0 }' "$ROOT_PEM")" \
-    > "$ROOT/demo/generated/beheerconsole.env"
+
+if [ ! -s "$ROOT_PEM" ]; then
+    echo "FOUT: $ROOT_PEM ontbreekt of is leeg; verwijder demo/environment/stelselregister/pki/out en start opnieuw." >&2
+    exit 1
+fi
+
+ROOT_PEM_REGEL="$(awk '{ printf "%s\\n", $0 }' "$ROOT_PEM")"
+printf 'STELSELDOCUMENT_ROOT_PEM="%s"\n' "$ROOT_PEM_REGEL" > "$ROOT/demo/generated/beheerconsole.env"
 
 # --- starten ----------------------------------------------------------------------------------
 
@@ -378,6 +386,22 @@ wacht_op "demo-proxy"          demo-proxy          curl -sSf --max-time 3 http:/
 wacht_op "prometheus"          prometheus          curl -sSf --max-time 3 http://127.0.0.1:9095/-/ready
 wacht_op "alertmanager"        alertmanager        curl -sSf --max-time 3 http://127.0.0.1:9096/-/ready
 wacht_op "grafana"             grafana             curl -sSf --max-time 3 http://127.0.0.1:3095/api/health
+
+# Health zegt niet of het stelselportaal het document kan toetsen: zonder root, met een andere
+# uitgever of zonder stelselregister is het ook ready. Daarom de uitkomst zelf. En de meldketen als
+# geheel: de hartslag komt pas binnen als Prometheus, Alertmanager en de webhook alle drie werken.
+STELSEL_CHECK='
+import json, sys, urllib.request
+status = json.load(urllib.request.urlopen("http://127.0.0.1:8093/api/v1/stelsel", timeout=3))["verificatie"]["status"]
+sys.exit(0 if status == "GELDIG" else f"stelseldocument: {status}")
+'
+HARTSLAG_CHECK='
+import json, sys, urllib.request
+meldingen = json.load(urllib.request.urlopen("http://127.0.0.1:8093/api/v1/meldingen", timeout=3))
+sys.exit(0 if meldingen.get("laatsteHartslag") else "nog geen hartslag van Alertmanager")
+'
+wacht_op "stelselportaal toetst het stelseldocument" beheerconsole python3 -c "$STELSEL_CHECK"
+wacht_op "hartslag in het stelselportaal"            alertmanager  python3 -c "$HARTSLAG_CHECK"
 
 # Opnieuw, nu de console draait: die maakt de proxies zelf aan en overschrijft daarmee wat er uit
 # het bestand geladen was. Wijken haar adressen af van deze modus, dan blijkt dat pas hier — de
