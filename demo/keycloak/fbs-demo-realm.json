@@ -1,0 +1,76 @@
+{
+  "realm": "fbs-demo",
+  "displayName": "FBS lokale demo",
+  "enabled": true,
+  "sslRequired": "external",
+  "roles": {
+    "realm": [
+      { "name": "stelsel-meekijker" },
+      { "name": "stelsel-beheerder" },
+      { "name": "stelsel-logboekinzage" },
+      { "name": "magazijn-00000000000000100000-meekijker" },
+      { "name": "magazijn-00000000000000100000-beheerder" },
+      { "name": "magazijn-00000000000000100000-logboekinzage" },
+      { "name": "magazijn-00000001823288444000-meekijker" },
+      { "name": "magazijn-00000001823288444000-beheerder" },
+      { "name": "magazijn-00000001823288444000-logboekinzage" }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "beheerportaal",
+      "name": "Beheerportalen van de lokale demo",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "lokale-demo-beheerportaal-geheim-niet-voor-productie",
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": true,
+      "implicitFlowEnabled": false,
+      "serviceAccountsEnabled": false,
+      "redirectUris": [
+        "http://localhost:8093/*",
+        "http://127.0.0.1:8093/*",
+        "http://localhost:8190/*",
+        "http://127.0.0.1:8190/*",
+        "http://localhost:8191/*",
+        "http://127.0.0.1:8191/*"
+      ],
+      "webOrigins": ["+"],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "+"
+      }
+    }
+  ],
+  "users": [
+    {
+      "username": "alice",
+      "enabled": true,
+      "email": "alice@demo.invalid",
+      "emailVerified": true,
+      "firstName": "Alice",
+      "lastName": "Demo",
+      "credentials": [{ "type": "password", "value": "alice", "temporary": false }],
+      "realmRoles": [
+        "stelsel-beheerder",
+        "stelsel-logboekinzage",
+        "magazijn-00000000000000100000-beheerder",
+        "magazijn-00000000000000100000-logboekinzage",
+        "magazijn-00000001823288444000-beheerder",
+        "magazijn-00000001823288444000-logboekinzage"
+      ]
+    },
+    {
+      "username": "bob",
+      "enabled": true,
+      "email": "bob@demo.invalid",
+      "emailVerified": true,
+      "firstName": "Bob",
+      "lastName": "Demo",
+      "credentials": [{ "type": "password", "value": "bob", "temporary": false }],
+      "realmRoles": ["stelsel-meekijker", "magazijn-00000000000000100000-meekijker"]
+    }
+  ]
+}

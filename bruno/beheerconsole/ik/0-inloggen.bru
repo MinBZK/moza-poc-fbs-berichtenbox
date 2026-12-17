@@ -1,19 +1,19 @@
 meta {
-  name: 0. Inloggen bij de Keycloak van quarkus:dev (alice)
+  name: 0. Inloggen bij Keycloak (alice)
   type: http
   seq: 0
 }
 
 post {
-  url: {{keycloakUrl}}/realms/quarkus/protocol/openid-connect/token
+  url: {{keycloakUrl}}/realms/{{keycloakRealm}}/protocol/openid-connect/token
   body: formUrlEncoded
   auth: none
 }
 
 body:form-urlencoded {
   grant_type: password
-  client_id: quarkus-app
-  client_secret: secret
+  client_id: {{keycloakClient}}
+  client_secret: {{keycloakSecret}}
   username: alice
   password: alice
 }

@@ -252,6 +252,7 @@ demo/up.sh down
 | grafana | 3095 | De dashboards uit `beheer/dashboards/`, zonder inloggen te bekijken (§9b) |
 | beheerconsole | 8093 | Het stelselportaal, zoals op ZAD (§5c): het stelseldocument, getoetst tegen de root, en de meldingen. Beheerpoort 28093, altijd op loopback |
 | magazijnportaal-a / -b | 8190 / 8191 | Het magazijnportaal naast magazijn A en B, zoals op ZAD (§5c). Beheerpoort 28190 / 28191, altijd op loopback |
+| keycloak | 8180 | Waar de drie beheerportalen inloggen (§5c), realm `fbs-demo` uit `demo/keycloak/`. Beheer op <http://localhost:8180/admin/> met `admin`/`admin` |
 
 De uitvraag loopt in de demo door Toxiproxy voor redis, profiel, de twee echte magazijnen en zijn
 logboek (`logboek`, :15434 naar postgres-uitvraag); de magazijn-downstreams (aanmeld, notificatie)
@@ -370,13 +371,23 @@ herlaad over een origin-grens, waarna het paneel het frame opnieuw laadt.
 
 ## 5c. De beheerportalen
 
-Dezelfde beheerportalen als op ZAD, zonder inlogmuur:
+Dezelfde beheerportalen als op ZAD. Ze loggen zelf in, net als daar, bij de Keycloak op 8180:
 
 | Portaal | Adres | Op ZAD |
 |---|---|---|
 | Stelselportaal | <http://localhost:8093/> | `beheerconsole` in `fb-m6c` ([`beheerconsole.md`](../demo/environment/zad-demo/beheerconsole.md)) |
 | Magazijnportaal naast magazijn A | <http://localhost:8190/> | `magazijnportaala` in `mpfm-w3h` ([`magazijnportaal.md`](../demo/environment/zad-demo/magazijnportaal.md)) |
 | Magazijnportaal naast magazijn B | <http://localhost:8191/> | `magazijnportaalb` in `mpfm-w3h` |
+
+**Inloggen** gaat met `alice` (alle rollen, in alle drie de portalen) of `bob` (meekijker, in het
+stelselportaal en bij magazijn A); het wachtwoord is gelijk aan de naam. De rollen heten zoals op ZAD
+(`stelsel-<rol>`, `magazijn-<OIN>-<rol>`), in de realm `fbs-demo` uit
+`demo/keycloak/fbs-demo-realm.json`. Een gebruiker of rol erbij: in de beheerconsole van Keycloak, of
+in dat bestand en daarna `demo/up.sh down` en opnieuw starten (de realm wordt alleen bij een nieuwe
+container ingelezen). Gebruik `localhost` of `127.0.0.1`: Keycloak stuurt de browser naar
+`localhost:8180`, en het sessiecookie is `Secure`, wat een browser alleen op die adressen over http
+aanneemt. Vanaf een andere machine (`DEMO_BIND=0.0.0.0`) lukt inloggen dus niet; gebruik dan een
+tunnel naar 8093, 8190, 8191 en 8180.
 
 **Het stelselportaal** leest het stelseldocument bij het stelselregister op 8094 en toetst het tegen
 de root uit `demo/environment/stelselregister/pki/out/root.pem`; `demo/up.sh` geeft die mee via
@@ -406,7 +417,8 @@ curl -sS -X POST http://127.0.0.1:28190/q/meldingen -H 'Content-Type: applicatio
 ```
 
 De Bruno-collectie doet hetzelfde met de omgeving `magazijnportaal-a` (`bruno/beheerconsole/`); de
-omgeving `lokaal` wijst naar het stelselportaal (8093). Een magazijnportaal bewaart meldingen in het
+omgeving `stelselportaal-demo` wijst naar het stelselportaal in de stack (8093), `lokaal` naar
+`quarkus:dev` met zijn eigen Keycloak. Haal eerst een token met `ik/0-inloggen`. Een magazijnportaal bewaart meldingen in het
 geheugen: na een herstart van de container is de lijst leeg.
 
 ---

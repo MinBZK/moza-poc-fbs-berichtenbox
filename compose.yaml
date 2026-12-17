@@ -242,6 +242,39 @@ services:
       MAGAZIJN_PUBLICATIE_DOWNSTREAMS_AANMELD_MAX_POGINGEN: "50"
       MAGAZIJN_PUBLICATIE_DOWNSTREAMS_NOTIFICATIE_MAX_POGINGEN: "50"
 
+  # De Keycloak waar de drie beheerportalen hieronder bij inloggen, zoals op ZAD de realm van hun
+  # project. Realm `fbs-demo` uit demo/keycloak/: `alice` (alle rollen in de drie portalen) en `bob`
+  # (meekijker in het stelselportaal en bij magazijn A), wachtwoord gelijk aan de naam. Alleen demo;
+  # geen gebruiker of geheim hieruit hoort ergens anders.
+  #
+  # De browser bereikt hem op localhost:8180 en de portalen intern op keycloak:8080. KC_HOSTNAME
+  # zet de uitgever vast op het adres van de browser, en met een dynamische backchannel krijgt een
+  # portaal de token- en sleutel-endpoints op het adres waarop hij vroeg. Zo is de uitgever in elk
+  # token gelijk, van welke kant het ook kwam. Inloggen werkt daardoor alleen via localhost of
+  # 127.0.0.1: met DEMO_BIND=0.0.0.0 stuurt het portaal een andere machine naar localhost.
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.3@sha256:d4b6ba7b426d96b94d4b47d631d6eaa435c86a4857785491522aec92c51bc222
+    profiles: [demo]
+    command: ["start-dev", "--import-realm"]
+    ports:
+      - "${DEMO_BIND:-127.0.0.1}:8180:8080"
+    environment:
+      TZ: Europe/Amsterdam
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+      KC_HOSTNAME: http://localhost:8180
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      KC_HEALTH_ENABLED: "true"
+    volumes:
+      - ./demo/keycloak/fbs-demo-realm.json:/opt/keycloak/data/import/fbs-demo-realm.json:ro
+    # Het image heeft geen curl; bash met /dev/tcp wel. Health staat op de beheerpoort, 9000, in
+    # hostnet een andere (zie de overlay).
+    healthcheck:
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/$${KC_HTTP_MANAGEMENT_PORT:-9000} && printf 'GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q UP <&3"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
   # Het magazijnportaal naast elk magazijn, zoals op ZAD (`magazijnportaala` en `magazijnportaalb`,
   # demo/environment/zad-demo/magazijnportaal.md). Eén image, gebouwd met
   # -Dbeheerconsole.portaal=magazijn.
@@ -256,6 +289,9 @@ services:
   magazijnportaal-a:
     image: fbs-demo/fbs-magazijnportaal:demo
     profiles: [demo]
+    depends_on:
+      keycloak:
+        condition: service_healthy
     ports:
       - "${DEMO_BIND:-127.0.0.1}:8190:8093"
       - "127.0.0.1:28190:28093"
@@ -263,10 +299,18 @@ services:
       TZ: Europe/Amsterdam
       QUARKUS_PROFILE: dev
       QUARKUS_HTTP_HOST: 0.0.0.0
+      MAGAZIJN_OIN: "00000000000000100000"
+      # Inloggen bij de Keycloak hierboven; het profiel dev neemt ook een bearer-token aan.
+      QUARKUS_OIDC_AUTH_SERVER_URL: http://keycloak:8080/realms/fbs-demo
+      QUARKUS_OIDC_CLIENT_ID: beheerportaal
+      QUARKUS_OIDC_CREDENTIALS_SECRET: lokale-demo-beheerportaal-geheim-niet-voor-productie
 
   magazijnportaal-b:
     image: fbs-demo/fbs-magazijnportaal:demo
     profiles: [demo]
+    depends_on:
+      keycloak:
+        condition: service_healthy
     ports:
       - "${DEMO_BIND:-127.0.0.1}:8191:8093"
       - "127.0.0.1:28191:28093"
@@ -274,6 +318,11 @@ services:
       TZ: Europe/Amsterdam
       QUARKUS_PROFILE: dev
       QUARKUS_HTTP_HOST: 0.0.0.0
+      MAGAZIJN_OIN: "00000001823288444000"
+      # Inloggen bij de Keycloak hierboven; het profiel dev neemt ook een bearer-token aan.
+      QUARKUS_OIDC_AUTH_SERVER_URL: http://keycloak:8080/realms/fbs-demo
+      QUARKUS_OIDC_CLIENT_ID: beheerportaal
+      QUARKUS_OIDC_CREDENTIALS_SECRET: lokale-demo-beheerportaal-geheim-niet-voor-productie
 
   # Netwerk-storingssimulator tussen de uitvraag en zijn afhankelijkheden. Proxies vast uit
   # /proxies.json; de demo-console voegt runtime toxics toe via de admin-API (:8474).
@@ -460,6 +509,8 @@ services:
     depends_on:
       stelselregister:
         condition: service_started
+      keycloak:
+        condition: service_healthy
     env_file:
       - path: demo/generated/beheerconsole.env
         required: false
@@ -468,6 +519,10 @@ services:
       QUARKUS_PROFILE: dev
       QUARKUS_HTTP_HOST: 0.0.0.0
       STELSELREGISTER_URL: http://stelselregister:8094
+      # Inloggen bij de Keycloak hierboven; het profiel dev neemt ook een bearer-token aan.
+      QUARKUS_OIDC_AUTH_SERVER_URL: http://keycloak:8080/realms/fbs-demo
+      QUARKUS_OIDC_CLIENT_ID: beheerportaal
+      QUARKUS_OIDC_CREDENTIALS_SECRET: lokale-demo-beheerportaal-geheim-niet-voor-productie
       # Dezelfde uitgever en omgeving als bij het stelselregister hierboven. De uitgever volgt de shell;
       # maak-keten.sh zet hem alleen bij de eerste aanmaak in het ondertekencertificaat. demo/up.sh
       # eist bij elke start dat het portaal het document daarmee als geldig toetst.

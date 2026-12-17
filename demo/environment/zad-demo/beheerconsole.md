@@ -9,7 +9,8 @@ stelselregister publiek moet blijven.
 Wat de console doet staat in [`services/beheerconsole/README.md`](../../../services/beheerconsole/README.md)
 en in het plan [`docs/plans/2026-11-27-beheerconsole.md`](../../../docs/plans/2026-11-27-beheerconsole.md).
 Dit bestand is de eenmalige inrichting. Lokaal draait dezelfde console in de demo-stack
-([`docs/demo-runbook.md`](../../../docs/demo-runbook.md), §5c), zonder inlogmuur en zonder tokens.
+([`docs/demo-runbook.md`](../../../docs/demo-runbook.md), §5c), zonder inlogmuur en zonder tokens,
+met inloggen bij een eigen Keycloak zoals in hoofdstuk 5.
 
 `zadctl project use` wist de API-key van het actieve project uit `.env.zadctl`. Werk voor dit
 project daarom vanuit een eigen map met een eigen `.env.zadctl`, niet vanuit de root van de repo.

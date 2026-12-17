@@ -68,6 +68,10 @@ services:
   berichtenmagazijn-b:
     image: localhost/fbs-demo/fbs-berichtenmagazijn:demo
 
+  keycloak:
+    volumes:
+      - ./demo/keycloak/fbs-demo-realm.json:/opt/keycloak/data/import/fbs-demo-realm.json:ro,z
+
   magazijnportaal-a:
     image: localhost/fbs-demo/fbs-magazijnportaal:demo
 

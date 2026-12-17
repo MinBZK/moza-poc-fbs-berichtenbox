@@ -279,7 +279,7 @@ wacht_op() {
 }
 
 INFRA=(redis postgres-a postgres-b postgres-uitvraag postgres-simulator profiel-service
-       magazijn-a magazijn-b aanmeld-stub notificatie-stub toxiproxy)
+       magazijn-a magazijn-b aanmeld-stub notificatie-stub toxiproxy keycloak)
 SERVICES=(berichtenmagazijn-a berichtenmagazijn-b magazijn-simulator berichtenuitvraag demo-console
           demo-personas stelselregister portaal demo-proxy prometheus alertmanager grafana
           beheerconsole magazijnportaal-a magazijnportaal-b)
@@ -314,6 +314,10 @@ wacht_op "postgres-uitvraag" postgres-uitvraag "${C[@]}" exec -T postgres-uitvra
 wacht_op "profiel-service" profiel-service curl -sSf --max-time 3 http://127.0.0.1:8089/__admin/mappings
 wacht_op "postgres-simulator" postgres-simulator "${C[@]}" exec -T postgres-simulator \
     pg_isready -U magazijnsimulator -d magazijnsimulator -p "$PGPORT_SIMULATOR"
+# De realm zelf en niet alleen health: zonder geïmporteerde realm is Keycloak ook ready, en dan start
+# geen portaal.
+wacht_op "keycloak" keycloak curl -sSf --max-time 3 -o /dev/null \
+    http://127.0.0.1:8180/realms/fbs-demo/.well-known/openid-configuration
 
 # Elke proxy afzonderlijk controleren, niet of de admin-API leeft en ook niet of één bekende naam
 # er staat. Toxiproxy stopt namelijk bij de eerste listener die niet kan binden, laat de rest van
@@ -400,9 +404,23 @@ wacht_op "grafana"             grafana             curl -sSf --max-time 3 http:/
 # schakel voor schakel: Prometheus leest elk target, de hartslag gaat af, en het portaal ontvangt hem
 # na deze start. Een hartslag van vóór de start telt niet: het portaal bewaart hem in het geheugen,
 # dus een tweede start zou anders op een oude slagen.
-STELSEL_CHECK='
-import json, sys, urllib.request
-v = json.load(urllib.request.urlopen("http://127.0.0.1:8093/api/v1/stelsel", timeout=3))["verificatie"]
+# Het stelselportaal vraagt een login. Onder het profiel dev neemt het ook een bearer-token aan; dit
+# haalt er een voor alice bij de lokale Keycloak, met de password-grant die alleen de demo-realm kent.
+PORTAAL_API='
+import json, urllib.parse, urllib.request
+def portaal(pad):
+    login = urllib.parse.urlencode({"grant_type": "password", "client_id": "beheerportaal",
+        "client_secret": "lokale-demo-beheerportaal-geheim-niet-voor-productie",
+        "username": "alice", "password": "alice"}).encode()
+    token = json.load(urllib.request.urlopen(
+        "http://127.0.0.1:8180/realms/fbs-demo/protocol/openid-connect/token", login, timeout=3))["access_token"]
+    verzoek = urllib.request.Request("http://127.0.0.1:8093" + pad,
+        headers={"Authorization": "Bearer " + token, "Accept": "application/json"})
+    return json.load(urllib.request.urlopen(verzoek, timeout=3))
+'
+STELSEL_CHECK="$PORTAAL_API"'
+import sys
+v = portaal("/api/v1/stelsel")["verificatie"]
 status, reden = v["status"], v.get("reden", "geen reden")
 sys.exit(0 if status == "GELDIG" else f"stelseldocument: {status} ({reden})")
 '
@@ -418,10 +436,10 @@ alerts = json.load(urllib.request.urlopen("http://127.0.0.1:9095/api/v1/alerts",
 sys.exit(0 if any(a["labels"].get("alertname") == "Watchdog" and a["state"] == "firing" for a in alerts) else "Watchdog gaat niet af")
 '
 # Zonder fromisoformat: Python vóór 3.11 (macOS) leest geen fractie van negen cijfers met een Z.
-HARTSLAG_CHECK='
-import json, sys, urllib.request
+HARTSLAG_CHECK="$PORTAAL_API"'
+import sys
 from datetime import datetime, timezone
-h = json.load(urllib.request.urlopen("http://127.0.0.1:8093/api/v1/meldingen", timeout=3)).get("laatsteHartslag")
+h = portaal("/api/v1/meldingen").get("laatsteHartslag")
 if not h:
     sys.exit("nog geen hartslag van Alertmanager")
 t = datetime.strptime(h[:19], "%Y-%m-%dT%H:%M:%S").replace(tzinfo=timezone.utc).timestamp()
@@ -464,3 +482,4 @@ echo
 echo "Draait ($MODUS). Demo: http://127.0.0.1:8097/bediening/"
 echo "Beheer: http://127.0.0.1:3095/ (Grafana), http://127.0.0.1:9095/alerts (Prometheus) en http://127.0.0.1:9096/ (Alertmanager)"
 echo "Beheerportalen: http://127.0.0.1:8093/ (stelselportaal), http://127.0.0.1:8190/ en http://127.0.0.1:8191/ (magazijnportaal naast A en B)"
+echo "  Inloggen als alice (alle rollen) of bob (meekijker), wachtwoord gelijk aan de naam; Keycloak: http://localhost:8180/admin/ (admin/admin)"

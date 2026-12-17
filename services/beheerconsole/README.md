@@ -44,7 +44,8 @@ Op ZAD draait het stelselportaal als `beheerconsole` in `fb-m6c`, het magazijnpo
 `magazijnportaala` en `magazijnportaalb` naast de demomagazijnen in `mpfm-w3h`
 ([`demo/environment/zad-demo/magazijnportaal.md`](../../demo/environment/zad-demo/magazijnportaal.md)).
 De lokale demo-stack (`demo/up.sh`) draait dezelfde opstelling: het stelselportaal op 8093, met de
-meldingen van de lokale Alertmanager, en het magazijnportaal naast beide magazijnen op 8190 en 8191
+meldingen van de lokale Alertmanager, en het magazijnportaal naast beide magazijnen op 8190 en 8191,
+alle drie met inloggen bij een eigen Keycloak op 8180
 ([`docs/demo-runbook.md`](../../docs/demo-runbook.md), §5c).
 
 Een onderdeel toevoegen: schermen onder `src/main/webui/src/onderdelen/<naam>/`, het onderdeel in de
