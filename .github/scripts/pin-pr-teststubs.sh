@@ -87,6 +87,9 @@ case "${1:-}" in
   # vóór de aanroep, dus dit is een getrouwe simulatie en geen aanname.
   diff)      cmp -s "$MOMENTOPNAME" "$DOELBESTAND" ;;
   ls-remote) exit "${LS_REMOTE_CODE:-0}" ;;
+  # `git show <ref>:<bestand>` geeft de inhoud op de remote-branch; zonder REMOTE_INHOUD bestaat
+  # die niet, zoals bij een branch die nog niet gepusht is.
+  show)      [ -n "${REMOTE_INHOUD:-}" ] && cat "$REMOTE_INHOUD" ;;
   push)      [ "${GIT_PUSH_FAALT:-0}" = 0 ] ;;
   # `git commit` eindigt niet-nul als er niets te committen valt — een reële uitkomst zodra de pin
   # tussen twee stappen door al goed blijkt te staan.

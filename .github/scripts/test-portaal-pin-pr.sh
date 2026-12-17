@@ -64,6 +64,7 @@ bevat "verouderde pin zonder open PR pusht de branch" "git push -f origin chore/
 body "de nieuwe PR noemt de tag waarnaar hij gaat" "$TAG"
 body "de nieuwe PR noemt de referentie die er stond" "$HUIDIG"
 body "de nieuwe PR zegt dat de pin ook voor ZAD geldt" "Deze regel is de pin voor de lokale demo én voor ZAD"
+body "de nieuwe PR zegt hoe de checks alsnog starten" "Sluit hem en heropen hem"
 regel "de image-regel draagt de nieuwe digest" "$NIEUWE_REGEL"
 regel_niet "de oude image-regel is weg" "$OUDE_REGEL"
 # De volledige aanroepen, niet alleen het commando: een `commit -a` of een weggevallen pathspec zou
@@ -84,6 +85,32 @@ bevat_niet "verouderde pin met open PR opent geen tweede" "gh pr create"
 bevat "verouderde pin met open PR pusht de branch" "git push -f origin chore/portaal-pin"
 body "de bijgewerkte body noemt de tag van deze run" "$TAG"
 regel "de bijgewerkte PR draagt de nieuwe digest" "$NIEUWE_REGEL"
+body "de bijgewerkte body zegt hoe de checks alsnog starten" "Sluit hem en heropen hem"
+
+# --- 2b. Open PR draagt de pin al: niet opnieuw pushen ---
+# De rest van compose.yaml mag op de branch afwijken (main bewoog): alleen de pin-regel telt.
+nieuw_geval pr-draagt-pin
+schrijf_compose "$OUDE_REGEL"
+vastleggen
+REMOTE="$WERKMAP/pr-draagt-pin/remote"
+{ echo "# ouder commentaar op de branch"; cat "$COMPOSE"; } | sed "s|^$OUDE_REGEL\$|$NIEUWE_REGEL|" > "$REMOTE"
+PR_LIJST=$EIGEN_PR STATUS=verouderd REGEL="$NIEUWE_REGEL" REMOTE_INHOUD="$REMOTE" uitvoeren
+gelijk "een PR die de pin al draagt eindigt groen" "$CODE" 0
+bevat_niet "een PR die de pin al draagt wordt niet opnieuw gepusht" "git push"
+bevat_niet "een PR die de pin al draagt krijgt geen nieuwe body" "gh pr edit"
+bevat_niet "een PR die de pin al draagt levert geen tweede PR" "gh pr create"
+meldt "een PR die de pin al draagt wordt benoemd" "draagt $TAG al"
+
+# --- 2c. Open PR draagt een oudere pin: wel pushen ---
+nieuw_geval pr-draagt-oude-pin
+schrijf_compose "$OUDE_REGEL"
+vastleggen
+REMOTE="$WERKMAP/pr-draagt-oude-pin/remote"
+cp "$COMPOSE" "$REMOTE"
+PR_LIJST=$EIGEN_PR STATUS=verouderd REGEL="$NIEUWE_REGEL" REMOTE_INHOUD="$REMOTE" uitvoeren
+gelijk "een PR met een oudere pin eindigt groen" "$CODE" 0
+bevat "een PR met een oudere pin wordt bijgewerkt" "git push -f origin chore/portaal-pin"
+bevat "een PR met een oudere pin krijgt een nieuwe body" "gh pr edit 42"
 
 # --- 3. Pin bij, open PR: opruimen ---
 nieuw_geval bij-met-pr
@@ -394,7 +421,7 @@ schrijf_compose "$OUDE_REGEL"
 vastleggen
 PR_LIJST='[]' STATUS=verouderd REGEL="$NIEUWE_REGEL" GH_TOKEN="" uitvoeren
 niet_nul "een ontbrekend token faalt hard" "$CODE"
-meldt "een ontbrekend token noemt de secret" "FUZZ_PIN_TOKEN ontbreekt"
+meldt "een ontbrekend token noemt de variabele" "GH_TOKEN ontbreekt"
 bevat_niet "een ontbrekend token raakt de PR-lijst niet" "gh pr list"
 
 # --- 18. Onleesbare compose.yaml: benoemde fout in plaats van een kale tool-melding ---
