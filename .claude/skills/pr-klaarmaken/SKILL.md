@@ -50,9 +50,8 @@ in CI omvalt.
 ## 4. Triëer de warnings
 
 Loop de build-output na op waarschuwingen. Nieuwe, onverklaarde warnings blokkeren de PR: los ze op
-of accepteer ze bewust met reden. Al geaccepteerd (buiten eigen beheer, uit de Maven-wrapper en
-transitieve libraries): jansi's `System::load`, guava's `sun.misc.Unsafe`, en de JBoss
-`LogManager accessed before ...`-melding uit de test-bootstrap.
+of accepteer ze bewust met reden. Leg ze daarvoor naast de lijst in `/warnings-triage`; die is de
+enige lijst van wat al geaccepteerd is.
 
 ## 5. Controleer het commentaar en de taalgrens
 

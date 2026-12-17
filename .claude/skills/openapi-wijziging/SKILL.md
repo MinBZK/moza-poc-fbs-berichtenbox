@@ -104,4 +104,4 @@ Hieronder is `<service>` steeds `berichtenuitvraag` of `berichtenmagazijn`.
 8. **Loop de build-warnings na**
 
    Nieuwe, onverklaarde waarschuwingen blokkeren een PR. Los ze op of accepteer ze bewust met
-   reden. De al geaccepteerde waarschuwingen (jansi, guava, JBoss LogManager) staan in CLAUDE.md.
+   reden. De al geaccepteerde waarschuwingen staan in `/warnings-triage`.

@@ -29,14 +29,18 @@ grep -nE '\[WARNING\]|WARN |warning:|deprecat' /tmp/build.log | sort -u
 
 ## 3. Streep de bewust geaccepteerde weg
 
-Deze drie komen uit de Maven-wrapper en transitieve libraries — niet uit onze code of config, en
-dus buiten eigen beheer:
+Dit is de enige lijst; andere skills en CLAUDE.md verwijzen hiernaar. Deze komen uit de
+Maven-wrapper, transitieve libraries of de test-JVM — niet uit onze code of config, en dus buiten
+eigen beheer:
 
 | Melding | Herkomst |
 |---------|----------|
 | `java.lang.System::load has been called ... (restricted method)` | jansi, via de Maven-wrapper-CLI. Niet beïnvloedbaar zonder de wrapper te patchen |
 | `sun.misc.Unsafe::objectFieldOffset is deprecated` | guava, transitief via de Maven-wrapper. Verdwijnt zodra de upstream-libs migreren |
-| `LogManager accessed before the "java.util.logging.manager" system property was set` | Initialisatie-volgorde van de JBoss LogManager in de test-bootstrap. Geen effect zolang `quarkus.bootstrap.blocking-task-runner` in de Surefire-configuratie van de parent-pom staat; zonder die instelling kon hij de teststart laten vastlopen |
+| `LogManager accessed before the "java.util.logging.manager" system property was set` | Initialisatie-volgorde van de JBoss LogManager in de test-bootstrap. Geen effect op test- of runtime-gedrag zolang `quarkus.bootstrap.blocking-task-runner` in de Surefire-configuratie van de parent-pom staat; zonder die instelling kon hij de teststart laten vastlopen |
+| `OpenJDK 64-Bit Server VM warning: Sharing is only supported for boot loader classes because bootstrap classpath has been appended`, meestal direct gevolgd door `A Java agent has been loaded dynamically (…byte-buddy-agent…)` | MockK laadt bij zijn eerste mock de byte-buddy-agent en zet zijn eigen klassen op het bootstrap-classpath, opnieuw na elke herstart van Quarkus in een testrun (een nieuwe classloader); met class data sharing (standaard aan sinds JDK 12) meldt de JVM dat. Alleen in test-JVM's, ook op `main`, en weg met `-Xshare:off`; dat kost elke test-JVM opstarttijd en lost niets op, dus niet gedaan |
+| Micrometer: `This Gauge has been already registered (MeterId{name=...` | Quarkus registreert een gauge twee keer. `http.server.active.connections` komt dubbel voor de applicatie- en de beheerpoort (sinds `quarkus.management.enabled=true`). `redis.pool.queue.size` komt dubbel voor de blocking- en de reactieve Redis-datasource op één pool (sinds de Micrometer-extensie). Micrometer houdt telkens de eerste registratie; de meetwaarde klopt |
+| JaCoCo: `Cannot transform ...$$inlined$assertThrows... archive could not be found` | De klassen die Kotlin voor een geïnlinede `assertThrows` in een test genereert; alleen testklassen, die buiten de meting vallen, dus geen effect op de coverage-gate |
 
 En één die geen build-warning is maar wel elke start haalt:
 
