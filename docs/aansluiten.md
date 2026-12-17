@@ -76,6 +76,7 @@ Het FBS-magazijn doet dit al. Een eigen magazijn moet het zelf kunnen; zie [Een 
 | Een handleiding voor installatie en beheer | Niet van toepassing | MOZa-team | Niet nodig |
 | Een platform en een database | Jullie | Jullie | MOZa-team |
 | Het magazijn installeren en instellen | Jullie | Jullie | MOZa-team, met jullie gegevens |
+| Het magazijnportaal installeren en instellen | Niet van toepassing | Jullie | MOZa-team |
 | Bewaken, storingen oplossen, back-ups maken, nieuwe versies doorvoeren | Jullie | Jullie | MOZa-team |
 | Beheer via het magazijnportaal | Niet beschikbaar | Jullie | Jullie |
 | De FSC-aansluiting van het magazijn | Jullie | Jullie | [Ligt nog open](#open-punten) |
@@ -103,23 +104,24 @@ Stap 3 tot en met 6 kunnen grotendeels tegelijk.
 
 ### FBS-magazijn, zelf gehost
 
-Stap 3 tot en met 7 kunnen grotendeels tegelijk.
+Stap 3 tot en met 8 kunnen grotendeels tegelijk.
 
 1. **Aanmelden bij het MOZa-team** met jullie OIN, de naam voor ontvangers en de keuze voor het FBS-magazijn, zelf gehost.
 2. **Gegevens ontvangen:** de FSC-diensten van Profiel, Aanmeld en Notificatie, toegang tot de testomgeving en het FSC-testnet, en de versie van het magazijn om mee te beginnen.
 3. **FSC opzetten:** zoals bij een eigen magazijn (zie [Verbinding met het stelsel](#verbinding-met-het-stelsel)).
 4. **Platform en database klaarzetten:** een plek waar de container van het magazijn draait, en een PostgreSQL-database voor de berichten en het logboek.
 5. **Het magazijn installeren en instellen:** met jullie OIN, de bewaartermijn, de verwijzingen naar jullie verwerkingsregister, en de stelseldiensten via jullie outway. Het magazijn komt achter jullie inway.
-6. **Bewaking inrichten** met de meetgegevens en meldingsregels die bij het magazijn horen.
-7. **Aanleveren inrichten** (zie [Eisen bij het FBS-magazijn](#daarnaast-bij-het-fbs-magazijn)).
-8. **Melden dat jullie klaarstaan**, met de FSC-dienst van het magazijn.
-9. **Ketentest**, zoals bij een eigen magazijn.
+6. **Het magazijnportaal installeren en instellen**, naast het magazijn. Daar is nog geen installatiepakket voor (zie [Open punten](#open-punten)).
+7. **Bewaking inrichten** met de meetgegevens en meldingsregels die bij het magazijn horen.
+8. **Aanleveren inrichten** (zie [Eisen bij het FBS-magazijn](#daarnaast-bij-het-fbs-magazijn)).
+9. **Melden dat jullie klaarstaan**, met de FSC-dienst van het magazijn.
+10. **Ketentest**, zoals bij een eigen magazijn.
 
 ### FBS-magazijn, door het MOZa-team gehost
 
 1. **Aanmelden bij het MOZa-team** met jullie OIN, de naam voor ontvangers en de keuze voor het FBS-magazijn, door het MOZa-team gehost.
 2. **Afspraken maken** over de bewaartermijn en inzage in het logboek (zie [Eisen](#daarnaast-bij-hosten-door-het-moza-team)).
-3. **Het MOZa-team zet het magazijn neer**, met jullie gegevens, en neemt het op in het register.
+3. **Het MOZa-team zet het magazijn en het magazijnportaal neer**, met jullie gegevens, en neemt het magazijn op in het register.
 4. **De verbinding voor het aanleveren inrichten**, tussen jullie en het magazijn. Hoe die eruitziet, ligt nog open (zie [Open punten](#open-punten)).
 5. **Aanleveren inrichten** (zie [Eisen bij het FBS-magazijn](#daarnaast-bij-het-fbs-magazijn)).
 6. **Ketentest**, zoals bij een eigen magazijn.
@@ -133,7 +135,7 @@ Stap 3 tot en met 7 kunnen grotendeels tegelijk.
 - **Verwerkingsregister.** Elke organisatie houdt als verwerkingsverantwoordelijke een eigen register bij van haar verwerkingen van persoonsgegevens (AVG artikel 30). De verwerkingen van het magazijn horen daarin, en het logboek hoort bij elke regel naar de verwerking in dat register te verwijzen.
 - **Bewaartermijn.** Een bericht dat de ondernemer verwijdert, verdwijnt uit de Berichtenbox, maar het magazijn bewaart het zolang jullie bewaartermijn dat vraagt. Stem de termijn af op de selectielijst die voor jullie geldt (Archiefwet).
 
-Verwerkingsregister, bewaartermijn en inzage gaan over echte persoonsgegevens. Die zijn er in de pilot niet, maar regel ze wel: het FBS-magazijn vraagt de verwijzingen naar het register al bij de start.
+Verwerkingsregister, bewaartermijn en inzage gaan over echte persoonsgegevens, en die gaan in de pilot niet door de keten. Hoe deze eisen in de praktijk moeten werken, ligt nog niet vast; dat verkennen we in de pilot.
 
 ### Als jullie het magazijn zelf draaien
 
@@ -149,8 +151,7 @@ Bij een eigen magazijn, en bij het FBS-magazijn zelf gehost:
 
 Zelf gehost en door het MOZa-team gehost:
 
-- **Aanleveren.** Berichten komen in het magazijn via de aanlever-API, met jullie OIN als afzender, de ontvanger (BSN, RSIN, KvK-nummer of OIN), een onderwerp en de tekst van het bericht. De tekst is hoogstens 1 MiB; bijlagen mogen mee, elk hoogstens 25 MiB. Jullie kunnen de API aanroepen vanuit een eigen systeem, maar een koppeling met interne systemen is niet verplicht. Een scherm in het magazijnportaal om berichten met de hand aan te leveren is er niet.
-- **Publicatietijdstip.** Met een publicatietijdstip in de toekomst krijgt de ondernemer pas op dat moment een melding. In de Berichtenbox staat het bericht al eerder (zie [Open punten](#open-punten)).
+- **Aanleveren.** Berichten komen in het magazijn via de aanlever-API, met jullie OIN als afzender, de ontvanger (BSN, RSIN, KvK-nummer of OIN), een onderwerp en de tekst van het bericht. De tekst is hoogstens 1 MiB; bijlagen mogen mee, elk hoogstens 25 MiB. Jullie kunnen de API aanroepen vanuit een eigen systeem, maar een koppeling met interne systemen is niet verplicht. Een scherm in het magazijnportaal om berichten met de hand aan te leveren is er nog niet ([#1916](https://github.com/MinBZK/MijnOverheidZakelijk/issues/1916)).
 - **Alleen jullie leveren aan.** Het magazijn controleert nog niet wie er aanlevert (zie [Open punten](#open-punten)). Zorg dat alleen jullie het punt voor aanleveren kunnen bereiken.
 - **Verwijzingen naar het verwerkingsregister.** Het magazijn verwerkt persoonsgegevens bij vijf activiteiten: aanleveren, ophalen, beheren (status bijwerken en verwijderen), een nieuw bericht melden, en definitief wissen. Het logboek legt er vier vast en verwijst bij elke regel naar de verwerking; het definitief wissen staat nog alleen in de applicatielog. Voor aanleveren en melden stellen jullie in naar welke regel in jullie register die verwijzing wijst; ophalen, beheren en wissen hebben nog een vaste aanduiding (zie [Open punten](#open-punten)).
 - **Bewaartermijn.** Standaard bewaart het magazijn een verwijderd bericht nog zeven jaar.
@@ -166,7 +167,6 @@ Zelf gehost en door het MOZa-team gehost:
 
 ### Daarnaast bij hosten door het MOZa-team
 
-- **Verwerking namens jullie.** Het MOZa-team bewaart en verwerkt de berichten namens jullie. Gaan er echte gegevens door het magazijn, dan zijn afspraken nodig tussen jullie als verwerkingsverantwoordelijke en het MOZa-team als verwerker (AVG artikel 28), onder meer over beveiliging, datalekken en de bewaartermijn.
 - **Inzage in het logboek.** Het logboek staat bij het MOZa-team. Inzage gaat naar verwachting via het magazijnportaal; tot dat kan, spreken jullie af hoe jullie de gegevens voor een inzageverzoek krijgen.
 - **Een verbinding voor het aanleveren**, afgeschermd. Hoe die eruitziet, ligt nog open.
 
@@ -241,7 +241,7 @@ De omvang hangt vooral af van de manier. Hieronder staat welk werk er is en welk
 
 | | Eigen magazijn | FBS-magazijn, zelf gehost | FBS-magazijn, door het MOZa-team gehost |
 | --- | --- | --- | --- |
-| **Eenmalig** | Een FSC-peer opzetten en contracten afsluiten. De Berichten-API bouwen of aanpassen, de profielcontrole en meldingen inbouwen, en het logboek inrichten. Het magazijn neerzetten. Verwerkingsregister en bewaartermijn regelen. De inhoud van de berichten bepalen. Testen. | Een FSC-peer opzetten en contracten afsluiten. Een platform en database inrichten, en het magazijn installeren en instellen. Het aanleveren inrichten. Verwerkingsregister en bewaartermijn regelen. De inhoud van de berichten bepalen. Testen. | Het aanleveren inrichten. Verwerkingsregister en bewaartermijn regelen. De inhoud van de berichten bepalen. Testen. Mogelijk een FSC-aansluiting, afhankelijk van de inrichting. |
+| **Eenmalig** | Een FSC-peer opzetten en contracten afsluiten. De Berichten-API bouwen of aanpassen, de profielcontrole en meldingen inbouwen, en het logboek inrichten. Het magazijn neerzetten. Verwerkingsregister en bewaartermijn regelen. De inhoud van de berichten bepalen. Testen. | Een FSC-peer opzetten en contracten afsluiten. Een platform en database inrichten, en het magazijn en het magazijnportaal installeren en instellen. Het aanleveren inrichten. Verwerkingsregister en bewaartermijn regelen. De inhoud van de berichten bepalen. Testen. | Het aanleveren inrichten. Verwerkingsregister en bewaartermijn regelen. De inhoud van de berichten bepalen. Testen. Mogelijk een FSC-aansluiting, afhankelijk van de inrichting. |
 | **Doorlopend** | Het magazijn bijwerken als het stelsel verandert. Bewaken en storingen oplossen. Back-ups. Certificaten vernieuwen. | Bewaken en storingen oplossen. Back-ups. Nieuwe versies van het magazijn doorvoeren. Certificaten vernieuwen. Het aanleveren onderhouden. | Het aanleveren onderhouden. Beheer via het magazijnportaal. |
 | **Wie** | Ontwikkelaars, platformbeheer, FSC-beheer, privacy en informatiebeveiliging, en wie de berichten opstelt | Platformbeheer, FSC-beheer, een ontwikkelaar voor het aanleveren, privacy en informatiebeveiliging, en wie de berichten opstelt | Een ontwikkelaar voor het aanleveren, privacy en informatiebeveiliging, en wie de berichten opstelt |
 
@@ -260,11 +260,10 @@ Een paar onderdelen liggen nog niet vast. Per punt staat wat het betekent voor e
 ### Bij het FBS-magazijn
 
 - **Het magazijnportaal** ([#1366](https://github.com/MinBZK/MijnOverheidZakelijk/issues/1366), [#1368](https://github.com/MinBZK/MijnOverheidZakelijk/issues/1368)) is in ontwikkeling. Nu toont het alleen de meldingen van het magazijn, en er is nog geen installatiepakket om het zelf naast het magazijn te draaien. *Gevolg:* beheer en inzage gaan voorlopig buiten het portaal om.
-- **Zichtbaar vóór het publicatietijdstip** ([#1586](https://github.com/MinBZK/MijnOverheidZakelijk/issues/1586)). Een bericht met een publicatietijdstip in de toekomst staat al in de Berichtenbox; alleen de melding wacht. *Gevolg:* lever een bericht pas aan als de ondernemer het mag zien.
-- **Verwijzingen naar het verwerkingsregister** ([#1910](https://github.com/MinBZK/MijnOverheidZakelijk/issues/1910)). Alleen voor aanleveren en melden is in te stellen naar welke regel in jullie register het logboek verwijst. Ophalen, beheren en definitief wissen hebben een vaste aanduiding van het FBS, zoals `urn:nl:moz:fbs:verwerkingsactiviteit:berichtenmagazijn:ophalen`. *Gevolg:* die regels in het logboek verwijzen niet naar jullie eigen register. Leg zelf vast welke regel in jullie register bij elke vaste aanduiding hoort, zodat een inzageverzoek of controle de verwerking kan terugvinden.
+- **Verwijzingen naar het verwerkingsregister** ([#1910](https://github.com/MinBZK/MijnOverheidZakelijk/issues/1910)). Alleen voor aanleveren en melden is in te stellen naar welke regel in jullie register het logboek verwijst. Ophalen, beheren en definitief wissen hebben een vaste aanduiding van het FBS, zoals `urn:nl:moz:fbs:verwerkingsactiviteit:berichtenmagazijn:ophalen`. Hoe de verwijzing naar het register van een organisatie in de praktijk moet werken, ligt nog niet vast. *Gevolg:* die regels in het logboek verwijzen niet naar jullie eigen register. Omdat er in de pilot alleen testgegevens door de keten gaan, vraagt dat nu niets van jullie.
 - **Definitief wissen in het logboek** ([#549](https://github.com/MinBZK/MijnOverheidZakelijk/issues/549)). Het magazijn legt het definitief wissen van een bericht vast in zijn applicatielog, niet in het Logboek Dataverwerkingen. *Gevolg:* een inzageverzoek vindt het wissen niet in het logboek, en de applicatielog noemt wel het bericht, maar niet de ontvanger.
 - **Versies bij zelf hosten.** Er zijn nog geen genummerde versies: bij elke wijziging komt er een nieuwe versie van de container. Ook ligt nog niet vast hoe het MOZa-team nieuwe versies en beveiligingsupdates aankondigt, en hoe lang het een versie ondersteunt. *Gevolg:* spreek bij het aanmelden af met welke versie jullie beginnen, en hoe jullie van een nieuwe versie horen.
-- **Hosten door het MOZa-team.** Of het MOZa-team magazijnen host buiten de pilot, waar en voor hoe lang, bepaalt de opdrachtgever. De afspraken met het MOZa-team als verwerker, nodig zodra er echte gegevens door het magazijn gaan, bestaan nog niet. *Gevolg:* deze manier staat open voor de pilot; reken er nog niet op voor daarna.
+- **Hosten door het MOZa-team.** Of het MOZa-team magazijnen host buiten de pilot, waar en voor hoe lang, bepaalt de opdrachtgever. Na de pilot, met echte gegevens, zijn afspraken nodig tussen jullie als verwerkingsverantwoordelijke en het MOZa-team als verwerker (AVG artikel 28); die bestaan nog niet. *Gevolg:* deze manier staat open voor de pilot; reken er nog niet op voor daarna.
 - **De FSC-aansluiting bij hosten door het MOZa-team** ([#995](https://github.com/MinBZK/MijnOverheidZakelijk/issues/995)). Er zijn twee mogelijkheden. Bij de eerste staat de FSC-aansluiting bij jullie, en loopt elk ophaalverzoek over het netwerk van jullie naar het magazijn bij het MOZa-team. Bij de tweede krijgt het gehoste magazijn een eigen OIN, met de FSC-aansluiting ernaast. *Gevolg:* bij de eerste hebben jullie een eigen FSC-peer nodig en een snelle, afgeschermde verbinding naar het magazijn. Bij de tweede vragen jullie een extra OIN aan, en is nog de vraag welke organisatie de ondernemer dan als afzender ziet.
 
 ## Technische verwijzingen
