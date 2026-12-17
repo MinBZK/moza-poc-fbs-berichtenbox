@@ -361,12 +361,14 @@ wacht_op "toxiproxy" toxiproxy python3 -c "$PROXY_CHECK" "$PROXY_BRON"
 vereis_draaiend "${INFRA[@]}"
 
 echo "[4/4] services starten en afwachten"
-HARTSLAG_VANAF="$(date +%s)"
 "${C[@]}" up -d "${SERVICES[@]}"
 # Prometheus en Alertmanager lezen hun configuratie alleen bij het starten, en `up` maakt ze niet
 # opnieuw aan als alleen een gemount bestand veranderde. Zonder dit draait een tweede start met de
 # regels en de meldroute van de vorige.
 "${C[@]}" up -d --force-recreate --no-deps prometheus alertmanager
+# Pas na de recreate: tot dan stuurt de vorige Alertmanager nog hartslagen, en die bewijzen niets
+# over de configuratie van deze start.
+HARTSLAG_VANAF="$(date +%s)"
 # De demo-proxy is nginx, en nginx zoekt de adressen van zijn bestemmingen één keer op, bij het
 # starten. Draaide hij al terwijl `up` de diensten erachter opnieuw startte, dan kregen die in bridge
 # een nieuw IP en stuurt nginx nog naar het oude: elke aanroep loopt dan in een timeout. Een herstart

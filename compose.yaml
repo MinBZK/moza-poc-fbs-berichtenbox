@@ -468,9 +468,9 @@ services:
       QUARKUS_PROFILE: dev
       QUARKUS_HTTP_HOST: 0.0.0.0
       STELSELREGISTER_URL: http://stelselregister:8094
-      # Dezelfde uitgever en omgeving als bij het stelselregister hierboven. De uitgever volgt de shell,
-      # net als in maak-keten.sh, dat hem in het ondertekencertificaat zet; demo/up.sh eist bij de
-      # start dat het portaal het document daarmee als geldig toetst.
+      # Dezelfde uitgever en omgeving als bij het stelselregister hierboven. De uitgever volgt de shell;
+      # maak-keten.sh zet hem alleen bij de eerste aanmaak in het ondertekencertificaat. demo/up.sh
+      # eist bij elke start dat het portaal het document daarmee als geldig toetst.
       STELSELDOCUMENT_UITGEVER_OIN: ${STELSELDOCUMENT_UITGEVER_OIN:-00000000000000001000}
       STELSELDOCUMENT_OMGEVING: demo
 
