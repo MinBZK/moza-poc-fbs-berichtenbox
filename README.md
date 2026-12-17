@@ -127,8 +127,7 @@ Verder lezen:
 
 - [Aanpak en keuzes van de PoC](docs/aanpak-en-keuzes.md) — waarom federatief, welke standaarden
 - [Demo-runbook](docs/demo-runbook.md) — de demo-stack en alle scenario's
-- [Aansluiten met een eigen berichtenmagazijn](docs/aansluiten-eigen-magazijn.md) — voor pilotdeelnemers: stappen, koppelvlakken en verbinding
-- [Aansluiten met het FBS-magazijn](docs/aansluiten-fbs-magazijn.md) — voor pilotdeelnemers die het magazijn van het MOZa-team gebruiken, zelf gehost of door het MOZa-team gehost: werkverdeling, stappen, eisen en inspanning
+- [Aansluiten op het FBS](docs/aansluiten.md) — voor pilotdeelnemers: met een eigen magazijn of met het FBS-magazijn, zelf gehost of door het MOZa-team gehost; werkverdeling, stappen, eisen, koppelvlakken en inspanning
 - [Operator-handleiding magazijn](docs/operator-handleiding.md) — verplichte productie-overrides, LDV, outbox
 - [Operator-handleiding uitvraag](docs/operator-handleiding-uitvraag.md) — sessiecache-TLS, timeout-invarianten, sessietermijnen
 - [Operator-handleiding stelselregister](docs/operator-handleiding-stelselregister.md) — de ondertekensleutel, wisselen en bewaken
