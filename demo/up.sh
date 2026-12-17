@@ -57,8 +57,14 @@ export DEMO_HOST="${DEMO_HOST:-localhost}"
 
 # De realm van de lokale Keycloak wordt alleen in een nieuwe container ingelezen. Met de hash van het
 # bestand in zijn omgeving maakt compose hem opnieuw aan zodra het bestand verandert, en anders niet.
-# Losse toewijzing: errexit grijpt niet in bij een command substitution binnen een argument.
-FBS_REALM_SHA="$(python3 -c 'import hashlib, sys; print(hashlib.sha256(open(sys.argv[1], "rb").read()).hexdigest()[:16])' "$ROOT/demo/keycloak/fbs-demo-realm.json")"
+# Alleen als het bestand er is: `ps` en `down` hebben de hash niet nodig, en draaien ook buiten de repo.
+FBS_REALM_SHA=""
+REALM_BESTAND="$ROOT/demo/keycloak/fbs-demo-realm.json"
+
+if [ -r "$REALM_BESTAND" ]; then
+    FBS_REALM_SHA="$(python3 -c 'import hashlib, sys; print(hashlib.sha256(open(sys.argv[1], "rb").read()).hexdigest()[:16])' "$REALM_BESTAND")"
+fi
+
 export FBS_REALM_SHA
 
 # DEMO_BIND stuurt op welk hostadres compose publiceert (zie compose.yaml). Alleen loopback of de
