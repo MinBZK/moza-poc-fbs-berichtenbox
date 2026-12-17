@@ -43,6 +43,8 @@ draaien zet het aan. De backendklassen staan wel in de jar; de schermen niet in 
 Op ZAD draait het stelselportaal als `beheerconsole` in `fb-m6c`, het magazijnportaal als
 `magazijnportaala` en `magazijnportaalb` naast de demomagazijnen in `mpfm-w3h`
 ([`demo/environment/zad-demo/magazijnportaal.md`](../../demo/environment/zad-demo/magazijnportaal.md)).
+In de lokale demo-stack (`demo/up.sh`) staat het magazijnportaal op dezelfde manier naast beide
+magazijnen, op 8190 en 8191 ([`docs/demo-runbook.md`](../../docs/demo-runbook.md), §5c).
 
 Een onderdeel toevoegen: schermen onder `src/main/webui/src/onderdelen/<naam>/`, het onderdeel in de
 lijst van elk portaal dat het heeft (`src/portalen/`), en hoort het bij één portaal, dan

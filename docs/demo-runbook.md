@@ -30,18 +30,21 @@ Dezelfde demo op een cluster van Fundament (Helm): zie [`charts/fbs-demo/README.
 
 ## 2. Images bouwen (jib, geen Dockerfile)
 
-De demo draait de zes eigen services als container-image (`fbs-demo/…:demo`). Bouw ze met jib:
+De demo draait de zeven eigen services als container-image (`fbs-demo/…:demo`). Bouw ze met jib:
 
 ```bash
 ./mvnw clean package -DskipTests \
-  -pl services/berichtenmagazijn,services/berichtenuitvraag,services/stelselregister,demo/demo-console,demo/demo-personas,demo/magazijn-simulator -am \
+  -pl services/berichtenmagazijn,services/berichtenuitvraag,services/stelselregister,services/beheerconsole,demo/demo-console,demo/demo-personas,demo/magazijn-simulator -am \
+  -Dbeheerconsole.portaal=magazijn \
   -Dquarkus.container-image.build=true \
   -Dquarkus.container-image.group=fbs-demo -Dquarkus.container-image.tag=demo \
   -Dquarkus.jib.platforms=linux/arm64        # alleen op Apple Silicon
 ```
 
-Na een codewijziging in één service volstaat dat ene `-pl services/<naam>` opnieuw te bouwen (zie
-§8 voor wat welke wijziging vereist).
+Met `-Dbeheerconsole.portaal=magazijn` levert de beheerconsole het magazijnportaal
+(`fbs-magazijnportaal`); de andere modules lezen die instelling niet. Na een codewijziging in één
+service volstaat dat ene `-pl services/<naam>` opnieuw te bouwen (zie §8 voor wat welke wijziging
+vereist); bij de beheerconsole met diezelfde `-D`.
 
 ---
 
@@ -240,6 +243,7 @@ demo/up.sh down
 | prometheus | 9095 | Leest de beheerpoorten van uitvraag, magazijnen en stelselregister, en evalueert de alertregels uit `beheer/meldingen/` |
 | alertmanager | 9096 | Bundelt de meldingen die Prometheus afgeeft, zoals op ZAD; er is geen meldkanaal aangesloten. Altijd op loopback, ook met `DEMO_BIND`: de API is zonder inloggen schrijfbaar |
 | grafana | 3095 | De dashboards uit `beheer/dashboards/`, zonder inloggen te bekijken (§9b) |
+| magazijnportaal-a / -b | 8190 / 8191 | Het magazijnportaal naast magazijn A en B, zoals op ZAD (§5c). Beheerpoort 28190 / 28191, altijd op loopback |
 
 De uitvraag loopt in de demo door Toxiproxy voor redis, profiel, de twee echte magazijnen en zijn
 logboek (`logboek`, :15434 naar postgres-uitvraag); de magazijn-downstreams (aanmeld, notificatie)
@@ -353,6 +357,32 @@ zo'n adres niet vooraf: een HEAD naar een ander component strandt op CORS, en da
 onbereikbaar te onderscheiden. Blijft het frame daar leeg, kijk dan eerst of die variabele gezet is
 en of het adres los in de browser opent. Verversen blijft werken — de browser weigert de gerichte
 herlaad over een origin-grens, waarna het paneel het frame opnieuw laadt.
+
+---
+
+## 5c. Het magazijnportaal
+
+Naast elk magazijn draait zijn magazijnportaal, net als op ZAD
+([`magazijnportaal.md`](../demo/environment/zad-demo/magazijnportaal.md)): <http://localhost:8190/>
+naast magazijn A en <http://localhost:8191/> naast B. Na het laden hoort er "Beheer van het
+berichtenmagazijn" te staan. Lokaal is er geen inlogmuur.
+
+Het portaal heeft alleen de startpagina en de meldingen, en er stuurt nog geen Alertmanager
+meldingen naartoe, ook lokaal niet. Een melding plaats je zelf op de beheerpoort, in het
+webhook-formaat van Alertmanager; onder het profiel `dev` vraagt die geen token:
+
+```bash
+curl -sS -X POST http://127.0.0.1:28190/q/meldingen -H 'Content-Type: application/json' -d '{
+  "version": "4", "status": "firing", "receiver": "lokaal",
+  "alerts": [{"status": "firing", "labels": {"alertname": "Proef", "severity": "warning", "omgeving": "lokaal"},
+    "annotations": {"summary": "Proefmelding"}, "startsAt": "2026-12-17T10:00:00Z",
+    "endsAt": "0001-01-01T00:00:00Z", "fingerprint": "0123456789abcdef"}]
+}'
+```
+
+De Bruno-collectie doet hetzelfde met de omgeving `demo-stack` (`bruno/beheerconsole/`), die naar
+het portaal naast magazijn A wijst. Het portaal bewaart meldingen in het geheugen: na een herstart
+van de container is de lijst leeg.
 
 ---
 
@@ -551,6 +581,7 @@ van klonen. Op een preview raakt legen alleen die preview.
 |---|---|
 | Kotlin/resources in een service | jib-rebuild van dat image (§2, `-pl services/<naam>`) → `demo/up.sh compose up -d <service>` |
 | `demo/genereer-magazijnen.py` of `DEMO_MAGAZIJNEN` | `DEMO_MAGAZIJNEN=<n> demo/up.sh` (genereert voor de vastgelegde modus, §3) → `demo/up.sh compose up -d --force-recreate magazijn-simulator berichtenuitvraag` |
+| `services/beheerconsole` (magazijnportaal) | jib-rebuild met `-pl services/beheerconsole -Dbeheerconsole.portaal=magazijn` (§2) → `demo/up.sh compose up -d magazijnportaal-a magazijnportaal-b` |
 | `compose.yaml` (env/mount) | `demo/up.sh compose up -d --force-recreate <service>` (geen rebuild) |
 | `toxiproxy/proxies.json` | `demo/up.sh compose up -d --force-recreate toxiproxy` |
 | `beheer/meldingen/` of `demo/beheer/prometheus*.yml` | `demo/up.sh compose restart prometheus` (Prometheus laadt regels en scrape-configuratie niet vanzelf opnieuw) |

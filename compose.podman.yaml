@@ -67,6 +67,12 @@ services:
   berichtenmagazijn-b:
     image: localhost/fbs-demo/fbs-berichtenmagazijn:demo
 
+  magazijnportaal-a:
+    image: localhost/fbs-demo/fbs-magazijnportaal:demo
+
+  magazijnportaal-b:
+    image: localhost/fbs-demo/fbs-magazijnportaal:demo
+
   berichtenuitvraag:
     image: localhost/fbs-demo/fbs-berichtenuitvraag:demo
     volumes:

@@ -78,6 +78,7 @@ DEMO_IMAGES=(
     localhost/fbs-demo/fbs-berichtenuitvraag:demo
     localhost/fbs-demo/fbs-demo-console:demo
     localhost/fbs-demo/fbs-demo-personas:demo
+    localhost/fbs-demo/fbs-magazijnportaal:demo
     localhost/fbs-demo/fbs-magazijn-simulator:demo
     localhost/fbs-demo/fbs-stelselregister:demo
 )
@@ -265,7 +266,8 @@ wacht_op() {
 INFRA=(redis postgres-a postgres-b postgres-uitvraag postgres-simulator profiel-service
        magazijn-a magazijn-b aanmeld-stub notificatie-stub toxiproxy)
 SERVICES=(berichtenmagazijn-a berichtenmagazijn-b magazijn-simulator berichtenuitvraag demo-console
-          demo-personas stelselregister portaal demo-proxy prometheus alertmanager grafana)
+          demo-personas stelselregister portaal demo-proxy prometheus alertmanager grafana
+          magazijnportaal-a magazijnportaal-b)
 
 # Vóór de eerste container: ook een start die halverwege faalt, moet met `down` op te ruimen zijn.
 mkdir -p "$(dirname "$MODUS_BESTAND")"
@@ -357,6 +359,8 @@ wacht_op "berichtenmagazijn-b" berichtenmagazijn-b curl -sSf --max-time 3 http:/
 wacht_op "magazijn-simulator"  magazijn-simulator  curl -sSf --max-time 3 http://127.0.0.1:8092/q/health/ready
 wacht_op "uitvraag"            berichtenuitvraag   curl -sSf --max-time 3 http://127.0.0.1:8086/q/health/ready
 wacht_op "stelselregister"     stelselregister     curl -sSf --max-time 3 http://127.0.0.1:8094/q/health/ready
+wacht_op "magazijnportaal-a"   magazijnportaal-a   curl -sSf --max-time 3 http://127.0.0.1:8190/q/health/ready
+wacht_op "magazijnportaal-b"   magazijnportaal-b   curl -sSf --max-time 3 http://127.0.0.1:8191/q/health/ready
 wacht_op "console"             demo-console        curl -sSf --max-time 3 http://127.0.0.1:8095/
 wacht_op "portaal"             portaal             curl -sSf --max-time 3 -o /dev/null http://127.0.0.1:8096/
 # Via de proxy, want dat is het adres waarop de demo gegeven wordt; een probe op de container zelf
@@ -395,3 +399,4 @@ echo
 # dus een kopieerbare regel met een ander adres wijst naar iets dat niet bestaat.
 echo "Draait ($MODUS). Demo: http://127.0.0.1:8097/bediening/"
 echo "Beheer: http://127.0.0.1:3095/ (Grafana), http://127.0.0.1:9095/alerts (Prometheus) en http://127.0.0.1:9096/ (Alertmanager)"
+echo "Magazijnportalen: http://127.0.0.1:8190/ (naast magazijn A) en http://127.0.0.1:8191/ (naast magazijn B)"

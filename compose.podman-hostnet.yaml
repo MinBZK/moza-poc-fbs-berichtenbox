@@ -185,6 +185,23 @@ services:
       NOTIFICATIE_URL: http://127.0.0.1:18084/events
       PROFIEL_SERVICE_URL: http://127.0.0.1:8089
 
+  # Beide portalen luisteren in de basis op 8093; hier krijgt elk zijn gepubliceerde poort, en de
+  # beheerpoort volgt (2<poort>: 28190 en 28191).
+  magazijnportaal-a:
+    network_mode: host
+    ports: !reset []
+    environment:
+      # 0.0.0.0 uit de basis zou in een gedeelde netns op élke interface van de machine binden.
+      QUARKUS_HTTP_HOST: 127.0.0.1
+      QUARKUS_HTTP_PORT: "8190"
+
+  magazijnportaal-b:
+    network_mode: host
+    ports: !reset []
+    environment:
+      QUARKUS_HTTP_HOST: 127.0.0.1
+      QUARKUS_HTTP_PORT: "8191"
+
   berichtenuitvraag:
     network_mode: host
     ports: !reset []

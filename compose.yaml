@@ -171,9 +171,12 @@ services:
   #
   # Images bouwen met jib (geen Dockerfile):
   #   ./mvnw clean package -DskipTests \
-  #     -pl services/berichtenmagazijn,services/berichtenuitvraag,services/stelselregister,demo/demo-console,demo/demo-personas,demo/magazijn-simulator -am \
+  #     -pl services/berichtenmagazijn,services/berichtenuitvraag,services/stelselregister,services/beheerconsole,demo/demo-console,demo/demo-personas,demo/magazijn-simulator -am \
+  #     -Dbeheerconsole.portaal=magazijn \
   #     -Dquarkus.container-image.build=true \
   #     -Dquarkus.container-image.group=fbs-demo -Dquarkus.container-image.tag=demo
+  # De beheerconsole levert met die -D het magazijnportaal (fbs-magazijnportaal); de andere modules
+  # lezen hem niet.
   #
   # QUARKUS_HTTP_HOST staat expliciet op 0.0.0.0: in NORMAL launch mode is dat al de
   # default, maar Quarkus bindt in dev *mode* op localhost. Bij de combinatie "profiel
@@ -237,6 +240,38 @@ services:
       MAGAZIJN_PUBLICATIE_POLLING_INTERVAL: 5s
       MAGAZIJN_PUBLICATIE_DOWNSTREAMS_AANMELD_MAX_POGINGEN: "50"
       MAGAZIJN_PUBLICATIE_DOWNSTREAMS_NOTIFICATIE_MAX_POGINGEN: "50"
+
+  # Het magazijnportaal naast elk magazijn, zoals op ZAD (`magazijnportaala` en `magazijnportaalb`,
+  # demo/environment/zad-demo/magazijnportaal.md). Eén image, gebouwd met
+  # -Dbeheerconsole.portaal=magazijn; de twee containers zijn nu nog gelijk.
+  #
+  # Binnen hun netns luisteren beide op 8093, met de beheerpoort op 28093; alleen de gepubliceerde
+  # poorten verschillen: 8190/28190 naast magazijn A (8090), 8191/28191 naast B (8091). In hostnet
+  # luisteren ze op die poorten zelf. De beheerpoort draagt de webhook voor meldingen
+  # (POST /q/meldingen), die onder dev zonder token open is. Daarom staat hij altijd op loopback,
+  # ook met DEMO_BIND=0.0.0.0, net als Alertmanager. Er stuurt nog niemand meldingen naartoe,
+  # dus de lijst blijft leeg tot je er zelf een stuurt.
+  magazijnportaal-a:
+    image: fbs-demo/fbs-magazijnportaal:demo
+    profiles: [demo]
+    ports:
+      - "${DEMO_BIND:-127.0.0.1}:8190:8093"
+      - "127.0.0.1:28190:28093"
+    environment:
+      TZ: Europe/Amsterdam
+      QUARKUS_PROFILE: dev
+      QUARKUS_HTTP_HOST: 0.0.0.0
+
+  magazijnportaal-b:
+    image: fbs-demo/fbs-magazijnportaal:demo
+    profiles: [demo]
+    ports:
+      - "${DEMO_BIND:-127.0.0.1}:8191:8093"
+      - "127.0.0.1:28191:28093"
+    environment:
+      TZ: Europe/Amsterdam
+      QUARKUS_PROFILE: dev
+      QUARKUS_HTTP_HOST: 0.0.0.0
 
   # Netwerk-storingssimulator tussen de uitvraag en zijn afhankelijkheden. Proxies vast uit
   # /proxies.json; de demo-console voegt runtime toxics toe via de admin-API (:8474).
