@@ -21,6 +21,13 @@
 # uitgerold. Een volgende commit hoeft niets klaar te zetten: zijn deploy draagt een nieuwe
 # image-tag, rendert de deployment dus opnieuw, en de peers bestaan dan al.
 #
+# Een nieuwe preview krijgt hier de images van de kloonbron, niet die van de PR. Operations Manager
+# rolt een upsert die het projectbestand niet verandert niet uit (`processing: skipped`, ook met
+# `rollout=true`), en de deploy-actie upsert daarna precies de lijst van de PR. Stond die hier al,
+# dan wijzigt de deploy niets, rendert Operations Manager de preview nooit en blijft hij `Pending`.
+# Met de images van de kloonbron is de deploy een echte wijziging. Zo'n image komt nooit in het
+# cluster: hier wordt niets uitgerold, en de deploy erna zet de images van de PR.
+#
 # Gebruik:
 #   ZAD_API_KEY=... preview-klaarzetten.sh <project> <deployment> <kloonbron> <componenten-json> \
 #     inbound|outbound <regel>...
@@ -51,15 +58,39 @@ fout() {
 # De body voor `:upsert-deployment`, uit de componentenlijst van de deploy-actie. Faalt op alles wat
 # geen niet-lege lijst met een naam en image per component is: een preview die met een halve lijst
 # wordt aangemaakt, mist die componenten ook bij de uitrol erna.
+#
+# Met <bron-images> ({"<component>": "<image>"}) krijgt elk component dat de kloonbron kent diens
+# image; een component dat alleen de PR heeft, houdt het zijne.
 upsert_body() {
-  local deployment=$1 bron=$2 componenten=$3
+  local deployment=$1 bron=$2 componenten=$3 bron_images=${4:-'{}'}
 
-  jq -c --arg d "$deployment" --arg b "$bron" '
+  jq -c --arg d "$deployment" --arg b "$bron" --argjson bi "$bron_images" '
     if type != "array" or length == 0 then error("geen niet-lege lijst")
     elif any(.[]; (.name | type) != "string" or .name == "" or (.image | type) != "string" or .image == "")
       then error("component zonder name of image")
-    else {deploymentName: $d, cloneFrom: $b, components: [.[] | {reference: .name, image: .image}]}
+    else {deploymentName: $d, cloneFrom: $b,
+      components: [.[] | {reference: .name, image: ($bi[.name] // .image)}]}
     end' <<<"$componenten" 2>/dev/null
+}
+
+# De images van de kloonbron als {"<component>": "<image>"}, uit de deploymentlijst van het project.
+# Faalt als de lijst niet te lezen is of de kloonbron er zonder bruikbare componenten in staat.
+bron_images() {
+  local api_url=$1 api_key=$2 project=$3 bron=$4 lijst
+
+  lijst=$("$CURL" -sSf --max-time 30 --retry 3 --retry-connrefused \
+    -H "X-API-Key: $api_key" -H 'Accept: application/json' \
+    "$api_url/v2/projects/$project/deployments") || return 1
+
+  jq -ce --arg b "$bron" '
+    [.deployments[] | select(.name == $b)] as $treffers
+    | if ($treffers | length) != 1 then error("kloonbron niet precies één keer in de lijst")
+      else $treffers[0].components end
+    | if type != "array" or length == 0 then error("kloonbron zonder componenten")
+      elif any(.[]; (.reference | type) != "string" or (.image | type) != "string" or .image == "")
+        then error("component van de kloonbron zonder reference of image")
+      else map({key: .reference, value: .image}) | from_entries
+      end' <<<"$lijst" 2>/dev/null
 }
 
 # Wacht op de taak en eist dat hij níet heeft uitgerold. Rolt Operations Manager toch uit — een
@@ -117,7 +148,19 @@ main() {
       echo "$project/$deployment bestaat al; niet opnieuw aangeboden."
       ;;
     1)
-      local antwoord taak
+      local antwoord taak bron_beeld
+
+      bron_beeld=$(bron_images "$api_url" "$api_key" "$project" "$bron") \
+        || fout "De images van de kloonbron '$bron' in $project zijn niet te lezen; zonder die images rolt de deploy de preview niet uit."
+
+      body=$(upsert_body "$deployment" "$bron" "$componenten" "$bron_beeld") \
+        || fout "De body voor $project/$deployment is niet op te stellen."
+
+      # Zonder één afwijkend image wijzigt de deploy niets, en blijft de preview `Pending`.
+      jq -e --argjson c "$componenten" '
+        ($c | map({key: .name, value: .image}) | from_entries) as $pr
+        | any(.components[]; .image != $pr[.reference])' <<<"$body" >/dev/null 2>&1 \
+        || fout "Geen component van $deployment krijgt een ander image dan de kloonbron '$bron'; de deploy zou dan niets wijzigen, en een upsert zonder wijziging rolt Operations Manager niet uit."
 
       # Zonder herhaling: ging het antwoord onderweg verloren, dan is niet te zien of de deployment
       # al is aangeboden. Een herstart van de job ziet dat wel, aan de deploymentlijst hierboven.

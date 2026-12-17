@@ -50,7 +50,11 @@ Zes ZAD-eigenschappen die bepalen wat een component wél en niet kan, alle zes g
   zodra die peer er wél is (`cross_domain_access/resolve.py`). Met `rollout=false` (API) of
   `--no-rollout` (`zadctl`) sla je een wijziging alleen op; de resolver leest het projectbestand, dus
   zo'n deployment telt al als bestaand. `.github/scripts/preview-klaarzetten.sh` zet zo een nieuwe
-  preview klaar vóór zijn eerste uitrol. Een uitgestelde wijziging telt in OM als "wacht op uitrol"
+  preview klaar vóór zijn eerste uitrol, met de images van `test`: OM rolt een upsert die het
+  projectbestand niet verandert **niet** uit, ook niet met `rollout=true` (taakresultaat
+  `processing: skipped`, zonder `reason`; zo sinds de taken van OM `rollout_project` heten, half
+  december 2026). Stonden de images van de PR er al, dan bleef de preview na zijn deploy `Pending`,
+  zonder gerenderde manifests. Een uitgestelde wijziging telt in OM als "wacht op uitrol"
   tot een refresh van het héle project, ook nadat een deploy hem uitrolde (`core/task_rollout.py`).
   De per deployment ingevulde regels staan in de projectspec ónder die deployment
   (`deployments[].services`) en verdwijnen met hem; ze apart weghalen hoeft dus niet. Een patch mét

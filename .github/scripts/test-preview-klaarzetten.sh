@@ -59,8 +59,9 @@ bevat_niet() {
 readonly COMPONENTEN='[{"name":"magazijna","image":"ghcr.io/o/fbs-berichtenmagazijn:pr-7-abc"},{"name":"democonsole","image":"ghcr.io/o/fbs-demo-console:pr-7-abc"}]'
 readonly REGELS=(democonsole-naar-redis democonsole-naar-toxiproxy-redis)
 
-readonly LIJST_ZONDER='{"deployments":[{"name":"test"},{"name":"pr-3"}]}'
-readonly LIJST_MET='{"deployments":[{"name":"test"},{"name":"pr-7"}]}'
+readonly TEST_COMPONENTEN='[{"reference":"magazijna","image":"ghcr.io/o/fbs-berichtenmagazijn:main-def"},{"reference":"democonsole","image":"ghcr.io/o/fbs-demo-console:main-def"}]'
+readonly LIJST_ZONDER='{"deployments":[{"name":"test","components":'"$TEST_COMPONENTEN"'},{"name":"pr-3"}]}'
+readonly LIJST_MET='{"deployments":[{"name":"test","components":'"$TEST_COMPONENTEN"'},{"name":"pr-7"}]}'
 readonly UITGESTELD='{"task_id":"t-1","status":"completed","result":{"status":"success","processing":{"status":"skipped","reason":"rollout_disabled"}}}'
 readonly PROJECTREGELS='{"target":"project","config":{"outbound":[{"name":"democonsole-naar-redis"},{"name":"democonsole-naar-toxiproxy-redis"}]}}'
 readonly GEZET='{"target":"deployment","deployment":"pr-7","config":{"outbound":[{"name":"democonsole-naar-redis","to":{"deployment":"pr-7"}},{"name":"democonsole-naar-toxiproxy-redis","to":{"deployment":"pr-7"}}]}}'
@@ -152,8 +153,10 @@ draai mpfm-w3h pr-7 test "$COMPONENTEN" outbound "${REGELS[@]}"
 
 gelijk "een nieuwe preview staat klaar" 0 "$RC"
 bevat "hij wordt aangemaakt zonder uitrol" '/v2/projects/mpfm-w3h/:upsert-deployment?rollout=false' "$AANROEPEN"
-gelijk "met naam, kloonbron en de componenten in de vorm van de API" \
-  '{"deploymentName":"pr-7","cloneFrom":"test","components":[{"reference":"magazijna","image":"ghcr.io/o/fbs-berichtenmagazijn:pr-7-abc"},{"reference":"democonsole","image":"ghcr.io/o/fbs-demo-console:pr-7-abc"}]}' \
+# Met de images van de kloonbron, niet die van de PR: de deploy erna moet iets wijzigen, anders rolt
+# Operations Manager de preview nooit uit.
+gelijk "met naam, kloonbron en de componenten met de images van de kloonbron" \
+  '{"deploymentName":"pr-7","cloneFrom":"test","components":[{"reference":"magazijna","image":"ghcr.io/o/fbs-berichtenmagazijn:main-def"},{"reference":"democonsole","image":"ghcr.io/o/fbs-demo-console:main-def"}]}' \
   "$(grep deploymentName "$werkmap/bodies" | head -1)"
 bevat "zijn regels worden gezet zonder uitrol" '/config/deployment/pr-7/outbound?rollout=false' "$AANROEPEN"
 
@@ -166,6 +169,46 @@ if [ -n "$aanmaken" ] && [ -n "$patchen" ] && [ "$aanmaken" -lt "$patchen" ]; th
 else
   fout "het aanmaken gaat niet vóór het zetten van de regels (aanmaken: '$aanmaken', patchen: '$patchen')"
 fi
+
+# Een component dat de kloonbron niet kent, houdt het image van de PR; de rest wijzigt bij de deploy.
+maak_stub "$LIJST_ZONDER" '{"task_id":"t-1","status":"accepted"}' "$UITGESTELD" "$(configuratie "$PROJECTREGELS")"
+draai mpfm-w3h pr-7 test \
+  '[{"name":"magazijna","image":"ghcr.io/o/fbs-berichtenmagazijn:pr-7-abc"},{"name":"magazijnportaala","image":"ghcr.io/o/fbs-magazijnportaal:pr-7-abc"}]' \
+  outbound "${REGELS[@]}"
+
+gelijk "een preview met een component dat de kloonbron niet kent, staat klaar" 0 "$RC"
+gelijk "dat component houdt zijn eigen image, de andere krijgen dat van de kloonbron" \
+  '[{"reference":"magazijna","image":"ghcr.io/o/fbs-berichtenmagazijn:main-def"},{"reference":"magazijnportaala","image":"ghcr.io/o/fbs-magazijnportaal:pr-7-abc"}]' \
+  "$(grep deploymentName "$werkmap/bodies" | head -1 | jq -c .components)"
+
+# Krijgt geen enkel component een ander image, dan is de deploy erna een upsert zonder wijziging, en
+# die rolt Operations Manager niet uit: rood vóór het aanmaken, niet een preview die stil `Pending`
+# blijft.
+for lijst in \
+  '{"deployments":[{"name":"test","components":[{"reference":"magazijna","image":"ghcr.io/o/fbs-berichtenmagazijn:pr-7-abc"},{"reference":"democonsole","image":"ghcr.io/o/fbs-demo-console:pr-7-abc"}]}]}' \
+  '{"deployments":[{"name":"test","components":[{"reference":"redis","image":"redis:7"}]}]}'; do
+  maak_stub "$lijst" '{"task_id":"t-1"}' "$UITGESTELD" "$(configuratie "$PROJECTREGELS")"
+  draai mpfm-w3h pr-7 test "$COMPONENTEN" outbound "${REGELS[@]}"
+
+  if [ "$RC" -eq 1 ] && [[ $AANROEPEN != *upsert-deployment* ]] && [[ $UITVOER == *"zou dan niets wijzigen"* ]]; then
+    ok "een kloonbron die geen enkel image laat afwijken ($lijst) stopt het script zonder iets aan te maken"
+  else
+    fout "een kloonbron die geen enkel image laat afwijken ($lijst) gaf rc=$RC, uitvoer: $UITVOER"
+  fi
+done
+
+# Zonder bruikbare componenten van de kloonbron valt er geen afwijkend image te kiezen.
+for kloonbron in '{"name":"test"}' '{"name":"test","components":[]}' '{"name":"test","components":"geen lijst"}' \
+  '{"name":"test","components":[{"reference":"magazijna"}]}' '{"name":"test","components":[{"image":"x"}]}'; do
+  maak_stub "{\"deployments\":[$kloonbron]}" '{"task_id":"t-1"}' "$UITGESTELD" "$(configuratie "$PROJECTREGELS")"
+  draai mpfm-w3h pr-7 test "$COMPONENTEN" outbound "${REGELS[@]}"
+
+  if [ "$RC" -eq 1 ] && [[ $AANROEPEN != *upsert-deployment* ]] && [[ $UITVOER == *"images van de kloonbron"* ]]; then
+    ok "een kloonbron zonder bruikbare componenten ($kloonbron) stopt het script zonder iets aan te maken"
+  else
+    fout "een kloonbron zonder bruikbare componenten ($kloonbron) gaf rc=$RC, uitvoer: $UITVOER"
+  fi
+done
 
 # --- een preview die al klaarstaat ---------------------------------------------------------------
 # Elke uitgestelde wijziging blijft in Operations Manager als "wacht op uitrol" staan tot iemand het
