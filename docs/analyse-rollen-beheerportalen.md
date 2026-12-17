@@ -45,6 +45,10 @@ Gevolgen voor de schermen:
   het eigen portaal.
 - Ook buiten logboekinzage kan een persoonsgegeven opduiken, zoals in de laatste fout van een
   aanmelding (#1803). Dat voorkomt het scherm door te filteren; de rol is daar geen vangnet voor.
+- **Zolang er geen rollen zijn, ziet een meekijker wat elk rijksaccount mag zien.** De
+  beheerportaal-API geeft tot dan alleen gegevens zonder vrije tekst uit een fout en zonder
+  bericht-id's ([`beheerportaal-api.md`](beheerportaal-api.md), hoofdstuk 1, punt 4). Heeft een geval
+  op de werklijst (#1804) voor het herstel een bericht-id nodig, dan wacht dat deel op deze rollen.
 
 **Rollen gelden per organisatie.** In productie draait elke organisatie haar eigen magazijnportaal,
 achter haar eigen inlog, en een rol in het portaal van organisatie A geeft niets in dat van
@@ -71,7 +75,12 @@ centrale installatie met een rol per organisatie, en geen extra rol bovenop deze
 
 Op ZAD staat elk portaal achter de `authorization-wall`: een oauth2-proxy met de Keycloak van het
 project. Volgens #1798 geeft die de dienst `X-Forwarded-Email` en `X-Forwarded-Preferred-Username`
-mee, allebei met het e-mailadres, en geen rollen of groepen; dat is niet in deze repo nagelopen. De
+mee, allebei met het e-mailadres, en geen rollen of groepen; dat is niet in deze repo nagelopen.
+Die headers zijn niet ondertekend, en een portaal haalt er de identiteit van de beheerder dus niet
+uit; dat kan alleen uit een ondertekend token dat het zelf controleert (`beheerportaal-api.md`,
+hoofdstuk 1, punt 5). Of de muur zo'n token doorgeeft (`X-Forwarded-Access-Token`), is evenmin
+nagelopen. Zo'n token heeft de projectbrede client van de muur als `aud`, en is dus niet aan het
+portaal gebonden. De
 enige keuze op het platform is `restrict-access.realm-role`. Die geldt voor het hele project, want
 de Keycloak-configuratie kent alleen de laag `project` (zie `demo/environment/zad-demo/README.md`,
 "Wie er binnenkomt is een projectbrede keuze"). Daarmee is "in of uit" per project te regelen, en
@@ -80,7 +89,9 @@ geen rol per scherm.
 - **`fb-m6c` (het stelselportaal)** staat nu op `restrict-access.enabled=false`: iedereen met een
   rijksaccount komt binnen. Er staat geen ander component achter de muur, dus daar kan een rol.
 - **`mpfm-w3h` (straks de magazijnportalen)** staat bewust open, voor de stakeholders van de demo. Een
-  rol eisen sluit hen ook buiten.
+  rol eisen sluit hen ook buiten, en geeft elke rolhouder elk magazijnportaal in het project. Een
+  eigen project voor de magazijnportalen lost dat op; `beheerportaal-api.md` vraagt daarover een
+  besluit.
 
 ### Straks: de identity provider van de organisatie
 
@@ -113,10 +124,12 @@ De portalen sluiten daarop aan:
   strenger zijn. Elke beslissing wordt vastgelegd volgens de Authorization Decision Log, door de PDP;
   tot die er is, door de regeltabel in het portaal. Dat overlapt met het spoor uit #1799.
 - **De dienst achter het portaal controleert zelf mee, behalve bij toestand.** Het portaal roept de
-  dienst aan via de beheerportaal-API (voorstel in #1800). Voor toestand volstaat dat de dienst het
-  portaal vertrouwt. Voor een beheerhandeling en voor logboekinzage niet: de dienst voert die alleen
+  dienst aan via de beheerportaal-API ([`beheerportaal-api.md`](beheerportaal-api.md), #1800), met
+  een eigen token per instantie van de dienst. Voor toestand volstaat dat de dienst het portaal aan
+  dat token herkent. Voor een beheerhandeling en voor logboekinzage niet: de dienst voert die alleen
   uit als het verzoek de identiteit en de rol van de beheerder meedraagt in een vorm die de dienst zelf
-  kan controleren (een token met de dienst als `aud`, via token exchange), of stelt zelf de PEP-vraag.
+  kan controleren (een token dat aan de dienst gebonden is, via token exchange of een eigen client
+  per portaal), of stelt zelf de PEP-vraag.
   Anders is het portaal de enige handhaving, en kan alles met het token van het portaal handelen of
   verwerkingen opvragen. Bij een beheerhandeling is dat net zo gevoelig: wie een magazijn inschrijft
   of zijn adres wijzigt, bepaalt waarheen de uitvraag verzoeken met het identificatienummer van een
@@ -131,7 +144,7 @@ AuthZEN. Wordt de PDP gekozen, dan vervangt één aanroep die laag.
 | Wanneer | Advies |
 |---|---|
 | Nu, zolang de portalen demo-applicaties zijn | Niets bouwen. De inlogmuur van het platform volstaat. De portalen tonen alleen toestand en meldingen, zonder persoonsgegevens van ondernemers. |
-| Vóór de eerste beheerhandeling (#1485) | Hoe het beheer voorlopig wordt afgeschermd, besluit #1484. Advies daarvoor: minstens `restrict-access.realm-role` op `fb-m6c`, zodat niet elk rijksaccount magazijnen kan in- of uitschrijven. Dat is een tijdelijke maatregel voor "in of uit": wie de rol heeft, kan alles, ook wie alleen zou moeten meekijken. Het portaal geeft de identiteit van de beheerder mee aan de dienst (#1799); die is alleen te vertrouwen als het portaal uitsluitend via de muur bereikbaar is én de muur de identiteitsheaders altijd overschrijft, getoetst met een verzoek dat ze zelf meestuurt. De dienst neemt de handeling alleen aan van het portaal: de beheerportaal-API is niet publiek en vraagt een eigen token (#1800). Neem in #1484 ook het risico mee dat een in- of uitschrijving bepaalt waarheen de uitvraag verzoeken stuurt. |
+| Vóór de eerste beheerhandeling (#1485) | Hoe het beheer voorlopig wordt afgeschermd, besluit #1484. Advies daarvoor: minstens `restrict-access.realm-role` op `fb-m6c`, zodat niet elk rijksaccount magazijnen kan in- of uitschrijven. Dat is een tijdelijke maatregel voor "in of uit": wie de rol heeft, kan alles, ook wie alleen zou moeten meekijken. Harde voorwaarden uit `beheerportaal-api.md` (hoofdstuk 1, punten 4 en 5): de dienst legt vast wie de handeling deed (#1799), en haalt die identiteit uit een token dat aan de dienst gebonden is (token exchange, of een eigen client per portaal), niet uit de headers van de muur. De dienst neemt de handeling alleen aan van het portaal: de beheerportaal-API is niet publiek en vraagt een eigen token per instantie. Neem in #1484 ook het risico mee dat een in- of uitschrijving bepaalt waarheen de uitvraag verzoeken stuurt. |
 | Vóór logboekinzage (#1494) | Advies aan de refinement van #1494: dat scherm pas bouwen als de rol logboekinzage uit een token komt, en de dienst die zelf controleert (hoofdstuk 3). De inlogmuur alleen is daar niet genoeg. Het issue spreekt van "een beheerder"; in deze indeling is dat wie de rol logboekinzage heeft. |
 | Zodra de keten-autorisatie gekozen is | Het portaal als PEP met het beleid in de PDP (hoofdstuk 3). |
 
@@ -156,15 +169,17 @@ Voorstel. Aanmaken met `/nieuw-issue` en koppelen aan #1801 (Basis voor de behee
 > - Een beheerder kan beheerhandelingen doen en ziet geen verwerkingen uit het logboek. Zonder die rol
 >   wordt een beheerhandeling geweigerd, ook als iemand de dienst rechtstreeks aanroept.
 > - Alleen met de rol logboekinzage zijn verwerkingen op te vragen, ook als iemand de dienst
->   rechtstreeks aanroept. Het vastleggen daarvan volgt #1799.
+>   rechtstreeks aanroept. Elke opvraging komt in het verwerkingenlogboek van de dienst; wie het
+>   deed, legt #1799 vast.
 > - Een rol in het portaal van de ene organisatie geeft geen toegang tot het portaal van een andere,
 >   en ook niet tot haar gegevens op het dashboard. Op de testomgeving van ZAD kan dat niet; daar
 >   geldt dit criterium niet.
 > - Zonder rol ziet een ingelogde gebruiker alleen dat er geen toegang is.
 > - De rollen komen uit de inlog. Er is geen beheerscherm voor gebruikers in het portaal.
 >
-> **Afhankelijkheden:** na #1472 en #1800; vóór #1494. Verwant: de autorisatie voor de hele keten
-> (AuthZEN), die de vaste regeltabel later vervangt; #1484 voor de afscherming tot dan.
+> **Afhankelijkheden:** na #1472; samen met #1799; vóór #1494. Bouwt op de beheerportaal-API
+> (#1800). Verwant: de autorisatie voor de hele keten (AuthZEN), die de vaste regeltabel later
+> vervangt; #1484 voor de afscherming tot dan.
 >
 > **Technische context:** de rol als claim in het OIDC-token, met drie vaste waarden als
 > stelselafspraak, gebonden aan het portaal (client-rol, `aud`). Op ZAD geeft de oauth2-proxy nu
@@ -173,5 +188,6 @@ Voorstel. Aanmaken met `/nieuw-issue` en koppelen aan #1801 (Basis voor de behee
 > naar de dienst vraagt token exchange met de dienst als `aud`. Het portaal als AuthZEN-PEP met een
 > vaste regeltabel tot de PDP er is; de dienst controleert zelf bij beheerhandelingen en
 > logboekinzage (token met de dienst als `aud`, of een eigen PEP-vraag). Grafana: eigen client met
-> dezelfde rollen; scheiding per organisatie hangt aan #1472 en #1800 (zie
-> `docs/analyse-rollen-beheerportalen.md`).
+> dezelfde rollen; scheiding per organisatie hangt aan #1472 en #1473. Zie
+> `docs/analyse-rollen-beheerportalen.md` en, voor het verkeer tussen portaal en dienst,
+> `docs/beheerportaal-api.md`.
