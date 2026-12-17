@@ -110,6 +110,12 @@ zadctl login                    # SSO (Keycloak); de ZAD_API_KEY_*-secrets zijn 
 zadctl project use mpfb-8wh     # of mpfm-w3h / mpfpsm-lcl / mpfs-rab / fb-m6c; schrijft .env.zadctl (0600, gitignored)
 ```
 
+**Een projectsleutel komt niet meer uit de login.** De projectlijst draagt geen sleutel meer, en de
+API neemt het SSO-token niet aan (`401 … provide X-API-Key header`). Maak per project een token in
+OM, tabblad **Team** → **Leden en tokens**; het hoort bij jou, doet wat jouw rol daar mag en verloopt
+na hoogstens 90 dagen. Zet het als `ZAD_API_KEY` (omgeving of `.env.zadctl`); een 401 op een token
+dat eerder werkte, is meestal een verlopen token.
+
 **Inloggen vanuit een container** (onze dev-omgeving): `zadctl login` zet een loopback-listener
 op in de container, terwijl de browser op de host draait — `http://127.0.0.1:<poort>/callback`
 komt daar nooit aan, en de device-flow is op de Keycloak-client `zad-cli` uitgeschakeld
@@ -261,6 +267,17 @@ herdraaien:
 - De ghcr-images (`ghcr.io/minbzk/fbs-*`) zijn **public**; ZAD trekt ze via de
   pull-through-mirror `rcr.rijksapps.nl/ghcr-rig/minbzk/*`. Een 404 op een bestaande,
   publieke tag wijst op de mirror/registry-config aan ZAD-zijde, niet op onze push.
+- **Faalt elke uitrol in één project op `Timeout waiting for application '<project>-project' to
+  be synced and healthy`, kijk dan naar de andere deployments in dat project**, niet naar de
+  eigen. `zadctl deployment describe <d>` op een oude preview kan `OutOfSync` geven met een
+  `SharedResourceWarning`: een resource hoort bij twee Argo-applicaties tegelijk. Zo ging het
+  toen OM op 14 december 2026 de namespacebrede NetworkPolicies van elke deployment naar
+  `_project` verhuisde. Een preview die daarna niet opnieuw gerenderd was (pr-410 in `mpfs-rab`),
+  droeg ze nog zelf, en `mpfs-rab-project` werd nooit meer gezond: elke uitrol van het
+  stelselregister, die naar `test` incluis, liep op de wachttijd stuk. Een nieuwe preview bleef
+  daarbij `Pending` en antwoordde met "Applicatie niet gevonden". Herstel:
+  `zadctl deployment refresh <oude preview>` rendert hem opnieuw zonder die resources; na een
+  paar minuten is de waarschuwing weg.
 - **Een door OM uitgeschakeld component zet je weer aan met een rollout, niet met een
   delete.** Eén `update-image` volstaat — **ook met exact dezelfde tag**:
 
