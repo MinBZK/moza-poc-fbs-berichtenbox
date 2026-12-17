@@ -59,9 +59,11 @@ bevat_niet() {
 readonly COMPONENTEN='[{"name":"magazijna","image":"ghcr.io/o/fbs-berichtenmagazijn:pr-7-abc"},{"name":"democonsole","image":"ghcr.io/o/fbs-demo-console:pr-7-abc"}]'
 readonly REGELS=(democonsole-naar-redis democonsole-naar-toxiproxy-redis)
 
-readonly TEST_COMPONENTEN='[{"reference":"magazijna","image":"ghcr.io/o/fbs-berichtenmagazijn:main-def"},{"reference":"democonsole","image":"ghcr.io/o/fbs-demo-console:main-def"}]'
-readonly LIJST_ZONDER='{"deployments":[{"name":"test","components":'"$TEST_COMPONENTEN"'},{"name":"pr-3"}]}'
-readonly LIJST_MET='{"deployments":[{"name":"test","components":'"$TEST_COMPONENTEN"'},{"name":"pr-7"}]}'
+readonly LIJST_ZONDER='{"deployments":[{"name":"test"},{"name":"pr-3"}]}'
+readonly LIJST_MET='{"deployments":[{"name":"test"},{"name":"pr-7"}]}'
+DIGEST="sha256:$(printf 'a%.0s' $(seq 64))"
+readonly DIGEST
+readonly KOP_MET_DIGEST="HTTP/2 200"$'\r\n'"docker-content-digest: $DIGEST"$'\r\n'
 readonly UITGESTELD='{"task_id":"t-1","status":"completed","result":{"status":"success","processing":{"status":"skipped","reason":"rollout_disabled"}}}'
 readonly PROJECTREGELS='{"target":"project","config":{"outbound":[{"name":"democonsole-naar-redis"},{"name":"democonsole-naar-toxiproxy-redis"}]}}'
 readonly GEZET='{"target":"deployment","deployment":"pr-7","config":{"outbound":[{"name":"democonsole-naar-redis","to":{"deployment":"pr-7"}},{"name":"democonsole-naar-toxiproxy-redis","to":{"deployment":"pr-7"}}]}}'
@@ -86,6 +88,9 @@ maak_stub() {
   printf '%s' "$taak" >"$werkmap/taak"
   printf '%s' "$config" >"$werkmap/config"
   rm -f "$werkmap/aanroepen" "$werkmap/bodies" "$werkmap/taakreeks" "$werkmap/taakteller"
+  printf '%s' '{"token":"leestoken"}' >"$werkmap/ghcr-token"
+  printf '%s' "$KOP_MET_DIGEST" >"$werkmap/ghcr-kop"
+  echo 0 >"$werkmap/ghcr-kop-rc"
 
   cat >"$werkmap/curl" <<STUB
 #!/usr/bin/env bash
@@ -97,6 +102,8 @@ for arg in "\$@"; do
 done
 
 case "\$*" in
+  *ghcr.test/token*) cat "$werkmap/ghcr-token" ;;
+  *ghcr.test/v2/*/manifests/*) cat "$werkmap/ghcr-kop"; exit \$(cat "$werkmap/ghcr-kop-rc") ;;
   *:upsert-deployment*) cat "$werkmap/upsert" ;;
   */tasks/*)
     n=\$((\$(cat "$werkmap/taakteller" 2>/dev/null || echo 0) + 1))
@@ -139,7 +146,7 @@ opvragingen() {
 # Zet $RC, $UITVOER en $AANROEPEN, zodat een test op alle drie kan toetsen.
 draai() {
   RC=0
-  UITVOER=$(PATH="$werkmap:$PATH" ZAD_API_KEY=sleutel ZAD_API_URL=http://api.test bash "$SCRIPT" "$@" 2>&1) || RC=$?
+  UITVOER=$(PATH="$werkmap:$PATH" ZAD_API_KEY=sleutel ZAD_API_URL=http://api.test ZAD_GHCR_URL=http://ghcr.test bash "$SCRIPT" "$@" 2>&1) || RC=$?
   AANROEPEN=$(cat "$werkmap/aanroepen" 2>/dev/null || true)
 }
 
@@ -153,11 +160,13 @@ draai mpfm-w3h pr-7 test "$COMPONENTEN" outbound "${REGELS[@]}"
 
 gelijk "een nieuwe preview staat klaar" 0 "$RC"
 bevat "hij wordt aangemaakt zonder uitrol" '/v2/projects/mpfm-w3h/:upsert-deployment?rollout=false' "$AANROEPEN"
-# Met de images van de kloonbron, niet die van de PR: de deploy erna moet iets wijzigen, anders rolt
-# Operations Manager de preview nooit uit.
-gelijk "met naam, kloonbron en de componenten met de images van de kloonbron" \
-  '{"deploymentName":"pr-7","cloneFrom":"test","components":[{"reference":"magazijna","image":"ghcr.io/o/fbs-berichtenmagazijn:main-def"},{"reference":"democonsole","image":"ghcr.io/o/fbs-demo-console:main-def"}]}' \
+# Op hun digest vastgepind, niet de kale tag die de deploy erna upsert: anders wijzigt die deploy
+# niets en rolt Operations Manager de preview nooit uit.
+gelijk "met naam, kloonbron en de eigen images op hun digest" \
+  '{"deploymentName":"pr-7","cloneFrom":"test","components":[{"reference":"magazijna","image":"ghcr.io/o/fbs-berichtenmagazijn:pr-7-abc@'"$DIGEST"'"},{"reference":"democonsole","image":"ghcr.io/o/fbs-demo-console:pr-7-abc@'"$DIGEST"'"}]}' \
   "$(grep deploymentName "$werkmap/bodies" | head -1)"
+bevat "de digest komt van de repository van het image" 'http://ghcr.test/token?scope=repository:o/fbs-demo-console:pull' "$AANROEPEN"
+bevat "en van zijn tag" 'http://ghcr.test/v2/o/fbs-demo-console/manifests/pr-7-abc' "$AANROEPEN"
 bevat "zijn regels worden gezet zonder uitrol" '/config/deployment/pr-7/outbound?rollout=false' "$AANROEPEN"
 
 # Een patch op een deployment die nog niet in het projectbestand staat, heeft niets om aan te hangen.
@@ -170,45 +179,69 @@ else
   fout "het aanmaken gaat niet vóór het zetten van de regels (aanmaken: '$aanmaken', patchen: '$patchen')"
 fi
 
-# Een component dat de kloonbron niet kent, houdt het image van de PR; de rest wijzigt bij de deploy.
+# Een extern image en een image dat al een digest draagt, blijven zoals de deploy ze upsert; het
+# portaal van de magazijnen staat zo in de lijst.
 maak_stub "$LIJST_ZONDER" '{"task_id":"t-1","status":"accepted"}' "$UITGESTELD" "$(configuratie "$PROJECTREGELS")"
 draai mpfm-w3h pr-7 test \
-  '[{"name":"magazijna","image":"ghcr.io/o/fbs-berichtenmagazijn:pr-7-abc"},{"name":"magazijnportaala","image":"ghcr.io/o/fbs-magazijnportaal:pr-7-abc"}]' \
+  '[{"name":"redis","image":"redis/redis-stack-server:7.4.0-v3"},{"name":"magazijna","image":"ghcr.io/o/fbs-berichtenmagazijn:pr-7-abc"},{"name":"portaal","image":"ghcr.io/o/moza-portaal:main@sha256:0123"}]' \
   outbound "${REGELS[@]}"
 
-gelijk "een preview met een component dat de kloonbron niet kent, staat klaar" 0 "$RC"
-gelijk "dat component houdt zijn eigen image, de andere krijgen dat van de kloonbron" \
-  '[{"reference":"magazijna","image":"ghcr.io/o/fbs-berichtenmagazijn:main-def"},{"reference":"magazijnportaala","image":"ghcr.io/o/fbs-magazijnportaal:pr-7-abc"}]' \
+gelijk "een preview met een extern en een vastgepind image staat klaar" 0 "$RC"
+gelijk "alleen het eigen image zonder digest wordt vastgepind" \
+  '[{"reference":"redis","image":"redis/redis-stack-server:7.4.0-v3"},{"reference":"magazijna","image":"ghcr.io/o/fbs-berichtenmagazijn:pr-7-abc@'"$DIGEST"'"},{"reference":"portaal","image":"ghcr.io/o/moza-portaal:main@sha256:0123"}]' \
   "$(grep deploymentName "$werkmap/bodies" | head -1 | jq -c .components)"
+bevat_niet "voor een image met digest wordt geen token gevraagd" 'repository:o/moza-portaal' "$AANROEPEN"
+bevat_niet "en geen manifest" '/v2/o/moza-portaal/manifests' "$AANROEPEN"
 
-# Krijgt geen enkel component een ander image, dan is de deploy erna een upsert zonder wijziging, en
-# die rolt Operations Manager niet uit: rood vóór het aanmaken, niet een preview die stil `Pending`
-# blijft.
-for lijst in \
-  '{"deployments":[{"name":"test","components":[{"reference":"magazijna","image":"ghcr.io/o/fbs-berichtenmagazijn:pr-7-abc"},{"reference":"democonsole","image":"ghcr.io/o/fbs-demo-console:pr-7-abc"}]}]}' \
-  '{"deployments":[{"name":"test","components":[{"reference":"redis","image":"redis:7"}]}]}'; do
-  maak_stub "$lijst" '{"task_id":"t-1"}' "$UITGESTELD" "$(configuratie "$PROJECTREGELS")"
-  draai mpfm-w3h pr-7 test "$COMPONENTEN" outbound "${REGELS[@]}"
+# Liever rood vóór het aanmaken dan een preview die na de deploy stil `Pending` blijft.
+for lijst in '[{"name":"redis","image":"redis:7"}]' '[{"name":"portaal","image":"ghcr.io/o/moza-portaal:main@sha256:0123"}]'; do
+  maak_stub "$LIJST_ZONDER" '{"task_id":"t-1"}' "$UITGESTELD" "$(configuratie "$PROJECTREGELS")"
+  draai mpfm-w3h pr-7 test "$lijst" outbound "${REGELS[@]}"
 
   if [ "$RC" -eq 1 ] && [[ $AANROEPEN != *upsert-deployment* ]] && [[ $UITVOER == *"zou dan niets wijzigen"* ]]; then
-    ok "een kloonbron die geen enkel image laat afwijken ($lijst) stopt het script zonder iets aan te maken"
+    ok "een lijst zonder eigen image om vast te pinnen ($lijst) stopt het script zonder iets aan te maken"
   else
-    fout "een kloonbron die geen enkel image laat afwijken ($lijst) gaf rc=$RC, uitvoer: $UITVOER"
+    fout "een lijst zonder eigen image om vast te pinnen ($lijst) gaf rc=$RC, uitvoer: $UITVOER"
   fi
 done
 
-# Zonder bruikbare componenten van de kloonbron valt er geen afwijkend image te kiezen.
-for kloonbron in '{"name":"test"}' '{"name":"test","components":[]}' '{"name":"test","components":"geen lijst"}' \
-  '{"name":"test","components":[{"reference":"magazijna"}]}' '{"name":"test","components":[{"image":"x"}]}'; do
-  maak_stub "{\"deployments\":[$kloonbron]}" '{"task_id":"t-1"}' "$UITGESTELD" "$(configuratie "$PROJECTREGELS")"
-  draai mpfm-w3h pr-7 test "$COMPONENTEN" outbound "${REGELS[@]}"
+# Zonder digest geen wijziging bij de deploy. Elk geval noemt zijn oorzaak in de melding.
+geval_digest() {
+  local wat=$1 oorzaak=$2
 
-  if [ "$RC" -eq 1 ] && [[ $AANROEPEN != *upsert-deployment* ]] && [[ $UITVOER == *"images van de kloonbron"* ]]; then
-    ok "een kloonbron zonder bruikbare componenten ($kloonbron) stopt het script zonder iets aan te maken"
+  draai mpfm-w3h pr-7 test "${3:-$COMPONENTEN}" outbound "${REGELS[@]}"
+
+  if [ "$RC" -eq 1 ] && [[ $AANROEPEN != *upsert-deployment* ]] && [[ $UITVOER == *"$oorzaak"* ]]; then
+    ok "$wat stopt het script zonder iets aan te maken, met de oorzaak"
   else
-    fout "een kloonbron zonder bruikbare componenten ($kloonbron) gaf rc=$RC, uitvoer: $UITVOER"
+    fout "$wat gaf rc=$RC, aanroepen: $AANROEPEN, uitvoer: $UITVOER"
   fi
+}
+
+maak_stub "$LIJST_ZONDER" '{"task_id":"t-1"}' "$UITGESTELD" "$(configuratie "$PROJECTREGELS")"
+printf '%s' '{"errors":[{"code":"DENIED"}]}' >"$werkmap/ghcr-token"
+geval_digest "een antwoord zonder leestoken" 'geen leestoken van ghcr voor o/fbs-berichtenmagazijn'
+
+maak_stub "$LIJST_ZONDER" '{"task_id":"t-1"}' "$UITGESTELD" "$(configuratie "$PROJECTREGELS")"
+echo 22 >"$werkmap/ghcr-kop-rc"
+geval_digest "een manifest dat niet op te vragen is" 'het manifest van o/fbs-berichtenmagazijn:pr-7-abc is niet op te vragen'
+
+for kop in "HTTP/2 200"$'\r\n'"content-type: application/json"$'\r\n' \
+  "HTTP/2 200"$'\r\n'"docker-content-digest: sha256:kort"$'\r\n'; do
+  maak_stub "$LIJST_ZONDER" '{"task_id":"t-1"}' "$UITGESTELD" "$(configuratie "$PROJECTREGELS")"
+  printf '%s' "$kop" >"$werkmap/ghcr-kop"
+  geval_digest "een kop zonder bruikbare digest ($(tr -d '\r' <<<"$kop" | tail -1))" 'geen bruikbare digest'
 done
+
+maak_stub "$LIJST_ZONDER" '{"task_id":"t-1"}' "$UITGESTELD" "$(configuratie "$PROJECTREGELS")"
+geval_digest "een eigen image zonder tag" 'draagt geen tag' '[{"name":"magazijna","image":"ghcr.io/o/fbs-berichtenmagazijn"}]'
+
+# Registers schrijven de naam van de kop niet allemaal in kleine letters.
+maak_stub "$LIJST_ZONDER" '{"task_id":"t-1","status":"accepted"}' "$UITGESTELD" "$(configuratie "$PROJECTREGELS")"
+printf '%s' "HTTP/2 200"$'\r\n'"Docker-Content-Digest: $DIGEST"$'\r\n' >"$werkmap/ghcr-kop"
+draai mpfm-w3h pr-7 test "$COMPONENTEN" outbound "${REGELS[@]}"
+gelijk "een kop met hoofdletters levert dezelfde digest" 0 "$RC"
+bevat "en die staat in de body" "pr-7-abc@$DIGEST" "$(grep deploymentName "$werkmap/bodies" | head -1)"
 
 # --- een preview die al klaarstaat ---------------------------------------------------------------
 # Elke uitgestelde wijziging blijft in Operations Manager als "wacht op uitrol" staan tot iemand het

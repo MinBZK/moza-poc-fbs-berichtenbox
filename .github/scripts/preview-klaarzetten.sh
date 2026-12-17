@@ -21,12 +21,13 @@
 # uitgerold. Een volgende commit hoeft niets klaar te zetten: zijn deploy draagt een nieuwe
 # image-tag, rendert de deployment dus opnieuw, en de peers bestaan dan al.
 #
-# Een nieuwe preview krijgt hier de images van de kloonbron, niet die van de PR. Operations Manager
-# rolt een upsert die het projectbestand niet verandert niet uit (`processing: skipped`, ook met
-# `rollout=true`), en de deploy-actie upsert daarna precies de lijst van de PR. Stond die hier al,
-# dan wijzigt de deploy niets, rendert Operations Manager de preview nooit en blijft hij `Pending`.
-# Met de images van de kloonbron is de deploy een echte wijziging. Zo'n image komt nooit in het
-# cluster: hier wordt niets uitgerold, en de deploy erna zet de images van de PR.
+# Een eigen image (op ghcr.io) staat hier vastgepind op zijn digest: `<image>:<tag>@sha256:…`.
+# Operations Manager rolt een upsert die het projectbestand niet verandert niet uit (`processing:
+# skipped`, ook met `rollout=true`), en de deploy-actie upsert daarna de kale tags. Stonden die hier
+# al, dan wijzigde de deploy niets, rendert Operations Manager de preview nooit en bleef hij
+# `Pending`. Een andere schrijfwijze van hetzelfde image maakt de deploy een wijziging. Herverwerkt
+# iets anders het project tussen dit script en de deploy, dan draait de preview evengoed de code van
+# de PR.
 #
 # Gebruik:
 #   ZAD_API_KEY=... preview-klaarzetten.sh <project> <deployment> <kloonbron> <componenten-json> \
@@ -48,6 +49,10 @@ readonly STANDAARD_API_URL='https://operations-manager.rig.prd1.gn2.quattro.rijk
 
 # Overschrijfbaar zodat de unittests het HTTP-verkeer kunnen onderscheppen zonder netwerk.
 CURL=${ZAD_CURL:-curl}
+GHCR_URL=${ZAD_GHCR_URL:-https://ghcr.io}
+
+# Alles wat een register voor een tag kan teruggeven: een index of een los manifest, OCI of Docker.
+readonly MANIFESTSOORTEN='application/vnd.oci.image.index.v1+json, application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.list.v2+json, application/vnd.docker.distribution.manifest.v2+json'
 
 fout() {
   echo "::error::$*" >&2
@@ -59,38 +64,65 @@ fout() {
 # geen niet-lege lijst met een naam en image per component is: een preview die met een halve lijst
 # wordt aangemaakt, mist die componenten ook bij de uitrol erna.
 #
-# Met <bron-images> ({"<component>": "<image>"}) krijgt elk component dat de kloonbron kent diens
-# image; een component dat alleen de PR heeft, houdt het zijne.
+# Met <vastgepind> ({"<component>": "<image>"}) krijgt een component dat erin staat dat image.
 upsert_body() {
-  local deployment=$1 bron=$2 componenten=$3 bron_images=${4:-'{}'}
+  local deployment=$1 bron=$2 componenten=$3 vastgepind=${4:-'{}'}
 
-  jq -c --arg d "$deployment" --arg b "$bron" --argjson bi "$bron_images" '
+  jq -c --arg d "$deployment" --arg b "$bron" --argjson v "$vastgepind" '
     if type != "array" or length == 0 then error("geen niet-lege lijst")
     elif any(.[]; (.name | type) != "string" or .name == "" or (.image | type) != "string" or .image == "")
       then error("component zonder name of image")
     else {deploymentName: $d, cloneFrom: $b,
-      components: [.[] | {reference: .name, image: ($bi[.name] // .image)}]}
+      components: [.[] | {reference: .name, image: ($v[.name] // .image)}]}
     end' <<<"$componenten" 2>/dev/null
 }
 
-# De images van de kloonbron als {"<component>": "<image>"}, uit de deploymentlijst van het project.
-# Faalt als de lijst niet te lezen is of de kloonbron er zonder bruikbare componenten in staat.
-bron_images() {
-  local api_url=$1 api_key=$2 project=$3 bron=$4 lijst
+# De digest waar `ghcr.io/<repo>:<tag>` nu naar wijst, anoniem opgevraagd zoals ZAD het image ook
+# ophaalt. Bij een fout staat de oorzaak op stderr.
+digest_van() {
+  local repo=$1 tag=$2 token kop digest
 
-  lijst=$("$CURL" -sSf --max-time 30 --retry 3 --retry-connrefused \
-    -H "X-API-Key: $api_key" -H 'Accept: application/json' \
-    "$api_url/v2/projects/$project/deployments") || return 1
+  token=$("$CURL" -sSf --max-time 30 --retry 3 --retry-connrefused \
+    "$GHCR_URL/token?scope=repository:$repo:pull" | jq -r '.token // empty' 2>/dev/null) || token=""
+  [ -n "$token" ] || { echo "geen leestoken van ghcr voor $repo" >&2; return 1; }
 
-  jq -ce --arg b "$bron" '
-    [.deployments[] | select(.name == $b)] as $treffers
-    | if ($treffers | length) != 1 then error("kloonbron niet precies één keer in de lijst")
-      else $treffers[0].components end
-    | if type != "array" or length == 0 then error("kloonbron zonder componenten")
-      elif any(.[]; (.reference | type) != "string" or (.image | type) != "string" or .image == "")
-        then error("component van de kloonbron zonder reference of image")
-      else map({key: .reference, value: .image}) | from_entries
-      end' <<<"$lijst" 2>/dev/null
+  kop=$("$CURL" -sSf -I --max-time 30 --retry 3 --retry-connrefused \
+    -H "Authorization: Bearer $token" -H "Accept: $MANIFESTSOORTEN" \
+    "$GHCR_URL/v2/$repo/manifests/$tag") \
+    || { echo "het manifest van $repo:$tag is niet op te vragen" >&2; return 1; }
+
+  # De naam van de kop afknippen, niet splitsen op `:`: de digest zelf bevat er een.
+  digest=$(tr -d '\r' <<<"$kop" \
+    | awk 'tolower($0) ~ /^docker-content-digest:/ { sub(/^[^:]*: */, ""); print }' | tail -1)
+  [[ $digest =~ ^sha256:[0-9a-f]{64}$ ]] \
+    || { echo "ghcr gaf voor $repo:$tag geen bruikbare digest ('$digest')" >&2; return 1; }
+
+  echo "$digest"
+}
+
+# {"<component>": "<image>@<digest>"} voor elk component met een eigen image op ghcr.io dat nog
+# geen digest draagt. Een extern image en een image met digest blijven buiten de lijst.
+vastgepinde_images() {
+  local componenten=$1 naam image repo tag digest uitkomst='{}'
+
+  while IFS=$'\t' read -r naam image; do
+    [[ $image == ghcr.io/* && $image != *@* ]] || continue
+
+    repo=${image#ghcr.io/}
+    tag=${repo##*:}
+    repo=${repo%:*}
+
+    if [ "$repo" = "$tag" ] || [[ $tag == */* ]]; then
+      echo "$image draagt geen tag" >&2
+
+      return 1
+    fi
+
+    digest=$(digest_van "$repo" "$tag") || return 1
+    uitkomst=$(jq -c --arg n "$naam" --arg i "$image@$digest" '. + {($n): $i}' <<<"$uitkomst")
+  done < <(jq -r '.[] | [.name, .image] | @tsv' <<<"$componenten")
+
+  echo "$uitkomst"
 }
 
 # Wacht op de taak en eist dat hij níet heeft uitgerold. Rolt Operations Manager toch uit — een
@@ -148,19 +180,18 @@ main() {
       echo "$project/$deployment bestaat al; niet opnieuw aangeboden."
       ;;
     1)
-      local antwoord taak bron_beeld
+      local antwoord taak vastgepind oorzaak
 
-      bron_beeld=$(bron_images "$api_url" "$api_key" "$project" "$bron") \
-        || fout "De images van de kloonbron '$bron' in $project zijn niet te lezen; zonder die images rolt de deploy de preview niet uit."
+      oorzaak=$(mktemp)
+      vastgepind=$(vastgepinde_images "$componenten" 2>"$oorzaak") \
+        || fout "De digest van een eigen image is niet vast te stellen ($(tr '\n' ' ' <"$oorzaak")); zonder digest wijzigt de deploy niets en rolt Operations Manager de preview niet uit."
+      rm -f "$oorzaak"
 
-      body=$(upsert_body "$deployment" "$bron" "$componenten" "$bron_beeld") \
+      [ "$vastgepind" != '{}' ] \
+        || fout "Geen component van $deployment heeft een eigen image op ghcr.io zonder digest; de deploy zou dan niets wijzigen, en een upsert zonder wijziging rolt Operations Manager niet uit."
+
+      body=$(upsert_body "$deployment" "$bron" "$componenten" "$vastgepind") \
         || fout "De body voor $project/$deployment is niet op te stellen."
-
-      # Zonder één afwijkend image wijzigt de deploy niets, en blijft de preview `Pending`.
-      jq -e --argjson c "$componenten" '
-        ($c | map({key: .name, value: .image}) | from_entries) as $pr
-        | any(.components[]; .image != $pr[.reference])' <<<"$body" >/dev/null 2>&1 \
-        || fout "Geen component van $deployment krijgt een ander image dan de kloonbron '$bron'; de deploy zou dan niets wijzigen, en een upsert zonder wijziging rolt Operations Manager niet uit."
 
       # Zonder herhaling: ging het antwoord onderweg verloren, dan is niet te zien of de deployment
       # al is aangeboden. Een herstart van de job ziet dat wel, aan de deploymentlijst hierboven.

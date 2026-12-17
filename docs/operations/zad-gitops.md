@@ -50,11 +50,12 @@ Zes ZAD-eigenschappen die bepalen wat een component wél en niet kan, alle zes g
   zodra die peer er wél is (`cross_domain_access/resolve.py`). Met `rollout=false` (API) of
   `--no-rollout` (`zadctl`) sla je een wijziging alleen op; de resolver leest het projectbestand, dus
   zo'n deployment telt al als bestaand. `.github/scripts/preview-klaarzetten.sh` zet zo een nieuwe
-  preview klaar vóór zijn eerste uitrol, met de images van `test`: OM rolt een upsert die het
-  projectbestand niet verandert **niet** uit, ook niet met `rollout=true` (taakresultaat
-  `processing: skipped`, zonder `reason`; zo sinds de taken van OM `rollout_project` heten, half
-  december 2026). Stonden de images van de PR er al, dan bleef de preview na zijn deploy `Pending`,
-  zonder gerenderde manifests. Een uitgestelde wijziging telt in OM als "wacht op uitrol"
+  preview klaar vóór zijn eerste uitrol, met elk eigen image vastgepind op zijn digest
+  (`<image>:<tag>@sha256:…`): OM rolt een upsert die het projectbestand niet verandert **niet** uit,
+  ook niet met `rollout=true` (taakresultaat `processing: skipped`, zonder `reason`; zo sinds de
+  taken van OM `rollout_project` heten, half december 2026). Stonden de kale tags er al, die de
+  deploy daarna upsert, dan bleef de preview `Pending`, zonder gerenderde manifests. Met de digest
+  draait een render van buitenaf ertussen evengoed de code van de PR. Een uitgestelde wijziging telt in OM als "wacht op uitrol"
   tot een refresh van het héle project, ook nadat een deploy hem uitrolde (`core/task_rollout.py`).
   De per deployment ingevulde regels staan in de projectspec ónder die deployment
   (`deployments[].services`) en verdwijnen met hem; ze apart weghalen hoeft dus niet. Een patch mét
@@ -110,7 +111,7 @@ zadctl login                    # SSO (Keycloak); de ZAD_API_KEY_*-secrets zijn 
 zadctl project use mpfb-8wh     # of mpfm-w3h / mpfpsm-lcl / mpfs-rab / fb-m6c; schrijft .env.zadctl (0600, gitignored)
 ```
 
-**Een projectsleutel komt niet meer uit de login.** De projectlijst draagt geen sleutel meer, en de
+**Een projecttoken komt niet uit de login.** De projectlijst draagt geen token, en de
 API neemt het SSO-token niet aan (`401 … provide X-API-Key header`). Maak per project een token in
 OM, tabblad **Team** → **Leden en tokens**; het hoort bij jou, doet wat jouw rol daar mag en verloopt
 na hoogstens 90 dagen. Zet het als `ZAD_API_KEY` (omgeving of `.env.zadctl`); een 401 op een token
@@ -216,15 +217,20 @@ dan eerst in de annotaties van zijn laatste deploy-run, ook als die groen is. On
 (een Service, de Redis van een preview) staan er niet in: die meldt OM niet als waarschuwing.
 
 Draait een component na zo'n melding blijvend niet (oude tag of `replicas: 0` in het gerenderde
-manifest), dan is herstellen opnieuw uitrollen met dezelfde tag; een upsert heft ook een
-uitschakeling op (zie "Een door OM uitgeschakeld component" hieronder). Twee valkuilen bij het
+manifest), dan is herstellen opnieuw uitrollen (zie "Een door OM uitgeschakeld component"
+hieronder). Let op: sinds half december 2026 slaat OM een upsert over die het projectbestand niet
+verandert (`processing: skipped`, zonder `reason`), en dat geldt ook voor dezelfde tag nogmaals. Is
+de taak zo overgeslagen, gebruik dan `zadctl deployment refresh <d>`. Twee valkuilen bij het
 herdraaien:
 
 - **`gh run rerun --failed` draait een groene job niet opnieuw.** Struikelt pas een afhankelijke job
   over de half gelukte uitrol (`deploy-preview-magazijnen` die de Redis van het uitvraag-project
   niet bereikt), dan wijst de rode job naar het verkeerde project en verandert herhalen niets. Draai
   op een PR de hele run opnieuw (`gh run rerun <run-id>`). Vanaf poging 2 krijgt de PR-tag een
-  `-r<poging>`-suffix, dus rolt alles echt opnieuw uit.
+  `-r<poging>`-suffix, dus rolt alles echt opnieuw uit. Met `--failed` draait `meta` niet mee en
+  blijft de tag gelijk: de herhaalde deploy-jobs upserten dan niets nieuws, OM slaat ze over, en ze
+  worden groen zonder dat er iets gerenderd of afgewacht is. Alleen de uitvraag valt daarbuiten,
+  want daar toetst `uitvraag-preview-uitrol.sh wacht` de deployment zelf.
 - **Op `main` alleen de nieuwste run opnieuw draaien.** De tag `main-<sha7>` heeft geen
   poging-suffix, en de concurrency-groepen `zad-*-test` zetten jobs achter elkaar, niet op volgorde
   van commit. Een oudere run rolt `test` dus groen terug naar de images van zijn commit. De volgende
@@ -270,11 +276,11 @@ herdraaien:
 - **Faalt elke uitrol in één project op `Timeout waiting for application '<project>-project' to
   be synced and healthy`, kijk dan naar de andere deployments in dat project**, niet naar de
   eigen. `zadctl deployment describe <d>` op een oude preview kan `OutOfSync` geven met een
-  `SharedResourceWarning`: een resource hoort bij twee Argo-applicaties tegelijk. Zo ging het
+  `SharedResourceWarning`: een resource hoort bij twee Argo-Applications tegelijk. Zo ging het
   toen OM op 14 december 2026 de namespacebrede NetworkPolicies van elke deployment naar
   `_project` verhuisde. Een preview die daarna niet opnieuw gerenderd was (pr-410 in `mpfs-rab`),
   droeg ze nog zelf, en `mpfs-rab-project` werd nooit meer gezond: elke uitrol van het
-  stelselregister, die naar `test` incluis, liep op de wachttijd stuk. Een nieuwe preview bleef
+  stelselregister, die naar `test` incluis, liep op de time-out stuk. Een nieuwe preview bleef
   daarbij `Pending` en antwoordde met "Applicatie niet gevonden". Herstel:
   `zadctl deployment refresh <oude preview>` rendert hem opnieuw zonder die resources; na een
   paar minuten is de waarschuwing weg.
@@ -286,7 +292,10 @@ herdraaien:
   ```
 
   Het `disabled`-blok verdwijnt daarmee uit de projectspec en het gerenderde manifest gaat
-  van `replicas: 0` terug naar 1. Twee mechanismen doen dat, met verschillende reikwijdte:
+  van `replicas: 0` terug naar 1. Niet opnieuw vastgesteld sinds OM een upsert zonder wijziging
+  overslaat (half december 2026); het weghalen van dat blok is wel een wijziging. Eindigt de taak
+  toch op `processing: skipped`, kijk dan in de projectspec of het blok er nog staat. Twee
+  mechanismen doen dat, met verschillende reikwijdte:
 
   | Route | Wat het opheft |
   |-------|----------------|
