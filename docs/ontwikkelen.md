@@ -39,7 +39,13 @@ ongewijzigde code.
 ./mvnw clean test -pl services/berichtenuitvraag -am          # Docker vereist
 ./mvnw clean test -pl services/stelselregister -am            # geen Docker; maakt testsleutels met keytool
 ./mvnw clean test -pl services/beheerconsole -am             # geen Docker; Quinoa installeert Node en bouwt de app
+./mvnw package -pl services/beheerconsole -am -DskipTests -Dbeheerconsole.portaal=magazijn   # het magazijnportaal (image fbs-magazijnportaal)
 ```
+
+De beheerconsole levert twee portalen uit één bron (`beheerconsole.portaal`, zie
+`services/beheerconsole/README.md`). `MagazijnportaalTest` bouwt in dezelfde testrun het
+magazijnportaal, met een tweede build van de app. Bouw het magazijnportaal met `-DskipTests`: de
+`-D` gaat ook naar de test-JVM, en dan draaien de tests van het stelselportaal als magazijnportaal.
 
 Lokaal haalt Quinoa Node zelf op. In CI zet `.github/actions/node-beheerconsole` dezelfde versie
 klaar met een gecontroleerde checksum (`services/beheerconsole/node.sha256`), en slaat Quinoa zijn

@@ -33,10 +33,10 @@
    alleen de ingress-route overbleef. Met een gerichte NetworkPolicy-uitzondering (de
    platform-service `cross-domain-access`) vervalt die omweg.
 
-   **Het intrekken van die publicatie is stap 5 van het cutover-draaiboek en gebeurt met de
-   hand.** Zolang die stap niet gezet is, bestaat het publieke adres nog — en het terugrolpad
-   vóór stap 5 leunt er ook op. Werk deze alinea bij zodra de publicatie er echt af is, zodat
-   de checklist niet vooruitloopt op de werkelijkheid.
+   **Die publicatie is ingetrokken** (stap 5 van het cutover-draaiboek): de gerenderde manifests
+   van `fsc-logius` bevatten geen `logius-fscoutway-ingress.yaml` meer, en de `uitvraag` in `test`
+   bereikt de outway via de `cross-domain-access`-regel op poort 8443. Terugrollen naar het
+   publieke adres vraagt dus eerst een nieuwe publicatie.
 3. Componenten herstart en boot-logs foutloos (zie `cert-manifest.md`, laatste sectie) — in het
    bijzonder GEEN `x509: certificate signed by unknown authority` meer op de controller: die
    bereikt de manager nu intern op `fsc-logius-logius-fscmgr:9443` (interne-PKI) i.p.v. de `:443`-group-ingress.
@@ -68,14 +68,14 @@ Verwacht: één entry met `id: "00000000000000001000"` en een `manager_address` 
 
 Alternatief (UI): log in op de directory-UI (repo A's `dirui`-component) en zoek de peer op OIN.
 
-## (b) Discover + data-pad — vervolg op ZAD
+## (b) Discover + data-pad naar `berichtenmagazijn`
 
-Buiten scope van deze levering: `berichtenmagazijn` discoveren in de catalogus en het echte
-data-pad (`logius-fscoutway → inway → berichtenmagazijn`) bewijs je op ZAD tegen de échte directory + de
-draaiende magazijn-a-peer (`demo/environment/magazijn-a/`). Dat vereist een geaccepteerd
-afnemer-contract (ServiceConnectionGrant) — nog niet onderdeel van dit ontwerp.
+Draait op `test`: het data-pad `uitvraag → logius-fscoutway → magazijna-fscinway → magazijna`.
+Het afnemer-contract (ServiceConnectionGrant) sluiten de bootstrap-componenten van beide peers
+zelf af en houden ze in stand; zie `../../../federatie/contracts/zad-runbook.md`. Previews roepen hun
+`magazijna` nog rechtstreeks aan (MinBZK/MijnOverheidZakelijk#1328).
 
-`berichtenuitvraag`'s `MAGAZIJN_A_URL` wijst dan naar
+`berichtenuitvraag`'s `MAGAZIJN_A_URL` wijst op `test` naar
 `https://fsc-logius-logius-fscoutway.rig-prd-mpfb-8wh.svc.cluster.local:8443` (cluster-interne
 Service-DNS; de Service heet `<deployment>-<component>` en de namespace is `rig-prd-<project>`).
 Twee dingen moeten daarvoor staan, en beide horen bij elkaar:
@@ -89,7 +89,7 @@ Twee dingen moeten daarvoor staan, en beide horen bij elkaar:
   `QUARKUS_REST_CLIENT_PROFIEL_SERVICE_TLS_CONFIGURATION_NAME=outway` bij; de magazijn-clients
   pakken de configuratie zelf op zodra hij bestaat.
 
-### Inbound data-pad — profiel-service (lokaal bewezen, ZAD-apply is handmatig vervolgwerk)
+### Inbound data-pad — profiel-service (draait op `test`)
 
 > **Op `test` wijst de `endpoint_url` van `profiel-service` bewust naar
 > `https://toxiproxy-profiel-test-mpfpsm-lcl.rig.prd1.gn2.quattro.rijksapps.nl`**, niet rechtstreeks
@@ -100,12 +100,14 @@ Lokaal bewezen in `deploy/local/` (`publish-service.sh` + `smoke-discover.sh` +
 `consume-service.sh`, zie `docs/plans/2026-08-12-logius-profiel-service-fsc-publicatie.md`):
 `logius` publiceert de dienst `profiel-service` op zijn eigen inway en heeft een geldig,
 zelfreferentieel afnemer-contract (consumer-OIN = provider-OIN, want `berichtenuitvraag`'s
-eigen outway IS de logius-outway). Op ZAD moet dit nog worden herhaald tegen de échte
-infrastructuur:
+eigen outway IS de logius-outway). Op ZAD `test` is hetzelfde met de hand ingericht; de stappen
+hieronder zijn het draaiboek om het opnieuw te doen, bijvoorbeeld na het opnieuw opzetten van de
+manager-database. De bootstrap-componenten kennen deze dienst niet, dus het contract komt er niet
+vanzelf terug.
 
 1. `ZAD_LOGIUS_UPSTREAM_URL` in `upsert-peer.sh` (cross-deployment ingress-URL, https/:443,
-   naar analogie van magazijn-a's `ZAD_MAGAZIJNA_UPSTREAM_URL`) — wijst naar de echte
-   MOZA Profiel Service, niet naar een stub.
+   naar analogie van magazijn-a's `ZAD_MAGAZIJNA_UPSTREAM_URL`). Op `test` is dat de
+   profielservice-stub achter `toxiproxy-profiel`, zie de callout hierboven.
 2. `CreateService` via de `logius-fscctl` Administration-API (`SERVICE_NAME=profiel-service`,
    `endpoint_url=<ZAD_LOGIUS_UPSTREAM_URL>`, `inway_address=SELF_ADDRESS` van `logius-fscinway`,
    `https://logius-fscinway-fsc-logius-mpfb-8wh.<base-domain>:443`).
@@ -117,9 +119,14 @@ infrastructuur:
    `QUARKUS_REST_CLIENT_PROFIEL_SERVICE_TLS_CONFIGURATION_NAME=outway` als env-vars op de
    gedeployde `berichtenuitvraag`-app zetten (project `mpfb-8wh`), naast het anchor uit
    sectie (b).
-5. Een smoke voor het pad `berichtenuitvraag → logius-fscoutway → logius-fscinway → upstream`.
+5. Controleer het pad `berichtenuitvraag → logius-fscoutway → logius-fscinway → upstream`: een
+   ophaalronde in de berichtenbox op `test` levert een nieuwe transactie in `logius-fsctxlog`.
 
-### Inbound data-pad — notificatieservice (lokaal bewezen, ZAD-apply is handmatig vervolgwerk)
+### Inbound data-pad — notificatieservice (lokaal bewezen, nog niet op ZAD)
+
+Op ZAD ontbreekt aan magazijn-kant de outway (`magazijna-fscoutway`, zie
+`../../../magazijn-a/deploy/zad/verify-zad.md` (d)), dus de stappen hieronder kunnen pas daarna.
+De aanmelding bij de uitvraag hoort langs dezelfde weg (MinBZK/MijnOverheidZakelijk#1834).
 
 Lokaal bewezen met `federatie/smoke-notificatie.sh` (zie
 `docs/plans/2026-08-17-notificatie-via-fsc-plan.md`): `logius` biedt naast `profiel-service` ook
@@ -139,22 +146,28 @@ de échte infrastructuur:
    - `NOTIFICATIE_GRANT_HASH=<grant-hash uit stap 2>`
    - `OUTWAY_HOST=fsc-magazijna-magazijna-fscoutway.rig-prd-mpfm-w3h.svc.cluster.local`
 
-   Alle drie of geen: alleen de hash laat het magazijn FSC-headers naar de oude bestemming sturen,
-   alleen de URL levert `service not found`, en zonder `OUTWAY_HOST` weigert het magazijn de
-   aflevering met een configuratiefout — die host is wat de SSRF-uitzondering op de URL
-   rechtvaardigt. Voorwaarde vooraf: `cross-domain-access` tussen de twee deployments en
-   `LISTEN_HTTPS` op de outway, beide beschreven in `cutover-interne-outway.md`.
+   Alle drie of geen: alleen de hash, of een URL die niet op `OUTWAY_HOST` wijst, laat het
+   magazijn de aflevering buiten `dev` weigeren met een configuratiefout; alleen de URL levert
+   `service not found`. `OUTWAY_HOST` is wat de SSRF-uitzondering op de URL rechtvaardigt.
+   Voorwaarde vooraf: `cross-domain-access` tussen de twee deployments en `LISTEN_HTTPS` op de
+   outway, beide beschreven in `cutover-interne-outway.md`.
 4. Een smoke voor het pad `berichtenmagazijn → magazijna-fscoutway → logius-fscinway → upstream`.
 
 ## Acceptatiecriteria — afvinklijst
 
-- [ ] Peer (echte OIN) draait op ZAD: manager + controller + outway + inway + txlog + DB
+- [x] Peer (echte OIN) draait op ZAD: manager + controller + outway + inway + txlog + DB
       (deployment-isolatie binnen het gedeelde project `mpfb-8wh`)
-- [ ] Peer heeft een geldige group-cert (getekend onder fsc-testnet's group-CA)
-- [ ] Peer meldt zich aan bij de directory (announce)
-- [ ] `logius-fscinway` draait en registreert zich bij `logius-fscctl` (zie hierboven, punt a0)
-- [ ] `profiel-service` lokaal gepubliceerd + vindbaar + zelfreferentieel contract geldig
+- [x] Peer heeft een geldige group-cert (getekend onder fsc-testnet's group-CA)
+- [x] Peer meldt zich aan bij de directory (announce)
+- [x] `logius-fscinway` draait en registreert zich bij `logius-fscctl` (zie hierboven, punt a0)
+- [x] `profiel-service` lokaal gepubliceerd + vindbaar + zelfreferentieel contract geldig
       (zie `deploy/local/run-smokes.sh`)
-- [ ] Discover + contract + inbound data-pad OP ZAD: vervolgwerk (zie hierboven), niet in deze afvinklijst
+- [x] Contract + data-pad naar `berichtenmagazijn` op ZAD `test` (sectie (b))
+- [x] `profiel-service` gepubliceerd op ZAD, zelfreferentieel contract geldig, uitvraag op `test`
+      erdoorheen
+- [ ] `notificatieservice` op ZAD: wacht op de outway van magazijn-a
+- [ ] Previews door de peer: MinBZK/MijnOverheidZakelijk#1328
 
-Elk vinkje vereist een operator met ZAD-toegang, gegenereerde certs en een draaiende peer.
+Elk vinkje vereist een operator met ZAD-toegang, gegenereerde certs en een draaiende peer. De
+aangevinkte stand is afgeleid uit de gerenderde manifests en de env-sleutels van `test`
+(december 2026), niet uit een nieuwe doorloop van deze lijst.

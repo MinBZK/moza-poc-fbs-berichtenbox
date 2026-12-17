@@ -84,6 +84,8 @@ Geef de reviewer de overheidsskills mee die bij het onderwerp horen:
 Elke reviewer-prompt bevat:
 - PR-nummer, worktree-pad, branch en het diff-commando. Vanaf ronde 2 ook de fix-commit van de
   vorige ronde (`git show <sha>`) als focus.
+- Raakt de diff het ophalen van berichten: de route (uitvraagroute, app-route of gedeeld), met de
+  opdracht om het regelbestand in `.claude/rules/` eerst te lezen.
 - "Laad `<skill>` met de Skill-tool en toets daaraan" voor elke gekozen overheidsskill.
 - Letterlijk: "STRIKT READ-ONLY: wijzig geen bestand in de worktree en doe geen `git stash`,
   `checkout` of `reset`. Experimenten en mutaties alleen in een kopie onder /tmp, zonder `target/`."

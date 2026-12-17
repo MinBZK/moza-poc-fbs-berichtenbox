@@ -1,8 +1,10 @@
 package nl.rijksoverheid.moz.fbs.beheerconsole.stelsel
 
+import io.quarkus.arc.properties.IfBuildProperty
 import io.quarkus.runtime.StartupEvent
 import jakarta.enterprise.context.ApplicationScoped
 import jakarta.enterprise.event.Observes
+import nl.rijksoverheid.moz.fbs.beheerconsole.Portaal
 import nl.rijksoverheid.moz.fbs.common.OutboundTlsValidator
 import org.eclipse.microprofile.config.inject.ConfigProperty
 import org.jboss.logging.Logger
@@ -15,6 +17,7 @@ import org.jboss.logging.Logger
  *   elke lijst die het stelselregister-adres teruggeeft; dat mag alleen bewust, met
  *   [ZONDER_ROOT_ALERT_TOKEN] in de log bij elke start.
  */
+@IfBuildProperty(name = Portaal.SLEUTEL, stringValue = Portaal.STELSEL)
 @ApplicationScoped
 class StelselregisterAdres(
     @param:ConfigProperty(name = "quarkus.profile") private val profiel: String,

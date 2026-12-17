@@ -568,7 +568,9 @@ oplost, is geen herstel; zet bij een bewust opgeheven of hernoemde omgeving een 
 - **Uitgaand verkeer door de eigen FSC-outway heeft een eigen trust anchor nodig.** De outway
   serveert zijn poort met een certificaat uit de interne PKI van de peer, en die CA staat niet in
   de JVM-default trust-store. Wijs `MAGAZIJN_A_URL` of `PROFIEL_SERVICE_URL` naar de
-  cluster-interne outway, dan horen daar deze variabelen bij:
+  cluster-interne outway, dan horen daar deze variabelen bij. Op ZAD `test` is dat zo ingericht
+  voor magazijn-a en de Profiel-service, met de outway `logius-fscoutway` in deployment
+  `fsc-logius`; de previews roepen beide rechtstreeks aan:
 
   | Variabele | Waarde | Effect |
   |-----------|--------|--------|
