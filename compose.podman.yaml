@@ -42,6 +42,7 @@ services:
     volumes:
       - ./demo/beheer:/etc/fbs-beheer:ro,z
       - ./beheer/meldingen:/etc/fbs-meldingen:ro,z
+      - ./demo/environment/zad-beheer/hartslag.yml:/etc/regels-zad/hartslag.yml:ro,z
 
   alertmanager:
     volumes:
@@ -77,6 +78,9 @@ services:
     image: localhost/fbs-demo/fbs-berichtenuitvraag:demo
     volumes:
       - ./demo/generated/magazijnen-register.properties:/demo-config/magazijnen-register.properties:ro,z
+
+  beheerconsole:
+    image: localhost/fbs-demo/fbs-beheerconsole:demo
 
   stelselregister:
     image: localhost/fbs-demo/fbs-stelselregister:demo

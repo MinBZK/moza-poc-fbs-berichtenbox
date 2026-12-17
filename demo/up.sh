@@ -74,6 +74,7 @@ esac
 export DEMO_MAGAZIJNEN="${DEMO_MAGAZIJNEN:-98}"
 
 DEMO_IMAGES=(
+    localhost/fbs-demo/fbs-beheerconsole:demo
     localhost/fbs-demo/fbs-berichtenmagazijn:demo
     localhost/fbs-demo/fbs-berichtenuitvraag:demo
     localhost/fbs-demo/fbs-demo-console:demo
@@ -163,6 +164,11 @@ fi
 # De sleutelketen van het stelselregister. Maakt alleen wat ontbreekt; een bestaande root blijft
 # staan, zodat een app die hem heeft vastgelegd na een herstart van de stack blijft werken.
 "$ROOT/demo/environment/stelselregister/pki/maak-keten.sh"
+# De root voor het stelselportaal, dat hem als waarde neemt en niet als bestand: één regel met \n,
+# die compose in een waarde tussen dubbele aanhalingstekens terugzet naar regeleinden.
+ROOT_PEM="$ROOT/demo/environment/stelselregister/pki/out/root.pem"
+printf 'STELSELDOCUMENT_ROOT_PEM="%s"\n' "$(awk '{ printf "%s\\n", $0 }' "$ROOT_PEM")" \
+    > "$ROOT/demo/generated/beheerconsole.env"
 
 # --- starten ----------------------------------------------------------------------------------
 
@@ -267,7 +273,7 @@ INFRA=(redis postgres-a postgres-b postgres-uitvraag postgres-simulator profiel-
        magazijn-a magazijn-b aanmeld-stub notificatie-stub toxiproxy)
 SERVICES=(berichtenmagazijn-a berichtenmagazijn-b magazijn-simulator berichtenuitvraag demo-console
           demo-personas stelselregister portaal demo-proxy prometheus alertmanager grafana
-          magazijnportaal-a magazijnportaal-b)
+          beheerconsole magazijnportaal-a magazijnportaal-b)
 
 # Vóór de eerste container: ook een start die halverwege faalt, moet met `down` op te ruimen zijn.
 mkdir -p "$(dirname "$MODUS_BESTAND")"
@@ -359,6 +365,7 @@ wacht_op "berichtenmagazijn-b" berichtenmagazijn-b curl -sSf --max-time 3 http:/
 wacht_op "magazijn-simulator"  magazijn-simulator  curl -sSf --max-time 3 http://127.0.0.1:8092/q/health/ready
 wacht_op "uitvraag"            berichtenuitvraag   curl -sSf --max-time 3 http://127.0.0.1:8086/q/health/ready
 wacht_op "stelselregister"     stelselregister     curl -sSf --max-time 3 http://127.0.0.1:8094/q/health/ready
+wacht_op "beheerconsole"       beheerconsole       curl -sSf --max-time 3 http://127.0.0.1:8093/q/health/ready
 wacht_op "magazijnportaal-a"   magazijnportaal-a   curl -sSf --max-time 3 http://127.0.0.1:8190/q/health/ready
 wacht_op "magazijnportaal-b"   magazijnportaal-b   curl -sSf --max-time 3 http://127.0.0.1:8191/q/health/ready
 wacht_op "console"             demo-console        curl -sSf --max-time 3 http://127.0.0.1:8095/
@@ -399,4 +406,4 @@ echo
 # dus een kopieerbare regel met een ander adres wijst naar iets dat niet bestaat.
 echo "Draait ($MODUS). Demo: http://127.0.0.1:8097/bediening/"
 echo "Beheer: http://127.0.0.1:3095/ (Grafana), http://127.0.0.1:9095/alerts (Prometheus) en http://127.0.0.1:9096/ (Alertmanager)"
-echo "Magazijnportalen: http://127.0.0.1:8190/ (naast magazijn A) en http://127.0.0.1:8191/ (naast magazijn B)"
+echo "Beheerportalen: http://127.0.0.1:8093/ (stelselportaal), http://127.0.0.1:8190/ en http://127.0.0.1:8191/ (magazijnportaal naast A en B)"

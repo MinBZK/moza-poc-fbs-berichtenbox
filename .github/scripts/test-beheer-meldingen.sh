@@ -184,13 +184,16 @@ fi
 
 # --- de Prometheus van de demo-stack --------------------------------------------------------------
 
-# De demo laadt dezelfde regels met een eigen configuratie. Een regelbestand dat daar ontbreekt of
-# verkeerd gespeld is, laat Prometheus zonder melding weg; promtool check config ziet het wel.
+# De demo laadt dezelfde regels met een eigen configuratie, plus de hartslag van ZAD. Een
+# regelbestand dat daar ontbreekt of verkeerd gespeld is, laat Prometheus zonder melding weg;
+# promtool check config ziet het wel.
 readonly DEMO_BEHEER="$REPO_ROOT/demo/beheer"
+readonly ZAD_BEHEER="$REPO_ROOT/demo/environment/zad-beheer"
 
 for cfg in prometheus.yml prometheus-hostnet.yml; do
   if uitvoer=$("${CONTAINER[@]}" run --rm --pull=never -v "$DEMO_BEHEER:/etc/fbs-beheer:ro,z" \
-    -v "$MELDINGEN:/etc/fbs-meldingen:ro,z" --entrypoint /bin/promtool "$PROMETHEUS_IMAGE" \
+    -v "$MELDINGEN:/etc/fbs-meldingen:ro,z" \
+    -v "$ZAD_BEHEER/hartslag.yml:/etc/regels-zad/hartslag.yml:ro,z" --entrypoint /bin/promtool "$PROMETHEUS_IMAGE" \
     check config "/etc/fbs-beheer/$cfg" 2>&1); then
     ok "promtool check config: demo/beheer/$cfg"
   else
@@ -200,7 +203,6 @@ done
 
 # De Prometheus van `test` op ZAD (demo/environment/zad-beheer): eigen paden en een tokenbestand, dat
 # hier een nep-waarde krijgt.
-readonly ZAD_BEHEER="$REPO_ROOT/demo/environment/zad-beheer"
 neptoken=$(mktemp -p "$WERK")
 echo nep > "$neptoken"
 
@@ -240,7 +242,7 @@ fi
 
 # De Alertmanager-configuraties, met de versie uit compose.yaml: een bump die een veld weigert, valt
 # anders pas op bij de start van de demo of bij een uitrol op ZAD.
-for cfg in "$DEMO_BEHEER/alertmanager.yml" "$ZAD_BEHEER/alertmanager.yml"; do
+for cfg in "$DEMO_BEHEER/alertmanager.yml" "$DEMO_BEHEER/alertmanager-hostnet.yml" "$ZAD_BEHEER/alertmanager.yml"; do
   if uitvoer=$("${CONTAINER[@]}" run --rm --pull=never -v "$cfg:/etc/alertmanager/alertmanager.yml:ro,z" \
     --entrypoint /bin/amtool "$ALERTMANAGER_IMAGE" check-config /etc/alertmanager/alertmanager.yml 2>&1); then
     ok "amtool check-config: ${cfg#"$REPO_ROOT"/}"
@@ -248,6 +250,29 @@ for cfg in "$DEMO_BEHEER/alertmanager.yml" "$ZAD_BEHEER/alertmanager.yml"; do
     fout "amtool check-config faalt op ${cfg#"$REPO_ROOT"/}: $(grep -v '^[[:space:]]*$' <<<"$uitvoer" | head -c 300)"
   fi
 done
+
+# De Alertmanager van de demo verloopt zoals die van ZAD: dezelfde route, en de twee varianten van de
+# demo verschillen alleen in het adres van de webhook. Het token ontbreekt lokaal bewust (dev).
+if uitvoer=$(python3 - "$DEMO_BEHEER" "$ZAD_BEHEER" 2>&1 <<'PY'
+import pathlib, sys, yaml
+
+beheer, zad = (pathlib.Path(p) for p in sys.argv[1:])
+configs = {naam: yaml.safe_load((beheer / naam).read_text()) for naam in ("alertmanager.yml", "alertmanager-hostnet.yml")}
+zad_route = yaml.safe_load((zad / "alertmanager.yml").read_text())["route"]
+for naam, cfg in configs.items():
+    if cfg["route"] != zad_route:
+        sys.exit(f"demo/beheer/{naam}: route wijkt af van die van ZAD")
+    for ontvanger in cfg["receivers"]:
+        for webhook in ontvanger.get("webhook_configs", []):
+            webhook.pop("url")
+if configs["alertmanager.yml"] != configs["alertmanager-hostnet.yml"]:
+    sys.exit("alertmanager.yml en alertmanager-hostnet.yml verschillen buiten het adres van de webhook")
+PY
+); then
+  ok "de Alertmanager van de demo routeert zoals die van ZAD; de twee varianten verschillen alleen in het webhook-adres"
+else
+  fout "$uitvoer"
+fi
 
 # --- mutaties: een kapotte regel moet een toets laten falen ---------------------------------------
 

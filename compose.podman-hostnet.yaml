@@ -240,6 +240,14 @@ services:
       # 0.0.0.0 uit de basis zou in een gedeelde netns op élke interface van de machine binden.
       QUARKUS_HTTP_HOST: 127.0.0.1
 
+  beheerconsole:
+    network_mode: host
+    ports: !reset []
+    environment:
+      # 0.0.0.0 uit de basis zou in een gedeelde netns op élke interface van de machine binden.
+      QUARKUS_HTTP_HOST: 127.0.0.1
+      STELSELREGISTER_URL: http://127.0.0.1:8094
+
   demo-personas:
     network_mode: host
     ports: !reset []
@@ -300,9 +308,9 @@ services:
   alertmanager:
     network_mode: host
     ports: !reset []
-    # Ook hier vervangt command de hele lijst.
+    # Ook hier vervangt command de hele lijst, met de eigen configuratie: de webhook op 127.0.0.1.
     command:
-      - --config.file=/etc/fbs-beheer/alertmanager.yml
+      - --config.file=/etc/fbs-beheer/alertmanager-hostnet.yml
       - --storage.path=/alertmanager
       - --web.listen-address=127.0.0.1:9096
       - --cluster.listen-address=
