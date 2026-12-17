@@ -5,8 +5,7 @@ import "@nldd/design-system/table";
 import "@nldd/design-system/text-cell";
 import "@nldd/design-system/rich-text";
 import { useEffect, useState } from "react";
-import { haalStelseloverzicht, type Stelseloverzicht } from "./api";
-import { NietBereikbaar, SessieVerlopen } from "../../shell/vraag";
+import { GeenStelseldocument, haalStelseloverzicht, type Stelseloverzicht } from "./api";
 
 const VERIFICATIE = {
   GELDIG: { variant: "success", tekst: "Het stelseldocument is geldig" },
@@ -31,8 +30,8 @@ export function StelselPagina() {
     haalStelseloverzicht().then(setOverzicht, setFout);
   }, []);
 
-  // Sessie en netwerk zeggen niets over het stelseldocument; die krijgen een eigen kop.
-  const kop = fout instanceof SessieVerlopen || fout instanceof NietBereikbaar ? "Overzicht niet geladen" : "Geen stelseldocument";
+  // Alleen een 502 zegt iets over het stelseldocument; sessie, netwerk en andere fouten niet.
+  const kop = fout instanceof GeenStelseldocument ? "Geen stelseldocument" : "Overzicht niet geladen";
 
   return (
     <nldd-simple-section>

@@ -12,15 +12,19 @@ class IkResource(private val identiteit: SecurityIdentity, private val voorvoegs
 
     override fun getIk(): Ik {
         val afgewezen = identiteit.getAttribute<Set<String>>(Rolvertaling.AFGEWEZEN).orEmpty()
+        val rollen = Rol.ALLE.filter(identiteit::hasRole)
 
-        // Alleen wie hier geen rol heeft: rollen voor een ander portaal naast een geldige zijn normaal.
+        // Een rol met het voorvoegsel van dit portaal die hier niet bestaat, is een tikfout en kost
+        // toegang: altijd melden. Rollen voor een ander portaal naast een geldige zijn normaal.
         // Hier en niet in Rolvertaling: die draait bij elk verzoek, /ik één keer per paginalading.
         // Rolnamen zijn geen persoonsgegevens.
-        if (afgewezen.isNotEmpty() && Rol.ALLE.none(identiteit::hasRole)) {
-            log.infof("Rollen die in dit portaal niet gelden: %s; hier gelden %s*", afgewezen.sorted(), voorvoegsel.waarde)
+        val teMelden = if (rollen.isEmpty()) afgewezen else afgewezen.filter { it.startsWith(voorvoegsel.waarde, ignoreCase = true) }
+
+        if (teMelden.isNotEmpty()) {
+            log.infof("Rollen die in dit portaal niet gelden: %s; hier gelden %s*", teMelden.sorted(), voorvoegsel.waarde)
         }
 
-        return Ik(identiteit.principal.name, Rol.ALLE.filter(identiteit::hasRole).map(Ik.RollenEnum::fromValue).toSet())
+        return Ik(identiteit.principal.name, rollen.map(Ik.RollenEnum::fromValue).toSet())
     }
 
     private companion object {

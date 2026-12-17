@@ -32,6 +32,12 @@ class RolvertalingTest {
             Arguments.of(setOf(Testrollen.STELSEL_BEHEERDER), "stelsel-", emptySet<String>()),
             Arguments.of(setOf("stelsel-admin"), "stelsel-", setOf("stelsel-admin")),
             Arguments.of(setOf("stelsel-"), "stelsel-", setOf("stelsel-")),
+            Arguments.of(setOf("Stelsel-beheerder", "STELSEL-meekijker"), "stelsel-", setOf("Stelsel-beheerder", "STELSEL-meekijker")),
+            Arguments.of(
+                setOf("Magazijn-${Testrollen.MAGAZIJN_A}-meekijker"),
+                "magazijn-${Testrollen.MAGAZIJN_A}-",
+                setOf("Magazijn-${Testrollen.MAGAZIJN_A}-meekijker"),
+            ),
             Arguments.of(
                 setOf(Testrollen.STELSEL_BEHEERDER, Testrollen.MAGAZIJN_A_MEEKIJKER, "offline_access"),
                 "stelsel-",

@@ -27,12 +27,15 @@ import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.CsvSource
 import org.junit.jupiter.params.provider.ValueSource
 import java.net.URI
 import java.net.URLDecoder
+import java.util.logging.Level
 
 /**
  * De configuratie van prod: web-app, PKCE, nonce, Secure-cookies, het vaste terugkeerpad, verversen,
@@ -213,8 +216,33 @@ class InloggenInDeBrowserTest {
         stubToken("refresh_token", """{"error":"invalid_grant"}""", status = 400)
         Thread.sleep(VERLOPEN_MS)
 
-        given().redirects().follow(false).cookies(sessie).`when`().get("/api/v1/ik").then().statusCode(302)
+        val log = Logvanger().use { logvanger ->
+            given().redirects().follow(false).cookies(sessie).`when`().get("/api/v1/ik").then().statusCode(302)
+            logvanger.tekst()
+        }
+
         keycloak.verify(postRequestedFor(urlPathEqualTo(TOKEN_PAD)).withRequestBody(containing("refresh_token=rt-geweigerd")))
+        // Het gewone einde van een sessie, geen mislukte inlog.
+        assertTrue(log.contains("Sessie niet verlengd"), log)
+        assertFalse(log.contains("Inloggen mislukt"), log)
+    }
+
+    @Test
+    fun `een vals sessiecookie geeft één regel zonder spoor en zonder foutcode van Keycloak`() {
+        val regels = Logvanger().use { logvanger ->
+            given().redirects().follow(false).cookie("q_session", "rommel").queryParam("error", "access_denied")
+                .`when`().get("/api/v1/ik").then().extract().statusCode()
+
+            logvanger.regels().filter { it.loggerName == InloggenMislukt::class.java.name }
+        }
+
+        val melding = regels.single { it.level.intValue() >= Level.WARNING.intValue() }
+
+        // Zonder inloggen te herhalen: een spoor per verzoek vervuilt de log.
+        assertNull(melding.thrown, "spoor op ${melding.level}")
+        assertTrue(regels.any { it.thrown != null && it.level.intValue() < Level.INFO.intValue() }, "het spoor ontbreekt op DEBUG")
+        // Alleen de terugkeer van Keycloak heeft een foutcode van Keycloak; hier gaf de aanroeper hem mee.
+        assertFalse(melding.message.contains("Keycloak") || melding.parameters.orEmpty().any { "$it" == "access_denied" }, melding.message)
     }
 
     @Test
@@ -230,14 +258,15 @@ class InloggenInDeBrowserTest {
         assertFalse(log.contains("Inloggen mislukt"), log)
     }
 
-    @Test
-    fun `komt Keycloak terug met een fout, dan staat de OAuth-foutcode in de log, zonder de omschrijving`() {
+    @ParameterizedTest
+    @CsvSource("access_denied, access_denied", "login_required, login_required", "'geweigerd voor $NAAM', onbekend", "Access_Denied, onbekend")
+    fun `komt Keycloak terug met een fout, dan staat alleen een bekende OAuth-foutcode in de log`(error: String, inDeLog: String) {
         val naar = naarKeycloak("/api/v1/ik")
         val state = parameters(naar.header("Location")).getValue("state")
 
-        val (status, log, bronnen) = Logvanger().use { logvanger ->
+        val (status, log, bronnen) = Logvanger(open = ALLES).use { logvanger ->
             val status = given().redirects().follow(false).cookies(cookies(naar, "q_auth"))
-                .queryParam("error", "access_denied").queryParam("error_description", "geweigerd voor $NAAM")
+                .queryParam("error", error).queryParam("error_description", "geweigerd voor $NAAM")
                 .queryParam("state", state)
                 .`when`().get("/").then().extract().statusCode()
 
@@ -245,9 +274,10 @@ class InloggenInDeBrowserTest {
         }
 
         assertEquals(401, status)
-        assertTrue(log.contains("foutcode van Keycloak: access_denied"), log)
+        assertTrue(log.contains("foutcode van Keycloak: $inDeLog,"), log)
+        assertTrue(bronnen.isNotEmpty(), "de canary lokt niets uit en bewijst dus niets")
         // De omschrijving is vrije tekst; alleen de geklemde categorieën citeren hem.
-        assertTrue(QUARKUS_OIDC_MET_TOKEN.containsAll(bronnen), "omschrijving uit een niet-geklemde categorie: $bronnen")
+        assertTrue(QUARKUS_OIDC_MET_TOKEN.containsAll(bronnen), "vrije tekst uit een niet-geklemde categorie: $bronnen")
     }
 
     @Test

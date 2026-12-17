@@ -40,14 +40,14 @@ class Rolvertaling(private val voorvoegsel: Rolvoorvoegsel) : SecurityIdentityAu
         private const val MAGAZIJN = "magazijn-"
 
         /**
-         * Rollen die op een portaalrol lijken maar hier niet gelden: een tikfout, een ander magazijn,
-         * het andere portaal. `IkResource` meldt ze, één keer per paginalading in plaats van bij elk
-         * verzoek.
+         * Rollen die op een portaalrol lijken maar hier niet gelden: een tikfout (ook in hoofdletters),
+         * een ander magazijn, het andere portaal. `IkResource` meldt ze, één keer per paginalading in
+         * plaats van bij elk verzoek: een tikfout altijd, de rest alleen als hier geen rol geldt.
          */
         const val AFGEWEZEN = "beheerconsole.afgewezen-rollen"
 
         fun afgewezen(rollenUitToken: Set<String>, voorvoegsel: String): Set<String> =
-            rollenUitToken.filter { it.startsWith(STELSEL) || it.startsWith(MAGAZIJN) }
+            rollenUitToken.filter { it.startsWith(STELSEL, ignoreCase = true) || it.startsWith(MAGAZIJN, ignoreCase = true) }
                 .filterNot { it.startsWith(voorvoegsel) && it.removePrefix(voorvoegsel) in Rol.ALLE }
                 .toSet()
 

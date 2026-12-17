@@ -1,11 +1,15 @@
 export const HERLADEN = "beheerportaal-herladen";
 
-/** De sessie is verlopen en herladen hielp niet; de melding zegt de gebruiker wat te doen. */
+/**
+ * De sessie is verlopen en herladen hielp niet; de melding zegt de gebruiker wat te doen. Een
+ * scherm toont alleen de tekst, dus die zegt hoe: de pagina zelf vraagt bij het laden om in te loggen.
+ */
 export class SessieVerlopen extends Error {
   constructor() {
-    super("je sessie is verlopen; log opnieuw in");
+    super("je sessie is verlopen; laad de pagina opnieuw om weer in te loggen");
   }
 }
+
 /** Geen antwoord van de console: geen netwerk, of de console draait niet. */
 export class NietBereikbaar extends Error {
   constructor() {

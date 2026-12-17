@@ -62,7 +62,11 @@ cookies. Sterke authenticatie (MFA) dwingt de realm af, niet de app: de app vraa
 
 **Logging zonder claims.** quarkus-oidc citeert bij een mislukte tokencontrole het hele token (naam,
 e-mail); die categorieën staan uit (`QUARKUS_OIDC_MET_TOKEN` in fbs-testhulp), en `InloggenMislukt`
-meldt de mislukking met de foutcodes van jose4j. Een geweigerde rol logt pad, rollen en `sub`.
+meldt de mislukking met de foutcodes van jose4j, het type van de oorzaak en, bij de terugkeer van
+Keycloak, de OAuth-foutcode (alleen die uit RFC 6749 en OIDC Core). Het spoor staat alleen op DEBUG;
+een geweigerd verversen is het gewone einde van een sessie en een INFO. Een geweigerde rol logt pad,
+rollen en `sub`. Een rol die hier niet geldt, meldt `/ik`: een tikfout in het eigen voorvoegsel
+altijd, een rol voor een ander portaal alleen als hier geen rol geldt.
 
 ## Gebruikersbeheer
 

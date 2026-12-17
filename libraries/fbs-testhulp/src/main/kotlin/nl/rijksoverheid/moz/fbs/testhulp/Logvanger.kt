@@ -61,6 +61,9 @@ class Logvanger(categorie: String = "nl.rijksoverheid.moz", open: List<String> =
         .map { it.loggerName.orEmpty() }
         .toSet()
 
+    /** De opgevangen regels zelf, voor een toets op niveau of meegegeven exceptie. */
+    fun regels(): List<LogRecord> = opgevangen()
+
     private fun opgevangen(): List<LogRecord> = synchronized(regels) { regels.toList() }
 
     private fun weergave(regel: LogRecord): String = listOfNotNull(
@@ -108,9 +111,9 @@ val REST_CLIENT_LOGGING = listOf(
 )
 
 /**
- * De categorieën van quarkus-oidc die meldt dat een token de controle niet doorstaat. De eerste
+ * De categorieën van quarkus-oidc die melden dat een token de controle niet doorstaat. De eerste
  * citeert het token met al zijn claims (naam, e-mail) als melding van de exceptie; de tweede noemt
- * de reden, en gaat mee uit zodat er één melding per mislukking blijft. Een dienst met inloggen zet
+ * de reden, en gaat mee uit zodat die niet dubbel in de log staat. Een dienst met inloggen zet
  * ze uit (`OFF`, met `level` en `min-level`) en meldt de mislukking zelf zonder claims.
  */
 val QUARKUS_OIDC_MET_TOKEN = listOf(

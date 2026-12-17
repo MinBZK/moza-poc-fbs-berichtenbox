@@ -53,7 +53,7 @@ haalIk().then(toon, (fout: Error) => {
 
     link.href = import.meta.env.BASE_URL;
     link.textContent = "Opnieuw inloggen";
-    melding.append(" ", link);
+    melding.append(". ", link);
   }
 
   root.replaceChildren(melding);

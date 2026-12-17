@@ -5,10 +5,14 @@ import com.atlassian.oai.validator.restassured.OpenApiValidationFilter
 import io.quarkus.test.junit.QuarkusTest
 import io.quarkus.test.security.TestSecurity
 import io.restassured.RestAssured.given
+import nl.rijksoverheid.moz.fbs.testhulp.Logvanger
+import org.hamcrest.Matchers.contains
 import org.hamcrest.Matchers.containsInAnyOrder
 import org.hamcrest.Matchers.containsString
 import org.hamcrest.Matchers.empty
 import org.hamcrest.Matchers.equalTo
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
@@ -69,6 +73,39 @@ class ToegangTest {
         given().`when`().get("/api/v1/ik").then()
             .statusCode(200)
             .body("rollen", containsInAnyOrder("meekijker", "beheerder", "logboekinzage"))
+    }
+
+    @Test
+    @TestSecurity(user = "tikfout", roles = [Testrollen.STELSEL_MEEKIJKER, "stelsel-logboekinzge", "Stelsel-beheerder"], augmentors = [Rolvertaling::class])
+    fun `een tikfout in een rol van dit portaal komt in de log, ook naast een geldige rol`() {
+        val log = Logvanger().use { logvanger ->
+            given().`when`().get("/api/v1/ik").then().statusCode(200).body("rollen", contains("meekijker"))
+            logvanger.tekst()
+        }
+
+        assertTrue(log.contains("niet gelden: [Stelsel-beheerder, stelsel-logboekinzge]"), log)
+    }
+
+    @Test
+    @TestSecurity(user = "ook-magazijn", roles = [Testrollen.STELSEL_MEEKIJKER, Testrollen.MAGAZIJN_A_MEEKIJKER], augmentors = [Rolvertaling::class])
+    fun `een rol voor een ander portaal naast een geldige komt niet in de log`() {
+        val log = Logvanger().use { logvanger ->
+            given().`when`().get("/api/v1/ik").then().statusCode(200)
+            logvanger.tekst()
+        }
+
+        assertFalse(log.contains("niet gelden"), log)
+    }
+
+    @Test
+    @TestSecurity(user = "alleen-magazijn", roles = [Testrollen.MAGAZIJN_A_MEEKIJKER], augmentors = [Rolvertaling::class])
+    fun `zonder geldige rol komt een rol voor een ander portaal wel in de log`() {
+        val log = Logvanger().use { logvanger ->
+            given().`when`().get("/api/v1/ik").then().statusCode(200).body("rollen", empty<Any>())
+            logvanger.tekst()
+        }
+
+        assertTrue(log.contains("niet gelden: [${Testrollen.MAGAZIJN_A_MEEKIJKER}]"), log)
     }
 
     @ParameterizedTest

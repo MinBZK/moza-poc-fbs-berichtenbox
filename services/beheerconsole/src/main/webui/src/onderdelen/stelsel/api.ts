@@ -8,10 +8,17 @@ export interface Stelseloverzicht {
   organisaties: { oin: string; naam: string; magazijnUrl: string }[];
 }
 
+/** Het stelselregister gaf geen document (502); elke andere fout zegt niets over het document. */
+export class GeenStelseldocument extends Error {
+  constructor() {
+    super("het stelselregister gaf geen document");
+  }
+}
+
 export async function haalStelseloverzicht(): Promise<Stelseloverzicht> {
   const antwoord = await vraag("api/v1/stelsel");
 
-  if (antwoord.status === 502) throw new Error("het stelselregister gaf geen document");
+  if (antwoord.status === 502) throw new GeenStelseldocument();
 
   if (!antwoord.ok) throw new Error(`de console kon het overzicht niet maken (${antwoord.status})`);
 
