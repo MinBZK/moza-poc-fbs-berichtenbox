@@ -4,6 +4,8 @@ In de pilot van het [Federatief Berichtenstelsel](https://www.logius.nl/onze-die
 
 Deze handleiding beschrijft wat een organisatie met een eigen berichtenmagazijn moet regelen om aan de pilot deel te nemen. Hij is bedoeld voor architecten en ontwikkelaars van die organisaties.
 
+Wil je geen eigen magazijn bouwen? Het MOZa-team ontwikkelt ook een berichtenmagazijn, het FBS-magazijn, dat jullie zelf kunnen hosten of door het MOZa-team kunnen laten hosten. Zie [Aansluiten met het FBS-magazijn](aansluiten-fbs-magazijn.md).
+
 Vragen over deze handleiding of over aansluiten: [mijnoverheidzakelijk.nl/contact](https://mijnoverheidzakelijk.nl/contact/).
 
 ## Stappenplan: van aanmelden tot aangesloten
