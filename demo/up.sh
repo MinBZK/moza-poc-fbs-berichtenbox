@@ -171,7 +171,8 @@ fi
 ROOT_PEM="$ROOT/demo/environment/stelselregister/pki/out/root.pem"
 
 if [ ! -s "$ROOT_PEM" ]; then
-    echo "FOUT: $ROOT_PEM ontbreekt of is leeg; verwijder demo/environment/stelselregister/pki/out en start opnieuw." >&2
+    echo "FOUT: $ROOT_PEM ontbreekt of is leeg. Herstel: demo/up.sh down, verwijder" >&2
+    echo "      demo/environment/stelselregister/pki/out en start opnieuw (de root in ca/ blijft)." >&2
     exit 1
 fi
 
@@ -360,7 +361,12 @@ wacht_op "toxiproxy" toxiproxy python3 -c "$PROXY_CHECK" "$PROXY_BRON"
 vereis_draaiend "${INFRA[@]}"
 
 echo "[4/4] services starten en afwachten"
+HARTSLAG_VANAF="$(date +%s)"
 "${C[@]}" up -d "${SERVICES[@]}"
+# Prometheus en Alertmanager lezen hun configuratie alleen bij het starten, en `up` maakt ze niet
+# opnieuw aan als alleen een gemount bestand veranderde. Zonder dit draait een tweede start met de
+# regels en de meldroute van de vorige.
+"${C[@]}" up -d --force-recreate --no-deps prometheus alertmanager
 # De demo-proxy is nginx, en nginx zoekt de adressen van zijn bestemmingen één keer op, bij het
 # starten. Draaide hij al terwijl `up` de diensten erachter opnieuw startte, dan kregen die in bridge
 # een nieuw IP en stuurt nginx nog naar het oude: elke aanroep loopt dan in een timeout. Een herstart
@@ -388,20 +394,45 @@ wacht_op "alertmanager"        alertmanager        curl -sSf --max-time 3 http:/
 wacht_op "grafana"             grafana             curl -sSf --max-time 3 http://127.0.0.1:3095/api/health
 
 # Health zegt niet of het stelselportaal het document kan toetsen: zonder root, met een andere
-# uitgever of zonder stelselregister is het ook ready. Daarom de uitkomst zelf. En de meldketen als
-# geheel: de hartslag komt pas binnen als Prometheus, Alertmanager en de webhook alle drie werken.
+# uitgever of zonder stelselregister is het ook ready. Daarom de uitkomst zelf. En de meldketen,
+# schakel voor schakel: Prometheus leest elk target, de hartslag gaat af, en het portaal ontvangt hem
+# na deze start. Een hartslag van vóór de start telt niet: het portaal bewaart hem in het geheugen,
+# dus een tweede start zou anders op een oude slagen.
 STELSEL_CHECK='
 import json, sys, urllib.request
-status = json.load(urllib.request.urlopen("http://127.0.0.1:8093/api/v1/stelsel", timeout=3))["verificatie"]["status"]
-sys.exit(0 if status == "GELDIG" else f"stelseldocument: {status}")
+v = json.load(urllib.request.urlopen("http://127.0.0.1:8093/api/v1/stelsel", timeout=3))["verificatie"]
+status, reden = v["status"], v.get("reden", "geen reden")
+sys.exit(0 if status == "GELDIG" else f"stelseldocument: {status} ({reden})")
 '
+TARGETS_CHECK='
+import json, sys, urllib.request
+targets = json.load(urllib.request.urlopen("http://127.0.0.1:9095/api/v1/targets", timeout=3))["data"]["activeTargets"]
+niet_up = [t["scrapeUrl"] + ": " + t["health"] + " " + t.get("lastError", "") for t in targets if t["health"] != "up"]
+sys.exit("; ".join(niet_up) if niet_up else (0 if targets else "geen targets"))
+'
+WATCHDOG_CHECK='
+import json, sys, urllib.request
+alerts = json.load(urllib.request.urlopen("http://127.0.0.1:9095/api/v1/alerts", timeout=3))["data"]["alerts"]
+sys.exit(0 if any(a["labels"].get("alertname") == "Watchdog" and a["state"] == "firing" for a in alerts) else "Watchdog gaat niet af")
+'
+# Zonder fromisoformat: Python vóór 3.11 (macOS) leest geen fractie van negen cijfers met een Z.
 HARTSLAG_CHECK='
 import json, sys, urllib.request
-meldingen = json.load(urllib.request.urlopen("http://127.0.0.1:8093/api/v1/meldingen", timeout=3))
-sys.exit(0 if meldingen.get("laatsteHartslag") else "nog geen hartslag van Alertmanager")
+from datetime import datetime, timezone
+h = json.load(urllib.request.urlopen("http://127.0.0.1:8093/api/v1/meldingen", timeout=3)).get("laatsteHartslag")
+if not h:
+    sys.exit("nog geen hartslag van Alertmanager")
+t = datetime.strptime(h[:19], "%Y-%m-%dT%H:%M:%S").replace(tzinfo=timezone.utc).timestamp()
+sys.exit(0 if t >= float(sys.argv[1]) - 2 else f"laatste hartslag {h} is van vóór deze start")
 '
 wacht_op "stelselportaal toetst het stelseldocument" beheerconsole python3 -c "$STELSEL_CHECK"
-wacht_op "hartslag in het stelselportaal"            alertmanager  python3 -c "$HARTSLAG_CHECK"
+wacht_op "prometheus leest elk target"               prometheus    python3 -c "$TARGETS_CHECK"
+wacht_op "hartslag gaat af in prometheus"            prometheus    python3 -c "$WATCHDOG_CHECK"
+wacht_op "hartslag in het stelselportaal"            alertmanager  python3 -c "$HARTSLAG_CHECK" "$HARTSLAG_VANAF"
+# De beheerpoorten van de magazijnportalen: niemand stuurt er meldingen heen, dus alleen of ze
+# luisteren. Zonder -f: elk HTTP-antwoord telt.
+wacht_op "beheerpoort magazijnportaal-a" magazijnportaal-a curl -sS --max-time 3 -o /dev/null http://127.0.0.1:28190/q/meldingen
+wacht_op "beheerpoort magazijnportaal-b" magazijnportaal-b curl -sS --max-time 3 -o /dev/null http://127.0.0.1:28191/q/meldingen
 
 # Opnieuw, nu de console draait: die maakt de proxies zelf aan en overschrijft daarmee wat er uit
 # het bestand geladen was. Wijken haar adressen af van deze modus, dan blijkt dat pas hier — de

@@ -271,10 +271,11 @@ zad_route = yaml.safe_load((zad / "alertmanager.yml").read_text())["route"]
 for naam, cfg in configs.items():
     if cfg["route"] != zad_route:
         sys.exit(f"demo/beheer/{naam}: route wijkt af van die van ZAD")
-    for ontvanger in cfg["receivers"]:
-        for webhook in ontvanger.get("webhook_configs", []):
-            if webhook.pop("url") != verwacht[naam]:
-                sys.exit(f"demo/beheer/{naam}: de webhook gaat niet naar {verwacht[naam]}")
+    webhooks = [w for o in cfg["receivers"] for w in o.get("webhook_configs", [])]
+    if len(webhooks) != 1:
+        sys.exit(f"demo/beheer/{naam}: verwacht precies één webhook, gevonden {len(webhooks)}")
+    if webhooks[0].pop("url") != verwacht[naam]:
+        sys.exit(f"demo/beheer/{naam}: de webhook gaat niet naar {verwacht[naam]}")
 if configs["alertmanager.yml"] != configs["alertmanager-hostnet.yml"]:
     sys.exit("alertmanager.yml en alertmanager-hostnet.yml verschillen buiten het adres van de webhook")
 PY

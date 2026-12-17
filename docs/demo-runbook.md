@@ -672,8 +672,9 @@ een organisatie met een eigen magazijn ook op het scherm.
 
 Een melding staat in de demo onder *Alerts* van Prometheus, gebundeld in Alertmanager op
 <http://localhost:9096>, en onder *Meldingen* in het stelselportaal op <http://localhost:8093/>
-(§5c), zoals op ZAD. `Watchdog` staat er altijd tussen: dat is de hartslag van de meldketen. De
-`omgeving` is hier `lokaal`, dus de regels sluiten niets uit.
+(§5c), zoals op ZAD. In Prometheus en Alertmanager staat `Watchdog` er altijd tussen: dat is de
+hartslag van de meldketen; het portaal toont hem niet als melding, alleen wanneer hij het laatst
+kwam. De `omgeving` is hier `lokaal`, dus de regels sluiten niets uit.
 
 Na een storingsscenario altijd *Alles normaal* (tabblad Storingen) en voor de gesimuleerde
 magazijnen *Legen en gedrag terugzetten* (tabblad Scenario's). De toestandsbalk bovenaan het paneel zegt of dat gelukt is:
