@@ -20,7 +20,12 @@ melding wijst niet naar de overgeslagen bouwstap.
 
 ```bash
 ./mvnw clean package -DskipTests \
-  -pl services/berichtenmagazijn,services/berichtenuitvraag,services/stelselregister,demo/demo-console,demo/demo-personas,demo/magazijn-simulator -am \
+  -pl services/berichtenmagazijn,services/berichtenuitvraag,services/stelselregister,services/beheerconsole,demo/demo-console,demo/demo-personas,demo/magazijn-simulator -am \
+  -Dquarkus.container-image.build=true \
+  -Dquarkus.container-image.group=fbs-demo -Dquarkus.container-image.tag=demo
+
+# Het magazijnportaal: dezelfde module, gebouwd als het andere portaal.
+./mvnw clean package -DskipTests -pl services/beheerconsole -am -Dbeheerconsole.portaal=magazijn \
   -Dquarkus.container-image.build=true \
   -Dquarkus.container-image.group=fbs-demo -Dquarkus.container-image.tag=demo
 ```
@@ -79,6 +84,7 @@ de lijst met het sessie-cookie dat het portaal zet (200 of 409), en beëindigt d
 | Gewijzigd | Wat er moet |
 |-----------|-------------|
 | Kotlin of resources in een service | jib-rebuild van dat ene image (stap 1, met `-pl services/<naam>`) → `demo/up.sh compose up -d <service>` |
+| `services/beheerconsole` | beide builds uit stap 1 (stelsel- en magazijnportaal) → `demo/up.sh compose up -d beheerconsole magazijnportaal-a magazijnportaal-b` |
 | `demo/genereer-magazijnen.py` of `DEMO_MAGAZIJNEN` | `DEMO_MAGAZIJNEN=<n> demo/up.sh` → `demo/up.sh compose up -d --force-recreate magazijn-simulator berichtenuitvraag`. Niet `python3 demo/genereer-magazijnen.py` los: dat schrijft containernamen, en die resolven in `hostnet` niet |
 
 ## Opruimen

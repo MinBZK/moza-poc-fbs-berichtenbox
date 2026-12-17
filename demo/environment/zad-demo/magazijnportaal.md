@@ -4,7 +4,8 @@ Naast elk demomagazijn draait zijn magazijnportaal: `magazijnportaala` naast `ma
 `magazijnportaalb` naast `magazijnb`, in project `mpfm-w3h` ("magazijnen"). Het image is
 `fbs-magazijnportaal`, gebouwd uit `services/beheerconsole` met `-Dbeheerconsole.portaal=magazijn`
 (zie de README van de beheerconsole). Het stelselportaal blijft het component `beheerconsole` in
-`fb-m6c` ([`beheerconsole.md`](beheerconsole.md)).
+`fb-m6c` ([`beheerconsole.md`](beheerconsole.md)). Lokaal draait dezelfde opstelling in de
+demo-stack ([`docs/demo-runbook.md`](../../../docs/demo-runbook.md), §5c), zonder inlogmuur.
 
 Naast het magazijn, in hetzelfde project en dezelfde deployment: in productie draait een organisatie
 haar portaal naast haar eigen magazijn, en zo kan het portaal de beheerpoort van zijn magazijn binnen

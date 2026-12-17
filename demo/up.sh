@@ -74,10 +74,12 @@ esac
 export DEMO_MAGAZIJNEN="${DEMO_MAGAZIJNEN:-98}"
 
 DEMO_IMAGES=(
+    localhost/fbs-demo/fbs-beheerconsole:demo
     localhost/fbs-demo/fbs-berichtenmagazijn:demo
     localhost/fbs-demo/fbs-berichtenuitvraag:demo
     localhost/fbs-demo/fbs-demo-console:demo
     localhost/fbs-demo/fbs-demo-personas:demo
+    localhost/fbs-demo/fbs-magazijnportaal:demo
     localhost/fbs-demo/fbs-magazijn-simulator:demo
     localhost/fbs-demo/fbs-stelselregister:demo
 )
@@ -162,6 +164,20 @@ fi
 # De sleutelketen van het stelselregister. Maakt alleen wat ontbreekt; een bestaande root blijft
 # staan, zodat een app die hem heeft vastgelegd na een herstart van de stack blijft werken.
 "$ROOT/demo/environment/stelselregister/pki/maak-keten.sh"
+# De root voor het stelselportaal, dat hem als waarde neemt en niet als bestand: één regel met \n,
+# die compose in een waarde tussen dubbele aanhalingstekens terugzet naar regeleinden.
+# Losse toewijzing: errexit grijpt niet in bij een command substitution binnen een argument, en een
+# lege waarde start het portaal stil zonder root.
+ROOT_PEM="$ROOT/demo/environment/stelselregister/pki/out/root.pem"
+
+if [ ! -s "$ROOT_PEM" ]; then
+    echo "FOUT: $ROOT_PEM ontbreekt of is leeg. Herstel: demo/up.sh down, verwijder" >&2
+    echo "      demo/environment/stelselregister/pki/out en start opnieuw (de root in ca/ blijft)." >&2
+    exit 1
+fi
+
+ROOT_PEM_REGEL="$(awk '{ printf "%s\\n", $0 }' "$ROOT_PEM")"
+printf 'STELSELDOCUMENT_ROOT_PEM="%s"\n' "$ROOT_PEM_REGEL" > "$ROOT/demo/generated/beheerconsole.env"
 
 # --- starten ----------------------------------------------------------------------------------
 
@@ -265,7 +281,8 @@ wacht_op() {
 INFRA=(redis postgres-a postgres-b postgres-uitvraag postgres-simulator profiel-service
        magazijn-a magazijn-b aanmeld-stub notificatie-stub toxiproxy)
 SERVICES=(berichtenmagazijn-a berichtenmagazijn-b magazijn-simulator berichtenuitvraag demo-console
-          demo-personas stelselregister portaal demo-proxy prometheus alertmanager grafana)
+          demo-personas stelselregister portaal demo-proxy prometheus alertmanager grafana
+          beheerconsole magazijnportaal-a magazijnportaal-b)
 
 # Vóór de eerste container: ook een start die halverwege faalt, moet met `down` op te ruimen zijn.
 mkdir -p "$(dirname "$MODUS_BESTAND")"
@@ -345,6 +362,13 @@ vereis_draaiend "${INFRA[@]}"
 
 echo "[4/4] services starten en afwachten"
 "${C[@]}" up -d "${SERVICES[@]}"
+# Prometheus en Alertmanager lezen hun configuratie alleen bij het starten, en `up` maakt ze niet
+# opnieuw aan als alleen een gemount bestand veranderde. Zonder dit draait een tweede start met de
+# regels en de meldroute van de vorige.
+"${C[@]}" up -d --force-recreate --no-deps prometheus alertmanager
+# Pas na de recreate: tot dan stuurt de vorige Alertmanager nog hartslagen, en die bewijzen niets
+# over de configuratie van deze start.
+HARTSLAG_VANAF="$(date +%s)"
 # De demo-proxy is nginx, en nginx zoekt de adressen van zijn bestemmingen één keer op, bij het
 # starten. Draaide hij al terwijl `up` de diensten erachter opnieuw startte, dan kregen die in bridge
 # een nieuw IP en stuurt nginx nog naar het oude: elke aanroep loopt dan in een timeout. Een herstart
@@ -357,6 +381,9 @@ wacht_op "berichtenmagazijn-b" berichtenmagazijn-b curl -sSf --max-time 3 http:/
 wacht_op "magazijn-simulator"  magazijn-simulator  curl -sSf --max-time 3 http://127.0.0.1:8092/q/health/ready
 wacht_op "uitvraag"            berichtenuitvraag   curl -sSf --max-time 3 http://127.0.0.1:8086/q/health/ready
 wacht_op "stelselregister"     stelselregister     curl -sSf --max-time 3 http://127.0.0.1:8094/q/health/ready
+wacht_op "beheerconsole"       beheerconsole       curl -sSf --max-time 3 http://127.0.0.1:8093/q/health/ready
+wacht_op "magazijnportaal-a"   magazijnportaal-a   curl -sSf --max-time 3 http://127.0.0.1:8190/q/health/ready
+wacht_op "magazijnportaal-b"   magazijnportaal-b   curl -sSf --max-time 3 http://127.0.0.1:8191/q/health/ready
 wacht_op "console"             demo-console        curl -sSf --max-time 3 http://127.0.0.1:8095/
 wacht_op "portaal"             portaal             curl -sSf --max-time 3 -o /dev/null http://127.0.0.1:8096/
 # Via de proxy, want dat is het adres waarop de demo gegeven wordt; een probe op de container zelf
@@ -367,6 +394,47 @@ wacht_op "demo-proxy"          demo-proxy          curl -sSf --max-time 3 http:/
 wacht_op "prometheus"          prometheus          curl -sSf --max-time 3 http://127.0.0.1:9095/-/ready
 wacht_op "alertmanager"        alertmanager        curl -sSf --max-time 3 http://127.0.0.1:9096/-/ready
 wacht_op "grafana"             grafana             curl -sSf --max-time 3 http://127.0.0.1:3095/api/health
+
+# Health zegt niet of het stelselportaal het document kan toetsen: zonder root, met een andere
+# uitgever of zonder stelselregister is het ook ready. Daarom de uitkomst zelf. En de meldketen,
+# schakel voor schakel: Prometheus leest elk target, de hartslag gaat af, en het portaal ontvangt hem
+# na deze start. Een hartslag van vóór de start telt niet: het portaal bewaart hem in het geheugen,
+# dus een tweede start zou anders op een oude slagen.
+STELSEL_CHECK='
+import json, sys, urllib.request
+v = json.load(urllib.request.urlopen("http://127.0.0.1:8093/api/v1/stelsel", timeout=3))["verificatie"]
+status, reden = v["status"], v.get("reden", "geen reden")
+sys.exit(0 if status == "GELDIG" else f"stelseldocument: {status} ({reden})")
+'
+TARGETS_CHECK='
+import json, sys, urllib.request
+targets = json.load(urllib.request.urlopen("http://127.0.0.1:9095/api/v1/targets", timeout=3))["data"]["activeTargets"]
+niet_up = [t["scrapeUrl"] + ": " + t["health"] + " " + t.get("lastError", "") for t in targets if t["health"] != "up"]
+sys.exit("; ".join(niet_up) if niet_up else (0 if targets else "geen targets"))
+'
+WATCHDOG_CHECK='
+import json, sys, urllib.request
+alerts = json.load(urllib.request.urlopen("http://127.0.0.1:9095/api/v1/alerts", timeout=3))["data"]["alerts"]
+sys.exit(0 if any(a["labels"].get("alertname") == "Watchdog" and a["state"] == "firing" for a in alerts) else "Watchdog gaat niet af")
+'
+# Zonder fromisoformat: Python vóór 3.11 (macOS) leest geen fractie van negen cijfers met een Z.
+HARTSLAG_CHECK='
+import json, sys, urllib.request
+from datetime import datetime, timezone
+h = json.load(urllib.request.urlopen("http://127.0.0.1:8093/api/v1/meldingen", timeout=3)).get("laatsteHartslag")
+if not h:
+    sys.exit("nog geen hartslag van Alertmanager")
+t = datetime.strptime(h[:19], "%Y-%m-%dT%H:%M:%S").replace(tzinfo=timezone.utc).timestamp()
+sys.exit(0 if t >= float(sys.argv[1]) - 2 else f"laatste hartslag {h} is van vóór deze start")
+'
+wacht_op "stelselportaal toetst het stelseldocument" beheerconsole python3 -c "$STELSEL_CHECK"
+wacht_op "prometheus leest elk target"               prometheus    python3 -c "$TARGETS_CHECK"
+wacht_op "hartslag gaat af in prometheus"            prometheus    python3 -c "$WATCHDOG_CHECK"
+wacht_op "hartslag in het stelselportaal"            alertmanager  python3 -c "$HARTSLAG_CHECK" "$HARTSLAG_VANAF"
+# De beheerpoorten van de magazijnportalen: niemand stuurt er meldingen heen, dus alleen of ze
+# luisteren. Zonder -f: elk HTTP-antwoord telt.
+wacht_op "beheerpoort magazijnportaal-a" magazijnportaal-a curl -sS --max-time 3 -o /dev/null http://127.0.0.1:28190/q/meldingen
+wacht_op "beheerpoort magazijnportaal-b" magazijnportaal-b curl -sS --max-time 3 -o /dev/null http://127.0.0.1:28191/q/meldingen
 
 # Opnieuw, nu de console draait: die maakt de proxies zelf aan en overschrijft daarmee wat er uit
 # het bestand geladen was. Wijken haar adressen af van deze modus, dan blijkt dat pas hier — de
@@ -395,3 +463,4 @@ echo
 # dus een kopieerbare regel met een ander adres wijst naar iets dat niet bestaat.
 echo "Draait ($MODUS). Demo: http://127.0.0.1:8097/bediening/"
 echo "Beheer: http://127.0.0.1:3095/ (Grafana), http://127.0.0.1:9095/alerts (Prometheus) en http://127.0.0.1:9096/ (Alertmanager)"
+echo "Beheerportalen: http://127.0.0.1:8093/ (stelselportaal), http://127.0.0.1:8190/ en http://127.0.0.1:8191/ (magazijnportaal naast A en B)"

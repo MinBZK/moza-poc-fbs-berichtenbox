@@ -30,18 +30,26 @@ Dezelfde demo op een cluster van Fundament (Helm): zie [`charts/fbs-demo/README.
 
 ## 2. Images bouwen (jib, geen Dockerfile)
 
-De demo draait de zes eigen services als container-image (`fbs-demo/…:demo`). Bouw ze met jib:
+De demo draait acht eigen images (`fbs-demo/…:demo`). Bouw ze met jib, in twee stappen:
 
 ```bash
 ./mvnw clean package -DskipTests \
-  -pl services/berichtenmagazijn,services/berichtenuitvraag,services/stelselregister,demo/demo-console,demo/demo-personas,demo/magazijn-simulator -am \
+  -pl services/berichtenmagazijn,services/berichtenuitvraag,services/stelselregister,services/beheerconsole,demo/demo-console,demo/demo-personas,demo/magazijn-simulator -am \
+  -Dquarkus.container-image.build=true \
+  -Dquarkus.container-image.group=fbs-demo -Dquarkus.container-image.tag=demo \
+  -Dquarkus.jib.platforms=linux/arm64        # alleen op Apple Silicon
+
+# Het magazijnportaal: dezelfde module, gebouwd als het andere portaal.
+./mvnw clean package -DskipTests -pl services/beheerconsole -am -Dbeheerconsole.portaal=magazijn \
   -Dquarkus.container-image.build=true \
   -Dquarkus.container-image.group=fbs-demo -Dquarkus.container-image.tag=demo \
   -Dquarkus.jib.platforms=linux/arm64        # alleen op Apple Silicon
 ```
 
-Na een codewijziging in één service volstaat dat ene `-pl services/<naam>` opnieuw te bouwen (zie
-§8 voor wat welke wijziging vereist).
+De beheerconsole levert zonder `-D` het stelselportaal (`fbs-beheerconsole`), met
+`-Dbeheerconsole.portaal=magazijn` het magazijnportaal (`fbs-magazijnportaal`). Na een codewijziging
+in één service volstaat dat ene `-pl services/<naam>` opnieuw te bouwen (zie §8 voor wat welke
+wijziging vereist); bij de beheerconsole beide builds.
 
 ---
 
@@ -93,7 +101,9 @@ Alleen de infra, zonder de services — om die zelf in dev-mode te draaien met `
 > zelf aan — als **directory**. `magazijnen-stubs.properties` wordt dan een map,
 > `SMALLRYE_CONFIG_LOCATIONS` wijst naar een map, de uitvraag start niet, en het generatiescript
 > kan dat bestand daarna ook niet meer schrijven (eerst `rm -rf demo/generated/`). Het is één
-> idempotent commando; sla het niet over.
+> idempotent commando; sla het niet over. Ook `demo/generated/beheerconsole.env` met de root voor het
+> stelselportaal schrijft alleen `demo/up.sh`; zonder dat bestand toont het portaal het
+> stelseldocument als niet getoetst.
 
 Controleer de keten met een rookproef: aanleveren bij beide magazijnen, ophalen via de uitvraag, en een
 bijlage ophalen via de demo-proxy zoals de browser dat doet:
@@ -237,9 +247,11 @@ demo/up.sh down
 | aanmeld-stub / notificatie-stub | 8083 / 8084 | Downstreams van de publicatiestroom |
 | postgres-a / -b | 5432 / 5433 | Databases van de echte magazijnen, inclusief hun eigen logboek |
 | postgres-uitvraag | 5434 | Logboek Dataverwerkingen (LDV) van de uitvraag |
-| prometheus | 9095 | Leest de beheerpoorten van uitvraag, magazijnen en stelselregister, en evalueert de alertregels uit `beheer/meldingen/` |
-| alertmanager | 9096 | Bundelt de meldingen die Prometheus afgeeft, zoals op ZAD; er is geen meldkanaal aangesloten. Altijd op loopback, ook met `DEMO_BIND`: de API is zonder inloggen schrijfbaar |
+| prometheus | 9095 | Leest de beheerpoorten van uitvraag, magazijnen en stelselregister, en evalueert de alertregels uit `beheer/meldingen/` plus de hartslag `Watchdog`, die altijd afgaat |
+| alertmanager | 9096 | Bundelt de meldingen die Prometheus afgeeft en stuurt ze naar het stelselportaal, zoals op ZAD. Altijd op loopback, ook met `DEMO_BIND`: de API is zonder inloggen schrijfbaar |
 | grafana | 3095 | De dashboards uit `beheer/dashboards/`, zonder inloggen te bekijken (§9b) |
+| beheerconsole | 8093 | Het stelselportaal, zoals op ZAD (§5c): het stelseldocument, getoetst tegen de root, en de meldingen. Beheerpoort 28093, altijd op loopback |
+| magazijnportaal-a / -b | 8190 / 8191 | Het magazijnportaal naast magazijn A en B, zoals op ZAD (§5c). Beheerpoort 28190 / 28191, altijd op loopback |
 
 De uitvraag loopt in de demo door Toxiproxy voor redis, profiel, de twee echte magazijnen en zijn
 logboek (`logboek`, :15434 naar postgres-uitvraag); de magazijn-downstreams (aanmeld, notificatie)
@@ -353,6 +365,49 @@ zo'n adres niet vooraf: een HEAD naar een ander component strandt op CORS, en da
 onbereikbaar te onderscheiden. Blijft het frame daar leeg, kijk dan eerst of die variabele gezet is
 en of het adres los in de browser opent. Verversen blijft werken — de browser weigert de gerichte
 herlaad over een origin-grens, waarna het paneel het frame opnieuw laadt.
+
+---
+
+## 5c. De beheerportalen
+
+Dezelfde beheerportalen als op ZAD, zonder inlogmuur:
+
+| Portaal | Adres | Op ZAD |
+|---|---|---|
+| Stelselportaal | <http://localhost:8093/> | `beheerconsole` in `fb-m6c` ([`beheerconsole.md`](../demo/environment/zad-demo/beheerconsole.md)) |
+| Magazijnportaal naast magazijn A | <http://localhost:8190/> | `magazijnportaala` in `mpfm-w3h` ([`magazijnportaal.md`](../demo/environment/zad-demo/magazijnportaal.md)) |
+| Magazijnportaal naast magazijn B | <http://localhost:8191/> | `magazijnportaalb` in `mpfm-w3h` |
+
+**Het stelselportaal** leest het stelseldocument bij het stelselregister op 8094 en toetst het tegen
+de root uit `demo/environment/stelselregister/pki/out/root.pem`; `demo/up.sh` geeft die mee via
+`demo/generated/beheerconsole.env`. Onder *Magazijnen* (`/stelsel`) hoort het document als geldig te
+staan, met de twee echte magazijnen en de gesimuleerde; `demo/up.sh` wacht daarop. Onder *Meldingen* staan de meldingen van de Alertmanager
+op 9096, met dezelfde bundels en herhalingen als op ZAD (`demo/beheer/alertmanager.yml`). Prometheus
+laadt daarvoor ook de hartslag van ZAD (`demo/environment/zad-beheer/hartslag.yml`): die komt elke
+minuut binnen, en blijft hij tien minuten uit, dan meldt het portaal dat de monitoring zwijgt;
+`demo/up.sh` wacht tot de eerste er is. Een storing uit het bedieningspaneel komt hier dus als
+melding binnen (§9b). Na een herstart van het portaal zijn de meldingen weg tot Alertmanager ze bij
+zijn volgende herhaling opnieuw stuurt (elke 5 minuten).
+
+**De magazijnportalen** hebben alleen de startpagina en de meldingen ("Beheer van het
+berichtenmagazijn"). Er stuurt geen Alertmanager meldingen naartoe, net als op ZAD. Er komt dus ook
+geen hartslag: na ongeveer een kwartier toont *Meldingen* daar in rood dat de monitoring zwijgt. Dat
+is verwacht, ook op ZAD, en zegt niets over de meldketen van het stelselportaal. Een melding
+plaats je zelf op de beheerpoort, in het webhook-formaat van Alertmanager; onder het profiel `dev`
+vraagt die geen token:
+
+```bash
+curl -sS -X POST http://127.0.0.1:28190/q/meldingen -H 'Content-Type: application/json' -d '{
+  "version": "4", "status": "firing", "receiver": "lokaal",
+  "alerts": [{"status": "firing", "labels": {"alertname": "Proef", "severity": "warning", "omgeving": "lokaal"},
+    "annotations": {"summary": "Proefmelding"}, "startsAt": "2026-12-17T10:00:00Z",
+    "endsAt": "0001-01-01T00:00:00Z", "fingerprint": "0123456789abcdef"}]
+}'
+```
+
+De Bruno-collectie doet hetzelfde met de omgeving `magazijnportaal-a` (`bruno/beheerconsole/`); de
+omgeving `lokaal` wijst naar het stelselportaal (8093). Een magazijnportaal bewaart meldingen in het
+geheugen: na een herstart van de container is de lijst leeg.
 
 ---
 
@@ -551,10 +606,11 @@ van klonen. Op een preview raakt legen alleen die preview.
 |---|---|
 | Kotlin/resources in een service | jib-rebuild van dat image (§2, `-pl services/<naam>`) → `demo/up.sh compose up -d <service>` |
 | `demo/genereer-magazijnen.py` of `DEMO_MAGAZIJNEN` | `DEMO_MAGAZIJNEN=<n> demo/up.sh` (genereert voor de vastgelegde modus, §3) → `demo/up.sh compose up -d --force-recreate magazijn-simulator berichtenuitvraag` |
+| `services/beheerconsole` | beide jib-builds van de beheerconsole (§2) → `demo/up.sh compose up -d beheerconsole magazijnportaal-a magazijnportaal-b` |
 | `compose.yaml` (env/mount) | `demo/up.sh compose up -d --force-recreate <service>` (geen rebuild) |
 | `toxiproxy/proxies.json` | `demo/up.sh compose up -d --force-recreate toxiproxy` |
-| `beheer/meldingen/` of `demo/beheer/prometheus*.yml` | `demo/up.sh compose restart prometheus` (Prometheus laadt regels en scrape-configuratie niet vanzelf opnieuw) |
-| `demo/beheer/alertmanager.yml` | `demo/up.sh compose restart alertmanager` |
+| `beheer/meldingen/`, `demo/beheer/prometheus*.yml` of `demo/environment/zad-beheer/hartslag.yml` | `demo/up.sh compose restart prometheus` (Prometheus laadt regels en scrape-configuratie niet vanzelf opnieuw) |
+| `demo/beheer/alertmanager*.yml` | `demo/up.sh compose restart alertmanager` |
 | `beheer/dashboards/` | niets: Grafana leest de dashboards elke tien seconden opnieuw |
 | WireMock-mappings onder `wiremock/magazijn-a/` of `-b/` | `demo/up.sh compose restart magazijn-a` (of `-b`) — raakt de demo niet; die containers worden door niets bevraagd |
 
@@ -614,9 +670,11 @@ een organisatie met een eigen magazijn ook op het scherm.
 | *Uitvraag/aanmeld uit*, *Bericht plaatsen* | Dashboard Berichtenmagazijn: *Oudste wachtende aanmelding* loopt op, *Afleverpogingen per uitkomst* toont `netwerkfout` | `MagazijnPublicatieStaatStil` als het langer dan een kwartier duurt |
 | *Logboek uitvraag uit*, nieuwe ronde | Dashboard Berichtenuitvraag: *Waarschuwingen per code* (`LDV_ZONDER_LOGREGEL`) en *Foutpercentage (5xx)* lopen op; *Geweigerd door het logboek* alleen bij een lezend verzoek in een sessie die al liep | `UitvraagLogboekWaarschuwing` meteen, `UitvraagFoutpercentageHoog` na vijf minuten; `UitvraagLogboekWeigert` alleen bij dat lezende verzoek |
 
-Een melding staat in de demo onder *Alerts* van Prometheus, en gebundeld in Alertmanager op
-<http://localhost:9096>; er is geen meldkanaal aangesloten. De
-`omgeving` is hier `lokaal`, dus de regels sluiten niets uit.
+Een melding staat in de demo onder *Alerts* van Prometheus, gebundeld in Alertmanager op
+<http://localhost:9096>, en onder *Meldingen* in het stelselportaal op <http://localhost:8093/>
+(§5c), zoals op ZAD. In Prometheus en Alertmanager staat `Watchdog` er altijd tussen: dat is de
+hartslag van de meldketen; het portaal toont hem niet als melding, alleen wanneer hij het laatst
+kwam. De `omgeving` is hier `lokaal`, dus de regels sluiten niets uit.
 
 Na een storingsscenario altijd *Alles normaal* (tabblad Storingen) en voor de gesimuleerde
 magazijnen *Legen en gedrag terugzetten* (tabblad Scenario's). De toestandsbalk bovenaan het paneel zegt of dat gelukt is:

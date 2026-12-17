@@ -2,7 +2,8 @@
 
 De dashboards en alertregels uit [`beheer/`](../../../beheer/README.md) draaien voor de testomgeving
 in een eigen ZAD-project: `fb-bva` ("FBS Beheer"). Meldingen gaan naar de beheerconsole
-(`fb-m6c`), onder "Meldingen".
+(`fb-m6c`), onder "Meldingen". De lokale demo-stack doet hetzelfde, met dezelfde hartslag en route
+(`demo/beheer/`, [`docs/demo-runbook.md`](../../../docs/demo-runbook.md), §5c).
 
 ## Waarom een eigen project
 

@@ -171,7 +171,11 @@ services:
   #
   # Images bouwen met jib (geen Dockerfile):
   #   ./mvnw clean package -DskipTests \
-  #     -pl services/berichtenmagazijn,services/berichtenuitvraag,services/stelselregister,demo/demo-console,demo/demo-personas,demo/magazijn-simulator -am \
+  #     -pl services/berichtenmagazijn,services/berichtenuitvraag,services/stelselregister,services/beheerconsole,demo/demo-console,demo/demo-personas,demo/magazijn-simulator -am \
+  #     -Dquarkus.container-image.build=true \
+  #     -Dquarkus.container-image.group=fbs-demo -Dquarkus.container-image.tag=demo
+  # en daarna het magazijnportaal, een tweede build van de beheerconsole (fbs-magazijnportaal):
+  #   ./mvnw clean package -DskipTests -pl services/beheerconsole -am -Dbeheerconsole.portaal=magazijn \
   #     -Dquarkus.container-image.build=true \
   #     -Dquarkus.container-image.group=fbs-demo -Dquarkus.container-image.tag=demo
   #
@@ -237,6 +241,39 @@ services:
       MAGAZIJN_PUBLICATIE_POLLING_INTERVAL: 5s
       MAGAZIJN_PUBLICATIE_DOWNSTREAMS_AANMELD_MAX_POGINGEN: "50"
       MAGAZIJN_PUBLICATIE_DOWNSTREAMS_NOTIFICATIE_MAX_POGINGEN: "50"
+
+  # Het magazijnportaal naast elk magazijn, zoals op ZAD (`magazijnportaala` en `magazijnportaalb`,
+  # demo/environment/zad-demo/magazijnportaal.md). Eén image, gebouwd met
+  # -Dbeheerconsole.portaal=magazijn.
+  #
+  # Binnen hun netns luisteren beide op 8093, met de beheerpoort op 28093; alleen de gepubliceerde
+  # poorten verschillen: 8190/28190 naast magazijn A (8090), 8191/28191 naast B (8091). In hostnet
+  # luisteren ze op die poorten zelf. De beheerpoort draagt de webhook voor meldingen
+  # (POST /q/meldingen), die onder dev zonder token open is. Daarom staat hij altijd op loopback,
+  # ook met DEMO_BIND=0.0.0.0, net als Alertmanager. Alertmanager stuurt zijn meldingen naar het
+  # stelselportaal, niet hierheen, net als op ZAD: de lijst blijft leeg tot je er zelf een stuurt, en
+  # zonder hartslag toont het portaal na ongeveer een kwartier dat de monitoring zwijgt.
+  magazijnportaal-a:
+    image: fbs-demo/fbs-magazijnportaal:demo
+    profiles: [demo]
+    ports:
+      - "${DEMO_BIND:-127.0.0.1}:8190:8093"
+      - "127.0.0.1:28190:28093"
+    environment:
+      TZ: Europe/Amsterdam
+      QUARKUS_PROFILE: dev
+      QUARKUS_HTTP_HOST: 0.0.0.0
+
+  magazijnportaal-b:
+    image: fbs-demo/fbs-magazijnportaal:demo
+    profiles: [demo]
+    ports:
+      - "${DEMO_BIND:-127.0.0.1}:8191:8093"
+      - "127.0.0.1:28191:28093"
+    environment:
+      TZ: Europe/Amsterdam
+      QUARKUS_PROFILE: dev
+      QUARKUS_HTTP_HOST: 0.0.0.0
 
   # Netwerk-storingssimulator tussen de uitvraag en zijn afhankelijkheden. Proxies vast uit
   # /proxies.json; de demo-console voegt runtime toxics toe via de admin-API (:8474).
@@ -393,6 +430,7 @@ services:
       # Het document is bedoeld om vanaf elk adres gelezen te worden; zie de toelichting bij de
       # uitvraag over de Host-controle onder dev.
       QUARKUS_HTTP_HOST_VALIDATION_REQUIRE_LOCALHOST: "false"
+      STELSELDOCUMENT_UITGEVER_OIN: ${STELSELDOCUMENT_UITGEVER_OIN:-00000000000000001000}
       STELSELDOCUMENT_OMGEVING: demo
       STELSELDOCUMENT_KEYSTORE_PAD: /etc/stelselregister/keystore.p12
       MAGAZIJN_A_URL: http://${DEMO_HOST:-localhost}:8090
@@ -401,6 +439,40 @@ services:
     volumes:
       - ./demo/environment/stelselregister/pki/out:/etc/stelselregister:ro
       - ./demo/generated/magazijnen-register.properties:/demo-config/magazijnen-register.properties:ro
+
+  # Het stelselportaal (`beheerconsole`), zoals op ZAD in project fb-m6c
+  # (demo/environment/zad-demo/beheerconsole.md): het stelseldocument van het stelselregister
+  # hiernaast, geverifieerd tegen zijn root, en de meldingen van Alertmanager hieronder.
+  #
+  # demo/up.sh schrijft de root uit demo/environment/stelselregister/pki/out/root.pem naar
+  # demo/generated/beheerconsole.env, want de console neemt hem als waarde en niet als bestand.
+  # Zonder dat bestand start hij toch: onder dev mag het zonder root, en dan toont /stelsel het
+  # document als niet getoetst.
+  #
+  # De beheerpoort (28093) draagt de webhook voor meldingen, onder dev zonder token; daarom altijd op
+  # loopback, net als die van de magazijnportalen.
+  beheerconsole:
+    image: fbs-demo/fbs-beheerconsole:demo
+    profiles: [demo]
+    ports:
+      - "${DEMO_BIND:-127.0.0.1}:8093:8093"
+      - "127.0.0.1:28093:28093"
+    depends_on:
+      stelselregister:
+        condition: service_started
+    env_file:
+      - path: demo/generated/beheerconsole.env
+        required: false
+    environment:
+      TZ: Europe/Amsterdam
+      QUARKUS_PROFILE: dev
+      QUARKUS_HTTP_HOST: 0.0.0.0
+      STELSELREGISTER_URL: http://stelselregister:8094
+      # Dezelfde uitgever en omgeving als bij het stelselregister hierboven. De uitgever volgt de shell;
+      # maak-keten.sh zet hem alleen bij de eerste aanmaak in het ondertekencertificaat. demo/up.sh
+      # eist bij elke start dat het portaal het document daarmee als geldig toetst.
+      STELSELDOCUMENT_UITGEVER_OIN: ${STELSELDOCUMENT_UITGEVER_OIN:-00000000000000001000}
+      STELSELDOCUMENT_OMGEVING: demo
 
   # De demo-identiteiten, als eigen dienst. Wél op DEMO_BIND en niet op DEMO_BEDIENING_BIND: dit is
   # een leeslijst zonder knoppen, en een berichtenbox moet erbij kunnen zonder dat daarmee het legen
@@ -556,10 +628,11 @@ services:
     volumes:
       - ./demo/beheer:/etc/fbs-beheer:ro
       - ./beheer/meldingen:/etc/fbs-meldingen:ro
+      - ./demo/environment/zad-beheer/hartslag.yml:/etc/regels-zad/hartslag.yml:ro
       - prometheus-data:/prometheus
 
-  # Toont welke meldingen er naar een meldkanaal zouden gaan, gegroepeerd zoals op ZAD; er is geen
-  # kanaal aangesloten. Dit is ook de pin die Dependabot bijwerkt: demo/environment/zad-beheer/
+  # Stuurt elke melding, ook het herstel, als webhook naar het stelselportaal, met dezelfde bundels en
+  # herhalingen als op ZAD. Dit is ook de pin die Dependabot bijwerkt: demo/environment/zad-beheer/
   # inrichten.sh leest hem voor de Alertmanager van `test` op ZAD.
   alertmanager:
     image: docker.io/prom/alertmanager:v0.35.1@sha256:4e3d029e69c7f61dd53a2b31a3dc427a2b81736cffca185c0854075e07969e36
@@ -568,6 +641,9 @@ services:
     # meldingen inschieten).
     ports:
       - "127.0.0.1:9096:9096"
+    depends_on:
+      beheerconsole:
+        condition: service_started
     environment:
       TZ: Europe/Amsterdam
     command:
