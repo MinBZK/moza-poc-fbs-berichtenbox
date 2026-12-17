@@ -185,8 +185,6 @@ services:
       NOTIFICATIE_URL: http://127.0.0.1:18084/events
       PROFIEL_SERVICE_URL: http://127.0.0.1:8089
 
-  # Beide portalen luisteren in de basis op 8093; hier luistert elk op de poort die de basis voor hem
-  # publiceert, en de beheerpoort volgt (2<poort>: 28190 en 28191).
   # Keycloak op de poort die de basis publiceert; de beheerpoort (health) niet op 9000, de standaard,
   # maar op 9180, zodat hij in een gedeelde netns niet met iets anders botst.
   keycloak:
@@ -198,6 +196,8 @@ services:
       KC_HTTP_PORT: "8180"
       KC_HTTP_MANAGEMENT_PORT: "9180"
 
+  # Beide portalen luisteren in de basis op 8093; hier luistert elk op de poort die de basis voor hem
+  # publiceert, en de beheerpoort volgt (2<poort>: 28190 en 28191).
   magazijnportaal-a:
     network_mode: host
     ports: !reset []

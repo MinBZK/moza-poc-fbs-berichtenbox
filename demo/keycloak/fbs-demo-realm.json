@@ -5,15 +5,33 @@
   "sslRequired": "external",
   "roles": {
     "realm": [
-      { "name": "stelsel-meekijker" },
-      { "name": "stelsel-beheerder" },
-      { "name": "stelsel-logboekinzage" },
-      { "name": "magazijn-00000000000000100000-meekijker" },
-      { "name": "magazijn-00000000000000100000-beheerder" },
-      { "name": "magazijn-00000000000000100000-logboekinzage" },
-      { "name": "magazijn-00000001823288444000-meekijker" },
-      { "name": "magazijn-00000001823288444000-beheerder" },
-      { "name": "magazijn-00000001823288444000-logboekinzage" }
+      {
+        "name": "stelsel-meekijker"
+      },
+      {
+        "name": "stelsel-beheerder"
+      },
+      {
+        "name": "stelsel-logboekinzage"
+      },
+      {
+        "name": "magazijn-00000000000000100000-meekijker"
+      },
+      {
+        "name": "magazijn-00000000000000100000-beheerder"
+      },
+      {
+        "name": "magazijn-00000000000000100000-logboekinzage"
+      },
+      {
+        "name": "magazijn-00000001823288444000-meekijker"
+      },
+      {
+        "name": "magazijn-00000001823288444000-beheerder"
+      },
+      {
+        "name": "magazijn-00000001823288444000-logboekinzage"
+      }
     ]
   },
   "clients": [
@@ -30,18 +48,21 @@
       "implicitFlowEnabled": false,
       "serviceAccountsEnabled": false,
       "redirectUris": [
-        "http://localhost:8093/*",
-        "http://127.0.0.1:8093/*",
-        "http://localhost:8190/*",
-        "http://127.0.0.1:8190/*",
-        "http://localhost:8191/*",
-        "http://127.0.0.1:8191/*"
+        "http://localhost:8093/",
+        "http://127.0.0.1:8093/",
+        "http://localhost:8190/",
+        "http://127.0.0.1:8190/",
+        "http://localhost:8191/",
+        "http://127.0.0.1:8191/"
       ],
-      "webOrigins": ["+"],
+      "webOrigins": [
+        "+"
+      ],
       "attributes": {
         "pkce.code.challenge.method": "S256",
-        "post.logout.redirect.uris": "+"
-      }
+        "post.logout.redirect.uris": "http://localhost:8093/uitgelogd.html##http://127.0.0.1:8093/uitgelogd.html##http://localhost:8190/uitgelogd.html##http://127.0.0.1:8190/uitgelogd.html##http://localhost:8191/uitgelogd.html##http://127.0.0.1:8191/uitgelogd.html"
+      },
+      "fullScopeAllowed": false
     }
   ],
   "users": [
@@ -52,7 +73,13 @@
       "emailVerified": true,
       "firstName": "Alice",
       "lastName": "Demo",
-      "credentials": [{ "type": "password", "value": "alice", "temporary": false }],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "alice",
+          "temporary": false
+        }
+      ],
       "realmRoles": [
         "stelsel-beheerder",
         "stelsel-logboekinzage",
@@ -69,8 +96,33 @@
       "emailVerified": true,
       "firstName": "Bob",
       "lastName": "Demo",
-      "credentials": [{ "type": "password", "value": "bob", "temporary": false }],
-      "realmRoles": ["stelsel-meekijker", "magazijn-00000000000000100000-meekijker"]
+      "credentials": [
+        {
+          "type": "password",
+          "value": "bob",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "stelsel-meekijker",
+        "magazijn-00000000000000100000-meekijker"
+      ]
+    }
+  ],
+  "scopeMappings": [
+    {
+      "client": "beheerportaal",
+      "roles": [
+        "stelsel-meekijker",
+        "stelsel-beheerder",
+        "stelsel-logboekinzage",
+        "magazijn-00000000000000100000-meekijker",
+        "magazijn-00000000000000100000-beheerder",
+        "magazijn-00000000000000100000-logboekinzage",
+        "magazijn-00000001823288444000-meekijker",
+        "magazijn-00000001823288444000-beheerder",
+        "magazijn-00000001823288444000-logboekinzage"
+      ]
     }
   ]
 }

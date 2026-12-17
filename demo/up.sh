@@ -55,6 +55,12 @@ fi
 
 export DEMO_HOST="${DEMO_HOST:-localhost}"
 
+# De realm van de lokale Keycloak wordt alleen in een nieuwe container ingelezen. Met de hash van het
+# bestand in zijn omgeving maakt compose hem opnieuw aan zodra het bestand verandert, en anders niet.
+# Losse toewijzing: errexit grijpt niet in bij een command substitution binnen een argument.
+FBS_REALM_SHA="$(python3 -c 'import hashlib, sys; print(hashlib.sha256(open(sys.argv[1], "rb").read()).hexdigest()[:16])' "$ROOT/demo/keycloak/fbs-demo-realm.json")"
+export FBS_REALM_SHA
+
 # DEMO_BIND stuurt op welk hostadres compose publiceert (zie compose.yaml). Alleen loopback of de
 # wildcard: elke controle in dit script gaat over 127.0.0.1, en dat adres blijft bij beide
 # bereikbaar. Bij een specifiek adres (`DEMO_BIND=10.0.0.5`) zouden die probes 180 seconden lang
@@ -316,8 +322,51 @@ wacht_op "postgres-simulator" postgres-simulator "${C[@]}" exec -T postgres-simu
     pg_isready -U magazijnsimulator -d magazijnsimulator -p "$PGPORT_SIMULATOR"
 # De realm zelf en niet alleen health: zonder geïmporteerde realm is Keycloak ook ready, en dan start
 # geen portaal.
-wacht_op "keycloak" keycloak curl -sSf --max-time 3 -o /dev/null \
+wacht_op "keycloak (realm fbs-demo)" keycloak curl -sSf --max-time 3 -o /dev/null \
     http://127.0.0.1:8180/realms/fbs-demo/.well-known/openid-configuration
+
+# De portalen vragen een login. Onder het profiel dev nemen ze ook een bearer-token aan; token()
+# haalt er een bij de lokale Keycloak met de password-grant die de client in de demo-realm toestaat.
+# Elke fout zegt van wie hij komt: een 401 van Keycloak en een 401 van een portaal lijken anders op
+# elkaar.
+PORTAAL_API='
+import json, sys, urllib.error, urllib.parse, urllib.request
+
+def token(wie):
+    login = urllib.parse.urlencode({"grant_type": "password", "client_id": "beheerportaal",
+        "client_secret": "lokale-demo-beheerportaal-geheim-niet-voor-productie",
+        "username": wie, "password": wie}).encode()
+    try:
+        antwoord = urllib.request.urlopen(
+            "http://127.0.0.1:8180/realms/fbs-demo/protocol/openid-connect/token", login, timeout=3)
+    except urllib.error.HTTPError as e:
+        reden = e.read()[:200].decode("utf-8", "replace")
+        sys.exit(f"Keycloak geeft geen token voor {wie}: HTTP {e.code} {reden}")
+    except urllib.error.URLError as e:
+        sys.exit(f"Keycloak onbereikbaar: {e.reason}")
+    return json.load(antwoord)["access_token"]
+
+def portaal(poort, pad, wie="alice"):
+    verzoek = urllib.request.Request(f"http://127.0.0.1:{poort}{pad}",
+        headers={"Authorization": "Bearer " + token(wie), "Accept": "application/json"})
+    try:
+        return json.load(urllib.request.urlopen(verzoek, timeout=3))
+    except urllib.error.HTTPError as e:
+        sys.exit(f"portaal {poort}, {pad} als {wie}: HTTP {e.code}")
+
+def inlogpagina(poort):
+    # Het begin van de code-flow, zoals een browser: zonder sessie stuurt / naar Keycloak, en die
+    # toont de inlogpagina alleen als hij client en terugkeer-URI kent.
+    verzoek = urllib.request.Request(f"http://127.0.0.1:{poort}/", headers={"Accept": "text/html"})
+    try:
+        adres = urllib.request.urlopen(verzoek, timeout=3).geturl()
+    except urllib.error.HTTPError as e:
+        sys.exit(f"portaal {poort}: de inlogpagina van Keycloak geeft HTTP {e.code} (client of terugkeer-URI onbekend?)")
+    if ":8180/" not in adres:
+        sys.exit(f"portaal {poort}: / stuurt niet naar Keycloak maar naar {adres}")
+'
+wacht_op "keycloak geeft een token" keycloak python3 -c "$PORTAAL_API"'
+token("alice")'
 
 # Elke proxy afzonderlijk controleren, niet of de admin-API leeft en ook niet of één bekende naam
 # er staat. Toxiproxy stopt namelijk bij de eerste listener die niet kan binden, laat de rest van
@@ -404,23 +453,8 @@ wacht_op "grafana"             grafana             curl -sSf --max-time 3 http:/
 # schakel voor schakel: Prometheus leest elk target, de hartslag gaat af, en het portaal ontvangt hem
 # na deze start. Een hartslag van vóór de start telt niet: het portaal bewaart hem in het geheugen,
 # dus een tweede start zou anders op een oude slagen.
-# Het stelselportaal vraagt een login. Onder het profiel dev neemt het ook een bearer-token aan; dit
-# haalt er een voor alice bij de lokale Keycloak, met de password-grant die alleen de demo-realm kent.
-PORTAAL_API='
-import json, urllib.parse, urllib.request
-def portaal(pad):
-    login = urllib.parse.urlencode({"grant_type": "password", "client_id": "beheerportaal",
-        "client_secret": "lokale-demo-beheerportaal-geheim-niet-voor-productie",
-        "username": "alice", "password": "alice"}).encode()
-    token = json.load(urllib.request.urlopen(
-        "http://127.0.0.1:8180/realms/fbs-demo/protocol/openid-connect/token", login, timeout=3))["access_token"]
-    verzoek = urllib.request.Request("http://127.0.0.1:8093" + pad,
-        headers={"Authorization": "Bearer " + token, "Accept": "application/json"})
-    return json.load(urllib.request.urlopen(verzoek, timeout=3))
-'
 STELSEL_CHECK="$PORTAAL_API"'
-import sys
-v = portaal("/api/v1/stelsel")["verificatie"]
+v = portaal(8093, "/api/v1/stelsel")["verificatie"]
 status, reden = v["status"], v.get("reden", "geen reden")
 sys.exit(0 if status == "GELDIG" else f"stelseldocument: {status} ({reden})")
 '
@@ -437,9 +471,8 @@ sys.exit(0 if any(a["labels"].get("alertname") == "Watchdog" and a["state"] == "
 '
 # Zonder fromisoformat: Python vóór 3.11 (macOS) leest geen fractie van negen cijfers met een Z.
 HARTSLAG_CHECK="$PORTAAL_API"'
-import sys
 from datetime import datetime, timezone
-h = portaal("/api/v1/meldingen").get("laatsteHartslag")
+h = portaal(8093, "/api/v1/meldingen").get("laatsteHartslag")
 if not h:
     sys.exit("nog geen hartslag van Alertmanager")
 t = datetime.strptime(h[:19], "%Y-%m-%dT%H:%M:%S").replace(tzinfo=timezone.utc).timestamp()
@@ -453,6 +486,17 @@ wacht_op "hartslag in het stelselportaal"            alertmanager  python3 -c "$
 # luisteren. Zonder -f: elk HTTP-antwoord telt.
 wacht_op "beheerpoort magazijnportaal-a" magazijnportaal-a curl -sS --max-time 3 -o /dev/null http://127.0.0.1:28190/q/meldingen
 wacht_op "beheerpoort magazijnportaal-b" magazijnportaal-b curl -sS --max-time 3 -o /dev/null http://127.0.0.1:28191/q/meldingen
+# Inloggen op elk portaal: de inlogpagina (client en terugkeer-URI), en de rollen van bob. Die heeft
+# meekijker in het stelselportaal en bij magazijn A, en niets bij B; zo valt een verwisselde of
+# ontbrekende MAGAZIJN_OIN op, want health is ook groen als het inloggen kapot is.
+INLOGGEN_CHECK="$PORTAAL_API"'
+for poort, verwacht in ((8093, ["meekijker"]), (8190, ["meekijker"]), (8191, [])):
+    inlogpagina(poort)
+    rollen = portaal(poort, "/api/v1/ik", "bob")["rollen"]
+    if rollen != verwacht:
+        sys.exit(f"portaal {poort}: bob heeft {rollen}, verwacht {verwacht}")
+'
+wacht_op "inloggen op de drie portalen" keycloak python3 -c "$INLOGGEN_CHECK"
 
 # Opnieuw, nu de console draait: die maakt de proxies zelf aan en overschrijft daarmee wat er uit
 # het bestand geladen was. Wijken haar adressen af van deze modus, dan blijkt dat pas hier — de

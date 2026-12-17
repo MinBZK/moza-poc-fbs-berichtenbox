@@ -90,7 +90,7 @@ In `quarkus:dev` start Keycloak als Dev Service op poort 8180 (podman of Docker 
 (alle rollen, wachtwoord `alice`) en `bob` (alleen meekijker). De Bruno-collectie haalt een token voor
 alice op (`ik/0-inloggen.bru`). Inrichten op ZAD en gebruikersbeheer:
 [`demo/environment/zad-demo/beheerconsole.md`](../../demo/environment/zad-demo/beheerconsole.md),
-hoofdstuk 5, en [`magazijnportaal.md`](../../demo/environment/zad-demo/magazijnportaal.md).
+hoofdstuk 5, en [`magazijnportaal.md`](../../demo/environment/zad-demo/magazijnportaal.md). Niet naast de demo-stack: die bezet 8093 en 8180 al.
 
 ## Draaien
 

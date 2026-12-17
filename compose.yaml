@@ -252,14 +252,21 @@ services:
   # portaal de token- en sleutel-endpoints op het adres waarop hij vroeg. Zo is de uitgever in elk
   # token gelijk, van welke kant het ook kwam. Inloggen werkt daardoor alleen via localhost of
   # 127.0.0.1: met DEMO_BIND=0.0.0.0 stuurt het portaal een andere machine naar localhost.
+  #
+  # Altijd op loopback, ook met DEMO_BIND, net als Alertmanager: van buiten lukt inloggen toch niet,
+  # en de beheerconsole van Keycloak staat op admin/admin.
+  #
+  # De realm wordt alleen in een nieuwe container ingelezen. demo/up.sh zet daarom de hash van het
+  # bestand in FBS_REALM_SHA: verandert het bestand, dan maakt compose Keycloak opnieuw aan.
   keycloak:
     image: quay.io/keycloak/keycloak:26.8.3@sha256:d4b6ba7b426d96b94d4b47d631d6eaa435c86a4857785491522aec92c51bc222
     profiles: [demo]
     command: ["start-dev", "--import-realm"]
     ports:
-      - "${DEMO_BIND:-127.0.0.1}:8180:8080"
+      - "127.0.0.1:8180:8080"  # NIET via DEMO_BIND
     environment:
       TZ: Europe/Amsterdam
+      FBS_REALM_SHA: ${FBS_REALM_SHA:-}
       KC_BOOTSTRAP_ADMIN_USERNAME: admin
       KC_BOOTSTRAP_ADMIN_PASSWORD: admin
       KC_HOSTNAME: http://localhost:8180
@@ -267,10 +274,11 @@ services:
       KC_HEALTH_ENABLED: "true"
     volumes:
       - ./demo/keycloak/fbs-demo-realm.json:/opt/keycloak/data/import/fbs-demo-realm.json:ro
-    # Het image heeft geen curl; bash met /dev/tcp wel. Health staat op de beheerpoort, 9000, in
-    # hostnet een andere (zie de overlay).
+    # Het image heeft geen curl; bash met /dev/tcp wel. Health staat op de beheerpoort, 9000. Op de
+    # statusregel en niet op "UP" in de body: die noemt ook losse checks, en een daarvan is UP terwijl
+    # het geheel nog DOWN is.
     healthcheck:
-      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/$${KC_HTTP_MANAGEMENT_PORT:-9000} && printf 'GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q UP <&3"]
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q '^HTTP/1.1 200' <&3"]
       interval: 5s
       timeout: 3s
       retries: 30
@@ -304,6 +312,12 @@ services:
       QUARKUS_OIDC_AUTH_SERVER_URL: http://keycloak:8080/realms/fbs-demo
       QUARKUS_OIDC_CLIENT_ID: beheerportaal
       QUARKUS_OIDC_CREDENTIALS_SECRET: lokale-demo-beheerportaal-geheim-niet-voor-productie
+      # Elk portaal een eigen sessiecookie: een browser stuurt een cookie van localhost naar elke
+      # poort, en met één client zou de sessie van het ene portaal ook in het andere gelden. Hoogstens
+      # 14 tekens: quarkus-oidc knipt de sessie in stukken van 4056 tekens en rekent op een naam
+      # (q_session_Default_<achtervoegsel>_chunk_1) van hoogstens 40. Daarboven komt een stuk boven de
+      # 4096 die een browser aanneemt, en dan valt het weg: geen sessie, wel een geslaagde login.
+      QUARKUS_OIDC_AUTHENTICATION_COOKIE_SUFFIX: magazijna
 
   magazijnportaal-b:
     image: fbs-demo/fbs-magazijnportaal:demo
@@ -323,6 +337,7 @@ services:
       QUARKUS_OIDC_AUTH_SERVER_URL: http://keycloak:8080/realms/fbs-demo
       QUARKUS_OIDC_CLIENT_ID: beheerportaal
       QUARKUS_OIDC_CREDENTIALS_SECRET: lokale-demo-beheerportaal-geheim-niet-voor-productie
+      QUARKUS_OIDC_AUTHENTICATION_COOKIE_SUFFIX: magazijnb
 
   # Netwerk-storingssimulator tussen de uitvraag en zijn afhankelijkheden. Proxies vast uit
   # /proxies.json; de demo-console voegt runtime toxics toe via de admin-API (:8474).
@@ -523,6 +538,7 @@ services:
       QUARKUS_OIDC_AUTH_SERVER_URL: http://keycloak:8080/realms/fbs-demo
       QUARKUS_OIDC_CLIENT_ID: beheerportaal
       QUARKUS_OIDC_CREDENTIALS_SECRET: lokale-demo-beheerportaal-geheim-niet-voor-productie
+      QUARKUS_OIDC_AUTHENTICATION_COOKIE_SUFFIX: stelsel
       # Dezelfde uitgever en omgeving als bij het stelselregister hierboven. De uitgever volgt de shell;
       # maak-keten.sh zet hem alleen bij de eerste aanmaak in het ondertekencertificaat. demo/up.sh
       # eist bij elke start dat het portaal het document daarmee als geldig toetst.
