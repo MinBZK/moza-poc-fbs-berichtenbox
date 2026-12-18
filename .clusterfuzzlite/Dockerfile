@@ -8,7 +8,7 @@
 #
 # Een verouderde pin is expres geen blokkade: de build werkt dan gewoon, Maven haalt op wat er in
 # de warme repository ontbreekt. Alleen de voorbereiding is trager tot de pin-PR gemerged is.
-FROM ghcr.io/minbzk/fbs-fuzz-base@sha256:0cb76e9e113600c359a26e335f7c1b6151059d3804fc241e2ddaa0745d23f000
+FROM ghcr.io/minbzk/fbs-fuzz-base@sha256:6ac33877252fceae995c9687d88271c0618bf00a2d91a9cca0fc429a370b64cc
 COPY . $SRC/moza-poc-fbs-berichtenbox
 WORKDIR $SRC/moza-poc-fbs-berichtenbox
 RUN chmod +x mvnw
