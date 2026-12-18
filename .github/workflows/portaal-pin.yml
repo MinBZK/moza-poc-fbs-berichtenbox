@@ -35,8 +35,8 @@ permissions:
 
 jobs:
   pin:
-    # Een fork erft dit schema en heeft de secret niet; zonder de eerste voorwaarde faalt daar elke
-    # werkdag een run op werk dat er niet thuishoort.
+    # Een fork erft dit schema; zonder de eerste voorwaarde opent hij elke werkdag een pin-PR op
+    # werk dat er niet thuishoort.
     #
     # Alleen op main. Bij een `workflow_dispatch` vanaf een feature branch zou de force-push de
     # volledige inhoud van die branch op de gedeelde pin-branch zetten, en zou de PR die dat
@@ -45,48 +45,34 @@ jobs:
     if: github.repository == 'MinBZK/moza-poc-fbs-berichtenbox' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    # FUZZ_PIN_TOKEN is een fine-grained PAT op deze repo met alleen `Contents: write` en
-    # `Pull requests: write`. Bewust niet GITHUB_TOKEN: GitHub start geen workflows op events die
-    # dát token veroorzaakt, dus een PR van GITHUB_TOKEN krijgt nooit zijn verplichte checks en is
-    # met strict main niet te mergen. Het werk gaat daarmee volledig langs GITHUB_TOKEN heen,
-    # vandaar de lege `permissions:`.
+    # Met GITHUB_TOKEN en niet met een persoonlijk token, net als de pin-PR van
+    # fuzz-base-image.yml: dan is github-actions[bot] de auteur en kan iedereen in het team de PR
+    # goedkeuren. Een PR van een persoonlijk token kan de eigenaar daarvan zelf niet goedkeuren.
     #
-    # De naam stamt uit de tijd dat fuzz-base-image.yml hem ook gebruikte; die maakt zijn pin-PR nu
-    # met GITHUB_TOKEN. Hier kan dat (nog) niet: een PR die GITHUB_TOKEN sluit, start
-    # cleanup-preview.yml niet, en deze PR krijgt een preview op ZAD die dan blijft staan.
-    permissions: {}
+    # GitHub start geen workflows op events van GITHUB_TOKEN. De checks komen dus pas als een mens
+    # de PR sluit en heropent; de PR-body vraagt daarom. Een preview op ZAD krijgt een bot-PR niet;
+    # de body verwijst naar de proeftuin, die de main van het portaal tegen onze `test` draait.
+    # Vereist de repo-instelling "Allow GitHub Actions to create and approve pull requests"; staat
+    # die uit, dan faalt `gh pr create` en blijft de pin achter.
+    permissions:
+      contents: write
+      pull-requests: write
     steps:
-      # Vóór de checkout, want die draait zélf op dit token: zonder deze stap faalt een ontbrekende
-      # secret als een kale git-authenticatiefout, en die noemt de oorzaak niet.
-      - name: Is FUZZ_PIN_TOKEN gezet
-        env:
-          GH_TOKEN: ${{ secrets.FUZZ_PIN_TOKEN }}
-        run: |
-          set -euo pipefail
-
-          if [ -z "${GH_TOKEN:-}" ]; then
-            echo "::error::FUZZ_PIN_TOKEN ontbreekt — zonder die secret faalt de checkout hieronder als een kale git-authenticatiefout."
-            exit 1
-          fi
-
+      # Bewust ZONDER `persist-credentials: false`: de `git push` in het script leunt op de
+      # extraheader die checkout in .git/config achterlaat. GH_TOKEN dekt alleen de gh-aanroepen.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        # Bewust ZONDER `persist-credentials: false`: de `git push` in het script leunt op de
-        # extraheader die checkout in .git/config achterlaat. GH_TOKEN dekt alleen de gh-aanroepen.
-        with:
-          token: ${{ secrets.FUZZ_PIN_TOKEN }}
 
       - name: Lees de stand van de pin
         id: pin
         env:
           # Alleen om de anonieme API-limiet (60 per uur per IP, gedeeld met elke andere runner op
-          # dat IP) te ontlopen; het gaat om een publiek repo. Een scopeloze GITHUB_TOKEN volstaat
-          # daarvoor.
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # dat IP) te ontlopen; het gaat om een publiek repo.
+          GH_TOKEN: ${{ github.token }}
         run: .github/scripts/portaal-pin.sh
 
       - name: Bied de pin als PR aan
         env:
-          GH_TOKEN: ${{ secrets.FUZZ_PIN_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
           STATUS: ${{ steps.pin.outputs.status }}
           REGEL: ${{ steps.pin.outputs.verwachte_regel }}
           TAG: ${{ steps.pin.outputs.verwachte_tag }}

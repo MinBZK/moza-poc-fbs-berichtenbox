@@ -202,7 +202,7 @@ jobs:
             [.github/scripts/test-fuzz-basis-pin.sh]=76
             [.github/scripts/test-portaal-image.sh]=53
             [.github/scripts/test-compose-image.sh]=30
-            [.github/scripts/test-portaal-pin-pr.sh]=129
+            [.github/scripts/test-portaal-pin-pr.sh]=139
             [.github/scripts/test-pin-pr-teststubs.sh]=40
             [.github/scripts/test-portaal-pin.sh]=217
             [.github/scripts/test-preview-resten.sh]=255

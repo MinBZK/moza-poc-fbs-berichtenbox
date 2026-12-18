@@ -12,8 +12,8 @@
 #   REGEL    — de complete compose-regel die gezet moet worden (alleen bij `verouderd`)
 #   TAG      — de commit-tag van hun main (`main-<sha7>`), voor de PR-tekst
 #   HUIDIG   — de referentie die er nu staat, voor de PR-tekst
-#   GH_TOKEN — PAT met Contents: write en Pull requests: write (FUZZ_PIN_TOKEN); dekt alleen de
-#              gh-aanroepen, de git push leunt op de credentials die de checkout in .git/config
+#   GH_TOKEN — GITHUB_TOKEN van een job met contents: write en pull-requests: write; dekt alleen
+#              de gh-aanroepen, de git push leunt op de credentials die de checkout in .git/config
 #              achterlaat
 #   COMPOSE / BRANCH — te wijzigen bestand en de branch waarop de pin wordt aangeboden; alleen de
 #              suite zet deze
@@ -21,7 +21,6 @@ set -euo pipefail
 
 COMPOSE=${COMPOSE:-compose.yaml}
 BRANCH=${BRANCH:-chore/portaal-pin}
-SECRET=FUZZ_PIN_TOKEN
 
 # Het PR-onderhoud zelf is gedeeld met fuzz-basis-pin.sh: token eisen, de eigen PR vinden, de branch
 # publiceren en de PR opruimen. Wat hieronder staat is het deel dat van dít pad is.
@@ -135,6 +134,9 @@ vervang_pin() {
   rm -f "$tijdelijk"
 }
 
+# De PR komt van GITHUB_TOKEN, zodat github-actions[bot] de auteur is en iedereen in het team hem
+# kan goedkeuren. Dat de checks dan pas na sluiten en heropenen starten, hoort in de PR zelf, waar
+# de reviewer het ziet.
 pr_body() {
   cat <<EOM
 De Berichtenbox van de demo loopt achter op de main van [MinBZK/moza-portaal](https://github.com/MinBZK/moza-portaal).
@@ -144,16 +146,21 @@ De Berichtenbox van de demo loopt achter op de main van [MinBZK/moza-portaal](ht
 | stond op | \`$HUIDIG\` |
 | gaat naar | \`$TAG\` |
 
+**De checks starten niet vanzelf.** Deze PR is door \`GITHUB_TOKEN\` aangemaakt of bijgewerkt, en
+daardoor start GitHub er geen workflows op. Sluit hem en heropen hem; dan draaien de verplichte
+checks alsnog. Werkt een volgende run deze PR bij, dan is dat opnieuw nodig.
+
 **Dit vraagt een oordeel, geen automatische merge.** Hun main draagt ook werk dat halfaf kan zijn.
-Klik de preview van deze PR door voordat je hem merget; een oudere Berichtenbox is een oudere demo,
-geen kapotte build, dus laten staan mag ook.
+Deze PR krijgt geen preview op ZAD, want een PR van een bot rolt niet uit. Bekijk de nieuwe
+Berichtenbox op de proeftuin, [proef.mijnoverheidzakelijk.nl](https://proef.mijnoverheidzakelijk.nl):
+daar draait de main van het portaal tegen onze \`test\`-omgeving. Een oudere Berichtenbox is een
+oudere demo, geen kapotte build, dus laten staan mag ook.
 
 **Deze regel is de pin voor de lokale demo én voor ZAD**; daar hoeft niets apart gezet te worden. De
-deploy leest hem uit \`compose.yaml\`: de preview van deze PR draait de nieuwe Berichtenbox al, en na
-het mergen volgt \`test\` vanzelf. Alleen een gezette variabele \`PORTAAL_IMAGE\` (repo of
-environment) wint van deze pin.
+deploy leest hem uit \`compose.yaml\`: na het mergen volgt \`test\` vanzelf. Alleen een gezette
+variabele \`PORTAAL_IMAGE\` (repo of environment) wint van deze pin.
 
-Deze PR wordt bij elke run opnieuw op de laatste stand gezet, en sluit zichzelf zodra de pin buiten
+Deze PR wordt bijgewerkt zodra hun main een nieuwe tag heeft, en sluit zichzelf zodra de pin buiten
 deze PR om bij is. Sluiten is dus geen manier om de bump te weigeren: de volgende run opent hem
 opnieuw. Wil je een versie overslaan, laat deze PR dan staan tot de volgende langskomt.
 
@@ -163,6 +170,18 @@ Dependabot biedt deze bump niet aan; de reden staat bij de \`ignore\`-regel in
 Een andere versie draaien dan de gepinde — een vaste eerdere versie voor een gebruikersonderzoek, of nog niet
 gemergd werk van hun kant — gaat via de variabele \`PORTAAL_IMAGE\`, niet via deze regel.
 EOM
+}
+
+# Of de pin-branch op de remote de referentie al draagt die `vervang_pin` net zette. Alleen de
+# pin-regel telt, niet de rest van compose.yaml: die mag op main bewogen zijn zonder dat de PR iets
+# te brengen heeft. Lukt het ophalen niet, dan "nee": een push te veel kost alleen een herstart
+# van de checks, een overgeslagen push een PR die de oude pin blijft aanbieden.
+branch_draagt_pin() {
+  local remote
+
+  git fetch --quiet origin "$BRANCH" || return 1
+  remote=$(git show "FETCH_HEAD:$COMPOSE") || return 1
+  printf '%s\n' "$remote" | grep -E "$PIN_REGELPATROON" | grep -qF "$PIN_NIEUWE_REFERENTIE"
 }
 
 bied_pin_aan() {
@@ -191,6 +210,15 @@ bied_pin_aan() {
     return 1
   fi
 
+  # Elke push van GITHUB_TOKEN laat de head van de PR zonder checks achter, want die start er geen.
+  # Draagt de open PR deze referentie al, dan zou een nieuwe push elke werkdag de checks wegnemen
+  # die iemand met sluiten en heropenen had gestart. Hoeft ook niet: de merge queue toetst de PR
+  # toch op de actuele main.
+  if [ -n "$open_pr" ] && branch_draagt_pin; then
+    echo "Openstaande pin-PR #$open_pr draagt $TAG al; niets bij te werken."
+    return 0
+  fi
+
   pin_pr_publiceer_branch "$BRANCH" "$COMPOSE" \
     "chore(demo): zet de Berichtenbox op de huidige main van het portaal"
   body=$(pr_body)
@@ -210,8 +238,8 @@ bied_pin_aan() {
 main() {
   # Kaal, zonder `|| return 1`: dat zou `errexit` in de hele functie uitzetten, en dan zou een fout
   # in een zwaardere controle die hier ooit bij komt stilzwijgend doorlopen.
-  pin_pr_vereis_token "$SECRET" \
-    "Zet de repo-secret (fine-grained PAT met Contents: write en Pull requests: write)."
+  pin_pr_vereis_token GH_TOKEN \
+    "Geef de stap \`GH_TOKEN: \${{ github.token }}\` mee, op een job met contents: write en pull-requests: write."
 
   if [ ! -r "$COMPOSE" ]; then
     echo "::error::$COMPOSE is niet te lezen — de pin is niet aan te bieden."
