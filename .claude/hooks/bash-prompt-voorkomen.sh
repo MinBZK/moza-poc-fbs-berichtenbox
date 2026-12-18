@@ -10,14 +10,15 @@
 # documentatie. De lezer (bash-prompt-voorkomen.pl) meldt alleen die vormen:
 #  - `))` als einde van een subshell binnen `$(...)`, of `$((` als begin van een subshell: Claude
 #    Code kan dat niet onderscheiden van rekenkunde. Met een spatie ertussen loopt het door.
-#  - een rm- of rmdir-doel dat `/`, `/*` of `/.*` wordt als een variabele erin leeg is, zoals
-#    `D=$(...); rm -rf "$D"/*`, en een `$(...)` in het doel. Een met `${VAR:?}` bewaakte variabele
-#    is niet leeg; `rm -rf "$T"` met een lege T verwijdert niets. Een letterlijk toegekende
-#    variabele kent Claude Code alleen in een eenvoudig commando: na een functie, pipe, `||`,
-#    subshell of substitutie als argument vergeet hij hem.
+#  - een rm- of rmdir-doel dat begint als `/`, `/*`, `/?` of `/.*` als een variabele erin leeg is,
+#    zoals `D=$(...); rm -rf "$D"/*.json`, en een `$(...)` in het doel. Een met `${VAR:?}` bewaakte
+#    variabele is niet leeg; `rm -rf "$T"` met een lege T verwijdert niets. Een letterlijk
+#    toegekende variabele kent Claude Code alleen in een eenvoudig commando: na een pipe, `||`,
+#    subshell of substitutie als argument vergeet hij hem, en met een functie erin kent hij niets.
 #  - zo'n rm als tekst in een string, in een commando met een functie, lus, subshell, heredoc of
 #    substitutie als argument: dan leest Claude Code het commando ook zonder op quotes te letten.
-#  Een letterlijk doel als `rm -f /etc` valt erbuiten; daar is een prompt terecht.
+#  Bekende grenzen: een letterlijk doel als `rm -f /etc` (daar is een prompt terecht), en een rm in
+#  een heredoc die naar een shell gaat (`bash -s <<EOF`), die de lezer als tekst overslaat.
 #
 # Bewust uit te zetten voor één sessie: FBS_HOOK_BASH_PROMPT=0
 #
@@ -78,13 +79,18 @@ fi
                 echo "- rm-doel '$een': Claude Code kan een doel met \$(...) of backticks niet nagaan."
                 echo "  Ken de waarde eerst toe (D=\$(...)) en gebruik \"\${D:?}\" als doel, of geef het pad letterlijk."
                 ;;
+            rm-blind)
+                echo "- rm-doel '$een': met een functie in dit commando kent Claude Code geen enkele"
+                echo "  toegekende waarde. Bewaak de variabele met \"\${NAAM:?}\", of geef het pad letterlijk."
+                ;;
             rm-tekst)
                 echo "- Tekst die op een rm lijkt: '$een'"
                 echo "  Door de functie, lus, subshell of substitutie in dit commando leest Claude Code die tekst"
                 echo "  als een echte rm. Draait die rm ergens echt (bash -c, eval, ssh), bewaak dan de"
                 echo "  variabele met \"\${NAAM:?}\" of geef het pad letterlijk. Is het alleen tekst (testgeval,"
                 echo "  commitbericht), schrijf hem dan in een aparte aanroep naar een bestand en geef dat als data"
-                echo "  door (git commit -F, jq --rawfile), niet met bash of source."
+                echo "  door (git commit -F, jq --rawfile). Voer zo'n bestand nooit uit: geen bash, sh, source,"
+                echo "  '.', './bestand' of 'ssh ... <'."
                 ;;
         esac
     done <<<"$bevindingen"

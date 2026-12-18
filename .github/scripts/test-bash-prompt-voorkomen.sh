@@ -162,8 +162,10 @@ tegen 'command rm -rf "$X"/*'
 tegen '/bin/rm -rf "$X"/*'
 tegen 'rmdir "$leeg"/'
 tegen 'x=$(rm -rf "$Y"/*)'
-tegen 'opruimen() { rm -rf "$Y"/*; }; opruimen'
-tegen 'function opruimen { rm -rf "$Y"/*; }'
+# Met een functie leest Claude Code alleen blind, en een rm vooraan in de body ziet hij niet.
+door 'opruimen() { rm -rf "$Y"/*; }; opruimen'
+door 'function opruimen { rm -rf "$Y"/*; }'
+door 'f () { rm -rf "$Y"/*; }'
 tegen 'rm	-rf	"$X"/*'
 tegen 'echo a#b; rm -rf "$X"/*'
 tegen 'rm -rf /tmp/a &>/dev/null "$X"/*'
@@ -244,12 +246,12 @@ tegen "function f { :; }; printf '%s\\n' 'a | rm -rf \"\$D\"/.*'" "Tekst die op 
 
 # Na een functie, pipe, `||`, subshell of substitutie als argument kent Claude Code geen
 # toegekende waarde meer; in een lus alleen die van ervoor.
-tegen 'f() { local M=/tmp/m; rm -rf "$M"/*; }' "als \$M leeg is"
-tegen 'f () { M=/tmp/m; rm -rf "$M"/*; }; f' "als \$M leeg is"
-tegen 'f() { :; }; M=/tmp/m; rm -rf "$M"/*' "als \$M leeg is"
+tegen 'f() { local M=/tmp/m; rm -rf "$M"/*; }' "met een functie in dit commando"
+tegen 'f () { M=/tmp/m; rm -rf "$M"/*; }; f' "met een functie in dit commando"
+tegen 'f() { :; }; M=/tmp/m; rm -rf "$M"/*' "met een functie in dit commando"
 tegen 'for i in a; do M=/tmp/m; rm -rf "$M"/*; done' "als \$M leeg is"
-tegen 'M=/tmp/m; f() { :; }; for i in a; do rm -rf "$M"/*; done' "als \$M leeg is"
-tegen 'M=/tmp/m; f(){ :; }; false && rm -f "$M"/*' "als \$M leeg is"
+tegen 'M=/tmp/m; f() { :; }; for i in a; do rm -rf "$M"/*; done' "met een functie in dit commando"
+tegen 'M=/tmp/m; f(){ :; }; false && rm -f "$M"/*' "met een functie in dit commando"
 tegen 'M=/tmp/m; ls | cat; rm -rf "$M"/*' "als \$M leeg is"
 tegen 'M=/tmp/m; true || false; rm -rf "$M"/*' "als \$M leeg is"
 tegen 'M=/tmp/m; (cd /tmp); rm -rf "$M"/*' "als \$M leeg is"
@@ -261,7 +263,7 @@ tegen 'M=/tmp/m; echo "$((1+1))"; rm -rf "$M"/*' "als \$M leeg is"
 tegen 'M=/tmp/m; cat <(echo a); rm -rf "$M"/*' "als \$M leeg is"
 tegen $'M=/tmp/m; cat <<EOF\nx\nEOF\nrm -rf "$M"/*' "als \$M leeg is"
 tegen 'D=/tmp/x | true; rm -rf "$D"/*' "als \$D leeg is"
-tegen 'M=/tmp/m; function f { :; }; rm -rf "$M"/*' "als \$M leeg is"
+tegen 'M=/tmp/m; function f { :; }; rm -rf "$M"/*' "met een functie in dit commando"
 tegen 'M=/tmp/m; x="${Y:-$(pwd)}"; rm -rf "$M"/*' "als \$M leeg is"
 tegen 'M=/tmp/m; x="`echo b`"; rm -rf "$M"/*' "als \$M leeg is"
 tegen 'M=/tmp/m; cat < <(echo a); rm -rf "$M"/*' "als \$M leeg is"
@@ -443,6 +445,81 @@ door 'declare D=/tmp/d; rm -rf "$D"/*'
 door 'T=/tmp/t; rm -rf "${T}"/*'
 door 'M=/tmp/m; rm -rf "$X$M"/*'
 door $'cat > s.sh <<EOF\na\nrm -rf "$X"/*\nEOF'
+
+# --- ronde 3, gemeten ---
+
+# Een functie ergens in het commando, ook na de rm.
+tegen 'M=/tmp/m; rm -rf "$M"/*; f(){ :; }' "met een functie in dit commando"
+tegen "M=/tmp/m; for i in a; do :; done; f(){ :; }; printf x 'a; rm -rf \"\$M\"/*'" "Tekst die op een rm lijkt"
+
+# Binnen $(...): `;`, `|` en een geneste "$(...)" vergeten en lezen blind; `&&`/`||` bevriezen
+# alleen latere toekenningen; een subshell erbinnen ook.
+tegen 'M=/tmp/m; x=$(ls | cat); rm -rf "$M"/*' "als \$M leeg is"
+tegen 'M=/tmp/m; x=$(echo a; echo b); rm -rf "$M"/*' "als \$M leeg is"
+tegen $'M=/tmp/m; x=$(echo a\necho b); rm -rf "$M"/*' "als \$M leeg is"
+tegen 'x=$(echo a && echo b); M=/tmp/m; rm -rf "$M"/*' "als \$M leeg is"
+tegen "x=\$(echo a; echo b); printf x 'a; rm -rf \"\$X\"/*'" "Tekst die op een rm lijkt"
+tegen "x=\$(echo a | cat); printf x 'a; rm -rf \"\$X\"/*'" "Tekst die op een rm lijkt"
+tegen 'M=/tmp/m; H=$(cd "$(dirname "$M")" && pwd); rm -rf "$M"/*' "als \$M leeg is"
+tegen 'M=/tmp/m; x=$(echo "$(echo a)"); rm -rf "$M"/*' "als \$M leeg is"
+tegen "x=\"\$(echo b)\"; printf x 'a; rm -rf \"\$X\"/*'" "Tekst die op een rm lijkt"
+tegen "x=\"\`echo b\`\"; printf x 'a; rm -rf \"\$X\"/*'" "Tekst die op een rm lijkt"
+tegen "cat < <(echo a); printf x 'a; rm -rf \"\$X\"/*'" "Tekst die op een rm lijkt"
+door 'M=/tmp/m; x=$(echo a || true); rm -rf "$M"/*'
+door 'M=/tmp/m; x=$(echo a && true); rm -rf "$M"/*'
+door "x=\$(echo a && echo b); printf x 'a; rm -rf \"\$X\"/*'"
+door 'M=/tmp/m; x=$( (cd /tmp) ); rm -rf "$M"/*'
+tegen 'x=$( (cd /tmp) ); M=/tmp/m; rm -rf "$M"/*' "als \$M leeg is"
+door "x=\$( (cd /tmp) ); printf x 'a; rm -rf \"\$X\"/*'"
+
+# `&`, `(( ))`, een array-toekenning en $(...) in een omleiding vergeten; `>|` en `||` in [[ ]] niet.
+tegen 'M=/tmp/m; sleep 0 & rm -rf "$M"/*' "als \$M leeg is"
+door "sleep 0 & printf x 'a; rm -rf \"\$X\"/*'"
+tegen 'M=/tmp/m; (( 1 )); rm -rf "$M"/*' "als \$M leeg is"
+tegen '(( 1 )); M=/tmp/m; rm -rf "$M"/*' "als \$M leeg is"
+tegen "(( 1 )); printf x 'a; rm -rf \"\$X\"/*'" "Tekst die op een rm lijkt"
+tegen 'M=/tmp/m; a=(); rm -rf "$M"/*' "als \$M leeg is"
+tegen 'M=/tmp/m; echo a > $(echo /dev/null); rm -rf "$M"/*' "als \$M leeg is"
+door 'M=/tmp/m; echo a >| /dev/null; rm -rf "$M"/*'
+door 'M=/tmp/m; [[ a || b ]]; rm -rf "$M"/*'
+door 'M=/tmp/m; [[ a && b ]] && rm -rf "$M"/*'
+tegen '[[ a ]]; M=/tmp/m; ls | cat; rm -rf "$M"/*' "als \$M leeg is"
+
+# Lussen: waarden van ervóór blijven, een toekenning in de lus niet; de blinde lezing kent ook
+# latere letterlijke toekenningen.
+door 'M=/tmp/m; while false; do rm -rf "$M"/*; done'
+door 'M=/tmp/m; for f in $(ls /tmp/m); do rm -rf "$M"/*; done'
+tegen 'M=/tmp/m; for i in a; do M=/tmp/n; rm -rf "$M"/*; done' "als \$M leeg is"
+door "for i in a; do :; done; M=/tmp/m; printf x 'a; rm -rf \"\$M\"/*'"
+door "M=/tmp/m; until true; do :; done; printf x 'a; rm -rf \"\$M\"/*'"
+tegen 'x=$(M=/tmp/m; while false; do :; done); printf x '"'"'a; rm -rf "$M"/*'"'" "Tekst die op een rm lijkt"
+
+# In de tekst: een toekenning, `&` of newline voor de rm.
+tegen "f(){ :; }; printf x 'a; X=1 rm -rf \"\$Y\"/*'" "Tekst die op een rm lijkt"
+tegen "f(){ :; }; printf x 'a & rm -rf \"\$X\"/*'" "Tekst die op een rm lijkt"
+tegen $'f(){ :; }; printf x \'a\nrm -rf "$X"/*\'' "Tekst die op een rm lijkt"
+tegen "f(){ :; }; printf x 'a; sudo -E rm -rf \"\$X\"/*'" "Tekst die op een rm lijkt"
+door "f(){ :; }; printf x 'a; rm -rf \"\${X?}\"/*'"
+tegen "f(){ :; }; printf x 'a; rm -rf \"\$?\"/*'" "Tekst die op een rm lijkt"
+tegen 'rm -rf "$?"/*'
+
+draai 'f(){ :; }; printf x "a; rm -rf $X/*"'
+verwacht "melding zonder losse sluitquote van een dubbele string" 2 "lijkt: 'rm -rf \$X/*'"
+
+if [[ "$UITVOER" == *'/*"'* ]]; then
+    fout "melding zonder losse sluitquote van een dubbele string — $UITVOER"
+else
+    ok "melding zonder losse sluitquote van een dubbele string — geen quote"
+fi
+
+# Doelen: een glob in de eerste component prompt, een letter ervoor niet.
+for doel in '/*.json' '/*x' '/*/x' '/**' '/*/.*' '/?' '/[a]*' '/{a,b}' '//' '//*' '/*/*/*'; do
+    tegen "D=\$(mktemp -d); rm -rf \"\$D\"$doel" "rm-doel"
+done
+
+for doel in '/.*rc' '/.*/x' '/x*' '/.x' '/x/*' '/.' '*' '/.*/*'; do
+    door "D=\$(mktemp -d); rm -rf \"\$D\"$doel"
+done
 
 # --- invoer en uitzetten ---
 

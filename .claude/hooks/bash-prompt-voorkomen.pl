@@ -7,6 +7,7 @@
 #   dubbel-openen  <fragment>
 #   rm-leeg        <doel> <doel als de variabelen leeg zijn> <variabelen>
 #   rm-subst       <doel>
+#   rm-blind       <doel>            (een echte rm die Claude Code alleen blind leest)
 #   rm-tekst       <tekstfragment>
 #
 # Een kleine shell-lezer: quotes, escapes, heredocs, $(...), backticks, ${...}, $((...)), redirects
@@ -19,28 +20,36 @@ use warnings;
 local $/;
 my $s = <STDIN> // "";
 my $n = length $s;
-my $i = 0;
-my @bevindingen;
 
-# Per variabele de waarde in het slechtste geval: wat er overblijft als elke expansie die leeg kan
-# zijn ook leeg ís. Een onbekende variabele kan leeg zijn.
-my %waarde;
-my @heredocs;    # [eindmarkering, tabs strippen]
+# Wat Claude Code van een toekenning onthoudt, hangt af van wat er eerder in het commando staat
+# (gemeten):
+# - na een pipe, `||`, `&`, subshell, `{`, `case`, `((`, heredoc, `<(...)`, een array-toekenning
+#   of een substitutie als argument vergeet hij alle waarden, en kent hij latere toekenningen niet;
+# - na het begin van een lus, of na `&&`/`||` binnen een `$(...)`, kent hij de waarden van
+#   daarvóór nog, latere niet meer;
+# - staat er ergens een functie in het commando, dan leest hij het alleen blind (zie onder), zonder
+#   enige waarde, en ziet hij een rm vooraan in de functiebody niet.
+# Een deel van die vormen maakt de lezing "blind": hij leest het commando dan ook zonder op quotes
+# te letten, met de waarden van dat moment en latere letterlijke toekenningen.
+my ($i, @bevindingen, %waarde, @heredocs, @stapel, @overgeslagen);
+my ($bevroren, $blind, $blind_vergeten, $vergeten, %waarde_blind);
+my ($functie_gezien, $functie_modus, %echte_doelen) = (0, 0);
 
-# Wat Claude Code van een toekenning onthoudt, hangt af van wat er eerder in het commando staat:
-# - na een functie, pipe, `||`, subshell, `{`, `case`, heredoc, `<(...)` of een substitutie als
-#   argument vergeet hij alle waarden, en kent hij ook latere toekenningen niet;
-# - na het begin van een lus kent hij de waarden van daarvóór nog, latere niet meer.
-# Een deel van die vormen ("blind") laat hem het commando bovendien ook zonder op quotes te letten
-# lezen, met alleen de waarden van dat moment.
-my $bevroren = 0;
-my $blind = 0;
-my %waarde_blind;
-my @overgeslagen;    # [begin, einde] van heredoc-inhoud en commentaar
+sub begin {
+    ($i, @bevindingen, %waarde, @heredocs, @overgeslagen) = (0);
+    ($bevroren, $blind, $blind_vergeten, $vergeten, %waarde_blind) = (0, 0, 0, 0);
+    @stapel = (frame("top", 0));
+}
 
 sub vergeet {
     %waarde = ();
     $bevroren = 1;
+    $vergeten++;
+
+    if ($blind) {
+        %waarde_blind = ();
+        $blind_vergeten = 1;
+    }
 }
 
 sub markeer_blind {
@@ -72,7 +81,6 @@ sub frame {
     return { type => $type, cmd => [], woord => undef, redir => 0, start => $start // $i };
 }
 
-my @stapel = (frame("top", 0));
 
 sub woordframe {
     for (my $k = $#stapel; $k >= 0; $k--) {
@@ -123,6 +131,7 @@ sub sluit_woord {
 
     if ($f->{redir}) {
         $f->{redir} = 0;
+        vergeet_en_blind() if $w->{subst};
         return;
     }
 
@@ -132,11 +141,14 @@ sub sluit_woord {
     }
 
     push @{ $f->{cmd} }, $w;
+    $f->{test} = 0 if $w->{raw} eq "]]";
     return unless @{ $f->{cmd} } == 1 && !@{ $w->{exps} };
+    $f->{test} = 1 if $w->{raw} eq "[[";
 
     if ($w->{raw} eq "function") {
         pop @{ $f->{cmd} };
         $f->{functienaam} = 1;
+        $functie_gezien = 1;
         vergeet_en_blind();
     } elsif ($sleutelwoord{ $w->{raw} }) {
         lus() if $w->{raw} eq "while" || $w->{raw} eq "until";
@@ -151,7 +163,13 @@ sub ken_toe {
     $r =~ s/^([A-Za-z_]\w*)(\+?)=//s or return;
     my ($naam, $plus) = ($1, $2);
 
-    if ($bevroren || $w->{array}) {
+    if ($blind && !$blind_vergeten && !$w->{array}) {
+        $waarde_blind{$naam} = $plus ? ($waarde_blind{$naam} // "") . $r : $r;
+    }
+
+    if ($w->{array}) {
+        vergeet();
+    } elsif ($bevroren) {
         $waarde{$naam} = "";
     } else {
         $waarde{$naam} = $plus ? ($waarde{$naam} // "") . $r : $r;
@@ -212,7 +230,9 @@ sub analyseer {
     vergeet_en_blind() if $naam eq "case" || grep { $_->{subst} } @args;
 }
 
-sub kan_root_worden { return $_[0] =~ m{^/+(?:(?:\*|\.\*)(?:/+\*)*/*)?$}; }
+# Gemeten: `/`, `//`, `/*`, `/*.json`, `/?`, `/[a]*`, `/{a,b}` en `/.*` prompten; `/x*`, `/.x`,
+# `/.*rc` en `/.*/*` niet.
+sub kan_root_worden { return $_[0] =~ m!^/+(?:\z|[*?\[{]|\.\*/*\z)!; }
 
 sub controleer_rm_doel {
     my ($a) = @_;
@@ -220,6 +240,11 @@ sub controleer_rm_doel {
 
     if ($a->{subst}) {
         push @bevindingen, ["rm-subst", $a->{tekst}];
+        return;
+    }
+
+    if ($functie_modus) {
+        $echte_doelen{ $a->{tekst} } = 1;
         return;
     }
 
@@ -240,13 +265,27 @@ sub sluit_cmd {
 # geldt daarna niet meer.
 sub open_scope {
     my ($type, $start, %extra) = @_;
-    push @stapel, { %{ frame($type, $start) }, kopie => {%waarde}, %extra };
+    push @stapel, { %{ frame($type, $start) }, kopie => {%waarde}, vergeten => $vergeten, %extra };
 }
 
+# Wat Claude Code binnen een scope vergat, blijft vergeten; een samengesteld commando binnen
+# `$(...)` (`;`, newline, `|`, `&`) laat hem daarna alles vergeten en blind lezen.
 sub sluit_scope {
     my $f = pop @stapel;
-    %waarde = %{ $f->{kopie} } if $f->{kopie};
+    return $f unless $f->{kopie};
+    %waarde = %{ $f->{kopie} };
+    %waarde = () if $vergeten != $f->{vergeten};
+    vergeet_en_blind() if $f->{samengesteld};
     return $f;
+}
+
+sub in_substitutie {
+    my $t = woordframe()->{type};
+    return $t eq "subst" || $t eq "backtick";
+}
+
+sub binnen_substitutie {
+    return grep { $_->{type} eq "subst" || $_->{type} eq "backtick" } @stapel;
 }
 
 sub fragment {
@@ -482,6 +521,7 @@ sub omleiding {
     }
 
     $i++ while substr($s, $i, 1) =~ /[<>]/;
+    $i++ if $c eq ">" && substr($s, $i, 1) eq "|";
 
     if (substr($s, $i, 1) eq "&") {
         $i++;
@@ -503,6 +543,7 @@ sub open_haakje {
         $wf->{woord} = undef;
         $wf->{cmd} = [];
         $wf->{functienaam} = 0;
+        $functie_gezien = 1;
         vergeet_en_blind();
     } elsif (defined $wf->{woord} || @{ $wf->{cmd} }) {
         # Array-toekenning, extglob of case-patroon: geen subshell. Wat een array als kale
@@ -512,10 +553,17 @@ sub open_haakje {
         letterlijk(substr($s, $i, $einde - $i));
         $i = $einde;
     } elsif (substr($s, $i + 1, 1) eq "(") {
+        vergeet_en_blind();
         push @stapel, { %{ frame("arith", $i) }, diepte => 0, dollar => 0 };
         $i += 2;
     } else {
-        vergeet_en_blind();
+        # Een subshell binnen `$(...)` laat Claude Code alleen latere toekenningen vergeten.
+        if (binnen_substitutie()) {
+            $bevroren = 1;
+        } else {
+            vergeet_en_blind();
+        }
+
         open_scope("group", $i);
         $i++;
     }
@@ -541,6 +589,12 @@ sub sluit_haakje {
     $i++;
 }
 
+sub scheiding {
+    sluit_cmd();
+    woordframe()->{samengesteld} = 1 if in_substitutie();
+}
+
+sub lees {
 while ($i < $n) {
     my $c = substr($s, $i, 1);
     my $f = $stapel[-1];
@@ -577,7 +631,7 @@ while ($i < $n) {
         sluit_woord();
         $i++;
     } elsif ($c eq "\n") {
-        sluit_cmd();
+        scheiding();
         $i++;
         lees_heredocs();
     } elsif ($c eq "#" && !defined woordframe()->{woord}) {
@@ -586,22 +640,37 @@ while ($i < $n) {
         push @overgeslagen, [$i, $j];
         $i = $j;
     } elsif ($c eq ";") {
-        sluit_cmd();
+        scheiding();
         $i++;
-    } elsif ($c eq "|") {
-        # Na een pipe of `||` kent Claude Code geen enkele toegekende waarde meer.
-        sluit_cmd();
-        vergeet();
+    } elsif (($c eq "|" || $c eq "&") && woordframe()->{test}) {
+        # `||` en `&&` binnen [[ ... ]] zijn geen commandoscheiding.
+        sluit_woord();
         $i++;
-    } elsif ($c eq "&") {
-        if (substr($s, $i + 1, 1) eq ">") {
-            sluit_woord();
-            woordframe()->{redir} = 1;
-            $i += substr($s, $i + 2, 1) eq ">" ? 3 : 2;
+    } elsif ($c eq "&" && substr($s, $i + 1, 1) eq ">") {
+        sluit_woord();
+        woordframe()->{redir} = 1;
+        $i += substr($s, $i + 2, 1) eq ">" ? 3 : 2;
+    } elsif (substr($s, $i, 2) eq "&&" || substr($s, $i, 2) eq "||") {
+        my $of = $c eq "|";
+        sluit_cmd();
+
+        if (in_substitutie()) {
+            $bevroren = 1;
+        } elsif ($of) {
+            vergeet();
+        }
+
+        $i += 2;
+    } elsif ($c eq "|" || $c eq "&") {
+        # Na een pipe of een `&` kent Claude Code geen enkele toegekende waarde meer.
+        if (in_substitutie()) {
+            scheiding();
         } else {
             sluit_cmd();
-            $i++;
+            vergeet();
         }
+
+        $i++;
     } elsif ($c eq "<" || $c eq ">") {
         omleiding($c);
     } elsif ($c eq "(") {
@@ -618,6 +687,18 @@ while (@stapel) {
     sluit_cmd() unless $stapel[-1]{type} eq "dq" || $stapel[-1]{type} eq "arith";
     pop @stapel;
 }
+}
+
+begin();
+lees();
+
+# Met een functie erin geldt alleen de blinde lezing, over het hele commando.
+if ($functie_gezien) {
+    begin();
+    $functie_modus = 1;
+    vergeet_en_blind();
+    lees();
+}
 
 # Leest Claude Code het commando blind (zie boven), dan splitst hij het ook binnen quotes op `;`, `&`,
 # `|` en newlines, en ziet hij `echo a; rm -rf "$X"/*` in een string als een rm. Een rm vooraan in
@@ -631,7 +712,7 @@ sub tekst_parameter {
 
 sub rm_in_segment {
     my @w = split /\s+/, $_[0];
-    shift @w while @w && $sleutelwoord{ $w[0] };
+    shift @w while @w && ($sleutelwoord{ $w[0] } || $w[0] =~ /^[A-Za-z_]\w*=/);
 
     while (@w && $omhulsel{ $w[0] }) {
         my $naam = shift @w;
@@ -672,7 +753,7 @@ if ($blind) {
                 $weergave =~ s/\Q$q\E$// if $aantal % 2;
             }
 
-            push @bevindingen, ["rm-tekst", $weergave];
+            push @bevindingen, $echte_doelen{$doel} ? ["rm-blind", $doel] : ["rm-tekst", $weergave];
             last;
         }
     }
