@@ -213,6 +213,8 @@ KOTLIN=(
     "mpfb-8wh|test|uitvraag|http|8086|/q/health/live|/q/health/ready"
     "mpfs-rab|test|stelselregister|http|8094|/q/health/live|/q/health/ready"
     "fb-m6c|test|beheerconsole|http|8093|/q/health/live|/q/health/ready"
+    "mpfm-w3h|test|magazijnportaala|http|8093|/q/health/live|/q/health/ready"
+    "mpfm-w3h|test|magazijnportaalb|http|8093|/q/health/live|/q/health/ready"
 )
 
 # Wat geen HTTP spreekt. Een TCP-connect is hier een eerlijke probe: Redis en PostgreSQL beginnen

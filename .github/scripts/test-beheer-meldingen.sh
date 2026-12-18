@@ -184,13 +184,16 @@ fi
 
 # --- de Prometheus van de demo-stack --------------------------------------------------------------
 
-# De demo laadt dezelfde regels met een eigen configuratie. Een regelbestand dat daar ontbreekt of
-# verkeerd gespeld is, laat Prometheus zonder melding weg; promtool check config ziet het wel.
+# De demo laadt dezelfde regels met een eigen configuratie, plus de hartslag van ZAD. Een
+# regelbestand dat daar ontbreekt of verkeerd gespeld is, laat Prometheus zonder melding weg;
+# promtool check config ziet het wel.
 readonly DEMO_BEHEER="$REPO_ROOT/demo/beheer"
+readonly ZAD_BEHEER="$REPO_ROOT/demo/environment/zad-beheer"
 
 for cfg in prometheus.yml prometheus-hostnet.yml; do
   if uitvoer=$("${CONTAINER[@]}" run --rm --pull=never -v "$DEMO_BEHEER:/etc/fbs-beheer:ro,z" \
-    -v "$MELDINGEN:/etc/fbs-meldingen:ro,z" --entrypoint /bin/promtool "$PROMETHEUS_IMAGE" \
+    -v "$MELDINGEN:/etc/fbs-meldingen:ro,z" \
+    -v "$ZAD_BEHEER/hartslag.yml:/etc/regels-zad/hartslag.yml:ro,z" --entrypoint /bin/promtool "$PROMETHEUS_IMAGE" \
     check config "/etc/fbs-beheer/$cfg" 2>&1); then
     ok "promtool check config: demo/beheer/$cfg"
   else
@@ -200,7 +203,6 @@ done
 
 # De Prometheus van `test` op ZAD (demo/environment/zad-beheer): eigen paden en een tokenbestand, dat
 # hier een nep-waarde krijgt.
-readonly ZAD_BEHEER="$REPO_ROOT/demo/environment/zad-beheer"
 neptoken=$(mktemp -p "$WERK")
 echo nep > "$neptoken"
 
@@ -222,10 +224,14 @@ beheer, meldingen, zad = (pathlib.Path(p) for p in sys.argv[1:])
 bestanden = {p.name for p in meldingen.glob("*.yml") if p.name != "toetsen.yml"}
 configs = {naam: yaml.safe_load((beheer / naam).read_text()) for naam in ("prometheus.yml", "prometheus-hostnet.yml")}
 for naam, cfg in [*configs.items(), ("zad-beheer/prometheus.yml", yaml.safe_load((zad / "prometheus.yml").read_text()))]:
-    # Alleen de regels uit beheer/meldingen/; de ZAD-config laadt daarnaast zijn eigen hartslag.
+    # Alleen de regels uit beheer/meldingen/; de hartslag van ZAD toetst de lus hieronder apart.
     genoemd = {pathlib.PurePosixPath(p).name for p in cfg.get("rule_files", []) if "/regels-zad/" not in p}
     if genoemd != bestanden:
         sys.exit(f"{naam}: rule_files {sorted(genoemd)} is niet gelijk aan de regelbestanden {sorted(bestanden)}")
+for naam, cfg in configs.items():
+    # Zonder hartslag meldt het stelselportaal van de demo dat de monitoring zwijgt.
+    if "/etc/regels-zad/hartslag.yml" not in cfg.get("rule_files", []):
+        sys.exit(f"{naam}: laadt de hartslag /etc/regels-zad/hartslag.yml niet")
 for cfg in configs.values():
     for job in cfg.get("scrape_configs", []) + cfg.get("alerting", {}).get("alertmanagers", []):
         job.pop("static_configs", None)
@@ -240,7 +246,7 @@ fi
 
 # De Alertmanager-configuraties, met de versie uit compose.yaml: een bump die een veld weigert, valt
 # anders pas op bij de start van de demo of bij een uitrol op ZAD.
-for cfg in "$DEMO_BEHEER/alertmanager.yml" "$ZAD_BEHEER/alertmanager.yml"; do
+for cfg in "$DEMO_BEHEER/alertmanager.yml" "$DEMO_BEHEER/alertmanager-hostnet.yml" "$ZAD_BEHEER/alertmanager.yml"; do
   if uitvoer=$("${CONTAINER[@]}" run --rm --pull=never -v "$cfg:/etc/alertmanager/alertmanager.yml:ro,z" \
     --entrypoint /bin/amtool "$ALERTMANAGER_IMAGE" check-config /etc/alertmanager/alertmanager.yml 2>&1); then
     ok "amtool check-config: ${cfg#"$REPO_ROOT"/}"
@@ -248,6 +254,36 @@ for cfg in "$DEMO_BEHEER/alertmanager.yml" "$ZAD_BEHEER/alertmanager.yml"; do
     fout "amtool check-config faalt op ${cfg#"$REPO_ROOT"/}: $(grep -v '^[[:space:]]*$' <<<"$uitvoer" | head -c 300)"
   fi
 done
+
+# De Alertmanager van de demo verloopt zoals die van ZAD: dezelfde route, en de twee varianten van de
+# demo verschillen alleen in het adres van de webhook. Het token ontbreekt lokaal bewust (dev).
+if uitvoer=$(python3 - "$DEMO_BEHEER" "$ZAD_BEHEER" 2>&1 <<'PY'
+import pathlib, sys, yaml
+
+beheer, zad = (pathlib.Path(p) for p in sys.argv[1:])
+# Het adres is de beheerpoort van het stelselportaal in compose.yaml, in hostnet op loopback.
+verwacht = {
+    "alertmanager.yml": "http://beheerconsole:28093/q/meldingen",
+    "alertmanager-hostnet.yml": "http://127.0.0.1:28093/q/meldingen",
+}
+configs = {naam: yaml.safe_load((beheer / naam).read_text()) for naam in verwacht}
+zad_route = yaml.safe_load((zad / "alertmanager.yml").read_text())["route"]
+for naam, cfg in configs.items():
+    if cfg["route"] != zad_route:
+        sys.exit(f"demo/beheer/{naam}: route wijkt af van die van ZAD")
+    webhooks = [w for o in cfg["receivers"] for w in o.get("webhook_configs", [])]
+    if len(webhooks) != 1:
+        sys.exit(f"demo/beheer/{naam}: verwacht precies één webhook, gevonden {len(webhooks)}")
+    if webhooks[0].pop("url") != verwacht[naam]:
+        sys.exit(f"demo/beheer/{naam}: de webhook gaat niet naar {verwacht[naam]}")
+if configs["alertmanager.yml"] != configs["alertmanager-hostnet.yml"]:
+    sys.exit("alertmanager.yml en alertmanager-hostnet.yml verschillen buiten het adres van de webhook")
+PY
+); then
+  ok "de Alertmanager van de demo routeert zoals die van ZAD, naar de beheerpoort van het stelselportaal"
+else
+  fout "$uitvoer"
+fi
 
 # --- mutaties: een kapotte regel moet een toets laten falen ---------------------------------------
 

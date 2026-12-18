@@ -10,12 +10,22 @@ info:
     het magazijnportaal naast elk magazijn. Elk portaal publiceert alleen zijn eigen deel van dit
     document; wat bij één portaal hoort, staat bij de tag van dat onderdeel.
 
+    ## Inloggen en rollen
+
+    Elk pad onder `/api/v1` behalve `/openapi.json` vraagt een sessie: het portaal logt in bij de
+    Keycloak-realm van zijn project (authorization-code-flow). Zonder sessie volgt een redirect naar
+    Keycloak; de schermen laden de pagina dan opnieuw. `GET /ik` zegt wie er ingelogd is en met welke
+    rollen. Er zijn drie rollen: `meekijker` (toestand bekijken), `beheerder` (beheerhandelingen; omvat
+    meekijker) en `logboekinzage` (verwerkingen uit het logboek; omvat niets anders). In Keycloak dragen
+    ze het voorvoegsel van het portaal: `stelsel-` in het stelselportaal, `magazijn-<OIN>-` in het
+    magazijnportaal. Zonder de rol die een pad vraagt, volgt `403`.
+
     ## Meldingen
 
     De console is het meldkanaal van de alertregels uit `beheer/meldingen/`. Alertmanager stuurt elke
     melding, ook het herstel, als webhook naar de beheerpoort van de console (`POST /q/meldingen` op
-    poort `2<http-poort>`, met een bearer-token), niet naar deze API: die staat achter een inlogmuur,
-    de beheerpoort is alleen binnen het cluster bereikbaar. Het formaat is `AlertmanagerBericht`
+    poort `2<http-poort>`, met een bearer-token), niet naar deze API: die vraagt een sessie van een
+    ingelogde gebruiker, de beheerpoort is alleen binnen het cluster bereikbaar. Het formaat is `AlertmanagerBericht`
     hieronder. `GET /meldingen` geeft de schermen de lijst. De console bewaart meldingen alleen in het geheugen:
     na een herstart stuurt Alertmanager de lopende meldingen pas bij zijn volgende herhaling
     (`repeat_interval`) opnieuw. Tot `volledigVanaf` kan de lijst dus lopende meldingen missen. Een
@@ -26,6 +36,7 @@ info:
     | `type` | Status | Betekenis |
     |---|---|---|
     | `urn:fbs:fout:niet-gevonden` | 404 | Het opgevraagde pad onder `/api/v1` bestaat niet |
+    | `urn:fbs:fout:geen-toegang` | 403 | De ingelogde gebruiker heeft de rol niet die dit pad vraagt |
     | `urn:fbs:fout:ongeldig-verzoek` | 405, 406 | Een methode die het pad niet kent, of een `Accept` die `application/json` uitsluit |
     | `urn:fbs:fout:interne-fout` | 500 | Onverwachte fout; `instance` draagt de correlatie-id |
   contact:
@@ -62,6 +73,8 @@ tags:
 
       Gaf het stelselregister geen document, dan volgt `502` met type `urn:fbs:fout:keten-fout`.
     x-beheerportaal: stelsel
+  - name: Ik
+    description: Wie er ingelogd is, en met welke rollen
   - name: Meldingen
     description: Meldingen uit de alertregels, van Alertmanager naar de beheerschermen
   - name: Specificatie
@@ -86,6 +99,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Stelseloverzicht'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '406':
           $ref: '#/components/responses/NotAcceptable'
         '500':
@@ -110,6 +125,31 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Meldingenoverzicht'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '406':
+          $ref: '#/components/responses/NotAcceptable'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /ik:
+    get:
+      tags: [Ik]
+      operationId: getIk
+      summary: Wie er ingelogd is, en met welke rollen
+      description: |
+        De rollen zijn die van dit portaal, zonder voorvoegsel. Elke ingelogde gebruiker mag dit
+        opvragen, ook zonder rol: de schermen tonen dan dat er geen toegang is.
+      responses:
+        '200':
+          description: De ingelogde gebruiker
+          headers:
+            API-Version:
+              $ref: '#/components/headers/API-Version'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Ik'
         '406':
           $ref: '#/components/responses/NotAcceptable'
         '500':
@@ -384,6 +424,22 @@ components:
           type: string
           format: date-time
 
+    Ik:
+      type: object
+      required: [naam, rollen]
+      properties:
+        naam:
+          type: string
+          maxLength: 255
+          description: De naam uit het token van Keycloak (`upn`, anders `preferred_username`, anders `sub`)
+        rollen:
+          type: array
+          maxItems: 3
+          uniqueItems: true
+          description: De rollen in dit portaal; leeg als de gebruiker er geen heeft
+          items:
+            type: string
+            enum: [meekijker, beheerder, logboekinzage]
     Problem:
       type: object
       description: |
@@ -407,6 +463,15 @@ components:
           format: uri-reference
 
   responses:
+    Forbidden:
+      description: De ingelogde gebruiker heeft de rol niet die dit pad vraagt
+      headers:
+        API-Version:
+          $ref: '#/components/headers/API-Version'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
     NotAcceptable:
       description: De `Accept`-header sluit `application/json` uit
       headers:

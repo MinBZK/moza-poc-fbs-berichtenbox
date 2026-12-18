@@ -3,5 +3,5 @@ import { StelselStartPagina } from "./StelselStartPagina";
 
 export const stelselStart: Onderdeel = {
   naam: "start",
-  schermen: [{ pad: "/", menutekst: "Start", icoon: "house", inhoud: <StelselStartPagina /> }],
+  schermen: [{ pad: "/", rol: "meekijker", menutekst: "Start", icoon: "house", inhoud: <StelselStartPagina /> }],
 };

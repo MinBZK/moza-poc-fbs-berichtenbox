@@ -1,3 +1,5 @@
+import { vraag } from "../../shell/vraag";
+
 // De typen volgen het schema Meldingenoverzicht in beheerconsole-api.yaml.
 export interface Melding {
   id: string;
@@ -20,17 +22,11 @@ export interface Meldingenoverzicht {
 }
 
 export async function haalMeldingen(): Promise<Meldingenoverzicht> {
-  let antwoord: Response;
-
-  try {
-    antwoord = await fetch(import.meta.env.BASE_URL + "api/v1/meldingen", { headers: { Accept: "application/json" } });
-  } catch {
-    throw new Error("de console is niet bereikbaar");
-  }
+  const antwoord = await vraag("api/v1/meldingen");
 
   if (!antwoord.ok) throw new Error(`de console kon de meldingen niet ophalen (${antwoord.status})`);
 
-  // Achter de inlogmuur komt na een verlopen sessie een HTML-pagina terug in plaats van JSON.
+  // Een HTML-pagina in plaats van JSON (bijvoorbeeld van een proxy ervoor) is geen lijst met meldingen.
   if (!antwoord.headers.get("Content-Type")?.includes("application/json")) {
     throw new Error("het antwoord was geen lijst met meldingen; log mogelijk opnieuw in");
   }

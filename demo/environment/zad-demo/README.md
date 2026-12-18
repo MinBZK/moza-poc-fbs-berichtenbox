@@ -874,6 +874,7 @@ wanneer hij netjes staat te wachten — de controle maakt dan de storing die ze 
 | `democonsole` | `mpfm-w3h` | `http` | 8095 | `/q/health/live` · `/q/health/ready` |
 | `demopersonas` | `mpfm-w3h` | `http` | 8098 | `/q/health/live` · `/q/health/ready` |
 | `magazijnsimulator` | `mpfm-w3h` | `http` | 8092 | `/q/health/live` · `/q/health/ready` |
+| `magazijnportaala`, `magazijnportaalb` | `mpfm-w3h` | `http` | 8093 | `/q/health/live` · `/q/health/ready` |
 | `toxiproxy-aanmeld`, `-redis` | `mpfb-8wh` | `http` | 8474 | `/version` · `/version` |
 | `toxiproxy-profiel`, `-notificatie` | `mpfpsm-lcl` | `http` | 8474 | `/version` · `/version` |
 | `profiel`, `notificatie` | `mpfpsm-lcl` | `tcp` | 8080 | — |
@@ -1176,7 +1177,8 @@ UI-handwerk dat een hercreatie niet overleeft.
 - De legen-knop op de console ín `test` wist de database van `test`, waar nieuwe previews van
   klonen. Op een preview raakt legen alleen die preview: elke deployment heeft zijn eigen database.
 - Elke openstaande PR draagt de hele set mee: de console (~250 Mi), vier Toxiproxy's (~32 Mi elk),
-  `demopersonas`, `portaal`, de magazijn-simulator (~450 MB met 98 magazijnen) en zeven ingressen.
+  `demopersonas`, `portaal`, de magazijn-simulator (~450 MB met 98 magazijnen), de twee
+  magazijnportalen (elk een limiet van 384 Mi, plus een oauth2-proxy) en negen ingressen.
   `zadctl resource tune` stelt de aanvragen bij op werkelijk gebruik.
 - Het ketenverkeer loopt voortaan altijd door die proxies, ook als niemand demonstreert. Dat is een
   extra hop in het pad, bewust geaccepteerd omdat de knoppen anders niet bestaan.

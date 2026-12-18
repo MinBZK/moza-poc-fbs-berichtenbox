@@ -4,9 +4,12 @@ import io.quarkus.test.common.http.TestHTTPResource
 import io.quarkus.test.junit.QuarkusTest
 import io.quarkus.test.junit.QuarkusTestProfile
 import io.quarkus.test.junit.TestProfile
+import io.quarkus.test.security.TestSecurity
 import io.restassured.RestAssured.given
 import io.restassured.http.ContentType
 import nl.rijksoverheid.moz.fbs.beheerconsole.stelsel.StelselProfiel
+import nl.rijksoverheid.moz.fbs.beheerconsole.toegang.Rolvertaling
+import nl.rijksoverheid.moz.fbs.beheerconsole.toegang.Testrollen
 import org.hamcrest.Matchers.equalTo
 import org.hamcrest.Matchers.hasSize
 import org.hamcrest.Matchers.notNullValue
@@ -31,6 +34,7 @@ class MeldingenProfiel : QuarkusTestProfile {
  */
 @QuarkusTest
 @TestProfile(MeldingenProfiel::class)
+@TestSecurity(user = "testgebruiker", roles = [Testrollen.STELSEL_MEEKIJKER], augmentors = [Rolvertaling::class])
 class MeldingenResourceTest {
 
     private fun id() = UUID.randomUUID().toString().replace("-", "").take(16)

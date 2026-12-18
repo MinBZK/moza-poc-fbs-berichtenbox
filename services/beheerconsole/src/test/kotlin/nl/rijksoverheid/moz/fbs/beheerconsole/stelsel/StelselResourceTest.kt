@@ -4,10 +4,13 @@ import io.quarkus.test.Mock
 import io.quarkus.test.junit.QuarkusTest
 import io.quarkus.test.junit.QuarkusTestProfile
 import io.quarkus.test.junit.TestProfile
+import io.quarkus.test.security.TestSecurity
 import io.restassured.RestAssured.given
 import jakarta.enterprise.context.ApplicationScoped
 import jakarta.ws.rs.ProcessingException
 import jakarta.ws.rs.WebApplicationException
+import nl.rijksoverheid.moz.fbs.beheerconsole.toegang.Rolvertaling
+import nl.rijksoverheid.moz.fbs.beheerconsole.toegang.Testrollen
 import org.eclipse.microprofile.rest.client.inject.RestClient
 import org.hamcrest.Matchers.equalTo
 import org.hamcrest.Matchers.hasSize
@@ -40,6 +43,7 @@ class StelselProfiel : QuarkusTestProfile {
 
 @QuarkusTest
 @TestProfile(StelselProfiel::class)
+@TestSecurity(user = "testgebruiker", roles = [Testrollen.STELSEL_MEEKIJKER], augmentors = [Rolvertaling::class])
 class StelselResourceTest {
 
     @AfterEach

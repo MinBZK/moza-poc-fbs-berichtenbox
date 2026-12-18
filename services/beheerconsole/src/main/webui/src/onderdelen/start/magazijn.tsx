@@ -3,5 +3,5 @@ import { MagazijnStartPagina } from "./MagazijnStartPagina";
 
 export const magazijnStart: Onderdeel = {
   naam: "start",
-  schermen: [{ pad: "/", menutekst: "Start", icoon: "house", inhoud: <MagazijnStartPagina /> }],
+  schermen: [{ pad: "/", rol: "meekijker", menutekst: "Start", icoon: "house", inhoud: <MagazijnStartPagina /> }],
 };

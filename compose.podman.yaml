@@ -42,6 +42,7 @@ services:
     volumes:
       - ./demo/beheer:/etc/fbs-beheer:ro,z
       - ./beheer/meldingen:/etc/fbs-meldingen:ro,z
+      - ./demo/environment/zad-beheer/hartslag.yml:/etc/regels-zad/hartslag.yml:ro,z
 
   alertmanager:
     volumes:
@@ -67,10 +68,23 @@ services:
   berichtenmagazijn-b:
     image: localhost/fbs-demo/fbs-berichtenmagazijn:demo
 
+  keycloak:
+    volumes:
+      - ./demo/keycloak/fbs-demo-realm.json:/opt/keycloak/data/import/fbs-demo-realm.json:ro,z
+
+  magazijnportaal-a:
+    image: localhost/fbs-demo/fbs-magazijnportaal:demo
+
+  magazijnportaal-b:
+    image: localhost/fbs-demo/fbs-magazijnportaal:demo
+
   berichtenuitvraag:
     image: localhost/fbs-demo/fbs-berichtenuitvraag:demo
     volumes:
       - ./demo/generated/magazijnen-register.properties:/demo-config/magazijnen-register.properties:ro,z
+
+  beheerconsole:
+    image: localhost/fbs-demo/fbs-beheerconsole:demo
 
   stelselregister:
     image: localhost/fbs-demo/fbs-stelselregister:demo

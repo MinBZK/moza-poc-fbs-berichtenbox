@@ -1,0 +1,21 @@
+# Alertmanager voor de lokale demo-stack in hostnet (compose.podman-hostnet.yaml): alles deelt één netns,
+# dus het stelselportaal staat op 127.0.0.1. De uitleg staat in alertmanager.yml ernaast;
+# test-beheer-meldingen.sh eist dat de twee alleen in het adres van de webhook verschillen.
+route:
+  receiver: beheerconsole
+  group_by: [alertname, omgeving, magazijn]
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 4m
+  routes:
+    - matchers: ['alertname="Watchdog"']
+      receiver: beheerconsole
+      group_wait: 0s
+      group_interval: 1m
+      repeat_interval: 30s
+
+receivers:
+  - name: beheerconsole
+    webhook_configs:
+      - url: http://127.0.0.1:28093/q/meldingen
+        send_resolved: true

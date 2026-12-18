@@ -19,9 +19,9 @@ import java.util.concurrent.atomic.AtomicLong
 
 /**
  * `POST <root>/meldingen` op de beheerpoort: hier stuurt Alertmanager zijn webhook heen. Niet op de
- * publieke API, want die staat op ZAD achter een inlogmuur, en met die muur publiceert de Service
- * alleen de oauth2-proxy. De beheerpoort is een tweede poort van het component: die komt wel langs
- * de muur, en heeft geen publieke route. Het scherm leest met `GET /api/v1/meldingen`, achter de muur.
+ * publieke API: die vraagt een ingelogde gebruiker, en Alertmanager logt niet in. De beheerpoort is
+ * een tweede poort van het component, zonder publieke route en buiten het inloggen; het token
+ * hieronder schermt hem af. Het scherm leest met `GET /api/v1/meldingen`, met een sessie.
  *
  * Het token gaat vóór het parsen: zonder geldig token komt er altijd een 401, en wordt er geen JSON
  * gelezen. De body zelf leest Quarkus al in, begrensd door `quarkus.http.limits.max-body-size`.

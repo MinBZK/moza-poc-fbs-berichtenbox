@@ -8,7 +8,9 @@ stelselregister publiek moet blijven.
 
 Wat de console doet staat in [`services/beheerconsole/README.md`](../../../services/beheerconsole/README.md)
 en in het plan [`docs/plans/2026-11-27-beheerconsole.md`](../../../docs/plans/2026-11-27-beheerconsole.md).
-Dit bestand is de eenmalige inrichting.
+Dit bestand is de eenmalige inrichting. Lokaal draait dezelfde console in de demo-stack
+([`docs/demo-runbook.md`](../../../docs/demo-runbook.md), §5c), zonder de inlogmuur van ZAD en zonder
+token op de beheerpoort; de console logt zelf in bij een eigen Keycloak, zoals in hoofdstuk 5.
 
 `zadctl project use` wist de API-key van het actieve project uit `.env.zadctl`. Werk voor dit
 project daarom vanuit een eigen map met een eigen `.env.zadctl`, niet vanuit de root van de repo.
@@ -28,7 +30,8 @@ Ingericht op 2026-11-27:
 - component `beheerconsole`, poort 8093, geheugenlimiet 384 MiB;
 - de env-namen hieronder, de alias, de attachment met de root, de health-check en `publish-on-web`;
 - de inlogmuur (`keycloak` en `authorization-wall`, hoofdstuk 4), en het token en de netwerkregel
-  voor de meldingen (hoofdstuk 3b);
+  voor de meldingen (hoofdstuk 3b). Met hoofdstuk 5 logt het portaal zelf in en gaat de muur eraf;
+  dat hoofdstuk is nog niet uitgevoerd;
 - deployment `test`, nog zonder component: de eerste uitrol naar main zet het component erin met zijn image.
 
 Poorten zijn alleen bij het aanmaken van een component te zetten. Health staat op dezelfde poort
@@ -122,10 +125,9 @@ zadctl service assign publish-on-web -c beheerconsole
 Dezelfde probe staat in `gezondheidscontrole.sh` hiernaast. De probes lopen binnen het cluster en
 hebben met de muur hieronder niets te maken.
 
-**De inlogmuur** (gezet op 2026-11-30). Zonder muur toont `GET /api/v1/meldingen` aan iedereen welke
-diensten en magazijnen storing hebben, en wanneer de bewaking stilligt. Iedereen met een rijksaccount
-komt binnen; een rol eisen kan later, met `restrict-access.enabled=true` en een `realm-role` (zie het
-hoofdstuk over Keycloak en de authorization-wall in [`README.md`](README.md)):
+**De inlogmuur** (gezet op 2026-11-30, vervangen door eigen inloggen in hoofdstuk 5). Zonder muur
+toont `GET /api/v1/meldingen` aan iedereen welke diensten en magazijnen storing hebben, en wanneer de
+bewaking stilligt. De dienst `keycloak` blijft ook na hoofdstuk 5 nodig:
 
 ```bash
 zadctl service add keycloak
@@ -134,14 +136,119 @@ zadctl service add authorization-wall
 zadctl service assign authorization-wall -c beheerconsole
 ```
 
+## 5. Inloggen, rollen en gebruikersbeheer
+
+Het portaal logt zelf in bij de Keycloak-realm van het project (`quarkus-oidc`), en leest de rollen
+uit het token. De inlogmuur hierboven verdwijnt daarmee: die controleert wel het token, maar geeft de
+app alleen headers door die een andere pod in dezelfde deployment kan vervalsen.
+
+### 5a. Vóór de eerste uitrol van de versie die zelf inlogt
+
+Dus vóór de PR met het inloggen uit draft gaat: de eerste preview rolt die versie al uit. Zonder
+`OIDC_*`-variabelen start hij niet. Deze stappen rollen niet uit en raken de huidige versie niet;
+de eerste uitrol van de nieuwe versie neemt ze mee.
+
+**`keycloak` expliciet aan het component.** Het component heeft de dienst al via de muur (hoofdstuk 4),
+maar de muur neemt de koppeling niet altijd mee ([`README.md`](README.md), hoofdstuk 2). Met de
+koppeling krijgt het component `OIDC_URL`, `OIDC_REALM`, `OIDC_CLIENT_ID` en `OIDC_CLIENT_SECRET`.
+
+```bash
+zadctl -p fb-m6c --no-rollout service assign keycloak -c beheerconsole
+zadctl -p fb-m6c -o json component list | jq -e '.[] | select(.component == "beheerconsole") | .services | any(. == "keycloak")'
+```
+
+**De rollen** heten in Keycloak `stelsel-meekijker`, `stelsel-beheerder` en `stelsel-logboekinzage`.
+In de app vallen ze terug op meekijker, beheerder en logboekinzage (`services/beheerconsole/README.md`).
+Ze komen uit de config van `keycloak`. **`config set` schrijft die config in zijn geheel**: een veld
+dat je niet noemt, verdwijnt, en zonder `restrict-access`-blok weigert de muur. Kijk dus eerst met
+`zadctl -p fb-m6c service config get keycloak` wat er staat, en zet dat mee. Een rol die uit de lijst
+gaat, blijft in Keycloak staan: ZAD maakt alleen aan wat ontbreekt.
+
+```bash
+zadctl -p fb-m6c --no-rollout service config set keycloak \
+  --set 'restrict-access.enabled=false' \
+  --set 'realm-roles=[{name: stelsel-meekijker}, {name: stelsel-beheerder}, {name: stelsel-logboekinzage}]'
+```
+
+**Sterke authenticatie** regelt de realm, niet de app: wie met een rijksaccount inlogt, volgt de
+eisen van de rijks-IdP; een lokaal account vraagt een OTP met het template `sso-support-otp`
+(hieronder, Gebruikersbeheer).
+
+### 5b. Na de uitrol: de muur eraf
+
+Een versie die niet zelf inlogt, staat zonder muur open op internet, en een `unassign` geldt voor het
+component, dus voor elke deployment, ook de previews. Daarom in deze volgorde:
+
+1. **Elke deployment draait de versie die zelf inlogt.** Kijk in de gerenderde repo naar de tag per
+   deployment (`test` en elke `pr-<n>`), of in de log naar de startregel `Beheerportaal: stelsel, rollen
+   stelsel-*`. Een preview met een oudere versie ruim je eerst op of rol je opnieuw uit.
+2. **Met de muur nog aan werkt inloggen.** In de browser: `/` opent na inloggen het portaal,
+   `/api/v1/ik` toont de rollen die je toekende, en *Uitloggen* eindigt op `/uitgelogd.html`. Lukt dat
+   niet, dan kent de client van de deployment de terugkeer-URI `https://<host>/` of de post-logout-URI
+   `https://<host>/uitgelogd.html` niet. Voeg ze toe in de config van `keycloak`, met de rest van die
+   config erbij (zie 5a); controleer met `config get` hoe de sleutel heet (de beschrijving van de dienst
+   noemt hem `additional_redirect_uris`). Een preview heeft een eigen host. Volgens de beschrijving
+   van de dienst komen de extra URI's naast de deployment-URL's, die ZAD zelf registreert; of de
+   post-logout-URI daarbij hoort, zie je in deze stap.
+3. **De muur eraf**, met uitrol (geen `--no-rollout` en geen `project refresh`):
+
+   ```bash
+   zadctl -p fb-m6c service unassign authorization-wall -c beheerconsole
+   ```
+
+4. **Controle, voor elke deployment** (`zadctl -p fb-m6c deployment list` geeft ze):
+
+   ```bash
+   for D in test pr-<n>; do
+     curl -s -o /dev/null -w "$D %{http_code} %{redirect_url}\n" "https://beheerconsole-$D-fb-m6c.$Z/"
+   done
+   # 302 naar keycloak.rijksapp.nl/realms/fb-m6c-odcn-production: het portaal logt zelf in.
+   # 403 met de inlogpagina: de muur staat nog, of de uitrol loopt; kijk zo opnieuw.
+   # 200: geen inloggen. Zet dan meteen de muur terug:
+   #   zadctl -p fb-m6c service assign authorization-wall -c beheerconsole
+   ```
+
+### Gebruikersbeheer
+
+Gebruikers en hun rollen staan in de realm, en die beheer je in de beheerconsole van Keycloak:
+
+1. **Inloggen.** In Operations Manager, project `fb-m6c`, tabblad **Toegang**, staan onder Keycloak
+   het beheeraccount van de realm, het wachtwoord en een gedeelde OTP-code. Daarvoor heb je in het
+   project de rol admin of owner nodig. Log in op `https://keycloak.rijksapp.nl/admin/` met dat
+   account en kies de realm `fb-m6c-odcn-production`.
+2. **Een groep per rol**, eenmalig: *Groups* → *Create group*, bijvoorbeeld "Stelselbeheer –
+   beheerders", en onder *Role mapping* de realm-rol `stelsel-beheerder`. Zo ook voor meekijkers en
+   logboekinzage. Een gebruiker toevoegen is dan één handeling.
+3. **Iemand toegang geven.** Wie met een rijksaccount inlogt, staat daarna onder *Users*. Zet die
+   gebruiker in de groep (*Users* → gebruiker → *Groups* → *Join group*). De rol geldt bij de volgende
+   keer inloggen. Wil je iemand vooraf toevoegen, maak de gebruiker dan aan met hetzelfde e-mailadres
+   en zet `account-link=automatic` in de config van `keycloak` (met de rest van die config erbij, zie
+   hierboven): bij de eerste inlog met het rijksaccount koppelt Keycloak het aan dat account. Alleen
+   voor rijksaccounts: Keycloak koppelt dan op e-mailadres, en dat is alleen veilig als de rijks-IdP dat
+   adres heeft geverifieerd. Liever nog: eerst laten inloggen, dan de rol toekennen.
+4. **Iemand zonder rijksaccount** krijgt een lokaal account. Daarvoor staat de realm op een template
+   met een inlogscherm voor lokale accounts en een verplichte OTP: `template=sso-support-otp` in de
+   config van `keycloak`, ook met de rest erbij. Maak de gebruiker aan
+   onder *Users*, met een tijdelijk wachtwoord; wachtwoord en OTP stelt de gebruiker zelf in.
+5. **Iemand de toegang afnemen:** uit de groep halen, of de gebruiker uitschakelen, en onder
+   *Sessions* de lopende sessies beëindigen. Het portaal merkt dat binnen de levensduur van het
+   ID-token (standaard 5 minuten): verversen lukt dan niet meer. Wie uit dienst gaat, verliest het
+   rijksaccount en kan dan ook niet meer inloggen.
+
+Het beheeraccount is gedeeld: Keycloak legt vast dát een rol is toegekend, niet wie van het team het
+deed. Wil je dat herleidbaar (BIO), maak dan in de realm per beheerder een eigen account met alleen
+de rol `manage-users` van de client `realm-management` en een eigen OTP, en houd het gedeelde account
+voor noodtoegang. Laat de realm niet weghalen: een project dat de dienst `keycloak` verliest, verliest de realm
+met alle gebruikers en groepen.
+
 ## De eerste uitrol
 
 Een draft-PR bouwt geen image en krijgt geen preview. Loop bij de eerste run (zodra de PR ready for
 review staat) deze punten na:
 
-- **Het ghcr-pakket `fbs-beheerconsole` moet publiek zijn**, net als de andere images. Een nieuw
-  pakket kan privé beginnen; dan kan ZAD het niet trekken, en schakelt OM het component na de
-  pull-fout uit. Zet het pakket op publiek en hef de uitschakeling op met
+- **Het ghcr-pakket `fbs-beheerconsole` is publiek**, zoals elk nieuw pakket in de organisatie;
+  "Controleer de publicatie" in de build-job haalt het anoniem op en vangt het als dat niet zo is.
+  Raakt het component na een pull-fout uitgeschakeld, hef dat dan op met
   `zadctl deployment update-image <deployment> -c beheerconsole --image <dezelfde image>`.
 - **De eerste preview kloont een lege `test`.** Env, alias, attachment en health-check staan op het
   component en gaan dus mee; het image geeft de action zelf mee. Faalt de kloon toch, zet het
@@ -154,8 +261,10 @@ Daarna:
 
 ```bash
 U=https://beheerconsole-test-fb-m6c.rig.prd1.gn2.quattro.rijksapps.nl
-curl -s -o /dev/null -w '%{http_code}\n' "$U/"               # 403 met de inlogpagina: de muur staat
-curl -s -o /dev/null -w '%{http_code}\n' "$U/api/v1/stelsel"   # 401: de muur geeft op /api/ geen pagina
+# Met de muur (vóór hoofdstuk 5): 403 met de inlogpagina op /, 401 op /api/.
+# Na hoofdstuk 5: 302 naar Keycloak op beide.
+curl -s -o /dev/null -w '%{http_code}\n' "$U/"
+curl -s -o /dev/null -w '%{http_code}\n' "$U/api/v1/stelsel"
 ```
 
 Daarna in de browser, na inloggen: `$U/stelsel` hoort het stelseldocument als geldig te tonen, met

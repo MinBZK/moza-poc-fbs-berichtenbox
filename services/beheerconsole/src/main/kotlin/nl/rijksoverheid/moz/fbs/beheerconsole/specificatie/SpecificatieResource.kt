@@ -2,6 +2,7 @@ package nl.rijksoverheid.moz.fbs.beheerconsole.specificatie
 
 import io.quarkus.smallrye.openapi.runtime.OpenApiDocumentService
 import io.smallrye.openapi.runtime.io.Format
+import jakarta.annotation.security.PermitAll
 import jakarta.enterprise.context.ApplicationScoped
 import jakarta.ws.rs.core.MediaType
 import jakarta.ws.rs.core.Response
@@ -21,6 +22,7 @@ import nl.rijksoverheid.moz.fbs.beheerconsole.api.SpecificatieApi
  * onbekende documentnaam levert stil een leeg document op; de test die beide paden vergelijkt,
  * vangt een wijziging daarin. Zelfde opzet als de tegenhanger in het magazijn en de uitvraag.
  */
+@PermitAll
 @ApplicationScoped
 class SpecificatieResource(private val documenten: OpenApiDocumentService) : SpecificatieApi {
 
