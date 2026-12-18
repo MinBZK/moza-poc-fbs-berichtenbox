@@ -27,14 +27,35 @@ my @bevindingen;
 my %waarde;
 my @heredocs;    # [eindmarkering, tabs strippen]
 
-# Staat er een functie, lus of "$(...)" in, dan leest Claude Code het commando ook zonder op quotes
-# te letten, en kent hij alleen de waarden die daarvóór zijn toegekend.
-my $complex = 0;
-my %waarde_ervoor;
+# Wat Claude Code van een toekenning onthoudt, hangt af van wat er eerder in het commando staat:
+# - na een functie, pipe, `||`, subshell, `{`, `case`, heredoc, `<(...)` of een substitutie als
+#   argument vergeet hij alle waarden, en kent hij ook latere toekenningen niet;
+# - na het begin van een lus kent hij de waarden van daarvóór nog, latere niet meer.
+# Een deel van die vormen ("blind") laat hem het commando bovendien ook zonder op quotes te letten
+# lezen, met alleen de waarden van dat moment.
+my $bevroren = 0;
+my $blind = 0;
+my %waarde_blind;
+my @overgeslagen;    # [begin, einde] van heredoc-inhoud en commentaar
 
-sub markeer_complex {
-    %waarde_ervoor = %waarde unless $complex;
-    $complex = 1;
+sub vergeet {
+    %waarde = ();
+    $bevroren = 1;
+}
+
+sub markeer_blind {
+    %waarde_blind = %waarde unless $blind;
+    $blind = 1;
+}
+
+sub vergeet_en_blind {
+    vergeet();
+    markeer_blind();
+}
+
+sub lus {
+    $bevroren = 1;
+    markeer_blind();
 }
 
 my %sleutelwoord = map { $_ => 1 } qw(if then else elif fi do done while until esac ! { } time);
@@ -116,9 +137,10 @@ sub sluit_woord {
     if ($w->{raw} eq "function") {
         pop @{ $f->{cmd} };
         $f->{functienaam} = 1;
-        markeer_complex();
+        vergeet_en_blind();
     } elsif ($sleutelwoord{ $w->{raw} }) {
-        markeer_complex() if $w->{raw} eq "while" || $w->{raw} eq "until";
+        lus() if $w->{raw} eq "while" || $w->{raw} eq "until";
+        vergeet_en_blind() if $w->{raw} eq "{";
         pop @{ $f->{cmd} };
     }
 }
@@ -128,7 +150,12 @@ sub ken_toe {
     my $r = weergave($w);
     $r =~ s/^([A-Za-z_]\w*)(\+?)=//s or return;
     my ($naam, $plus) = ($1, $2);
-    $waarde{$naam} = $plus ? ($waarde{$naam} // "") . $r : $r;
+
+    if ($bevroren || $w->{array}) {
+        $waarde{$naam} = "";
+    } else {
+        $waarde{$naam} = $plus ? ($waarde{$naam} // "") . $r : $r;
+    }
 }
 
 sub is_toekenning { return $_[0]{raw} =~ /^[A-Za-z_]\w*\+?=/; }
@@ -153,7 +180,7 @@ sub analyseer {
     return unless @w;
 
     if ($w[0]{raw} =~ /^(for|select)$/) {
-        markeer_complex();
+        lus();
         $waarde{ $w[1]{raw} } = "" if @w > 1 && $w[1]{raw} =~ /^[A-Za-z_]\w*$/;
         return;
     }
@@ -181,7 +208,11 @@ sub analyseer {
     } elsif ($naam eq "rm" || $naam eq "rmdir") {
         controleer_rm_doel($_) for @args;
     }
+
+    vergeet_en_blind() if $naam eq "case" || grep { $_->{subst} } @args;
 }
+
+sub kan_root_worden { return $_[0] =~ m{^/+(?:(?:\*|\.\*)(?:/+\*)*/*)?$}; }
 
 sub controleer_rm_doel {
     my ($a) = @_;
@@ -193,7 +224,7 @@ sub controleer_rm_doel {
     }
 
     my $r = weergave($a);
-    return unless $r =~ m{^/+(\*|\.\*)?$};
+    return unless kan_root_worden($r);
     my @leeg = map { $_->{tekst} } grep { weergave_exp($_) eq "" } @{ $a->{exps} };
     push @bevindingen, ["rm-leeg", $a->{tekst}, $r, join(" ", @leeg)];
 }
@@ -278,13 +309,14 @@ sub expansie {
 
     if ($nx eq "(") {
         if (substr($s, $i + 2, 1) eq "(") {
+            vergeet_en_blind() if $in_dq;
             my $exp = voeg_expansie_toe({ tekst => "\$((...))", waarde => "0" });
             push @stapel, { %{ frame("arith", $i) }, diepte => 0, dollar => 1, exp => $exp, woord => woord() };
             $i += 3;
             return;
         }
 
-        markeer_complex() if $in_dq;
+        vergeet_en_blind() if $in_dq;
         woord()->{subst} = 1;
         voeg_expansie_toe({ tekst => "\$(...)", waarde => "" });
         open_scope("subst", $i);
@@ -304,7 +336,11 @@ sub expansie {
         }
 
         my $binnen = substr($s, $i + 2, $j - $i - 3);
-        woord()->{subst} = 1 if $binnen =~ /\$\(|`/;
+        if ($binnen =~ /\$\(|`/) {
+            woord()->{subst} = 1;
+            vergeet_en_blind() if $in_dq;
+        }
+
         voeg_expansie_toe(parameter($binnen));
         $i = $j;
         return;
@@ -343,7 +379,7 @@ sub expansie {
 
 sub backtick_open {
     my ($in_dq) = @_;
-    markeer_complex() if $in_dq;
+    vergeet_en_blind() if $in_dq;
     woord()->{subst} = 1;
     voeg_expansie_toe({ tekst => "`...`", waarde => "" });
     open_scope("backtick", $i);
@@ -354,6 +390,8 @@ sub lees_heredocs {
     while (my $h = shift @heredocs) {
         my ($eind, $tabs) = @$h;
 
+        my $begin = $i;
+
         while ($i < $n) {
             my $j = index($s, "\n", $i);
             $j = $n if $j < 0;
@@ -362,6 +400,8 @@ sub lees_heredocs {
             $i = $j + 1;
             last if $regel eq $eind;
         }
+
+        push @overgeslagen, [$begin, $i];
     }
 }
 
@@ -415,6 +455,7 @@ sub omleiding {
     my ($c) = @_;
 
     if (substr($s, $i + 1, 1) eq "(") {
+        vergeet_en_blind();
         woord()->{subst} = 1;
         voeg_expansie_toe({ tekst => "$c(...)", waarde => "/dev/fd/63" });
         open_scope("proc", $i);
@@ -436,6 +477,7 @@ sub omleiding {
         $i += length $eind;
         $eind =~ s/['"\\]//g;
         push @heredocs, [$eind, $tabs];
+        vergeet_en_blind();
         return;
     }
 
@@ -461,16 +503,19 @@ sub open_haakje {
         $wf->{woord} = undef;
         $wf->{cmd} = [];
         $wf->{functienaam} = 0;
-        markeer_complex();
+        vergeet_en_blind();
     } elsif (defined $wf->{woord} || @{ $wf->{cmd} }) {
-        # Array-toekenning, extglob of case-patroon: geen subshell.
+        # Array-toekenning, extglob of case-patroon: geen subshell. Wat een array als kale
+        # variabele oplevert, is onbekend.
         my $einde = gebalanceerd($i);
+        woord()->{array} = 1 if defined $wf->{woord} && $wf->{woord}{raw} =~ /^[A-Za-z_]\w*\+?=$/;
         letterlijk(substr($s, $i, $einde - $i));
         $i = $einde;
     } elsif (substr($s, $i + 1, 1) eq "(") {
         push @stapel, { %{ frame("arith", $i) }, diepte => 0, dollar => 0 };
         $i += 2;
     } else {
+        vergeet_en_blind();
         open_scope("group", $i);
         $i++;
     }
@@ -482,11 +527,12 @@ sub sluit_haakje {
 
     if ($t eq "group") {
         sluit_scope();
-        my $buiten = $stapel[-1];
+        my ($subst) = grep { $_->{type} eq "subst" } reverse @stapel;
 
-        # `$( … ( … ))`: Claude Code leest de twee sluithaakjes als het einde van $((...)).
-        if (substr($s, $i + 1, 1) eq ")" && $buiten->{type} eq "subst") {
-            push @bevindingen, ["dubbel-haakje", fragment($buiten->{start})];
+        # `$( … ( … ))`: Claude Code leest de twee sluithaakjes als het einde van $((...)), ook
+        # als er nog een subshell tussen zit.
+        if (substr($s, $i + 1, 1) eq ")" && $subst) {
+            push @bevindingen, ["dubbel-haakje", fragment($subst->{start})];
         }
     } elsif ($t eq "subst" || $t eq "proc") {
         sluit_scope();
@@ -536,9 +582,16 @@ while ($i < $n) {
         lees_heredocs();
     } elsif ($c eq "#" && !defined woordframe()->{woord}) {
         my $j = index($s, "\n", $i);
-        $i = $j < 0 ? $n : $j;
-    } elsif ($c eq ";" || $c eq "|") {
+        $j = $n if $j < 0;
+        push @overgeslagen, [$i, $j];
+        $i = $j;
+    } elsif ($c eq ";") {
         sluit_cmd();
+        $i++;
+    } elsif ($c eq "|") {
+        # Na een pipe of `||` kent Claude Code geen enkele toegekende waarde meer.
+        sluit_cmd();
+        vergeet();
         $i++;
     } elsif ($c eq "&") {
         if (substr($s, $i + 1, 1) eq ">") {
@@ -566,31 +619,60 @@ while (@stapel) {
     pop @stapel;
 }
 
-# Met een functie, lus of "$(...)" erin splitst Claude Code het commando ook zonder op quotes te
-# letten, en ziet hij `echo a; rm -rf "$X"/*` in een string als een echte rm. Een rm vooraan in
-# de string, zonder scheidingsteken ervoor, ziet hij niet. Een variabele die pas na het begin van
-# de functie of lus is toegekend, kent hij dan niet.
+# Leest Claude Code het commando blind (zie boven), dan splitst hij het ook binnen quotes op `;`, `&`,
+# `|` en newlines, en ziet hij `echo a; rm -rf "$X"/*` in een string als een rm. Een rm vooraan in
+# de string, zonder scheidingsteken ervoor, ziet hij niet; heredoc-inhoud en commentaar slaat hij
+# over. Sleutelwoorden en omhulsels voor de rm kijkt hij voorbij.
 sub tekst_parameter {
     my ($binnen) = @_;
     return "x" if $binnen =~ /^\w+:?(\?|[-=][^\$])/;
-    return $binnen =~ /^([A-Za-z_]\w*)$/ ? $waarde_ervoor{$1} // "" : "";
+    return $binnen =~ /^([A-Za-z_]\w*)$/ ? $waarde_blind{$1} // "" : "";
 }
 
-if ($complex) {
+sub rm_in_segment {
+    my @w = split /\s+/, $_[0];
+    shift @w while @w && $sleutelwoord{ $w[0] };
+
+    while (@w && $omhulsel{ $w[0] }) {
+        my $naam = shift @w;
+
+        while (@w && $w[0] =~ /^-/) {
+            my $optie = shift @w;
+            shift @w if $met_argument{$naam} && $optie =~ $met_argument{$naam} && @w;
+        }
+
+        shift @w if $naam eq "timeout" && @w;
+    }
+
+    return () unless @w && $w[0] =~ m{^(?:\S*/)?(?:rm|rmdir)$};
+    shift @w;
+    return @w;
+}
+
+if ($blind) {
     my %al_gemeld = map { $_->[1] => 1 } grep { $_->[0] =~ /^rm-/ } @bevindingen;
+    my $tekst = $s;
+    substr($tekst, $_->[0], $_->[1] - $_->[0]) = "\n" x ($_->[1] - $_->[0]) for @overgeslagen;
 
-    for my $segment (split /&&|\|\||[;|&\n]/, $s) {
+    for my $segment (split /&&|\|\||[;|&\n]/, $tekst) {
         $segment =~ s/^\s+//;
-        next unless $segment =~ /^(?:\S*\/)?(?:rm|rmdir)\s+(.*)$/s;
 
-        for my $token (split /\s+/, $1) {
+        for my $token (rm_in_segment($segment)) {
             (my $doel = $token) =~ s/["']//g;
             next unless $doel =~ /\$/ && !$al_gemeld{$doel};
             (my $r = $doel) =~ s/\$\{([^}]*)\}/tekst_parameter($1)/ge;
-            $r =~ s/\$([A-Za-z_]\w*)/$waarde_ervoor{$1} \/\/ ""/ge;
+            $r =~ s/\$([A-Za-z_]\w*)/$waarde_blind{$1} \/\/ ""/ge;
             $r =~ s/\$(\w+|[@*#?!-])//g;
-            next unless $r =~ m{^/+(\*|\.\*)?$};
-            push @bevindingen, ["rm-tekst", $segment =~ s/\s+/ /gr];
+            next unless kan_root_worden($r);
+            (my $weergave = $segment) =~ s/\s+$//;
+
+            # De sluitquote van de string waar de rm in staat, hoort niet bij de rm.
+            for my $q ("'", '"') {
+                my $aantal = () = $weergave =~ /\Q$q\E/g;
+                $weergave =~ s/\Q$q\E$// if $aantal % 2;
+            }
+
+            push @bevindingen, ["rm-tekst", $weergave];
             last;
         }
     }

@@ -242,12 +242,37 @@ tegen "printf '%s\\n' \"\`echo b\`\" 'echo a; rm -rf \"\$X\"/*'" "Tekst die op e
 tegen "while false; do :; done; printf '%s\\n' 'echo a && rm -rf \"\$D\"/*'" "Tekst die op een rm lijkt"
 tegen "function f { :; }; printf '%s\\n' 'a | rm -rf \"\$D\"/.*'" "Tekst die op een rm lijkt"
 
-# Met een functie of lus erin kent Claude Code alleen wat daarvóór is toegekend.
-tegen 'f() { local M=/tmp/m; rm -rf "$M"/*; }' "Tekst die op een rm lijkt"
-tegen 'f () { M=/tmp/m; rm -rf "$M"/*; }; f' "Tekst die op een rm lijkt"
-tegen 'f() { :; }; M=/tmp/m; rm -rf "$M"/*' "Tekst die op een rm lijkt"
-tegen 'for i in a; do M=/tmp/m; rm -rf "$M"/*; done' "Tekst die op een rm lijkt"
-door 'M=/tmp/m; f() { :; }; for i in a; do rm -rf "$M"/*; done'
+# Na een functie, pipe, `||`, subshell of substitutie als argument kent Claude Code geen
+# toegekende waarde meer; in een lus alleen die van ervoor.
+tegen 'f() { local M=/tmp/m; rm -rf "$M"/*; }' "als \$M leeg is"
+tegen 'f () { M=/tmp/m; rm -rf "$M"/*; }; f' "als \$M leeg is"
+tegen 'f() { :; }; M=/tmp/m; rm -rf "$M"/*' "als \$M leeg is"
+tegen 'for i in a; do M=/tmp/m; rm -rf "$M"/*; done' "als \$M leeg is"
+tegen 'M=/tmp/m; f() { :; }; for i in a; do rm -rf "$M"/*; done' "als \$M leeg is"
+tegen 'M=/tmp/m; f(){ :; }; false && rm -f "$M"/*' "als \$M leeg is"
+tegen 'M=/tmp/m; ls | cat; rm -rf "$M"/*' "als \$M leeg is"
+tegen 'M=/tmp/m; true || false; rm -rf "$M"/*' "als \$M leeg is"
+tegen 'M=/tmp/m; (cd /tmp); rm -rf "$M"/*' "als \$M leeg is"
+tegen 'M=/tmp/m; { :; }; rm -rf "$M"/*' "als \$M leeg is"
+tegen 'M=/tmp/m; case a in a) :;; esac; rm -rf "$M"/*' "als \$M leeg is"
+tegen 'M=/tmp/m; echo $(echo b); rm -rf "$M"/*' "als \$M leeg is"
+tegen 'M=/tmp/m; x="$(echo b)"; rm -rf "$M"/*' "als \$M leeg is"
+tegen 'M=/tmp/m; echo "$((1+1))"; rm -rf "$M"/*' "als \$M leeg is"
+tegen 'M=/tmp/m; cat <(echo a); rm -rf "$M"/*' "als \$M leeg is"
+tegen $'M=/tmp/m; cat <<EOF\nx\nEOF\nrm -rf "$M"/*' "als \$M leeg is"
+tegen 'D=/tmp/x | true; rm -rf "$D"/*' "als \$D leeg is"
+tegen 'M=/tmp/m; function f { :; }; rm -rf "$M"/*' "als \$M leeg is"
+tegen 'M=/tmp/m; x="${Y:-$(pwd)}"; rm -rf "$M"/*' "als \$M leeg is"
+tegen 'M=/tmp/m; x="`echo b`"; rm -rf "$M"/*' "als \$M leeg is"
+tegen 'M=/tmp/m; cat < <(echo a); rm -rf "$M"/*' "als \$M leeg is"
+tegen 'D=(); rm -rf "$D"/*' "als \$D leeg is"
+tegen 'D=($(mktemp -d)); rm -rf "$D"/*' "als \$D leeg is"
+door 'M=/tmp/m; for i in a; do echo; rm -rf "$M"/*; done'
+door 'M=/tmp/m; if true; then rm -rf "$M"/*; fi'
+door 'M=/tmp/m; true && rm -rf "$M"/* || true'
+door 'M=/tmp/m; x=$(echo b); rm -rf "$M"/*'
+door 'M=/tmp/m; n=$((1+1)); rm -rf "$M"/*'
+door "M=/tmp/m; f(){ :; }; printf x 'a; rm -rf \"\${M:?}\"/*'"
 
 # De echte rm in zo'n commando: één melding, niet ook nog als tekst.
 draai 'for f in a; do rm -rf "$f"/*; done'
@@ -296,12 +321,16 @@ tegen "rm -rf '/'\"\$X\""
 tegen $'rm -rf <<EOF "$X"/*\nx\nEOF'
 tegen "f(){ :; }; printf x 'a; rm -rf \"\$1\"/*'" "Tekst die op een rm lijkt"
 door 'M=/tmp/m; for i in a; do echo; rm -rf "$M"/*; done'
-door "M=/a; f(){ :; }; printf x 'a; rm -rf \"\${M}\"/*'"
-door "M=/a; f(){ :; }; printf x 'a; rm -rf \"\$M\"/*'"
+tegen "M=/tmp/m; f(){ :; }; printf x 'a; rm -rf \"\${M}\"/*'" "Tekst die op een rm lijkt"
+tegen "M=/tmp/m; f(){ :; }; printf x 'a; rm -rf \"\$M\"/*'" "Tekst die op een rm lijkt"
+door "M=/tmp/m; for i in a; do :; done; printf x 'a; rm -rf \"\$M\"/*'"
+door "M=/tmp/m; for i in a; do :; done; printf x 'a; rm -rf \"\${M}\"/*'"
 door 'rm -rf "$$"/*'
 door 'rm -rf "\/$X"/*'
 door 'rm -rf &>"$X"/* /tmp/a'
-door "echo 'open"
+door "echo '(open"
+door 'echo $"(vertaald"'
+door 'x=(a b'
 door 'echo $"vertaald"'
 
 draai 'rm -rf "$(pwd)"/*'
@@ -311,6 +340,109 @@ if [[ "$STATUS" -eq 2 && $(grep -c "^- " <<<"$UITVOER") -eq 1 ]]; then
 else
     fout "\$(...) in een doel dat ook /* wordt: één melding — $UITVOER"
 fi
+
+# --- ronde 2: blinde lezing, prefixen, doelvormen, diepere nesting ---
+
+# Ook een subshell, `{ }`, case, heredoc, `<(...)` of een substitutie als argument maken de lezing blind.
+tegen "(cd /tmp; ls); printf '%s\\n' 'echo a; rm -rf \"\$X\"/*'" "Tekst die op een rm lijkt"
+tegen "{ :; }; printf '%s\\n' 'echo a; rm -rf \"\$X\"/*'" "Tekst die op een rm lijkt"
+tegen "case a in a) :;; esac; printf '%s\\n' 'echo a; rm -rf \"\$X\"/*'" "Tekst die op een rm lijkt"
+tegen "echo \$(echo b); printf '%s\\n' 'echo a; rm -rf \"\$X\"/*'" "Tekst die op een rm lijkt"
+tegen "echo \`echo b\`; printf '%s\\n' 'echo a; rm -rf \"\$X\"/*'" "Tekst die op een rm lijkt"
+tegen "cat <(echo a); printf '%s\\n' 'echo a; rm -rf \"\$X\"/*'" "Tekst die op een rm lijkt"
+tegen "echo \"\$((1+1))\"; printf '%s\\n' 'echo a; rm -rf \"\$X\"/*'" "Tekst die op een rm lijkt"
+tegen "echo \"\${Y:-\$(pwd)}\"; printf '%s\\n' 'echo a; rm -rf \"\$X\"/*'" "Tekst die op een rm lijkt"
+tegen $'cat <<EOF\nx\nEOF\nprintf \'%s\\n\' \'echo a; rm -rf "$X"/*\''  "Tekst die op een rm lijkt"
+door "ls | cat; printf '%s\\n' 'echo a; rm -rf \"\$X\"/*'"
+door "if true; then :; fi; printf '%s\\n' 'echo a; rm -rf \"\$X\"/*'"
+door "[[ -n a ]]; printf '%s\\n' 'echo a; rm -rf \"\$X\"/*'"
+door "x=\`echo b\`; printf '%s\\n' 'echo a; rm -rf \"\$X\"/*'"
+
+# Sleutelwoorden en omhulsels voor de rm in de tekst kijkt Claude Code voorbij; een ( niet.
+for prefix in 'then' 'do' '!' 'sudo' 'timeout 5' 'sudo -u root'; do
+    tegen "f(){ :; }; printf x 'echo a; $prefix rm -rf \"\$X\"/*'" "Tekst die op een rm lijkt"
+done
+
+door "f(){ :; }; printf x 'echo a; (rm -rf \"\$X\"/*'"
+tegen "f(){ :; }; printf x 'a; rmdir \"\$X\"/'" "Tekst die op een rm lijkt"
+tegen "f(){ :; }; printf x 'a; rm -rf \"\${X}\"/*'" "Tekst die op een rm lijkt"
+door "f(){ :; }; printf x 'a; rm -rf \"\${X:-/tmp}\"/*'"
+
+# Heredoc-inhoud en commentaar leest Claude Code ook blind niet.
+door $'f(){ :; }; cat > s.txt <<\'EOF\'\nrm -rf "$X"/*\nEOF'
+door $'x="$(echo b)"; cat > s.txt <<\'EOF\'\na; rm -rf "$X"/*\nEOF'
+door 'f(){ :; }; ls # a; rm -rf "$X"/*'
+door 'x="$(echo b)"; echo a # ; rm -rf "$X"/*'
+
+# De melding toont de rm zonder de sluitquote van de string.
+draai "f(){ :; }; printf x 'a; rm -rf \"\$X\"/*'"
+verwacht "melding zonder losse sluitquote" 2 "lijkt: 'rm -rf \"\$X\"/*'"
+
+if [[ "$UITVOER" == *"/*''"* ]]; then
+    fout "melding zonder losse sluitquote — $UITVOER"
+else
+    ok "melding zonder losse sluitquote — geen dubbele quote"
+fi
+
+# Een echte rm na een functie: de rm-melding, niet ook nog als tekst.
+draai 'f() { :; }; rm -rf "$X"/*'
+
+if [[ "$STATUS" -eq 2 && $(grep -c "^- " <<<"$UITVOER") -eq 1 && "$UITVOER" == *rm-doel* ]]; then
+    ok "echte rm na een functie: één rm-melding"
+else
+    fout "echte rm na een functie: één rm-melding — $UITVOER"
+fi
+
+# Doelen die ook bij Claude Code root-achtig zijn.
+tegen 'rm -rf "$X"/*/' "'/*/'"
+tegen 'rm -rf "$X"/*/*' "'/*/*'"
+door 'rm -rf "$X"/./*'
+door 'rm -rf "$X"/..'
+
+# `))` met een tussenliggende subshell; zonder $( eromheen niet.
+tegen 'x=$( ( (echo a)) ); echo "$x"' "Twee sluithaakjes"
+door 'x=$( ( (echo a) ) )'
+door 'diff <( (echo a)) b'
+door '( (echo a))'
+
+# Takken van de lezer die de review vond.
+tegen 'f() { :; }; rm -rf "$X"/*' "rm-doel"
+tegen 'if false; then :; else rm -rf "$X"/*; fi'
+tegen 'if rm -rf "$X"/*; then :; fi'
+tegen 'until rm -rf "$X"/*; do :; done'
+tegen 'time rm -rf "$X"/*'
+tegen 'nohup rm -rf "$X"/*'
+tegen 'builtin rm -rf "$X"/*'
+tegen 'sudo -g wheel rm -rf "$X"/*'
+tegen 'sudo -uroot rm -rf "$X"/*'
+tegen 'env -C /tmp rm -rf "$X"/*'
+tegen 'timeout -k 1 5 rm -rf "$X"/*'
+tegen "a=('x'); rm -rf \"\$X\"/*"
+tegen 'a=("x"); rm -rf "$X"/*'
+tegen "a=('' x); rm -rf \"\$X\"/*"
+tegen 'a=("" x); rm -rf "$X"/*'
+tegen 'a=(\)); rm -rf "$X"/*'
+tegen "echo ''; rm -rf \"\$X\"/*"
+tegen "echo 'a';rm -rf \"\$X\"/*"
+tegen 'echo "a\"b"; rm -rf "$X"/*'
+tegen $'cat <<\\EOF\nx\nEOF\nrm -rf "$Y"/*'
+tegen $'cat <<EOF>out\nx\nEOF\nrm -rf "$Y"/*'
+tegen 'rm -rf "${X:-${Y}}"/*'
+tegen 'rm -rf /tmp/x.$$ "$X"/*'
+tegen 'D=$((cd /tmp && pwd) | head -1); rm -rf "$D"/*' "als \$D leeg is"
+tegen 'diff <(rm -rf "$X"/*) b'
+tegen 'D=/tmp/x; readarray D < f; rm -rf "$D"/*'
+tegen 'rm -rf >&2 "$X"/*'
+tegen 'rm -rf "${X#a}"/*'
+tegen 'rm -rf "$*"/*'
+tegen "rm -rf \"\${X:-''}\"/*"
+door 'echo function; D=/tmp/d; rm -rf "$D"/*'
+door 'd=/tmp/d; rm -rf "$d"/*'
+door '_d=/tmp/d; rm -rf "$_d"/*'
+door 'declare D=/tmp/d; rm -rf "$D"/*'
+door 'T=/tmp/t; rm -rf "${T}"/*'
+door 'M=/tmp/m; rm -rf "$X$M"/*'
+door $'cat > s.sh <<EOF\na\nrm -rf "$X"/*\nEOF'
 
 # --- invoer en uitzetten ---
 
@@ -339,6 +471,19 @@ verwacht "commando boven 256 KiB: doorgelaten zonder te lezen" 0
 diep=$(printf 'echo $(%.0s' $(seq 1 2000))
 draai "$diep"
 verwacht "diep geneste \$(: binnen de tijd" 0
+
+# De grens van 256 KiB: precies op de grens wordt nog gelezen, één teken erboven niet.
+for lengte in 262144 262145; do
+    printf 'rm -rf "$X"/*; %*s' $((lengte - 15)) '' >"$werkmap/grens.txt"
+    STATUS=0
+    UITVOER=$(jq -n --rawfile c "$werkmap/grens.txt" '{tool_input: {command: $c}}' | timeout 5 bash "$HOOK" 2>&1) || STATUS=$?
+
+    if [[ "$lengte" -eq 262144 ]]; then
+        verwacht "commando van precies 256 KiB wordt gelezen" 2
+    else
+        verwacht "commando van 256 KiB plus één teken wordt niet gelezen" 0
+    fi
+done
 
 # Zonder jq of perl laat de guard alles door.
 for ontbrekend in jq perl; do
