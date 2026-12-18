@@ -6,23 +6,26 @@ import "@nldd/design-system/menu-bar-item";
 import "@nldd/design-system/skip-link";
 import type { MouseEvent, ReactNode } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
+import type { Ik } from "./ik";
 import type { Onderdeel } from "./onderdeel";
 
 interface ShellProps {
   titel: string;
   ondertitel?: string;
   onderdelen: Onderdeel[];
+  ik: Ik;
   children: ReactNode;
 }
 
 /**
  * Het paginaraamwerk dat elk beheerportaal deelt: navigatiebalk, inhoud en voet. Kent geen
- * FBS-begrippen: titel en ondertitel krijgt hij van de app mee, het menu komt uit de onderdelen.
+ * FBS-begrippen: titel en ondertitel krijgt hij van de app mee, het menu komt uit de onderdelen. Het
+ * menu toont alleen de schermen waarvoor de gebruiker een rol heeft.
  */
-export function Shell({ titel, ondertitel, onderdelen, children }: ShellProps) {
+export function Shell({ titel, ondertitel, onderdelen, ik, children }: ShellProps) {
   const locatie = useLocation();
   const navigeer = useNavigate();
-  const schermen = onderdelen.flatMap((onderdeel) => onderdeel.schermen);
+  const schermen = onderdelen.flatMap((onderdeel) => onderdeel.schermen).filter((scherm) => ik.rollen.includes(scherm.rol));
 
   // De menu-items zijn echte links, zodat openen in een nieuw tabblad blijft werken; een gewone
   // klik blijft binnen de app in plaats van de pagina opnieuw te laden.
@@ -48,6 +51,11 @@ export function Shell({ titel, ondertitel, onderdelen, children }: ShellProps) {
               onClick={volgLink(scherm.pad)}
             />
           ))}
+        </nldd-menu-bar>
+        {/* In de balk voor het account, los van de schermen; een gewone link, want uitloggen verlaat de
+            app en gaat langs Keycloak. */}
+        <nldd-menu-bar slot="utility" accessible-label="Account">
+          <nldd-menu-bar-item text={`Uitloggen (${ik.naam})`} href={import.meta.env.BASE_URL + "uitloggen"} />
         </nldd-menu-bar>
       </nldd-top-navigation-bar>
       <main id="inhoud">{children}</main>

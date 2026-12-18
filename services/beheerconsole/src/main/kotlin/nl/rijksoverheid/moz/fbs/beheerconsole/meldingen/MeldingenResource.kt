@@ -1,12 +1,15 @@
 package nl.rijksoverheid.moz.fbs.beheerconsole.meldingen
 
+import jakarta.annotation.security.RolesAllowed
 import nl.rijksoverheid.moz.fbs.beheerconsole.api.MeldingenApi
 import nl.rijksoverheid.moz.fbs.beheerconsole.api.model.Link
 import nl.rijksoverheid.moz.fbs.beheerconsole.api.model.Links
 import nl.rijksoverheid.moz.fbs.beheerconsole.api.model.Melding
 import nl.rijksoverheid.moz.fbs.beheerconsole.api.model.Meldingenoverzicht
+import nl.rijksoverheid.moz.fbs.beheerconsole.toegang.Rol
 
 /** Het scherm leest hier; Alertmanager stuurt naar de beheerpoort ([MeldingenWebhook]). */
+@RolesAllowed(Rol.MEEKIJKER)
 class MeldingenResource(private val register: Meldingenregister) : MeldingenApi {
 
     override fun getMeldingen(): Meldingenoverzicht =

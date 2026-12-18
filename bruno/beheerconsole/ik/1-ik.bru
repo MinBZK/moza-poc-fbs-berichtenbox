@@ -1,0 +1,19 @@
+meta {
+  name: 1. Wie ben ik, met welke rollen
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrlBeheerconsole}}/api/v1/ik
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{toegangstoken}}
+}
+
+headers {
+  Accept: application/json
+}

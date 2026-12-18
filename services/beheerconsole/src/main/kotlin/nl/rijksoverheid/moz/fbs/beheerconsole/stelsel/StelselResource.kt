@@ -1,6 +1,7 @@
 package nl.rijksoverheid.moz.fbs.beheerconsole.stelsel
 
 import io.quarkus.arc.properties.IfBuildProperty
+import jakarta.annotation.security.RolesAllowed
 import jakarta.ws.rs.ProcessingException
 import jakarta.ws.rs.WebApplicationException
 import jakarta.ws.rs.core.Response
@@ -13,6 +14,7 @@ import nl.rijksoverheid.moz.fbs.beheerconsole.api.model.Ondertekening
 import nl.rijksoverheid.moz.fbs.beheerconsole.api.model.Organisatie
 import nl.rijksoverheid.moz.fbs.beheerconsole.api.model.Stelseloverzicht
 import nl.rijksoverheid.moz.fbs.beheerconsole.api.model.Verificatie
+import nl.rijksoverheid.moz.fbs.beheerconsole.toegang.Rol
 import nl.rijksoverheid.moz.fbs.common.exception.FbsFoutException
 import nl.rijksoverheid.moz.fbs.common.exception.Foutcode
 import org.eclipse.microprofile.rest.client.inject.RestClient
@@ -20,6 +22,7 @@ import org.jboss.logging.Logger
 import java.time.Clock
 
 @IfBuildProperty(name = Portaal.SLEUTEL, stringValue = Portaal.STELSEL)
+@RolesAllowed(Rol.MEEKIJKER)
 class StelselResource(
     @param:RestClient private val stelselregister: StelselregisterClient,
     private val lezer: Stelseldocumentlezer,

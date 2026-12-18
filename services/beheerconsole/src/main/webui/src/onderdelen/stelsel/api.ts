@@ -1,3 +1,5 @@
+import { vraag } from "../../shell/vraag";
+
 // De typen volgen het schema Stelseloverzicht in beheerconsole-api.yaml.
 export interface Stelseloverzicht {
   verificatie: { status: "GELDIG" | "ONGELDIG" | "NIET_GETOETST"; reden?: string };
@@ -6,10 +8,17 @@ export interface Stelseloverzicht {
   organisaties: { oin: string; naam: string; magazijnUrl: string }[];
 }
 
-export async function haalStelseloverzicht(): Promise<Stelseloverzicht> {
-  const antwoord = await fetch(import.meta.env.BASE_URL + "api/v1/stelsel", { headers: { Accept: "application/json" } });
+/** Het stelselregister gaf geen document (502); elke andere fout zegt niets over het document. */
+export class GeenStelseldocument extends Error {
+  constructor() {
+    super("het stelselregister gaf geen document");
+  }
+}
 
-  if (antwoord.status === 502) throw new Error("het stelselregister gaf geen document");
+export async function haalStelseloverzicht(): Promise<Stelseloverzicht> {
+  const antwoord = await vraag("api/v1/stelsel");
+
+  if (antwoord.status === 502) throw new GeenStelseldocument();
 
   if (!antwoord.ok) throw new Error(`de console kon het overzicht niet maken (${antwoord.status})`);
 

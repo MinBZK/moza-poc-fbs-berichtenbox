@@ -44,13 +44,53 @@ Op ZAD draait het stelselportaal als `beheerconsole` in `fb-m6c`, het magazijnpo
 `magazijnportaala` en `magazijnportaalb` naast de demomagazijnen in `mpfm-w3h`
 ([`demo/environment/zad-demo/magazijnportaal.md`](../../demo/environment/zad-demo/magazijnportaal.md)).
 De lokale demo-stack (`demo/up.sh`) draait dezelfde opstelling: het stelselportaal op 8093, met de
-meldingen van de lokale Alertmanager, en het magazijnportaal naast beide magazijnen op 8190 en 8191
+meldingen van de lokale Alertmanager, en het magazijnportaal naast beide magazijnen op 8190 en 8191,
+alle drie met inloggen bij een eigen Keycloak op 8180
 ([`docs/demo-runbook.md`](../../docs/demo-runbook.md), §5c).
 
 Een onderdeel toevoegen: schermen onder `src/main/webui/src/onderdelen/<naam>/`, het onderdeel in de
 lijst van elk portaal dat het heeft (`src/portalen/`), en hoort het bij één portaal, dan
 `@IfBuildProperty` op zijn beans en `x-beheerportaal` op zijn tag en eigen componenten.
 `StelselportaalTest` en `MagazijnportaalTest` toetsen per portaal wat er wel en niet in zit.
+
+## Inloggen en rollen
+
+Het portaal logt zelf in bij de Keycloak-realm van zijn ZAD-project (`quarkus-oidc`,
+authorization-code-flow) en leest de rollen uit het access token (`realm_access.roles`; in dev ook `groups`, waar de Dev Service
+ze zet). PKCE en nonce staan aan, de cookies zijn `Secure`, en na uitloggen landt de gebruiker op
+de open pagina `/uitgelogd.html`. Alles vraagt
+een sessie, behalve health, de spec en `/.well-known`; een resource zonder `@RolesAllowed`,
+`@Authenticated` of `@PermitAll` wordt geweigerd.
+
+| Rol in de app | In Keycloak (stelselportaal) | In Keycloak (magazijnportaal) | Mag |
+|---|---|---|---|
+| `meekijker` | `stelsel-meekijker` | `magazijn-<OIN>-meekijker` | toestand bekijken |
+| `beheerder` | `stelsel-beheerder` | `magazijn-<OIN>-beheerder` | beheerhandelingen; omvat meekijker |
+| `logboekinzage` | `stelsel-logboekinzage` | `magazijn-<OIN>-logboekinzage` | verwerkingen uit het logboek; omvat niets anders |
+
+`toegang/Rolvertaling` haalt het voorvoegsel van dit portaal eraf; een rol van een ander portaal of
+magazijn valt weg. Het magazijnportaal krijgt zijn OIN via `MAGAZIJN_OIN` en start niet zonder.
+
+Een nieuw scherm of endpoint noemt zijn rol op twee plekken:
+
+- **Backend:** `@RolesAllowed(Rol.BEHEERDER)` op de resource. Zonder de rol volgt een 403 als
+  problem+json (`urn:fbs:fout:geen-toegang`).
+- **Schrijvend endpoint:** de sessie zit in een cookie met `SameSite=Lax`, en elke app onder
+  `rijksapps.nl` telt daarvoor als dezelfde site. Geef het eerste endpoint dat iets verandert dus
+  CSRF-bescherming mee (`quarkus-rest-csrf`, of een eigen header met een controle op `Origin`).
+- **Schermen:** `rol` in de `Scherm` van het onderdeel. Zonder die rol staat het scherm niet in het
+  menu en toont het "Geen toegang". `GET /api/v1/ik` geeft de app naam en rollen.
+
+Tests zetten gebruiker en rollen met
+`@TestSecurity(user = …, roles = [Testrollen.STELSEL_BEHEERDER], augmentors = [Rolvertaling::class])`,
+met de namen zoals Keycloak ze uitgeeft. `InloggenMetTokenTest` toetst met echte tokens tegen een
+nagebootste Keycloak.
+
+In `quarkus:dev` start Keycloak als Dev Service op poort 8180 (podman of Docker nodig), met `alice`
+(alle rollen, wachtwoord `alice`) en `bob` (alleen meekijker). De Bruno-collectie haalt een token voor
+alice op (`ik/0-inloggen.bru`). Inrichten op ZAD en gebruikersbeheer:
+[`demo/environment/zad-demo/beheerconsole.md`](../../demo/environment/zad-demo/beheerconsole.md),
+hoofdstuk 5, en [`magazijnportaal.md`](../../demo/environment/zad-demo/magazijnportaal.md). Niet naast de demo-stack: die bezet 8093 en 8180 al.
 
 ## Draaien
 

@@ -43,6 +43,8 @@ Op Docker en op podman hetzelfde commando: het script kiest zelf de modus (`dock
 `hostnet`), genereert de stub-artefacten en de sleutelketen van het stelselregister, en wacht tot
 elke service gezond is. Daarna staat de hele demo op één adres: <http://127.0.0.1:8097/bediening/> —
 de Berichtenbox van het MOZa-portaal met het bedieningspaneel ernaast.
+De beheerportalen (8093, 8190, 8191) loggen in bij de Keycloak van de stack (8180) als `alice` of
+`bob`, wachtwoord gelijk aan de naam (`docs/demo-runbook.md` §5c).
 
 ## 3. Rijd de keten door
 

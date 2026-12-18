@@ -2,9 +2,12 @@ package nl.rijksoverheid.moz.fbs.beheerconsole.portaal
 
 import io.quarkus.runtime.StartupEvent
 import io.quarkus.test.junit.QuarkusTest
+import io.quarkus.test.security.TestSecurity
 import jakarta.enterprise.inject.spi.BeanManager
 import jakarta.inject.Inject
 import nl.rijksoverheid.moz.fbs.beheerconsole.StelselportaalStart
+import nl.rijksoverheid.moz.fbs.beheerconsole.toegang.Rolvertaling
+import nl.rijksoverheid.moz.fbs.beheerconsole.toegang.Testrollen
 import org.eclipse.microprofile.config.ConfigProvider
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -16,6 +19,7 @@ import org.junit.jupiter.api.Test
  * zou een bundel of spec die nooit iets van het stelsel bevat, die tests ook laten slagen.
  */
 @QuarkusTest
+@TestSecurity(user = "testgebruiker", roles = [Testrollen.STELSEL_MEEKIJKER], augmentors = [Rolvertaling::class])
 class StelselportaalTest {
 
     @Inject
@@ -26,7 +30,7 @@ class StelselportaalTest {
         val observers = beans.resolveObserverMethods(StartupEvent()).filter { it.beanClass in PORTAALSTARTS }
 
         assertEquals(listOf(StelselportaalStart::class.java), observers.map { it.beanClass }, "observeert de start niet, of het andere portaal ook")
-        assertEquals(listOf("Beheerportaal: stelsel"), Startmelding.van { observers.single().notify(it) })
+        assertEquals(listOf("Beheerportaal: stelsel, rollen stelsel-*"), Startmelding.van { observers.single().notify(it) })
     }
 
     @Test
@@ -38,8 +42,8 @@ class StelselportaalTest {
     fun `de spec beschrijft beide onderdelen`() {
         val spec = Specboom.gepubliceerd()
 
-        assertEquals(setOf("/stelsel", "/meldingen", "/openapi.json"), spec.paden)
-        assertEquals(setOf("Stelsel", "Meldingen", "Specificatie"), spec.tags)
+        assertEquals(setOf("/stelsel", "/ik", "/meldingen", "/openapi.json"), spec.paden)
+        assertEquals(setOf("Stelsel", "Ik", "Meldingen", "Specificatie"), spec.tags)
         assertTrue("schemas/Stelseloverzicht" in spec.componenten)
         assertTrue("responses/BadGateway" in spec.componenten)
     }

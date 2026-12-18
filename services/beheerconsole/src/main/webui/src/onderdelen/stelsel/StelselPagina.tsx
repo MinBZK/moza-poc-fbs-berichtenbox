@@ -5,7 +5,7 @@ import "@nldd/design-system/table";
 import "@nldd/design-system/text-cell";
 import "@nldd/design-system/rich-text";
 import { useEffect, useState } from "react";
-import { haalStelseloverzicht, type Stelseloverzicht } from "./api";
+import { GeenStelseldocument, haalStelseloverzicht, type Stelseloverzicht } from "./api";
 
 const VERIFICATIE = {
   GELDIG: { variant: "success", tekst: "Het stelseldocument is geldig" },
@@ -24,18 +24,21 @@ const datum = (iso: string) => {
 
 export function StelselPagina() {
   const [overzicht, setOverzicht] = useState<Stelseloverzicht>();
-  const [fout, setFout] = useState<string>();
+  const [fout, setFout] = useState<Error>();
 
   useEffect(() => {
-    haalStelseloverzicht().then(setOverzicht, (e: Error) => setFout(e.message));
+    haalStelseloverzicht().then(setOverzicht, setFout);
   }, []);
+
+  // Alleen een 502 zegt iets over het stelseldocument; sessie, netwerk en andere fouten niet.
+  const kop = fout instanceof GeenStelseldocument ? "Geen stelseldocument" : "Overzicht niet geladen";
 
   return (
     <nldd-simple-section>
       <nldd-title size="display-2">
         <h1>Aangesloten magazijnen</h1>
       </nldd-title>
-      {fout && <nldd-banner variant="critical" text="Geen stelseldocument" supporting-text={fout} />}
+      {fout && <nldd-banner variant="critical" text={kop} supporting-text={fout.message} />}
       {!fout && !overzicht && <p>Het stelseldocument wordt opgehaald.</p>}
       {overzicht && <Overzicht overzicht={overzicht} />}
     </nldd-simple-section>

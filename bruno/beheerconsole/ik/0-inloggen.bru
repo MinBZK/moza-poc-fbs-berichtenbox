@@ -1,0 +1,23 @@
+meta {
+  name: 0. Inloggen bij Keycloak (alice)
+  type: http
+  seq: 0
+}
+
+post {
+  url: {{keycloakUrl}}/realms/{{keycloakRealm}}/protocol/openid-connect/token
+  body: formUrlEncoded
+  auth: none
+}
+
+body:form-urlencoded {
+  grant_type: password
+  client_id: {{keycloakClient}}
+  client_secret: {{keycloakSecret}}
+  username: alice
+  password: alice
+}
+
+script:post-response {
+  bru.setVar("toegangstoken", res.body.access_token);
+}

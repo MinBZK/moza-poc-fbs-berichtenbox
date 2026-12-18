@@ -61,6 +61,9 @@ class Logvanger(categorie: String = "nl.rijksoverheid.moz", open: List<String> =
         .map { it.loggerName.orEmpty() }
         .toSet()
 
+    /** De opgevangen regels zelf, voor een toets op niveau of meegegeven exceptie. */
+    fun regels(): List<LogRecord> = opgevangen()
+
     private fun opgevangen(): List<LogRecord> = synchronized(regels) { regels.toList() }
 
     private fun weergave(regel: LogRecord): String = listOfNotNull(
@@ -105,6 +108,17 @@ val QUARKUS_REST_MET_INVOER = listOf(
 val REST_CLIENT_LOGGING = listOf(
     "org.jboss.resteasy.reactive.client.logging",
     "org.jboss.resteasy.reactive.client.logging.DefaultClientLogger",
+)
+
+/**
+ * De categorieën van quarkus-oidc die melden dat een token de controle niet doorstaat. De eerste
+ * citeert het token met al zijn claims (naam, e-mail) als melding van de exceptie; de tweede noemt
+ * de reden, en gaat mee uit zodat die niet dubbel in de log staat. Een dienst met inloggen zet
+ * ze uit (`OFF`, met `level` en `min-level`) en meldt de mislukking zelf zonder claims.
+ */
+val QUARKUS_OIDC_MET_TOKEN = listOf(
+    "io.quarkus.oidc.runtime.CodeAuthenticationMechanism",
+    "io.quarkus.oidc.runtime.OidcProvider",
 )
 
 /** Wat een canary openzet: de root, zodat ook een categorie met een kale naam meetelt. */
