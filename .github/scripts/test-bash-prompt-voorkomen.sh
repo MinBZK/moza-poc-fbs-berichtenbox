@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-# Unittests voor de hook .claude/hooks/bash-prompt-voorkomen.sh.
+# Unittests voor de hook .claude/hooks/bash-prompt-voorkomen.sh en zijn lezer
+# bash-prompt-voorkomen.pl. Wat tegengehouden moet worden, volgt uit metingen met `claude -p` in
+# bypass-modus; de gevallen onder "Claude Code laat door" zijn zo gemeten.
 
 set -euo pipefail
 
@@ -24,16 +26,23 @@ fout() {
     echo "FOUT: $1"
 }
 
-# draai <commando>: zet STATUS en UITVOER.
+# draai <commando>: zet STATUS en UITVOER. Een hook die hangt, faalt hier in plaats van de suite
+# te laten hangen.
 draai() {
     STATUS=0
-    UITVOER=$(jq -n --arg c "$1" '{tool_name: "Bash", tool_input: {command: $c}}' | bash "$HOOK" 2>&1) || STATUS=$?
+    UITVOER=$(jq -n --arg c "$1" '{tool_name: "Bash", tool_input: {command: $c}}' |
+        timeout 5 bash "$HOOK" 2>&1) || STATUS=$?
 }
 
 # verwacht <wat> <status> [tekst die in de uitvoer moet staan]...
 verwacht() {
     local wat=$1 status=$2
     shift 2
+
+    if [[ "$STATUS" -eq 124 ]]; then
+        fout "$wat — de hook liep langer dan 5 seconden"
+        return
+    fi
 
     if [[ "$STATUS" -ne "$status" ]]; then
         fout "$wat — exit $STATUS, verwacht $status. Uitvoer: $UITVOER"
@@ -55,202 +64,258 @@ verwacht() {
     ok "$wat"
 }
 
-# --- subshell binnen een command substitution ---
+# tegen <commando> [tekst]... en door <commando>: kort voor draai + verwacht.
+tegen() {
+    local c=$1
+    shift
+    draai "$c"
+    verwacht "tegen: $c" 2 "$@"
+}
 
-# De drie commando's die in december een subagent lieten hangen, ingekort.
-draai 'D=$(mktemp -d /tmp/s/review/r2.XXXX 2>/dev/null || (mkdir -p /tmp/s/review && mktemp -d /tmp/s/review/r2.XXXX)); echo $D'
-verwacht "subshell achter || in \$(...)" 2 "subshell binnen" "mktemp -d X/naam.XXXX"
+door() {
+    draai "$1"
+    verwacht "door: $1" 0
+}
 
-draai 'set -e; D=$(mktemp -d /tmp/s/r4-XXXX 2>/dev/null || (mkdir -p /tmp/s && mktemp -d /tmp/s/r4-XXXX)); echo $D; cd $D; ls ~/.m2'
-verwacht "subshell in \$(...) na set -e, met cd erachter" 2 "subshell binnen"
+# --- twee sluithaakjes: einde van een subshell tegen het einde van $(...) ---
 
-draai 'x=$( (cd /tmp && pwd) )'
-verwacht "subshell als eerste in \$(...)" 2 "subshell binnen"
+# De vorm die review-agents liet hangen.
+tegen 'D=$(mktemp -d /tmp/s/r2.XXXX 2>/dev/null || (mkdir -p /tmp/s && mktemp -d /tmp/s/r2.XXXX)); echo $D' \
+    "Twee sluithaakjes" "mktemp -d X/naam.XXXX"
+tegen 'x=$(false || (echo b)); echo "$x"' "Twee sluithaakjes"
+tegen 'x=$( (echo a))' "Twee sluithaakjes"
+tegen 'echo "$(ls || (cd /tmp; ls))"' "Twee sluithaakjes"
+tegen 'a=$(echo $(b || (c)))' "Twee sluithaakjes"
+tegen 'x=$((echo a) | cat)' "opent hier een subshell" "\$( ("
+tegen 'n=$((cd /tmp && ls) | wc -l); rm -rf "$Q"/*' "opent hier een subshell" "rm-doel '\$Q/*'"
 
-draai 'echo "$(ls || (cd /tmp; ls))"'
-verwacht "subshell in \$(...) binnen dubbele quotes" 2 "subshell binnen"
+draai 'D=$(ls || (pwd)); E=$(ls || (pwd))'
 
-draai 'x=`ls || (cd /tmp; ls)`'
-verwacht "subshell in backticks" 2 "subshell binnen"
+if [[ "$STATUS" -eq 2 && $(grep -c "Twee sluithaakjes" <<<"$UITVOER") -eq 2 ]]; then
+    ok "twee keer dezelfde vorm: elk fragment apart"
+else
+    fout "twee keer dezelfde vorm: elk fragment apart — $UITVOER"
+fi
 
-draai 'a=$(echo $(b || (c)))'
-verwacht "subshell in geneste \$(...)" 2 "subshell binnen"
+# Claude Code laat door.
+door 'x=$(false || (echo b) ); echo "$x"'
+door 'x=$( (echo a) )'
+door 'x=$( (echo a) | cat)'
+door 'x=`false || (echo b)`'
+door 'x=$(echo $(false || (echo c) ) )'
+door 'p=$( (gh pr checks 1; gh pr checks 2) 2>/dev/null | grep -c pending)'
+door '(cd /tmp && ls)'
+door 'ls && ( (cd /tmp; make) ) || true'
+door 'mkdir -p /tmp/s && D=$(mktemp -d /tmp/s/r4-XXXX) && echo "$D"'
 
-draai 'D=$(mktemp -d /tmp/a.XXXX || (mkdir -p /tmp/a && mktemp -d /tmp/a/x.XXXX)); E=$(ls || (pwd))'
-verwacht "twee keer: elke bevinding één regel" 2 "D=\$(mktemp" "E=\$(ls"
-
-# Wat moet doorgaan.
-draai '(cd /tmp && ls)'
-verwacht "losse subshell" 0
-
-draai 'ls && (cd /tmp; make) || true'
-verwacht "losse subshell achter &&" 0
-
-draai 'mkdir -p /tmp/s && D=$(mktemp -d /tmp/s/r4-XXXX) && echo "$D"'
-verwacht "de aanbevolen herschrijving" 0
-
-draai 'n=$(( (3 + 4) * 2 )); echo $n'
-verwacht "rekenkundige expansie met haakjes" 0
-
-draai 'x=$( ((n > 1)) && echo groot )'
-verwacht "rekenkundig commando in \$(...)" 0
-
-draai 'a=(een twee); echo "${a[@]}"'
-verwacht "array-toekenning" 0
-
-draai 'x=$(f() { echo hoi; }; f)'
-verwacht "functiedefinitie in \$(...)" 0
-
-draai 'diff <(sort a) <(sort b)'
-verwacht "process substitution" 0
-
-draai 'x=$(echo "(geen subshell)")'
-verwacht "haakjes tussen dubbele quotes in \$(...)" 0
-
-draai "x=\$(echo '(ook geen)' || echo \\()"
-verwacht "haakjes in enkele quotes en ge-escapet" 0
-
-draai 'x=$(case a in a) echo een;; esac)'
-verwacht "case-patroon in \$(...)" 0
+# Wat geen subshell is.
+door 'n=$(( (3 + 4) * 2 )); echo $n'
+door 'x=$( ((n > 1)) && echo groot )'
+door 'a=(een twee); echo "${a[@]}"'
+door 'diff <(sort a) <(sort b); x=$(diff <(sort a) <(sort b))'
+door 'x=$(echo "(geen subshell))")'
+door "x=\$(echo '(ook geen))' || echo \\(\\))"
+door 'x=$(case a in a) echo een;; esac)'
+door '[[ $x == @(a|b) ]] && echo ja'
+door 'ls # $(a || (b))'
 
 draai 'python3 - <<'"'"'EOF'"'"'
 x = "$(a || (b))"
-print(f"{x}")
 EOF
-echo klaar'
-verwacht "heredoc-inhoud telt niet" 0
+x=$(a || (b))'
+verwacht "heredoc-inhoud telt niet, de regel erna wel" 2 "in: \$(a || (b))"
 
-draai 'x=$(cat <<EOF
-$(a || (b))
-EOF
-)'
-verwacht "heredoc binnen \$(...) telt niet" 0
+# --- rm met een doel dat leeg uitkomt op / of /* ---
 
-draai 'ls # $(a || (b))'
-verwacht "commentaar telt niet" 0
+tegen 'D=$(echo /tmp/x); rm -rf "$D"/*' "rm-doel '\$D/*'" "als \$D leeg is" "'/*'"
+tegen 'rm -rf "$DIR"/*' "als \$DIR leeg is"
+tegen 'rm -rf "$X/"' "wordt het doel '/'"
+tegen 'rm -rf "$X"/.*' "'/.*'"
+tegen 'rm -rf "$A$B"/*' "als \$A \$B leeg is"
+tegen 'for f in a b; do rm -rf "$f"/*; done' "als \$f leeg is"
+tegen 'select f in a b; do rm -rf "$f"/*; done' "als \$f leeg is"
+tegen 'D=/tmp/x; read -r D; rm -rf "$D"/*' "als \$D leeg is"
+tegen 'M=/tmp/x; mapfile M < f; rm -rf "$M"/*' "als \$M leeg is"
+tegen 'D=/tmp/x; unset D; rm -rf "$D"/*' "als \$D leeg is"
+tegen '(D=/tmp/x); rm -rf "$D"/*' "als \$D leeg is"
+tegen 'x=$(D=/tmp/x); rm -rf "$D"/*' "als \$D leeg is"
+tegen 'X=/tmp/x rm -rf "$X"/*' "als \$X leeg is"
+tegen 'S=$(ls); M=$S; rm -rf "$M"/*' "als \$M leeg is"
+tegen 'rm -rf "${X:-$Y}"/*' "als \${X:-\$Y} leeg is"
+tegen 'rm -rf "${X:-""}"/*' "als \${X:-\"\"} leeg is"
+tegen 'rm -rf "${X:+/tmp}"/*'
+tegen 'rm -rf "${X: -1}"/*'
+tegen 'rm -rf "${!X}"/*'
+tegen 'rm -rf "$1"/*' "als \$1 leeg is"
+tegen 'rm -rf "${1}"/*'
+tegen 'rm -rf "$@"/*'
+tegen 'P=; P+=$(pwd); rm -rf "$P"/*' "als \$P leeg is"
+tegen 'if true; then rm -rf "$X"/*; fi'
+tegen '! rm -rf "$X"/*'
+tegen 'echo ok && sudo -E rm -rf "$X"/*'
+tegen 'sudo -u root rm -rf "$X"/*'
+tegen 'nice -n 5 rm -rf "$X"/*'
+tegen 'timeout -s KILL 5 rm -rf "$X"/*'
+tegen 'env -u Y Z=1 rm -rf "$X"/*'
+tegen 'exec rm -rf "$X"/*'
+tegen 'command rm -rf "$X"/*'
+tegen '/bin/rm -rf "$X"/*'
+tegen 'rmdir "$leeg"/'
+tegen 'x=$(rm -rf "$Y"/*)'
+tegen 'opruimen() { rm -rf "$Y"/*; }; opruimen'
+tegen 'function opruimen { rm -rf "$Y"/*; }'
+tegen 'rm	-rf	"$X"/*'
+tegen 'echo a#b; rm -rf "$X"/*'
+tegen 'rm -rf /tmp/a &>/dev/null "$X"/*'
+tegen '2>/dev/null rm -rf "$X"/*'
+tegen '>&2 rm -rf "$X"/*'
+tegen "echo \$'it\\'s'; rm -rf \"\$X\"/*"
+tegen 'a=(")" y); rm -rf "$X"/*'
+tegen 'a=("x\"" y); rm -rf "$X"/*'
+tegen 'a=(\( y); rm -rf "$X"/*'
 
-draai '[[ $x == @(a|b) ]] && echo ja'
-verwacht "extglob" 0
+draai 'rm -rf "$A"/* "$B"/* /tmp/vast'
+verwacht "meerdere doelen: elk genoemd" 2 "rm-doel '\$A/*'" "rm-doel '\$B/*'"
 
-# --- rm met een doel dat pas bij het uitvoeren vastligt ---
+draai 'rm -rf "$X"/* "$X"/*'
 
-draai 'rm -rf "$DIR"/*'
-verwacht "rm met onbewaakte variabele en glob" 2 "\$DIR is in dit commando niet toegekend" '"${DIR:?}"'
+if [[ "$STATUS" -eq 2 && $(grep -c "rm-doel" <<<"$UITVOER") -eq 1 ]]; then
+    ok "hetzelfde doel twee keer: één melding"
+else
+    fout "hetzelfde doel twee keer: één melding — $UITVOER"
+fi
 
-draai 'rm -rf "$TMPDIR/mnt"'
-verwacht "rm met onbewaakte variabele vooraan" 2 "\$TMPDIR"
+draai $'rm -rf "${D:+a\tb}"/*'
+verwacht "tab in het doel breekt de melding niet" 2 "rm-doel '\${D:+a b}/*'"
 
-draai 'rm -f /tmp/x/$naam.txt'
-verwacht "rm met onbewaakte variabele midden in het pad" 2 "\$naam"
+tegen 'rm -rf "$(pwd)"' "doel met \$(...)"
+tegen 'rm -rf `pwd`/x' "doel met \$(...)"
+tegen 'rm -rf "`pwd`/x"' "doel met \$(...)"
+tegen 'rm -rf "${X:-$(pwd)}"' "doel met \$(...)"
+tegen 'rm -f "$(printf x)" 2>/dev/null || true' "doel met \$(...)"
 
-draai 'D=$(pwd); rm -rf "$D"'
-verwacht "rm op een waarde uit \$(...)" 2 "de waarde van D ligt pas bij het uitvoeren vast"
+# Claude Code laat door: een lege variabele laat geen / of /* over.
+door 'T=$(mktemp -d); rm -rf "$T"'
+door 'rm -f "$X_ONGEZET"'
+door 'rm -f "$X/zzqq"'
+door 'rm -f "/zzqq_$X"'
+door 'D=$PWD/weg; rm -f "$D"'
+door 'M=$HOME/x; rm -f "$M"/x'
+door 'for f in *.tmp; do rm -f "$f"; done'
+door 'rm -f /tmp/x/$naam.txt'
+door 'M=/tmp/claude/mut; rm -rf "$M"/*; mkdir -p $M'
+door 'S=/tmp/s; M=$S/mut; rm -rf "$M"/*'
+door 'export W=/tmp/w && rm -rf "$W"/*'
+door 'M=/tmp/m; for i in a; do rm -rf "$M"/*; done'
+door 'rm -rf "${DIR:?}"/*'
+door 'rm -rf "${DIR?}"/*'
+door 'rm -rf "${DIR:?geen map}/x"'
+door 'rm -f "${X:-/tmp/standaard}"/*'
+door 'rm -rf "${X:=/tmp/w}"/*'
+door 'rm -rf "${#X}"/*'
+door 'rm -f /tmp/x.$$/*'
+door 'rm -f /tmp/x.$((i+1))/*'
+door 'rm -rf /tmp/vast/*'
+door 'rm -f "/tmp/\$X"/*'
+door 'git rm "$f"/*'
+door 'podman rm -f "$cid"/*'
+door 'echo "rm -rf $X/*"'
+door "sed -i 's/rm -rf \$X\\/\\*//' f.sh"
+door "trap 'rm -rf \"\$D\"/*' EXIT"
+door 'rm -rf /tmp/x 2>/dev/null; ls >"$OUT"/*'
+door $'cat > s.sh <<EOF\nrm -rf "$X"/*\nEOF'
 
-draai 'D=$(mktemp -d); rm -rf "${D:?}"'
-verwacht "bewaken helpt niet bij een waarde uit \$(...)" 2 "de waarde van D"
+# Na een heredoc gaat het lezen verder; een kapotte eindmarkering zou de rest inslikken.
+tegen $'cat <<EOF\nx\nEOF\nrm -rf "$Y"/*'
+tegen $'cat << EOF\nx\nEOF\nrm -rf "$Y"/*'
+tegen $'cat <<\'EOF\'\nx\nEOF\nrm -rf "$Y"/*'
+tegen $'cat <<"EOF"\nx\nEOF\nrm -rf "$Y"/*'
+tegen $'cat <<-EOF\n\tx\n\tEOF\nrm -rf "$Y"/*'
+tegen $'cat <<<"$x"\nrm -rf "$Y"/*'
 
-draai 'rm -rf "$(pwd)"'
-verwacht "rm met \$(...) in het doel" 2 "een \$(...) in het doel"
+# --- rm als tekst, in een commando met een functie, lus of "$(...)" ---
 
-draai 'rm -rf `pwd`/x'
-verwacht "rm met backticks in het doel" 2 "een \$(...) in het doel"
+tegen "f(){ printf '%s\\n' \"\$1\"; }; f 'echo a; rm -rf \"\$X\"/*'" "Tekst die op een rm lijkt"
+tegen "for c in 'echo a; rm -rf \"\$X\"/*'; do printf '%s\\n' \"\$c\"; done" "Tekst die op een rm lijkt"
+tegen "printf '%s\\n' \"\$(echo b)\" 'echo a; rm -rf \"\$X\"/*'" "Tekst die op een rm lijkt"
+tegen "printf '%s\\n' \"\`echo b\`\" 'echo a; rm -rf \"\$X\"/*'" "Tekst die op een rm lijkt"
+tegen "while false; do :; done; printf '%s\\n' 'echo a && rm -rf \"\$D\"/*'" "Tekst die op een rm lijkt"
+tegen "function f { :; }; printf '%s\\n' 'a | rm -rf \"\$D\"/.*'" "Tekst die op een rm lijkt"
 
-draai 'for f in *.tmp; do rm -f "$f"; done'
-verwacht "rm op een lusvariabele" 2 "de waarde van f"
+# Met een functie of lus erin kent Claude Code alleen wat daarvóór is toegekend.
+tegen 'f() { local M=/tmp/m; rm -rf "$M"/*; }' "Tekst die op een rm lijkt"
+tegen 'f () { M=/tmp/m; rm -rf "$M"/*; }; f' "Tekst die op een rm lijkt"
+tegen 'f() { :; }; M=/tmp/m; rm -rf "$M"/*' "Tekst die op een rm lijkt"
+tegen 'for i in a; do M=/tmp/m; rm -rf "$M"/*; done' "Tekst die op een rm lijkt"
+door 'M=/tmp/m; f() { :; }; for i in a; do rm -rf "$M"/*; done'
 
-draai 'S=$(ls); M=$S/x; rm -rf "$M"'
-verwacht "dynamisch werkt door via een toekenning" 2 "de waarde van M"
+# De echte rm in zo'n commando: één melding, niet ook nog als tekst.
+draai 'for f in a; do rm -rf "$f"/*; done'
+verwacht "echte rm in een lus: alleen de rm-melding" 2 "rm-doel"
 
-draai 'M=$HOME/x; rm -rf "$M"'
-verwacht "onbewaakt werkt door via een toekenning" 2 "\$M is in dit commando niet toegekend"
-draai 'echo ok && sudo rm -rf "$X"'
-verwacht "rm achter && en sudo" 2 "\$X"
+if [[ "$UITVOER" == *"Tekst die op een rm lijkt"* ]]; then
+    fout "echte rm in een lus — ook als tekst gemeld: $UITVOER"
+else
+    ok "echte rm in een lus — niet ook als tekst gemeld"
+fi
 
-draai '/bin/rm -rf "$X"'
-verwacht "rm met pad" 2 "\$X"
+# Claude Code laat door.
+door "printf '%s\\n' 'echo a; rm -rf \"\$X\"/*'"
+door "cd /tmp; printf '%s\\n' 'echo a; rm -rf \"\$X\"/*'"
+door "x=\$(echo b); printf '%s\\n' 'echo a; rm -rf \"\$X\"/*'"
+door "printf '%s' 'echo a; rm -rf \"\$X\"/*' > c.txt"
+door "f(){ printf '%s\\n' \"\$1\"; }; f 'rm -rf \"\$X\"/*'"
+door "for c in 'rm -rf \"\$X\"/*' ls; do printf '%s\\n' \"\$c\"; done"
+door "f(){ :; }; printf '%s\\n' 'echo a; rm -rf \"\${X:?}\"/*'"
+door "f(){ :; }; printf '%s\\n' 'echo a; rm -rf /tmp/vast'"
 
-draai 'rmdir "$leeg"'
-verwacht "rmdir" 2 "\$leeg"
+# --- takken van de lezer: elk geval hieronder vangt een fout in één regel ervan ---
 
-draai 'rm -f "$1"'
-verwacht "positionele parameter" 2 "de waarde van \$1"
+tegen 'z=$(a=(p q) || (r))' "Twee sluithaakjes"
+tegen 'x=$((a) || (b))' "Twee sluithaakjes"
+tegen 'y=$( ((n)) || (b))' "Twee sluithaakjes"
+tegen "a=(')' y); rm -rf \"\$X\"/*"
+tegen 'a=("))" y); rm -rf "$X"/*'
+tegen 'n=$(( (3+4)*2 )); rm -rf "$X"/*'
+tegen 'n=$((1));rm -rf "$X"/*'
+tegen '((n > 1)) && rm -rf "$X"/*'
+tegen 'rm -rf "$((echo a) | cat)"' "doel met \$(...)"
+tegen 'f=/tmp/x; for f in a; do rm -rf "$f"/*; done' "als \$f leeg is"
+tegen 'X=/a; rm -rf "${X:+}"/*'
+tegen 'X=/a; rm -rf "${X:5}"/*'
+tegen 'rm -rf "$X"$'"'"'/'"'"
+tegen 'echo "$" $; rm -rf "$X"/*'
+tegen 'x=`D=/a`; rm -rf "$D"/*' "als \$D leeg is"
+tegen 'x=`rm -rf "$X"/*`'
+tegen 'cat <(D=/a); rm -rf "$D"/*' "als \$D leeg is"
+tegen 'rm -f <(echo)' "doel met \$(...)"
+tegen 'rm -rf "$X"/*>/dev/null'
+tegen 'rm -rf "$X"/*&>/dev/null'
+tegen 'rm -rf \/"$X"'
+tegen "rm -rf '/'\"\$X\""
+tegen $'rm -rf <<EOF "$X"/*\nx\nEOF'
+tegen "f(){ :; }; printf x 'a; rm -rf \"\$1\"/*'" "Tekst die op een rm lijkt"
+door 'M=/tmp/m; for i in a; do echo; rm -rf "$M"/*; done'
+door "M=/a; f(){ :; }; printf x 'a; rm -rf \"\${M}\"/*'"
+door "M=/a; f(){ :; }; printf x 'a; rm -rf \"\$M\"/*'"
+door 'rm -rf "$$"/*'
+door 'rm -rf "\/$X"/*'
+door 'rm -rf &>"$X"/* /tmp/a'
+door "echo 'open"
+door 'echo $"vertaald"'
 
-draai 'rm -rf "$A" "$B" /tmp/vast'
-verwacht "meerdere doelen: elk genoemd" 2 "\$A is" "\$B is"
+draai 'rm -rf "$(pwd)"/*'
 
-draai 'opruimen() { rm -rf "$Y"; }; opruimen'
-verwacht "rm in een functiebody" 2 "\$Y is in dit commando niet toegekend"
-
-draai 'nieuw() { export STUB="$T/case$1"; rm -rf "$STUB"; }'
-verwacht "toekenning in een functiebody telt mee" 2 "de waarde van STUB"
-
-draai 'x=$(rm -rf "$Y")'
-verwacht "rm binnen \$(...)" 2 "\$Y"
-
-# Wat moet doorgaan.
-draai 'M=/tmp/claude/mut; rm -rf $M; mkdir -p $M'
-verwacht "rm op letterlijk toegekende variabele" 0
-
-draai 'f () { M=/tmp/m; rm -rf "$M"; }; f'
-verwacht "letterlijke toekenning in een functiebody, met spatie voor ()" 0
-
-draai 'S=/tmp/s; M=$S/mut; rm -rf "$M"'
-verwacht "letterlijk via een andere letterlijke variabele" 0
-
-draai 'export W=/tmp/w && rm -rf "$W"/*'
-verwacht "letterlijk via export" 0
-
-draai 'rm -rf "${DIR:?}"/*'
-verwacht "bewaakt met \${DIR:?}" 0
-
-draai 'rm -rf "${DIR:?geen map}/x"'
-verwacht "bewaakt met een melding" 0
-
-draai 'rm -f "${X:-/tmp/standaard}"'
-verwacht "met een niet-lege standaardwaarde" 0
-
-draai 'rm -f /tmp/x.$$'
-verwacht "proces-id in het doel" 0
-
-draai 'rm -rf /tmp/vast/*'
-verwacht "letterlijk pad met glob" 0
-
-draai 'rm -- -raar'
-verwacht "rm met -- en een letterlijk doel" 0
-
-draai 'git rm "$f"'
-verwacht "git rm" 0
-
-draai 'podman rm -f "$cid"'
-verwacht "podman rm" 0
-
-draai 'echo "rm -rf $X"'
-verwacht "rm als tekst in een string" 0
-
-draai "sed -i 's/rm -rf \$X//' f.sh"
-verwacht "rm in een sed-expressie" 0
-
-draai "trap 'rm -rf \"\$D\"' EXIT"
-verwacht "rm in een trap-string" 0
-
-draai 'cat > s.sh <<EOF
-rm -rf "$X"
-EOF'
-verwacht "rm in een heredoc" 0
-
-draai 'rm -rf /tmp/x 2>/dev/null; ls >"$OUT"'
-verwacht "omleiding achter rm telt niet als doel" 0
-
-draai 'rm -f "$(printf x)" 2>/dev/null || true'
-verwacht "\$(...) in rm-doel, ook met omleiding erachter" 2 "een \$(...) in het doel"
+if [[ "$STATUS" -eq 2 && $(grep -c "^- " <<<"$UITVOER") -eq 1 ]]; then
+    ok "\$(...) in een doel dat ook /* wordt: één melding"
+else
+    fout "\$(...) in een doel dat ook /* wordt: één melding — $UITVOER"
+fi
 
 # --- invoer en uitzetten ---
 
-draai 'ls -la'
-verwacht "gewoon commando" 0
-
-draai ''
-verwacht "leeg commando" 0
+door 'ls -la'
+door ''
 
 STATUS=0
 UITVOER=$(printf '%s' '{"tool_input": {"file_path": "/x"}}' | bash "$HOOK" 2>&1) || STATUS=$?
@@ -261,21 +326,32 @@ UITVOER=$(printf 'geen json' | bash "$HOOK" 2>&1) || STATUS=$?
 verwacht "kapotte invoer" 0
 
 STATUS=0
-UITVOER=$(jq -n '{tool_input: {command: "rm -rf \"$X\""}}' | FBS_HOOK_BASH_PROMPT=0 bash "$HOOK" 2>&1) || STATUS=$?
+UITVOER=$(jq -n '{tool_input: {command: "rm -rf \"$X\"/*"}}' | FBS_HOOK_BASH_PROMPT=0 bash "$HOOK" 2>&1) || STATUS=$?
 verwacht "uitgezet met FBS_HOOK_BASH_PROMPT=0" 0
+
+# shellcheck disable=SC2016 # de $X hoort letterlijk in het commando
+printf 'rm -rf "$X"/*; %.0s' $(seq 1 20000) >"$werkmap/groot.txt"
+STATUS=0
+UITVOER=$(jq -n --rawfile c "$werkmap/groot.txt" '{tool_input: {command: $c}}' | timeout 5 bash "$HOOK" 2>&1) || STATUS=$?
+verwacht "commando boven 256 KiB: doorgelaten zonder te lezen" 0
+
+# shellcheck disable=SC2016
+diep=$(printf 'echo $(%.0s' $(seq 1 2000))
+draai "$diep"
+verwacht "diep geneste \$(: binnen de tijd" 0
 
 # Zonder jq of perl laat de guard alles door.
 for ontbrekend in jq perl; do
     map="$werkmap/zonder-$ontbrekend"
     mkdir "$map"
 
-    for gereedschap in bash cat jq perl; do
+    for gereedschap in bash cat dirname jq perl; do
         if [[ "$gereedschap" != "$ontbrekend" ]]; then
             ln -s "$(command -v "$gereedschap")" "$map/$gereedschap"
         fi
     done
 
-    json=$(jq -n '{tool_input: {command: "rm -rf \"$X\""}}')
+    json=$(jq -n '{tool_input: {command: "rm -rf \"$X\"/*"}}')
     STATUS=0
     UITVOER=$(printf '%s' "$json" | PATH="$map" "$map/bash" "$HOOK" 2>&1) || STATUS=$?
     verwacht "zonder $ontbrekend: doorgelaten" 0
