@@ -7,7 +7,8 @@
 #   dubbel-openen  <fragment>
 #   rm-leeg        <doel> <doel als de variabelen leeg zijn> <variabelen>
 #   rm-subst       <doel>
-#   rm-blind       <doel>            (een echte rm die Claude Code alleen blind leest)
+#   rm-blind       <doel>            (een rm waarvan Claude Code geen enkele waarde kent)
+#   rm-glob        <doel>            (`*` of `./*`)
 #   rm-tekst       <tekstfragment>
 #
 # Een kleine shell-lezer: quotes, escapes, heredocs, $(...), backticks, ${...}, $((...)), redirects
@@ -16,6 +17,7 @@
 
 use strict;
 use warnings;
+use IPC::Open2;
 
 local $/;
 my $s = <STDIN> // "";
@@ -27,17 +29,22 @@ my $n = length $s;
 #   of een substitutie als argument vergeet hij alle waarden, en kent hij latere toekenningen niet;
 # - na het begin van een lus, of na `&&`/`||` binnen een `$(...)`, kent hij de waarden van
 #   daarvóór nog, latere niet meer;
-# - staat er ergens een functie in het commando, dan leest hij het alleen blind (zie onder), zonder
-#   enige waarde, en ziet hij een rm vooraan in de functiebody niet.
+# - staat er ergens een functie in het commando, dan leest hij het blind (zie onder) en kent hij
+#   geen enkele waarde; een echte rm ziet hij dan alleen nog in een subshell of substitutie;
+# - staat er ergens, ook na de rm, een variabele die hij niet kent, `${...}`, `$$` of een speciale
+#   parameter, dan kent hij voor de rm geen enkele waarde en leest hij blind. Een expansie in het
+#   rm-doel zelf telt daarvoor niet mee.
 # Een deel van die vormen maakt de lezing "blind": hij leest het commando dan ook zonder op quotes
 # te letten, met de waarden van dat moment en latere letterlijke toekenningen.
 my ($i, @bevindingen, %waarde, @heredocs, @stapel, @overgeslagen);
 my ($bevroren, $blind, $blind_vergeten, $vergeten, %waarde_blind);
+my ($woorden, %trigger_woorden, %rm_doelen, @rm_kandidaten, @onderlezingen);
 my ($functie_gezien, $functie_modus, %echte_doelen) = (0, 0);
 
 sub begin {
     ($i, @bevindingen, %waarde, @heredocs, @overgeslagen) = (0);
     ($bevroren, $blind, $blind_vergeten, $vergeten, %waarde_blind) = (0, 0, 0, 0);
+    ($woorden, %trigger_woorden, %rm_doelen, @rm_kandidaten, @onderlezingen) = (0);
     @stapel = (frame("top", 0));
 }
 
@@ -68,8 +75,9 @@ sub lus {
 }
 
 my %sleutelwoord = map { $_ => 1 } qw(if then else elif fi do done while until esac ! { } time);
-my %omhulsel = map { $_ => 1 } qw(sudo command exec nice nohup builtin env timeout);
+my %omhulsel = map { $_ => 1 } qw(sudo command exec nice nohup builtin env timeout xargs);
 my %met_argument = (
+    xargs   => qr/^-[InPdLsEa]$/,
     sudo    => qr/^-[ugChprtUD]$/,
     nice    => qr/^-n$/,
     env     => qr/^-[uCS]$/,
@@ -90,7 +98,7 @@ sub woordframe {
 
 sub woord {
     my $f = woordframe();
-    $f->{woord} //= { raw => "", tekst => "", exps => [], subst => 0 };
+    $f->{woord} //= { raw => "", tekst => "", exps => [], subst => 0, id => ++$woorden };
     return $f->{woord};
 }
 
@@ -98,6 +106,8 @@ sub woord {
 sub voeg_expansie_toe {
     my ($exp) = @_;
     my $w = woord();
+    my $onbekend = defined $exp->{naam} && !exists $waarde{ $exp->{naam} } && $exp->{naam} ne "HOME";
+    $trigger_woorden{ $w->{id} } = 1 if $onbekend || $exp->{accolade} || $exp->{speciaal};
     push @{ $w->{exps} }, $exp;
     $w->{raw} .= "\x01" . $#{ $w->{exps} } . "\x02";
     $w->{tekst} .= $exp->{tekst};
@@ -120,6 +130,14 @@ sub weergave_exp {
 sub weergave {
     my ($w) = @_;
     (my $r = $w->{raw}) =~ s/\x01(\d+)\x02/weergave_exp($w->{exps}[$1])/ge;
+    return $r;
+}
+
+# De weergave als Claude Code geen enkele waarde kent: alleen een bewaakte of vaste expansie is
+# dan niet leeg.
+sub weergave_zonder {
+    my ($w) = @_;
+    (my $r = $w->{raw}) =~ s/\x01(\d+)\x02/$w->{exps}[$1]{waarde} \/\/ ""/ge;
     return $r;
 }
 
@@ -151,28 +169,34 @@ sub sluit_woord {
         $functie_gezien = 1;
         vergeet_en_blind();
     } elsif ($sleutelwoord{ $w->{raw} }) {
-        lus() if $w->{raw} eq "while" || $w->{raw} eq "until";
+        $bevroren = 1 if $w->{raw} eq "while" || $w->{raw} eq "until";
         vergeet_en_blind() if $w->{raw} eq "{";
         pop @{ $f->{cmd} };
     }
 }
 
+# Een waarde is alleen bekend als elk deel ervan bekend is, zonder `${...}`, substitutie of een
+# verwijzing naar de variabele zelf. Alleen het begin telt, en een waarde kan exponentieel groeien.
 sub ken_toe {
     my ($w) = @_;
     my $r = weergave($w);
     $r =~ s/^([A-Za-z_]\w*)(\+?)=//s or return;
     my ($naam, $plus) = ($1, $2);
+    $r = substr($r, 0, 4096);
+    my $bekend = !$w->{subst} && !$w->{array}
+        && !grep { !defined $_->{naam} || !exists $waarde{ $_->{naam} } || $_->{naam} eq $naam } @{ $w->{exps} };
+    $bekend = 0 if $plus && !exists $waarde{$naam};
 
-    if ($blind && !$blind_vergeten && !$w->{array}) {
+    if ($blind && !$blind_vergeten && $bekend) {
         $waarde_blind{$naam} = $plus ? ($waarde_blind{$naam} // "") . $r : $r;
     }
 
     if ($w->{array}) {
         vergeet();
-    } elsif ($bevroren) {
-        $waarde{$naam} = "";
+    } elsif ($bevroren || !$bekend) {
+        delete $waarde{$naam};
     } else {
-        $waarde{$naam} = $plus ? ($waarde{$naam} // "") . $r : $r;
+        $waarde{$naam} = substr($plus ? $waarde{$naam} . $r : $r, 0, 4096);
     }
 }
 
@@ -199,7 +223,7 @@ sub analyseer {
 
     if ($w[0]{raw} =~ /^(for|select)$/) {
         lus();
-        $waarde{ $w[1]{raw} } = "" if @w > 1 && $w[1]{raw} =~ /^[A-Za-z_]\w*$/;
+        delete $waarde{ $w[1]{raw} } if @w > 1;
         return;
     }
 
@@ -222,36 +246,53 @@ sub analyseer {
     } elsif ($naam eq "unset") {
         delete $waarde{ $_->{raw} } for @args;
     } elsif ($naam =~ /^(read|mapfile|readarray)$/) {
-        $waarde{ $_->{raw} } = "" for grep { $_->{raw} =~ /^[A-Za-z_]\w*$/ } @args;
+        delete $waarde{ $_->{raw} } for @args;
     } elsif ($naam eq "rm" || $naam eq "rmdir") {
         controleer_rm_doel($_) for @args;
+    } elsif ($naam eq "trap" && @args) {
+        # Claude Code leest de tekst van een trap en van `bash -c` als commando.
+        push @onderlezingen, $args[0]{tekst};
+    } elsif ($naam =~ /^(bash|sh|zsh|dash)$/) {
+        for my $k (0 .. $#args - 1) {
+            next unless $args[$k]{raw} eq "-c";
+            push @onderlezingen, $args[$k + 1]{tekst};
+            last;
+        }
     }
 
     vergeet_en_blind() if $naam eq "case" || grep { $_->{subst} } @args;
 }
 
 # Gemeten: `/`, `//`, `/*`, `/*.json`, `/?`, `/[a]*`, `/{a,b}` en `/.*` prompten; `/x*`, `/.x`,
-# `/.*rc` en `/.*/*` niet.
-sub kan_root_worden { return $_[0] =~ m!^/+(?:\z|[*?\[{]|\.\*/*\z)!; }
+# `/.*rc`, `/.*/` en `/.*/*` niet.
+sub kan_root_worden { return $_[0] =~ m!^/+(?:\z|[*?\[{]|\.\*\z)!; }
 
+# Het oordeel volgt pas na het hele commando: een onbekende expansie verderop telt ook mee.
 sub controleer_rm_doel {
     my ($a) = @_;
-    return unless @{ $a->{exps} };
+
+    if (!@{ $a->{exps} }) {
+        # Bij `*` en `./*` gaat Claude Code na wat er in de huidige map staat.
+        push @bevindingen, ["rm-glob", $a->{tekst}] if !$functie_modus && $a->{raw} =~ m{^(?:\./)?\*$};
+        return;
+    }
+
+    if ($functie_modus) {
+        my $t = woordframe()->{type};
+        my $in_groep = $t eq "group" || $t eq "subst" || $t eq "backtick";
+        $echte_doelen{ $a->{tekst} } = 1;
+        push @bevindingen, ["rm-blind", $a->{tekst}] if $in_groep && !$a->{subst} && kan_root_worden(weergave_zonder($a));
+        return;
+    }
 
     if ($a->{subst}) {
         push @bevindingen, ["rm-subst", $a->{tekst}];
         return;
     }
 
-    if ($functie_modus) {
-        $echte_doelen{ $a->{tekst} } = 1;
-        return;
-    }
-
-    my $r = weergave($a);
-    return unless kan_root_worden($r);
+    $rm_doelen{ $a->{id} } = 1;
     my @leeg = map { $_->{tekst} } grep { weergave_exp($_) eq "" } @{ $a->{exps} };
-    push @bevindingen, ["rm-leeg", $a->{tekst}, $r, join(" ", @leeg)];
+    push @rm_kandidaten, { id => $a->{id}, tekst => $a->{tekst}, met => weergave($a), zonder => weergave_zonder($a), leeg => "@leeg" };
 }
 
 sub sluit_cmd {
@@ -279,13 +320,9 @@ sub sluit_scope {
     return $f;
 }
 
-sub in_substitutie {
-    my $t = woordframe()->{type};
-    return $t eq "subst" || $t eq "backtick";
-}
-
 sub binnen_substitutie {
-    return grep { $_->{type} eq "subst" || $_->{type} eq "backtick" } @stapel;
+    my ($f) = grep { $_->{type} eq "subst" || $_->{type} eq "backtick" } reverse @stapel;
+    return $f;
 }
 
 sub fragment {
@@ -324,7 +361,7 @@ sub gebalanceerd {
 
 sub parameter {
     my ($binnen) = @_;
-    my %e = (tekst => "\${$binnen}");
+    my %e = (tekst => "\${$binnen}", accolade => 1);
     return { %e, waarde => "0" } if $binnen =~ /^#[A-Za-z_\d@*]/;
     return { %e, waarde => "" } if $binnen =~ /^!/ || $binnen !~ /^([A-Za-z_]\w*|\d+|[@*#?!\$-])(.*)$/s;
     my ($naam, $rest) = ($1, $2);
@@ -392,14 +429,14 @@ sub expansie {
     }
 
     if ($nx eq "\$") {
-        # Het proces-id is nooit leeg.
-        letterlijk("\$\$");
+        # Het proces-id is nooit leeg, maar Claude Code kent hem niet.
+        voeg_expansie_toe({ tekst => "\$\$", waarde => "1", speciaal => 1 });
         $i += 2;
         return;
     }
 
     if ($nx =~ /[0-9@*#?!-]/) {
-        voeg_expansie_toe({ tekst => "\$$nx", waarde => "" });
+        voeg_expansie_toe({ tekst => "\$$nx", waarde => "", speciaal => 1 });
         $i += 2;
         return;
     }
@@ -591,7 +628,8 @@ sub sluit_haakje {
 
 sub scheiding {
     sluit_cmd();
-    woordframe()->{samengesteld} = 1 if in_substitutie();
+    my $f = binnen_substitutie();
+    $f->{samengesteld} = 1 if $f;
 }
 
 sub lees {
@@ -654,7 +692,7 @@ while ($i < $n) {
         my $of = $c eq "|";
         sluit_cmd();
 
-        if (in_substitutie()) {
+        if (binnen_substitutie()) {
             $bevroren = 1;
         } elsif ($of) {
             vergeet();
@@ -663,7 +701,7 @@ while ($i < $n) {
         $i += 2;
     } elsif ($c eq "|" || $c eq "&") {
         # Na een pipe of een `&` kent Claude Code geen enkele toegekende waarde meer.
-        if (in_substitutie()) {
+        if (binnen_substitutie()) {
             scheiding();
         } else {
             sluit_cmd();
@@ -691,6 +729,20 @@ while (@stapel) {
 
 begin();
 lees();
+
+# Een onbekende expansie buiten het eigen doel: Claude Code kent voor die rm geen enkele waarde.
+# Staat ze buiten elk rm-doel, dan leest hij het commando ook blind.
+for my $k (@rm_kandidaten) {
+    my $zonder = grep { $_ != $k->{id} } keys %trigger_woorden;
+    my $r = $zonder ? $k->{zonder} : $k->{met};
+    next unless kan_root_worden($r);
+    push @bevindingen, $zonder ? ["rm-blind", $k->{tekst}] : ["rm-leeg", $k->{tekst}, $r, $k->{leeg}];
+}
+
+if (grep { !$rm_doelen{$_} } keys %trigger_woorden) {
+    $blind = 1;
+    %waarde_blind = ();
+}
 
 # Met een functie erin geldt alleen de blinde lezing, over het hele commando.
 if ($functie_gezien) {
@@ -754,8 +806,22 @@ if ($blind) {
             }
 
             push @bevindingen, $echte_doelen{$doel} ? ["rm-blind", $doel] : ["rm-tekst", $weergave];
-            last;
         }
+    }
+}
+
+# De tekst van een trap of `bash -c` krijgt een eigen lezing, tot drie niveaus diep.
+my $diepte = $ENV{FBS_LEZER_DIEPTE} // 0;
+
+if ($diepte < 3) {
+    local $ENV{FBS_LEZER_DIEPTE} = $diepte + 1;
+
+    for my $tekst (@onderlezingen) {
+        my $pid = open2(my $uit, my $in, $^X, $0);
+        print $in $tekst;
+        close $in;
+        push @bevindingen, map { chomp; [split /\t/] } <$uit>;
+        waitpid $pid, 0;
     }
 }
 

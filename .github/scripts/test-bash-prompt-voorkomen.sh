@@ -140,7 +140,7 @@ tegen 'D=/tmp/x; unset D; rm -rf "$D"/*' "als \$D leeg is"
 tegen '(D=/tmp/x); rm -rf "$D"/*' "als \$D leeg is"
 tegen 'x=$(D=/tmp/x); rm -rf "$D"/*' "als \$D leeg is"
 tegen 'X=/tmp/x rm -rf "$X"/*' "als \$X leeg is"
-tegen 'S=$(ls); M=$S; rm -rf "$M"/*' "als \$M leeg is"
+tegen 'S=$(ls); M=$S; rm -rf "$M"/*' "rm-doel '\$M/*'"
 tegen 'rm -rf "${X:-$Y}"/*' "als \${X:-\$Y} leeg is"
 tegen 'rm -rf "${X:-""}"/*' "als \${X:-\"\"} leeg is"
 tegen 'rm -rf "${X:+/tmp}"/*'
@@ -223,7 +223,7 @@ door 'git rm "$f"/*'
 door 'podman rm -f "$cid"/*'
 door 'echo "rm -rf $X/*"'
 door "sed -i 's/rm -rf \$X\\/\\*//' f.sh"
-door "trap 'rm -rf \"\$D\"/*' EXIT"
+tegen "trap 'rm -rf \"\$D\"/*' EXIT" "rm-doel '\$D/*'"
 door 'rm -rf /tmp/x 2>/dev/null; ls >"$OUT"/*'
 door $'cat > s.sh <<EOF\nrm -rf "$X"/*\nEOF'
 
@@ -241,17 +241,17 @@ tegen "f(){ printf '%s\\n' \"\$1\"; }; f 'echo a; rm -rf \"\$X\"/*'" "Tekst die 
 tegen "for c in 'echo a; rm -rf \"\$X\"/*'; do printf '%s\\n' \"\$c\"; done" "Tekst die op een rm lijkt"
 tegen "printf '%s\\n' \"\$(echo b)\" 'echo a; rm -rf \"\$X\"/*'" "Tekst die op een rm lijkt"
 tegen "printf '%s\\n' \"\`echo b\`\" 'echo a; rm -rf \"\$X\"/*'" "Tekst die op een rm lijkt"
-tegen "while false; do :; done; printf '%s\\n' 'echo a && rm -rf \"\$D\"/*'" "Tekst die op een rm lijkt"
+door "while false; do :; done; printf '%s\\n' 'echo a && rm -rf \"\$D\"/*'"
 tegen "function f { :; }; printf '%s\\n' 'a | rm -rf \"\$D\"/.*'" "Tekst die op een rm lijkt"
 
 # Na een functie, pipe, `||`, subshell of substitutie als argument kent Claude Code geen
 # toegekende waarde meer; in een lus alleen die van ervoor.
-tegen 'f() { local M=/tmp/m; rm -rf "$M"/*; }' "met een functie in dit commando"
-tegen 'f () { M=/tmp/m; rm -rf "$M"/*; }; f' "met een functie in dit commando"
-tegen 'f() { :; }; M=/tmp/m; rm -rf "$M"/*' "met een functie in dit commando"
+tegen 'f() { local M=/tmp/m; rm -rf "$M"/*; }' "door een functie of een variabele"
+tegen 'f () { M=/tmp/m; rm -rf "$M"/*; }; f' "door een functie of een variabele"
+tegen 'f() { :; }; M=/tmp/m; rm -rf "$M"/*' "door een functie of een variabele"
 tegen 'for i in a; do M=/tmp/m; rm -rf "$M"/*; done' "als \$M leeg is"
-tegen 'M=/tmp/m; f() { :; }; for i in a; do rm -rf "$M"/*; done' "met een functie in dit commando"
-tegen 'M=/tmp/m; f(){ :; }; false && rm -f "$M"/*' "met een functie in dit commando"
+tegen 'M=/tmp/m; f() { :; }; for i in a; do rm -rf "$M"/*; done' "door een functie of een variabele"
+tegen 'M=/tmp/m; f(){ :; }; false && rm -f "$M"/*' "door een functie of een variabele"
 tegen 'M=/tmp/m; ls | cat; rm -rf "$M"/*' "als \$M leeg is"
 tegen 'M=/tmp/m; true || false; rm -rf "$M"/*' "als \$M leeg is"
 tegen 'M=/tmp/m; (cd /tmp); rm -rf "$M"/*' "als \$M leeg is"
@@ -263,8 +263,8 @@ tegen 'M=/tmp/m; echo "$((1+1))"; rm -rf "$M"/*' "als \$M leeg is"
 tegen 'M=/tmp/m; cat <(echo a); rm -rf "$M"/*' "als \$M leeg is"
 tegen $'M=/tmp/m; cat <<EOF\nx\nEOF\nrm -rf "$M"/*' "als \$M leeg is"
 tegen 'D=/tmp/x | true; rm -rf "$D"/*' "als \$D leeg is"
-tegen 'M=/tmp/m; function f { :; }; rm -rf "$M"/*' "met een functie in dit commando"
-tegen 'M=/tmp/m; x="${Y:-$(pwd)}"; rm -rf "$M"/*' "als \$M leeg is"
+tegen 'M=/tmp/m; function f { :; }; rm -rf "$M"/*' "door een functie of een variabele"
+tegen 'M=/tmp/m; x="${Y:-$(pwd)}"; rm -rf "$M"/*' "rm-doel '\$M/*'"
 tegen 'M=/tmp/m; x="`echo b`"; rm -rf "$M"/*' "als \$M leeg is"
 tegen 'M=/tmp/m; cat < <(echo a); rm -rf "$M"/*' "als \$M leeg is"
 tegen 'D=(); rm -rf "$D"/*' "als \$D leeg is"
@@ -449,7 +449,7 @@ door $'cat > s.sh <<EOF\na\nrm -rf "$X"/*\nEOF'
 # --- ronde 3, gemeten ---
 
 # Een functie ergens in het commando, ook na de rm.
-tegen 'M=/tmp/m; rm -rf "$M"/*; f(){ :; }' "met een functie in dit commando"
+tegen 'M=/tmp/m; rm -rf "$M"/*; f(){ :; }' "door een functie of een variabele"
 tegen "M=/tmp/m; for i in a; do :; done; f(){ :; }; printf x 'a; rm -rf \"\$M\"/*'" "Tekst die op een rm lijkt"
 
 # Binnen $(...): `;`, `|` en een geneste "$(...)" vergeten en lezen blind; `&&`/`||` bevriezen
@@ -460,7 +460,7 @@ tegen $'M=/tmp/m; x=$(echo a\necho b); rm -rf "$M"/*' "als \$M leeg is"
 tegen 'x=$(echo a && echo b); M=/tmp/m; rm -rf "$M"/*' "als \$M leeg is"
 tegen "x=\$(echo a; echo b); printf x 'a; rm -rf \"\$X\"/*'" "Tekst die op een rm lijkt"
 tegen "x=\$(echo a | cat); printf x 'a; rm -rf \"\$X\"/*'" "Tekst die op een rm lijkt"
-tegen 'M=/tmp/m; H=$(cd "$(dirname "$M")" && pwd); rm -rf "$M"/*' "als \$M leeg is"
+tegen 'M=/tmp/m; H=$(cd "$(dirname "$M")" && pwd); rm -rf "$M"/*' "rm-doel '\$M/*'"
 tegen 'M=/tmp/m; x=$(echo "$(echo a)"); rm -rf "$M"/*' "als \$M leeg is"
 tegen "x=\"\$(echo b)\"; printf x 'a; rm -rf \"\$X\"/*'" "Tekst die op een rm lijkt"
 tegen "x=\"\`echo b\`\"; printf x 'a; rm -rf \"\$X\"/*'" "Tekst die op een rm lijkt"
@@ -520,6 +520,100 @@ done
 for doel in '/.*rc' '/.*/x' '/x*' '/.x' '/x/*' '/.' '*' '/.*/*'; do
     door "D=\$(mktemp -d); rm -rf \"\$D\"$doel"
 done
+
+# --- ronde 4, gemeten ---
+
+# Een variabele die Claude Code niet kent, `${...}`, `$$` of een speciale parameter ergens in het
+# commando, ook na de rm: geen enkele waarde, en blind. In het rm-doel zelf telt ze niet.
+for voor in 'echo "$X"' 'true "$X"' 'cd "$X"' 'echo a > "$X"/out.txt' 'X2="$X"' '[[ -d "$X" ]]' \
+    'rm -f "$X"/a.txt' 'echo $?' 'echo "${M}"' 'echo "$$"' 'D=$(mktemp -d); echo "$D"'; do
+    tegen "M=/tmp/m; $voor; rm -rf \"\$M\"/*" "rm-doel '\$M/*'"
+done
+
+tegen 'echo "$X"; M=/tmp/m; rm -rf "$M"/*' "rm-doel '\$M/*'"
+tegen 'M=/tmp/m; rm -rf "$M"/*; echo "$X"' "rm-doel '\$M/*'"
+tegen 'D=$(mktemp -d); W="$D/werk"; rm -rf "$W"/*' "rm-doel '\$W/*'"
+tegen 'D="$X/sub"; rm -rf "$D"/*' "rm-doel '\$D/*'"
+tegen 'D=$PWD/sub; rm -rf "$D"/*' "rm-doel '\$D/*'"
+tegen 'D=${TMPDIR:-/tmp}/x; rm -rf "$D"/*' "rm-doel '\$D/*'"
+tegen 'D="${X:?}/sub"; rm -rf "$D"/*' "rm-doel '\$D/*'"
+tegen 'D=/tmp/d; D=$D/sub; rm -rf "$D"/*' "rm-doel '\$D/*'"
+tegen 'D=/tmp/d; D+=$EXT; rm -rf "$D"/*' "rm-doel '\$D/*'"
+tegen "echo \"\$Y\"; printf x 'a; rm -rf \"\$X\"/*'" "Tekst die op een rm lijkt"
+tegen "printf x 'a; rm -rf \"\$X\"/*' \"\$X\"" "Tekst die op een rm lijkt"
+tegen "git -C \"\$X\" log --grep='opruimen; rm -rf \"\$X\"/*'" "Tekst die op een rm lijkt"
+door 'M=/tmp/m; ls "$M"; rm -rf "$M"/*'
+door 'M=/tmp/m; echo $M; rm -rf "$M"/*'
+door 'M=/tmp/m; D="$M/sub"; rm -rf "$M"/*'
+door 'M=/tmp/m; S=$M/x; rm -rf "$M"/*'
+door 'M=/tmp/m; echo "$HOME"; rm -rf "$M"/*'
+door 'M=/tmp/m; echo $((1+1)); rm -rf "$M"/*'
+door 'M=/tmp/m; rm -rf "$X$M"/*'
+door 'D=/tmp/d; D=/tmp/d; rm -rf "$D"/*'
+
+# trap, bash -c, sh -c en xargs.
+tegen "trap 'echo a; rm -rf \"\$X\"/*' EXIT" "rm-doel '\$X/*'"
+tegen "D=\$(mktemp -d); trap 'rm -rf \"\$D\"/*' EXIT" "rm-doel '\$D/*'"
+tegen "bash -c 'echo a; rm -rf \"\$X\"/*'" "rm-doel '\$X/*'"
+tegen "sh -c 'rm -rf \"\$X\"/*'" "rm-doel '\$X/*'"
+tegen "timeout 5 bash -c 'rm -rf \"\$X\"/*'" "rm-doel '\$X/*'"
+tegen 'xargs rm -rf "$X"/* </dev/null' "rm-doel '\$X/*'"
+tegen 'xargs -I{} rm -rf "$X"/*' "rm-doel '\$X/*'"
+tegen 'xargs -I {} rm -rf "$X"/*' "rm-doel '\$X/*'"
+tegen "bash -e -c 'rm -rf \"\$X\"/*'" "rm-doel '\$X/*'"
+tegen 'while false; do M=/tmp/m; rm -rf "$M"/*; done' "als \$M leeg is"
+tegen "M=/tmp/m; for i in a; do :; done; echo \"\$X\"; printf x 'a; rm -rf \"\$M\"/*'" "Tekst die op een rm lijkt"
+door "trap 'rm -rf \"\$D\"' EXIT"
+door "bash -c 'D=/tmp/d; rm -rf \"\$D\"/*'"
+
+# `*` en `./*` als doel; `.*`, `./.*` en `*.json` niet.
+tegen 'rm -rf ./*' "rm-doel './*'" "\${D:?}"
+tegen 'rm -rf *' "rm-doel '*'"
+tegen 'env rm -rf ./*' "rm-doel './*'"
+door 'rm -rf .*'
+door 'rm -rf ./.*'
+door 'rm -f *.json'
+door 'rm -rf "$X"/.*/'
+door 'rm -rf /*'
+
+# Met een functie: een rm in een subshell of substitutie ziet Claude Code wel, een $(...)-doel niet.
+tegen 'f(){ :; }; (rm -rf "$X"/*)' "rm-doel '\$X/*'"
+tegen 'f(){ :; }; x=$(rm -rf "$Y"/*)' "rm-doel '\$Y/*'"
+door 'f(){ :; }; rm -rf "$(pwd)"/x'
+door 'f() { rm -f "$(pwd)"; }'
+door 'f(){ :; }; rm -rf "$X"'
+
+draai 'f(){ :; }; rm -rf "$A"/* "$B"/*'
+verwacht "met een functie: elk doel genoemd" 2 "rm-doel '\$A/*'" "rm-doel '\$B/*'"
+
+# Een subshell binnen $(...): `;` en `|` daarin tellen voor de substitutie, `||` niet.
+tegen 'M=/tmp/m; x=$( (echo a; echo b) ); rm -rf "$M"/*' "als \$M leeg is"
+tegen 'M=/tmp/m; x=$( (echo a | cat) ); rm -rf "$M"/*' "als \$M leeg is"
+tegen "x=\$( (echo a) | cat); printf x 'a; rm -rf \"\$X\"/*'" "Tekst die op een rm lijkt"
+door 'M=/tmp/m; x=$( (echo a || echo b) ); rm -rf "$M"/*'
+door 'M=/tmp/m; x=$( ( (cd /tmp) ) ); rm -rf "$M"/*'
+tegen 'M=/tmp/m; x=<(echo a); rm -rf "$M"/*' "als \$M leeg is"
+tegen 'M=/tmp/m; x=`echo a; echo b`; rm -rf "$M"/*' "als \$M leeg is"
+door 'M=/tmp/m; x=`echo a || true`; rm -rf "$M"/*'
+
+# while en until maken niet blind; een tweede lus vergeet de blinde waarden niet.
+door "until true; do :; done; printf x 'a; rm -rf \"\$X\"/*'"
+door "for i in a; do :; done; M=/tmp/m; for j in b; do :; done; printf x 'a; rm -rf \"\$M\"/*'"
+
+# Kleine vormen.
+tegen 'my-fn() { :; }; (rm -rf "$M"/*)' "rm-doel"
+tegen 'f( ) { :; }; (rm -rf "$M"/*)' "rm-doel"
+tegen "f(){ :; }; printf x 'a; /bin/rm -rf \"\$X\"/*'" "Tekst die op een rm lijkt"
+tegen "f(){ :; }; printf x 'a; sudo -E -H rm -rf \"\$X\"/*'" "Tekst die op een rm lijkt"
+tegen "f(){ :; }; printf x 'a; rm -rf \"\${X:-\$Y}\"/*'" "Tekst die op een rm lijkt"
+door $'cat <<EOF\nEOFX\nrm -rf "$X"/*\nEOF'
+tegen '/usr/bin/rm -rf "$X"/*' "rm-doel"
+
+# shellcheck disable=SC2016 # de expansies horen letterlijk in het commando
+groei='X=/ab;'
+for _ in $(seq 1 30); do groei+=' Y=$X$X; X=$Y$Y;'; done
+draai "$groei rm -rf \"\$X\"/*"
+verwacht "exponentieel groeiende waarde: begrensd en binnen de tijd" 0
 
 # --- invoer en uitzetten ---
 
