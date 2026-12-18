@@ -60,7 +60,7 @@ Grens tussen NL en EN — geldt voor identifiers én comments/KDoc:
 
 ## Architectuurprincipes
 
-- **OpenAPI-first:** De OpenAPI spec per service (`berichtenuitvraag-api.yaml`, `berichtenmagazijn-api.yaml`, `stelselregister-api.yaml`) is de bron van waarheid. Interfaces worden gegenereerd; Kotlin resources implementeren deze. De sessiecache en het magazijnregister zijn interne libraries zonder eigen API-spec: hun CDI-facades (`Sessiecache`, `Magazijnregister`) zijn daar het contract. Uitzondering: de beheerportaal-API op de beheerpoort krijgt een eigen spec buiten `openapi/` (anders publiceert SmallRye hem mee), gegenereerde modellen en routes met de hand, omdat de beheerpoort geen JAX-RS kent (besluit in `docs/beheerportaal-api.md`; er is nog geen route).
+- **OpenAPI-first:** De OpenAPI spec per service (`berichtenuitvraag-api.yaml`, `berichtenmagazijn-api.yaml`, `stelselregister-api.yaml`, `beheerconsole-api.yaml`) is de bron van waarheid. Interfaces worden gegenereerd; Kotlin resources implementeren deze. De sessiecache en het magazijnregister zijn interne libraries zonder eigen API-spec: hun CDI-facades (`Sessiecache`, `Magazijnregister`) zijn daar het contract. Uitzondering: de beheerportaal-API op de beheerpoort krijgt een eigen spec buiten `openapi/` (anders publiceert SmallRye hem mee), gegenereerde modellen en routes met de hand, omdat de beheerpoort geen JAX-RS kent (besluit in `docs/beheerportaal-api.md`; er is nog geen route).
 - **Functionele packages:** `berichten/`, `magazijn/`, `notificatie/`, `sessie/` — niet technisch (`controller/`, `service/`).
 - **NL API Design Rules:** `/api/v1` prefix, camelCase JSON, `application/problem+json` fouten (RFC 9457), `API-Version` header, HAL `_links`. Spec valideren met de ADR-linter (zie Tooling).
 - **ExceptionMappers in fbs-common:** `ProblemExceptionMapper` (WebApplicationException, maskeert 5xx met correlation-id; een 405 krijgt de `Allow` uit de spec in `fbs.openapi.spec`, want Quarkus REST zet die niet), `ConstraintViolationExceptionMapper` (Bean Validation), `DomainValidationExceptionMapper` (domein-invarianten), `JsonProcessingExceptionMapper`/`MismatchedInputExceptionMapper` (Jackson, zonder originalMessage lek), `UncaughtExceptionMapper` (vangnet voor alle overige `Exception`s, 500 + correlation-id). Gedeelde response-helpers: `problemResponse(...)` en `maskedServerErrorProblem(...)` in `ProblemResponses.kt`.
@@ -82,88 +82,31 @@ Grens tussen NL en EN — geldt voor identifiers én comments/KDoc:
 - **Tests:** Mock externe clients via `@Mock @ApplicationScoped` CDI beans in test-package
 - **Commentaar:** leg het *waarom* vast (niet-evidente beslissing, security-/contract-invariant), niet het *wat* dat de code al toont. Herhaal aan een call-site niet wat de KDoc van de aangeroepen functie/veld al beschrijft. Houd het kort: condenseer rationale tot enkele regels; laat opsommingen/voorbeelden weg die niets verduidelijken. Ga uit van werken-naar-productie — geen "PoC"/"voorlopig"/productie-twijfel in comments; verwijs naar toekomstig werk alleen via `TODO(#ticket)`. Geen verwijzingen naar review-iteratie-bevindingen (`K1`, `B7`, `W3`, etc.) in comments of test-namen — die labels zijn buiten de oorspronkelijke review-sessie niet terug te vinden en rotten. Beschrijf het probleem zelf, niet hoe het ontdekt werd. Verwijs evenmin naar CLAUDE.md-regels of -secties (`zie CLAUDE.md ...`) in comments — beschrijf de regel/het waarom zelf, zodat een comment zonder CLAUDE.md leesbaar blijft.
 
-## Code-stijl Kotlin
+## Padgebonden regels
 
-- **Lege regels rond multi-line blokken:** plaats een lege regel vóór én ná elk statementblok tussen accolades dat over meerdere regels loopt. De regel scheidt het blok van naburige code op hetzelfde nesting-niveau. Geen lege regel nodig tussen twee opeenvolgende **openings**-accolades (het blok is het éérste in zijn bovenliggende scope) of tussen twee opeenvolgende **sluit**-accolades (het blok is het láátste). Single-line lambdas (`items.filter { it.actief }`) vallen buiten deze regel.
-- **Lege regels rond control-statements:** `if`, `when`, `for`, `while`, `do-while` en `try` krijgen — óók in single-line-vorm zonder accolades — een lege regel ervóór en erná wanneer ze als zelfstandig statement staan binnen een functie- of blokscope. Bij meertraps-vormen telt de héle keten als één statement: géén lege regels tussen `if`/`else if`/`else` of tussen `try`/`catch`/`finally`. Wanneer een control-expressie deel is van een assignment of return (`val y = if (x > 0) x else -x`, `return when (...) { ... }`), is geen lege regel nodig — de assignment/return is dan zelf het statement en valt onder zijn eigen scheiding.
-
-Goed:
-```kotlin
-class Voorbeeld {
-    fun bereken(x: Int): Int {
-        val basis = x * 2
-
-        if (basis < 0) return -1
-
-        val gecorrigeerd = basis + offset
-
-        return when {
-            gecorrigeerd > 100 -> 100
-            gecorrigeerd < 0 -> 0
-            else -> gecorrigeerd
-        }
-    }
-
-    fun classify(x: Int): String {
-        val genormaliseerd = normaliseer(x)
-
-        if (genormaliseerd > 0) {
-            return "positief"
-        } else if (genormaliseerd < 0) {
-            return "negatief"
-        } else {
-            return "nul"
-        }
-    }
-}
-```
-
-Niet:
-```kotlin
-class Voorbeeld {
-    fun bereken(x: Int): Int {
-        val basis = x * 2
-        if (basis < 0) return -1
-        val gecorrigeerd = basis + offset
-        return when {
-            gecorrigeerd > 100 -> 100
-            gecorrigeerd < 0 -> 0
-            else -> gecorrigeerd
-        }
-    }
-    fun classify(x: Int): String {
-        val genormaliseerd = normaliseer(x)
-        if (genormaliseerd > 0) {
-            return "positief"
-        } else if (genormaliseerd < 0) {
-            return "negatief"
-        } else {
-            return "nul"
-        }
-    }
-}
-```
+Naast de twee routes staan in `.claude/rules/` de regels die alleen voor bepaalde bestanden gelden:
+`kotlin-stijl.md` (lege regels in `*.kt`), `database.md` (migraties, entiteiten en hun tests) en
+`ci.md` (`.github/`: de gedeelde scripts, en waar een ZAD-project-id nog meer staat). Ze laden pas
+bij Read, Edit of Write van zo'n bestand; werk je via `grep`, `sed` of `git show`, lees het
+regelbestand dan zelf.
 
 ## Database & migraties
 
-- **Surrogate PK per tabel:** elke tabel heeft `id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY`. Business-keys (UUID's, OIN, etc.) zijn unique-constrained kolommen, nooit PK.
-- **FK's op surrogate PK:** child-tabellen verwijzen via `<parent>_db_id BIGINT` naar `parent.id`, niet via de business-key. JPA-relatie: `@ManyToOne(LAZY) @JoinColumn(name = "<parent>_db_id")`.
-- **FK's zonder `ON DELETE CASCADE` tenzij opzettelijk:** soft-delete is de default voor `berichten`; CASCADE ondergraaft de soft-delete-semantiek en is een voetkanon als ooit hard-delete wordt toegevoegd. Default = RESTRICT.
-- **Flyway migraties zijn immutable na toepassing:** wijzig een bestaande `V*.sql` nooit; voeg een nieuwe `V(N+1)__...sql` toe. Lokale rollback-scripts staan onder `src/main/resources/db/rollback/V*.sql` (handmatig draaien + `flyway_schema_history`-rij opruimen).
-- **Test-cleanup volgorde** met RESTRICT-FK's: child-tabellen eerst (`statusRepository.deleteAll()` → `bijlageRepository.deleteAll()` → `berichtRepository.deleteAll()`).
-- **`@Lob byte[]` NIET op PostgreSQL:** mapt naar `oid` (Large Object) i.p.v. `bytea`. Hibernate 6 default mapping (`byte[]` zonder annotatie) → VARBINARY → BYTEA is correct.
+Surrogate PK, FK's via `<parent>_db_id`, RESTRICT in plaats van CASCADE, immutable
+Flyway-migraties, in tests opruimen van child naar parent, geen `@Lob byte[]`: uitgewerkt in
+`.claude/rules/database.md`.
 
 ## Quarkus configuratie
 
 - **Security-headers staan op de Vert.x-laag, niet in config of een JAX-RS-filter:** `fbs-common/SecurityHeaders` bepaalt de waarden, `SecurityHeadersRegistratie` plaatst ze via een `headersEndHandler` met `set`. Dat is de enige laag waar een header te *vervangen* is; `quarkus.http.header.*` en `quarkus.http.filter.*` vóegen toe en kennen bovendien één pad per headernaam. Twee lagen naast elkaar leverde eerder elke header dubbel op — en twee CSP-headers doorsnijdt een browser tot de strengste, dus een padspecifieke waarde is zo niet uit te drukken. Voeg security-headers voor de **stelsel-diensten** dus niet toe in `application.properties` of in een `ContainerResponseFilter`. De demo-modules hangen bewust niet aan `fbs-common` en zetten ze wél in hun eigen `application.properties` — daar is dat de juiste plek.
-- **`SecurityHeadersRegistratie` staat per dienst, niet in fbs-common:** alleen de wáárden zijn gedeeld. Elke consumer van `fbs-common` erft de jandex-index en dus elke bean daarin, ook `fbs-berichtensessiecache` — een library die een Quarkus zónder HTTP-laag start en daardoor omviel op een `ClassNotFoundException` voor `Filters` (de Vert.x-runtime stond er als `provided` niet op). Een bibliotheek die door niet-HTTP-consumers wordt gebruikt, hoort geen HTTP-bedrading te bevatten. De kopieën (magazijn, uitvraag, stelselregister) moeten identiek blijven; een volgende dienst krijgt zijn eigen kopie.
+- **`SecurityHeadersRegistratie` staat per dienst, niet in fbs-common:** alleen de wáárden zijn gedeeld. Elke consumer van `fbs-common` erft de jandex-index en dus elke bean daarin, ook `fbs-berichtensessiecache` — een library die een Quarkus zónder HTTP-laag start en daardoor omviel op een `ClassNotFoundException` voor `Filters` (de Vert.x-runtime stond er als `provided` niet op). Een bibliotheek die door niet-HTTP-consumers wordt gebruikt, hoort geen HTTP-bedrading te bevatten. De kopieën van magazijn, uitvraag en stelselregister moeten identiek blijven; die van de beheerconsole wijkt bewust af (policy voor de webapp, `no-cache` op het app-document). Een volgende dienst krijgt zijn eigen kopie.
 - **CSP verschilt per pad:** API-paden (inclusief `/openapi.json`) krijgen `default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`; alles onder het non-application root-pad (`/q`) houdt alleen `frame-ancestors 'none'`, want Swagger UI en de dev-UI laden hun eigen script en stylesheet. Let op: Quarkus levert `quarkus.http.non-application-root-path` relatief terug (`q`, niet `/q`).
 - **Een `inline`-bijlage mag same-origin geframed worden:** die responses krijgen `SAMEORIGIN` + `frame-ancestors 'self'` (plus `img-src`/`object-src 'self'`, anders blijft de weergave leeg). De beslissing hangt aan de `Content-Disposition` die er al op staat en niet aan het pad — zo zijn "mag getoond worden" en "mag ingesloten worden" per definitie dezelfde verzameling. Toegestaan binnen NCSC U/PW.03-04 (`SAMEORIGIN` "indien functioneel noodzakelijk"; `frame-ancestors: none of self`); een benóémde vreemde origin valt buiten die norm. De internet.nl-toets is ruimer: die slaagt zodra `frame-ancestors` `'self'` of `'none'` bevat, ook met andere origins ernaast (`checks/tasks/http_headers.py` in internetstandards/Internet.nl), dus een groene toets bewijst niet dat aan de NCSC-norm is voldaan.
 - **`/openapi.json` expliciet configureren:** ADR-vereiste; default Quarkus-path is `/q/openapi`. Alle diensten hebben `quarkus.smallrye-openapi.path=/openapi.json`, en leveren hetzelfde document ook onder het basisadres (`/api/v1/openapi.json`, pad in de spec, `specificatie/SpecificatieResource`); zo slaagt de ADR-lint. Magazijn, uitvraag en beheerconsole zetten `Access-Control-Allow-Origin: *` op alleen dat pad; het stelselregister is als geheel publiek, en zijn CORS-configuratie zet de `Origin` van het verzoek terug. Het gepubliceerde document ís de geschreven spec (`quarkus.smallrye-openapi.additional-docs-directory=openapi` met `mp.openapi.scan.disable=true`): het skelet dat SmallRye uit de code afleidt mist servers, contact, headers en foutresponses, en haalt de ADR-toets niet. `GepubliceerdeSpecTest` per dienst eist gelijkheid; zet dus geen `info-title`/`info-version` in de config, die overschrijven het document. Het magazijnportaal van de beheerconsole publiceert de spec min wat `x-beheerportaal: stelsel` draagt; `MagazijnportaalTest` toetst dat.
 - **Meetgegevens op de beheerpoort, health op de applicatiepoort:** `quarkus.management.enabled=true` met `quarkus.management.port=2${quarkus.http.port}` (8090 → 28090) en `quarkus.management.host=${quarkus.http.host}`, zodat `/q/metrics` niet via het publieke adres komt en diensten in één netns niet botsen. `quarkus.smallrye-health.management.enabled=false` en `quarkus.smallrye-openapi.management.enabled=false` houden `/q/health` en `/openapi.json` waar ZAD, Kubernetes en het statusdashboard ze lezen. De beheerpoort eist het bearer-token uit `METRICS_AUTH_TOKEN` (`BeheerpoortBeveiliging` per dienst, de regel in `fbs-common/BeheerpoortToegang`); zonder token is hij alleen in `dev`/`test` open. Op ZAD koppelt `.github/scripts/meetgegevens-scraper.sh` de dienst `metrics-scraper` aan het component. Zie `docs/operations/meetgegevens.md`.
 - **`quarkus.jackson.serialization-inclusion=non_null`:** optionele HAL-velden (bv. `_links.next` op laatste pagina) moeten afwezig zijn i.p.v. `null`, anders faalt `swagger-request-validator` op de Problem-schema-check.
 - **Dynamic Content-Type pattern:** voor endpoints met variabel MIME-type (bv. bijlage-download) — OpenAPI `content: '*/*':` + een `ContainerResponseFilter` die `Content-Type` overschrijft uit een unieke request-property. **NameBinding (`@NameBinding`) werkt niet** op override-methodes vanuit gegenereerde JAX-RS interfaces in Quarkus REST; property-driven gating is de werkbare guard (zie `BijlageContentTypeFilter`).
-- **Een dienst zonder logboek zet `fbs.logboek.afwezig=true`:** `fbs-common` levert ook onderdelen voor diensten die persoonsgegevens verwerken. Het stelselregister doet dat niet en sluit ze uit: de validators via `quarkus.arc.exclude-types`, en `LogboekContextDefaultFilter` via deze build-time-property — `exclude-types` haalt een JAX-RS-provider wel uit CDI maar niet uit de registratie als filter, en dan draait hij zonder zijn injectie.
+- **Een dienst zonder logboek zet `fbs.logboek.afwezig=true`:** `fbs-common` levert ook onderdelen voor diensten die persoonsgegevens verwerken. Het stelselregister en de beheerconsole doen dat niet en sluiten ze uit: de validators via `quarkus.arc.exclude-types`, en `LogboekContextDefaultFilter` via deze build-time-property — `exclude-types` haalt een JAX-RS-provider wel uit CDI maar niet uit de registratie als filter, en dan draait hij zonder zijn injectie.
 
 ## Build & test commando's
 
@@ -218,31 +161,8 @@ oplossen of bewust accepteren-met-reden. "Build groen" is alleen een betrouwbaar
 kwaliteitssignaal als er geen onverklaarde nieuwe waarschuwingen bij komen. Nieuwe,
 onverklaarde waarschuwingen blokkeren een PR tot ze getrieerd zijn.
 
-Bewust geaccepteerde waarschuwingen (buiten eigen beheer — uit de Maven-wrapper en
-transitieve libraries, niet uit onze code of config):
-
-- `java.lang.System::load has been called ... (restricted method)` — jansi, via de
-  Maven-wrapper-CLI. Niet beïnvloedbaar zonder de wrapper te patchen.
-- `sun.misc.Unsafe::objectFieldOffset is deprecated` — guava, transitief via de
-  Maven-wrapper. Verdwijnt zodra de upstream-libs migreren.
-- `LogManager accessed before the "java.util.logging.manager" system property was set`
-  — initialisatie-volgorde van de JBoss LogManager in de test-bootstrap. Geen effect op test- of
-  runtime-gedrag zolang `quarkus.bootstrap.blocking-task-runner` in de Surefire-configuratie van
-  de parent-pom staat; zonder die instelling kon hij de teststart laten vastlopen.
-- `OpenJDK 64-Bit Server VM warning: Sharing is only supported for boot loader classes because
-  bootstrap classpath has been appended`, meestal direct gevolgd door `A Java agent has been loaded
-  dynamically (…byte-buddy-agent…)` — MockK laadt bij zijn eerste mock de byte-buddy-agent en zet zijn
-  eigen klassen op het bootstrap-classpath, opnieuw na elke herstart van Quarkus in een testrun (een
-  nieuwe classloader); met class data sharing (standaard aan sinds JDK 12) meldt de JVM dat. Alleen in test-JVM's, ook op
-  `main`, en weg met `-Xshare:off`; dat kost elke test-JVM opstarttijd en lost niets op, dus niet gedaan.
-- Micrometer: `This Gauge has been already registered (MeterId{name=...` — Quarkus registreert
-  een gauge twee keer. `http.server.active.connections` komt dubbel voor de applicatie- en de
-  beheerpoort (sinds `quarkus.management.enabled=true`). `redis.pool.queue.size` komt dubbel voor de
-  blocking- en de reactieve Redis-datasource op één pool (sinds de Micrometer-extensie). Micrometer
-  houdt telkens de eerste registratie; de meetwaarde klopt. Niet uit onze code.
-- JaCoCo: `Cannot transform ...$$inlined$assertThrows... archive could not be found` — de
-  klassen die Kotlin voor een geïnlinede `assertThrows` in een test genereert; alleen
-  testklassen, die buiten de meting vallen, dus geen effect op de coverage-gate.
+De bewust geaccepteerde waarschuwingen staan op één plek: de skill `/warnings-triage`
+(`.claude/skills/warnings-triage/SKILL.md`). Accepteer je er een, voeg hem daar toe.
 
 ## ZAD deploy & GitOps (debug)
 
@@ -258,11 +178,7 @@ Wat je hoe dan ook moet weten:
   teruggedraaid. Reactiveren en schalen gaat via OM, dat commit naar de Git-repo die Argo volgt.
 - **Projecten (project-id = OM-project):** `berichtenuitvraag` = `mpfb-8wh`,
   `magazijnen` = `mpfm-w3h`, `externe-stubs` = `mpfpsm-lcl`, `stelselregister` = `mpfs-rab`, `beheerconsole` = `fb-m6c`; de monitoring van `test` staat in `fbs-beheer` = `fb-bva` (`demo/environment/zad-beheer/`, zonder previews). Deployment-namen: `test` (baseline,
-  push→main) en `pr-<n>` (previews). Een id wijzigen moet in `.github/workflows/deploy.yml`, in de
-  matrix van `.github/workflows/cleanup-preview.yml`, in de `zad`-matrix van
-  `.github/workflows/preview-resten.yml` (`test-preview-resten.sh` eist dat die laatste twee gelijk zijn),
-  in de tabel van `.github/scripts/meetgegevens-scraper.sh` (`test-meetgegevens-scraper.sh` legt hem
-  naast `deploy.yml`), en voor de monitoring in `demo/environment/zad-beheer/prometheus.yml` en `inrichten.sh`.
+  push→main) en `pr-<n>` (previews). Waar een id nog meer staat, zegt `.claude/rules/ci.md`.
 - **`DELETE /api/v2/projects/{p}/{d}` is DESTRUCTIEF.** Het draait Argo `prune`+`Delete` en, voor
   projecten met de `postgresql-database`-service, `database_cleanup` → DB-data weg (geverifieerd
   2026-07-02 op magazijnen `mpfm-w3h`). Doe het nooit zonder de gids erbij — en niet om een door
@@ -292,6 +208,7 @@ Wat je hoe dan ook moet weten:
 | `services/stelselregister/`            | Het magazijnregister als ondertekend stelseldocument (JWS, ES256). Sleutel uit een PKCS#12-keystore; een wegwerpketen alleen in ontwikkel- en testmodus, gekoppeld aan de launch mode |
 | `services/beheerconsole/`              | Beheerconsole: Quarkus met Quinoa, de React-app in `src/main/webui` (`shell/` gedeelde opmaak, `onderdelen/<naam>/` de schermen). Levert twee portalen uit één bron, gekozen bij het bouwen met `beheerconsole.portaal` (`stelsel`, `magazijn`): `@IfBuildProperty` in de backend, `src/portalen/` in de app, `x-beheerportaal` in de spec (README). Logt zelf in bij Keycloak (`quarkus-oidc`), met drie rollen per portaal en `@RolesAllowed` per resource (README, "Inloggen en rollen"). Opgezet om later met `MinBZK/moza-nmc-portaal` samen te gaan. npm-versies exact gepind, `npm ci` tegen de lockfile |
 | `services/stelselregister/src/main/resources/openapi/stelselregister-api.yaml` | OpenAPI spec stelseldocument, met de verificatiestappen voor afnemers |
+| `docs/analyse-rollen-beheerportalen.md` | De rollen in de beheerportalen (meekijker, beheerder, logboekinzage), waar ze vandaan komen en hoe ze op de keten-autorisatie (AuthZEN) aansluiten |
 | `docs/beheerportaal-api.md`            | Hoe een beheerportaal een dienst bevraagt en bedient (beheerpoort, eigen token per pad, eigen spec), de toestand uit Prometheus leest en naar een dashboard linkt |
 | `docs/stelseldocument-toepassingsprofiel.md` | Hoe FBS het stelseldocument uit BK Connect invult: vorm, geldigheid, verificatie, afwijkingen |
 | `demo/environment/stelselregister/`    | Sleutelketen voor de demo (`pki/maak-keten.sh`); de inrichting op ZAD staat in `demo/environment/zad-demo/stelselregister.md` |
@@ -306,21 +223,7 @@ Wat je hoe dan ook moet weten:
 | `charts/fbs-demo/`                     | De demo op Fundament: de Berichtenbox van het portaal, bedieningspaneel (achter een wachtwoord), personas, simulator, stubs, Toxiproxy en Redis als één chart, plus de values onder `stelsel/` waarmee vier releases van `fbs-dienst` erin passen. Stelselcharts verwijzen niet naar `fbs-demo`; `charts/policy/demo/` toetst de vijf releases samen |
 | `compose.yaml`                         | Lokale dev-omgeving (Redis, WireMock, PostgreSQL, magazijn-simulator) en de demo-stack met de Berichtenbox van het MOZa-portaal (`portaal`). Die image-regel is de enige pin van de Berichtenbox, lokaal én op ZAD: `.github/scripts/portaal-image.sh` leest hem voor de deploy, het ZAD-creatiescript en de Fundament-installatie. Zo ook voor Prometheus, Alertmanager en Grafana: `.github/scripts/compose-image.sh` leest hun pin voor de promtool-toetsen en de beheeromgeving op ZAD, zodat een Dependabot-bump in één PR compleet is |
 | `compose.portaal-versie.yaml`           | Overlay om de lokale Berichtenbox op een andere versie van het portaal te zetten dan de gepinde digest (`PORTAAL_IMAGE`); `compose.portaal-lokaal.yaml` bouwt hem uit een lokale checkout |
-| `.github/workflows/`                   | CI: tests + coverage, detekt, CodeQL, Scorecard, ClusterFuzzLite, pin-consistentie, architectuursite, FSC-harness en ZAD-deploy — zie de directory voor de volledige lijst |
-| `.github/scripts/wijzigingsfilter.sh`  | Bepaalt per PR wat er moet draaien (code-checks, deploy, test-scope, fuzz); deploy.yml, test.yml, detekt.yml en cflite_pr.yml delen dit script. Unittests ernaast in `test-wijzigingsfilter.sh`, gedraaid door `ci-scripts.yml` |
-| `.github/scripts/uitrol-poort.sh`      | Oordeelt ná een deploy-run of er terecht wél of niet is uitgerold — een overgeslagen gate mag geen groene, lege run opleveren |
-| `.github/scripts/opruim-oordeel.sh`    | Oordeelt ná een `cleanup-preview.yml`-run: precies één uitkomst per opruiming (gelukt, niets te doen, mislukt), zodat een opruiming die stilviel niet leest als een die klaar is |
-| `.github/scripts/merge-guard.sh`       | Controleert één gerenderde compose-merge van een FSC-peer-harness op de eisen die in een gedeelde netns gelden |
-| `.github/scripts/selinux-label-guard.sh` | Eist `:z` op elke bind-mount van een gerenderde podman-merge (bridge, hostnet, federatie; peers én demo-stack), zodat de opstellingen op een SELinux-enforcing-host starten |
-| `.github/scripts/use-case-deelnemers.py` | Legt elk Mermaid-sequence diagram in `docs/architecture/workspace-docs/` tegen het C4-model, en eist er minstens één per use-case-pagina (`*-uc<n>-*.md`): elke deelnemer is een element uit `workspace.dsl`, elke pijl en notitie noemt alleen gedeclareerde deelnemers. Leest een strikte deelverzameling van Mermaid (één statement per regel; geen directives, frontmatter, boxen, `;` of `#`): wat erbuiten valt, faalt. Een label mag de naam zonder toevoeging tussen haakjes zijn ("Berichtenmagazijn" staat voor elk magazijn). Hernoem je een element, werk dan de diagrammen mee bij. Suite ernaast in `test-use-case-deelnemers.sh` |
-| `.github/scripts/portaal-pin.sh`       | Vergelijkt de gepinde Berichtenbox-digest in `compose.yaml` met de laatste main-commit van `MinBZK/moza-portaal` (`main-<sha7>`; een `pr-*`-tag is een preview) en rapporteert een status; `pin-consistency.yml` en `portaal-pin.yml` delen hem |
-| `.github/scripts/portaal-pin-pr.sh`    | Biedt een achterlopende Berichtenbox-pin als PR aan en sluit die PR zodra de pin bij is; vervangt Dependabot voor dít image (reden bij de `ignore`-regel in `.github/dependabot.yml`). Fixture-suite ernaast in `test-portaal-pin-pr.sh` |
-| `.github/scripts/pin-pr-lib.sh`        | Gedeeld PR-onderhoud van de twee pin-scripts (`fuzz-basis-pin.sh` en `portaal-pin-pr.sh`): token eisen, de eigen PR vinden zonder fork-PR's te raken, de branch publiceren, de PR opruimen. Wordt gesourcet; het oordeel over "verouderd" blijft per pad |
-| `.github/scripts/pin-pr-teststubs.sh`  | Gedeelde harness van de twee pin-suites (`gh`/`git`-stubs met faal-schakelaars, asserties, opzet per geval). Bewust niet `test-*.sh`: `ci-scripts.yml` draait elk `test-*.sh` als suite. Zelftest ernaast in `test-pin-pr-teststubs.sh` — zonder die suite zou één regel in de harness beide pin-suites betekenisloos maken zonder dat een telling daalt |
-| `.github/scripts/zad-taak-lib.sh`      | Gedeeld wachten op een taak van Operations Manager (`cross-domain-preview.sh` en `preview-klaarzetten.sh`): een mislukte opvraging wordt herhaald, twintig op rij of een 401/403 breekt af, de grens van twee minuten per taak blijft. Wordt gesourcet; wat een eindtoestand betekent blijft per script |
-| `.github/workflows/cleanup-preview.yml` | Opruimen van een preview (ZAD-deployments, GitHub-omgeving/-deployments, comment, ghcr-versies); `workflow_dispatch` op PR-nummer |
-| `.github/workflows/preview-resten.yml` | Werkdagelijkse controle op preview-resten die niet bij een open PR horen: ruimt op via `cleanup-preview.yml`, verwijdert losse ongetagde ghcr-versies, en houdt wat blijft staan bij in één issue in deze repo ("Achtergebleven preview-resten") |
-
+| `.github/workflows/`, `.github/scripts/` | CI: tests + coverage, detekt, CodeQL, Scorecard, ClusterFuzzLite, pin-consistentie, architectuursite, FSC-harness en ZAD-deploy. De gedeelde scripts en hun suites staan beschreven in `.claude/rules/ci.md` |
 
 ## Omgevingsvariabelen
 
@@ -364,19 +267,10 @@ Implementatieplannen worden opgeslagen in `docs/plans/` met oplopend nummer:
 
 ## Issues / tickets
 
-- **Issues staan in `MinBZK/MijnOverheidZakelijk`**, niet in deze repo: `gh issue create --repo MinBZK/MijnOverheidZakelijk ...`. Ze komen vanzelf in project [MijnOverheid Zakelijk (#40)](https://github.com/orgs/MinBZK/projects/40); de projectvelden (Status, Priority, Size, Werkstroom) zet het team bij de refinement.
-- **Labels:** `Lovelace` (teambord) + precies één van `Story` (wens of gedragsverandering) of `Taak` (uitvoerend, ondersteunend werk) + `refine` (blijft staan tot de refinement het eraf haalt). `feature` is voorbehouden aan de groep-issues hieronder.
-- **De body volgt het issue-template "Story/Taak"** (`.github/ISSUE_TEMPLATE/story-task-template.yml` in die repo), zoals het op dat moment is: elk veld als `### <label>`, in die volgorde. `gh issue create --body-file` slaat het formulier over, dus dat moet de body zelf doen; `/nieuw-issue` leest het template daarvoor elke keer opnieuw.
-- **De titel en alle velden behalve het achtergrondveld zijn functioneel en niet-technisch.** De Product Owner leest mee en moet aanleiding, effect voor gebruikers, wenselijk gedrag en acceptatiecriteria kunnen volgen zonder Kotlin/Quarkus/Redis-kennis. Geen klasse-namen, file:line-verwijzingen of framework-jargon daarin.
-- **Technische details horen in het achtergrond- of contextveld van het template**, met subkoppen als "Technische context" en "Oplossingsrichtingen". Daar mogen wel code-locaties, klasse-namen, libraries en concrete refactor-opties.
-- **Acceptatiecriteria functioneel formuleren** in termen van gedrag voor de gebruiker of het systeem (latency-grenzen, foutgedrag, beschikbaarheid), niet in termen van implementatie ("gebruik X-pattern").
-- **Alles hangt onder epic [#238](https://github.com/MinBZK/MijnOverheidZakelijk/issues/238)**, en daarbinnen onder de groep-issue waar het werk bij hoort. Groepen zijn de open sub-issues van #238 met label `feature`; die verzameling verandert, dus `/nieuw-issue` haalt ze elke keer op in plaats van een vaste lijst te volgen. Geen standaardkeuze: kies de groep die de aanleiding raakt. Past het bij geen enkele groep: rechtstreeks onder #238, en meld dat bij het opleveren. Koppel via de sub-issue-relatie, niet via een `> Onderdeel van #N.`-regel in de tekst — `gh` (2.46) kent daar geen commando voor, dus via GraphQL:
-
-```bash
-issue_id() { gh api graphql -f query="{repository(owner:\"MinBZK\",name:\"MijnOverheidZakelijk\"){issue(number:$1){id}}}" --jq '.data.repository.issue.id'; }
-gh api graphql -f query='mutation($p:ID!,$c:ID!){addSubIssue(input:{issueId:$p,subIssueId:$c}){subIssue{number}}}' \
-  -f p="$(issue_id <groep>)" -f c="$(issue_id <n>)"
-```
+Issues staan in `MinBZK/MijnOverheidZakelijk`, niet in deze repo, en hangen onder epic
+[#238](https://github.com/MinBZK/MijnOverheidZakelijk/issues/238). Maak er alleen een op verzoek, en
+dan met `/nieuw-issue`: die kent de labels, het issue-template, de functionele schrijfwijze voor de
+Product Owner en de koppeling als sub-issue aan de juiste groep.
 
 ## Teststrategie
 
@@ -420,8 +314,8 @@ Bij code reviews classificeren we bevindingen op ernst (Hoog/Medium/Laag) met ee
 
 ## Tooling
 
-- **ADR-spec-linting:** `npm ci --prefix tools/adr-lint && npm run lint --prefix tools/adr-lint` toetst de drie specs aan de API Design Rules met de DON Checker (OpenLint, opvolger van Spectral). Versie gepind via lockfile, Dependabot bumpt; per spec `lint:<service>`. Niet terug naar `npx @stoplight/spectral-cli` of `@latest`: ongepind is precies het supply-chain-risico. Alleen errors falen; `nlgov:servers-use-https` is een bewuste afwijking. Geen CI-stap: `tools/adr-lint/` staat in `NIET_CODE` van de wijzigingsfilter.
+- **ADR-spec-linting:** `npm ci --prefix tools/adr-lint && npm run lint --prefix tools/adr-lint` toetst de vier specs aan de API Design Rules met de DON Checker (OpenLint, opvolger van Spectral). Versie gepind via lockfile, Dependabot bumpt; per spec `lint:<service>`. Niet terug naar `npx @stoplight/spectral-cli` of `@latest`: ongepind is precies het supply-chain-risico. Alleen errors falen; `nlgov:servers-use-https` is een bewuste afwijking. Geen CI-stap: `tools/adr-lint/` staat in `NIET_CODE` van de wijzigingsfilter.
 - **detekt (Kotlin static analysis):** `detekt-maven-plugin` aan `verify` gebonden; rulesets `complexity`, `potential-bugs`, `exceptions`, `empty-blocks` plus een curated set `style`/`naming` (zie `detekt.yml`) — de correctness-/robustness-assen die CodeQL (zwakker voor Kotlin) en JaCoCo niet borgen; overlap met CodeQL bewust geaccepteerd (extra guardrails bij AI-ondersteunde ontwikkeling). De `comments`-ruleset staat uit (botst met "comment het waarom, niet het wat"). Lokaal draaien: `./mvnw detekt:check`. Gate: `maxIssues: 0` ZONDER baseline — élke bevinding faalt de build en wordt écht opgelost; bewuste, onvermijdelijke uitzonderingen krijgen een inline `@Suppress("Rule")` met motivatie-comment (zichtbaar in review, geen verborgen debt). SARIF gaat in CI (`.github/workflows/detekt.yml`) naar het code-scanning-dashboard. Test-sources zijn uitgesloten.
-- **Coverage op PR:** `madrapps/jacoco-report` (GitHub-native, SHA-pinned in `test.yml`) plaatst de JaCoCo-coverage-diff als PR-comment uit de bestaande `jacoco.xml`-rapporten. Bewust géén Codecov (externe SaaS + upload-token + supply-chain-oppervlak). De harde 90%-gate blijft de JaCoCo `check` in de build; de comment is informatief. **Lees `target/site/jacoco/jacoco.xml`** (jacoco-maven-plugin, mét `api.**`/`common.**`-excludes — spiegelt de gate), niet `target/jacoco-report/jacoco.xml` (auto-rapport van de `quarkus-jacoco`-extensie: alleen `@QuarkusTest`-data, géén excludes → gegenereerde code drukt het cijfer kunstmatig). Pad globt op `services/*` én `libraries/*` zodat nieuwe modules automatisch meetellen. `fbs-common` heeft een eigen `jacoco-maven-plugin` (prepare-agent + report + 90%-`check`); het is een pure-JVM-library zonder `@QuarkusTest`, dus de standaard jacoco-agent op Surefire volstaat (geen `quarkus-jacoco`).
+- **Coverage op PR:** `madrapps/jacoco-report` (GitHub-native, SHA-pinned in `test.yml`) plaatst de JaCoCo-coverage-diff als PR-comment uit de bestaande `jacoco.xml`-rapporten. Bewust géén Codecov (externe SaaS + upload-token + supply-chain-oppervlak). De harde 90%-gate blijft de JaCoCo `check` in de build; de comment is informatief. **Lees `target/site/jacoco/jacoco.xml`** (jacoco-maven-plugin, mét `api.**`/`common.**`-excludes — spiegelt de gate), niet `target/jacoco-report/jacoco.xml` (auto-rapport van de `quarkus-jacoco`-extensie: alleen `@QuarkusTest`-data, géén excludes → gegenereerde code drukt het cijfer kunstmatig). Pad globt op `services/*`, `libraries/*` en `demo/*` zodat nieuwe modules automatisch meetellen. `fbs-common` heeft een eigen `jacoco-maven-plugin` (prepare-agent + report + 90%-`check`); het is een pure-JVM-library zonder `@QuarkusTest`, dus de standaard jacoco-agent op Surefire volstaat (geen `quarkus-jacoco`).
 - **CI-status volgen:** `gh pr checks <PR#>` en `gh run watch <run-id> --exit-status`. Bij falen: `gh run view <id> --log-failed`.
 - **Claude Code-automatisering** (ingecheckt in `.claude/`, dus teambreed). Hooks: vier PreToolUse-guards blokkeren een edit in `target/generated-sources`, een edit in een bestaande Flyway-migratie, een nieuw pad met witruimte erin, en een `git push` waarvan de bestemming `main` is (`FBS_HOOK_MAIN_PUSH=0` zet die laatste uit). Een vijfde houdt een tekst voor GitHub (issue- en PR-body, PR-titel, comment, release notes, commitbericht) één keer per sessie tegen als GitHub er iets onomkeerbaars mee doet: een vermelding bij een kale `#<n>`, een melding bij een `@<naam>`, een sluiting bij een sluitwoord. Precies dezelfde tekst gaat de tweede keer door; faalt de toets zelf, dan houdt hij elke keer tegen (`FBS_HOOK_GITHUB_TEKST=0` bij de start van de sessie zet hem uit; de toets zelf is `.github/scripts/github-verwijzingen.sh`). Drie PostToolUse-hooks draaien na een Kotlin-edit de tests van de geraakte module, na een edit onder `.github/scripts/` de bijbehorende `test-*.sh`, en melden na een spec-edit welke paden nog geen Bruno-request hebben (`FBS_HOOK_TESTS=0` zet het testdeel uit). Subagents: `taal-en-commentaar-reviewer` (NL/EN-grens en commentaarregels), `pii-log-auditor` (BSN-lekken, en OIN juist níet maskeren), `kotlin-stijl-reviewer` (de lege-regel-conventies, die detekt niet dekt), `migratie-reviewer` (de database-conventies), `ci-workflow-reviewer` (de Actions-valkuilen die groen falen), `openapi-adr-reviewer` (wat Spectral niet dekt), `test-dekkings-reviewer` (inputvariatie en de coverage-gate), `security-reviewer` (OWASP). Skills: `/openapi-wijziging`, `/pr-klaarmaken`, `/pr-reeks` (issues zelfstandig afwerken als draft-PR's met een begrensde reviewloop), `/dev-check`, `/nieuw-issue`, `/nieuwe-afhankelijkheid` (de laatst mogelijke versie opzoeken), `/nieuwe-migratie`, `/zad-debug`, `/demo-starten`, `/warnings-triage`. Hernoem je een module, werk dan de lijst in `.claude/hooks/geraakte-module-test.sh` bij — de vorige hook noemde één hardgecodeerd pad en verstomde stil toen dat pad verdween.

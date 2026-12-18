@@ -619,7 +619,7 @@ services:
   # andere versie draaien gaat via compose.portaal-versie.yaml, een lokale checkout via
   # compose.portaal-lokaal.yaml.
   portaal:
-    image: ghcr.io/minbzk/moza-portaal:main@sha256:53c8ab0326ad6d9151265608cc595059a7e44579e78fa97a71e253430d3ebea7
+    image: ghcr.io/minbzk/moza-portaal:main@sha256:2f0753cb708d476406d03c4557f9d2c617418d96e3a4ac175a4c990e7e0f5e6f
     profiles: [demo]
     ports:
       - "${DEMO_BIND:-127.0.0.1}:8096:3000"
