@@ -8,6 +8,7 @@ import jakarta.inject.Inject
 import nl.rijksoverheid.moz.fbs.testhulp.Logvanger
 import org.eclipse.microprofile.config.inject.ConfigProperty
 import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertDoesNotThrow
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertThrows
@@ -262,10 +263,20 @@ class DatabaseMetingIntegrationTest {
         val eigenschappen = dataSource.configuration.connectionPoolConfiguration().connectionFactoryConfiguration().jdbcProperties()
 
         ServerSocket(0).use { zwijger ->
+            // Zonder TLS, want op het antwoord daarop heeft de driver al een eigen timeout.
+            val adres = "jdbc:postgresql://localhost:${zwijger.localPort}/x?sslmode=disable"
+
             assertTimeoutPreemptively(Duration.ofSeconds(20)) {
                 assertThrows(SQLException::class.java) {
-                    DriverManager.getConnection("jdbc:postgresql://localhost:${zwijger.localPort}/x", eigenschappen)
+                    DriverManager.getConnection(adres, eigenschappen)
                 }
+            }
+
+            // Een poging die blijft hangen, houdt haar socket open; dan loopt dit lezen op de timeout.
+            zwijger.accept().use { poging ->
+                poging.soTimeout = 2_000
+
+                assertDoesNotThrow { poging.getInputStream().readAllBytes() }
             }
         }
     }

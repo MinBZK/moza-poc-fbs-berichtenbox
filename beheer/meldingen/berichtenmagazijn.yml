@@ -238,7 +238,7 @@ groups:
           severity: critical
         annotations:
           summary: "De databasemeting van magazijn {{ $labels.magazijn }} staat stil"
-          description: "Minstens één pod rondde drie minuten lang geen meting af; ze draait elke minuut. Meestal antwoordt de database of het netwerk niet meer, en dan hangen verzoeken ook. Wat te doen: kijk of de database draait en vanuit de pod te bereiken is; is dat in orde, herstart dan de pod."
+          description: "Minstens één pod rondde drie minuten lang geen meting af; ze draait elke minuut. Meestal antwoordt de database of het netwerk niet meer, en dan hangen verzoeken ook. Wat te doen: gaat MagazijnDatabaseOnbereikbaar ook af, volg dan eerst die. Kijk anders of de database draait en vanuit de pod te bereiken is; is dat in orde, herstart dan de pod."
           runbook_url: https://github.com/MinBZK/moza-poc-fbs-berichtenbox/blob/main/docs/operator-handleiding.md#meldingen
 
       # De rol en de server apart: een vol maximum weigert elke nieuwe connection, ook als de pool van
