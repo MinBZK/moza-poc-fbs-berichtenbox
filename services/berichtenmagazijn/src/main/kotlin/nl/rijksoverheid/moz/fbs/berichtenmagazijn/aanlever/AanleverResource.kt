@@ -104,7 +104,8 @@ class AanleverResource(
     /**
      * Valideert de aanlevering en legt de voorgenomen verwerking vast in het logboek.
      * Keert pas terug als de logregel bevestigd is; een [LogboekWriteException] betekent
-     * dat er niets opgeslagen wordt.
+     * dat er niets opgeslagen wordt. De logregel kan er dan toch staan, als alleen de
+     * bevestiging van de database te laat kwam.
      *
      * De logregel beschrijft daarmee het voornemen, niet de uitkomst. Mislukt de opslag
      * daarna, dan krijgen de teruggegeven logregels een ERROR-child via [MislukteUitkomst].

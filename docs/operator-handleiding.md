@@ -74,6 +74,7 @@ aanstaan.
 | `quarkus.datasource.jdbc.max-size` | `20` | Verbindingen met de database per pod. Hoger als `MagazijnPoolBijnaOp` afgaat zonder trage queries; verhoog dan ook de limiet van de databaserol, want pods en andere onderdelen delen die |
 | `quarkus.datasource.jdbc.network-timeout` | `75s` | Hoe lang het magazijn op antwoord van de database wacht. Daarna faalt het verzoek en komt de verbinding vrij. Houd hem iets boven `quarkus.transaction-manager.default-transaction-timeout` (60 s) en wijzig ze samen: is hij lager, dan lopen afgebroken queries op de server door. Geldt niet voor migraties en niet voor het verzenden: een grote bijlage kan bij een stilgevallen database langer blijven hangen |
 | `socketTimeout` en `loginTimeout` in `LDV_POSTGRES_URL` | `15` en `10` (s) | De grenzen op de verbinding met het logboek. Ze gelden vanzelf; zet ze alleen in de URL om af te wijken |
+| `options` in `QUARKUS_DATASOURCE_JDBC_URL` en `LDV_POSTGRES_URL` | `-c client_connection_check_interval=5s` | Laat PostgreSQL (vanaf versie 14) een query stoppen als het magazijn weg is. Geldt vanzelf voor elke verbinding. Zet je zelf `options` in de URL, neem deze instelling dan over. Weigert een tussenliggende PgBouncer startopties, zet dan `options=` (leeg) in de URL |
 
 ## Downstream-URL conventies
 
@@ -219,17 +220,23 @@ niet (Logius-standaarden/logboek-dataverwerkingen#314).
   aanleveraar kreeg een fout, het logboek toont de verwerking als geslaagd. Ga met het
   `berichtId` na of het bericht er staat; staat het er niet, dan is dit over-rapportage. Staat het
   er wel, dan geeft een herhaalde aanlevering een dubbel bericht. Bij beheren (status bijwerken,
-  verwijderen) is het omgekeerd: het logboek toont de verwerking als mislukt, en is de wijziging
-  toch doorgevoerd, dan is dat onder-rapportage.
+  verwijderen) is het omgekeerd: het logboek toont de verwerking als mislukt. Is de wijziging niet
+  doorgevoerd, dan klopt dat; is ze toch doorgevoerd, dan is het onder-rapportage. Kijk ook of de
+  logregel er staat: lag het logboek er tegelijk uit, dan ontbreekt hij, zonder eigen melding.
 * **`LDV_ZONDER_LOGREGEL`** (ERROR, met methode en pad): een wijzigend verzoek (status bijwerken,
   verwijderen) kreeg een 500 omdat het logboek niet kon schrijven, maar de wijziging was al
-  doorgevoerd: de wrapper schrijft pas ná de methode. Het logboek mist die verwerking. Meld de
-  ontbrekende regel en herstel hem handmatig; het pad noemt het `berichtId`. Een aanlevering valt
-  hier niet onder: die schrijft het logboek vóór de opslag, en telt als geweigerd.
+  doorgevoerd: de wrapper schrijft pas ná de methode. Zoek eerst in het logboek op de
+  `trace_id:span_id` uit de regel `Failed to export` van de wrapper: was de database alleen traag
+  (meer dan 15 seconden), dan kan de logregel er toch staan. Ontbreekt hij, meld dat dan en herstel
+  hem handmatig; het pad noemt het `berichtId`. Een aanlevering valt hier niet onder: die schrijft
+  het logboek vóór de opslag, en telt als geweigerd. Ook daar kan de logregel er toch staan, zonder
+  dat er een bericht is opgeslagen; dat is over-rapportage.
 * **`LDV_WISSEN_ONTBREEKT`** (ERROR, met `berichtId` en type ontvanger): het definitief wissen
   slaagde, de logregel daarvan niet. Het bericht is weg en het logboek toont het nog. Meld de
   ontbrekende regel; de rest van de ronde gaat door. Zegt de regel `onbekend of het bericht gewist
   is`, ga dan eerst na of het bericht er nog staat; zo ja, dan wist een volgende ronde het alsnog.
+  Staat het er niet meer, zoek dan op `berichtId` in de log van alle pods: een andere pod kan het
+  gewist en vastgelegd hebben.
 
 ### W3C Trace Context (outbound)
 * Alleen `traceparent` wordt naar downstream gestuurd; `tracestate`
@@ -289,7 +296,7 @@ silence. Drempels en de reden ervoor:
 | `MagazijnTellingVerouderd` | warning | De telling van de achterstand loopt meer dan tien minuten achter, of slaagde sinds de start nooit | De log op `Telling van de publicatie-achterstand mislukt`, en de database. Zolang dat zo is, zegt `MagazijnPublicatieStaatStil` niets; `MagazijnPublicatieMislukt` telt los van de telling en blijft werken |
 | `MagazijnWissenStaatStil` | warning | Het definitief wissen loopt meer dan twee dagen achter | `fbs_retentie_fouten_total` per soort, en de log van `HardDeleteJob` |
 | `MagazijnWisrondeBlijftUit` | warning | Er is al meer dan anderhalve dag geen wisronde gedraaid, terwijl het magazijn er toen al was (ook als de pods intussen herstartten) | De log van `HardDeleteJob` en de scheduler (`retentie.hard-delete.cron`). De achterstand hierboven wordt alleen bij een ronde gemeten, dus die regel ziet dit niet |
-| `MagazijnWissenFouten` | warning | Fouten bij het wissen: een bericht niet te wissen, gewist zonder logregel, of een afgebroken ronde | De log van `HardDeleteService`; bij `logboek` ook `LDV_WISSEN_ONTBREEKT` |
+| `MagazijnWissenFouten` | warning | Fouten bij het wissen: een bericht niet te wissen (of dat is onbekend), gewist zonder logregel, of een afgebroken ronde. Mislukt een hele batch, dan stopt de ronde | De log van `HardDeleteService`; bij `logboek`, en bij `wissen` met onbekende uitkomst, ook `LDV_WISSEN_ONTBREEKT` |
 | `MagazijnLogboekWeigert` | critical | Het logboek kon een verwerking niet vastleggen; het magazijn faalt dicht | De database van het logboek, en de log op `Onverwachte exception` met `type=…LogboekWriteException` of `type=…SpanStorageException` |
 | `MagazijnLogboekWaarschuwing` | warning | Een alert-token van het logboek (label `code`) | Per token in [Logging & observability](#logging--observability) |
 
