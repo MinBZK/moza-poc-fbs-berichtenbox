@@ -79,7 +79,7 @@ gezond magazijn een vastgelopen magazijn niet verbergt.
 | Geweigerde toegang > 10 in 15 min | De uitvraag opent alleen berichten uit de eigen lijst van de ontvanger, dus in gewoon gebruik komt een weigering nauwelijks voor. Een enkele (een wijziging vlak na een wissel van account) is geen melding waard. De grens is een aanname; stel hem bij zodra er productiecijfers zijn |
 | Certificaatfout: één in een kwartier | Deze fout krijgt geen retry, dus elke volgende aanmelding naar die bestemming mislukt ook; wachten op meer kost aanmeldingen |
 | Opschonen mislukt: de laatste ronde | Eén mislukte ronde is een dag vertraging, en de volgende komt pas een dag later. Zodra er een slaagt, dooft de melding |
-| Opschonen > 36 uur geleden | De ronde is dagelijks (`magazijn.publicatie.opschonen.interval`) plus een halve dag marge. Een ronde die niet draait of blijft hangen, telt niet als mislukt |
+| Opschonen > 36 uur geleden | De ronde is dagelijks (`magazijn.publicatie.opschonen.interval`) plus een halve dag marge. Een ronde die niet draait of blijft hangen, telt niet als mislukt. Verhoog je de grens, bewaar metingen dan minstens een dag langer dan die grens |
 | Telling verouderd > 10 min | De telling draait elke minuut; de eerste tien minuten na de start geldt nog geen oordeel |
 | Wissen: oudste achterstand > 2 dagen | De cron draait dagelijks; twee rondes gemist is een stilstand, geen toeval |
 | Wisronde > 36 uur geleden | Dezelfde cron plus een halve dag marge; de achterstand wordt alleen bij een ronde gemeten en bevriest dus als de cron stilvalt. De laatste ronde telt over drie dagen, zodat een herstart (die hem in het geheugen op 0 zet) hem niet wist |

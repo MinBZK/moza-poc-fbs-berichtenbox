@@ -167,6 +167,9 @@ class PublicatieDeliveriesOpschonerIntegrationTest {
         val foutenVoor = fouten()
         val geslaagdVoor = tijdstip("laatste.geslaagde.ronde")
 
+        // Het tijdstip telt hele seconden; binnen dezelfde seconde ziet de vergelijking onderaan niets.
+        while (Instant.now().epochSecond.toDouble() <= geslaagdVoor) Thread.sleep(20)
+
         try {
             voerUit(
                 "CREATE FUNCTION weiger_commit() RETURNS trigger LANGUAGE plpgsql " +

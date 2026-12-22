@@ -986,7 +986,7 @@
     {
       "type": "timeseries",
       "title": "Laatste ronde van het opschonen",
-      "description": "Hoe lang de laatste geslaagde ronde en de laatste ronde überhaupt geleden zijn, per magazijn. Loopt alleen 'geslaagd' op, dan mislukken de rondes; lopen ze samen door boven een dag, dan draait er geen. Geen lijn betekent nog geen ronde sinds de start.",
+      "description": "Hoe lang de laatste geslaagde ronde en de laatste ronde überhaupt geleden zijn, per magazijn. Loopt alleen 'geslaagd' op, dan mislukken de rondes; lopen ze samen door boven een dag, dan draait er geen. Staat er alleen een lijn 'laatste', dan slaagde er sinds de start nog geen. Geen lijn betekent nog geen ronde sinds de start.",
       "id": 45,
       "datasource": {
         "type": "prometheus",

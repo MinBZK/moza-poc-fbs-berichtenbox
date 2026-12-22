@@ -48,11 +48,13 @@ class PublicatieDeliveriesOpschonerIseTest {
     private val entityManager = mockk<EntityManager>()
     private val registry = SimpleMeterRegistry()
     private var nu = Instant.ofEpochSecond(START)
+
     private val clock = object : Clock() {
         override fun instant(): Instant = nu
         override fun getZone(): ZoneId = ZoneOffset.UTC
         override fun withZone(zone: ZoneId): Clock = this
     }
+
     private val opschoner = PublicatieDeliveriesOpschoner(entityManager, OpschonenMeting(registry, clock))
 
     private val julLogger: Logger = Logger.getLogger(PublicatieDeliveriesOpschoner::class.java.name)

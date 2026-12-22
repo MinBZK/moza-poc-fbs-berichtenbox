@@ -452,6 +452,38 @@ tests:
         exp_alerts:
           - exp_labels: {severity: warning, omgeving: test, magazijn: C}
 
+  - name: een mislukte opschoonronde na een herstart of zonder magazijn
+    interval: 5m
+    input_series:
+      # A slaagde op t=1h, B mislukte op t=1h; beide herstarten op t=2h en draaien daarna geen ronde.
+      - series: 'fbs_publicatie_opschonen_laatste_ronde_seconds{dienst="berichtenmagazijn", omgeving="test", magazijn="A"}'
+        values: '0x11 3600x11 0x400'
+      - series: 'fbs_publicatie_opschonen_laatste_geslaagde_ronde_seconds{dienst="berichtenmagazijn", omgeving="test", magazijn="A"}'
+        values: '0x11 3600x11 0x400'
+      - series: 'fbs_publicatie_opschonen_laatste_ronde_seconds{dienst="berichtenmagazijn", omgeving="test", magazijn="B"}'
+        values: '0x11 3600x11 0x400'
+      - series: 'fbs_publicatie_opschonen_laatste_geslaagde_ronde_seconds{dienst="berichtenmagazijn", omgeving="test", magazijn="B"}'
+        values: '0x424'
+      # C mislukte op t=1h en verdween op t=2h.
+      - series: 'fbs_publicatie_opschonen_laatste_ronde_seconds{dienst="berichtenmagazijn", omgeving="test", magazijn="C"}'
+        values: '0x11 3600x11 stale'
+      - series: 'fbs_publicatie_opschonen_laatste_geslaagde_ronde_seconds{dienst="berichtenmagazijn", omgeving="test", magazijn="C"}'
+        values: '0x23 stale'
+    alert_rule_test:
+      - eval_time: 1h30m
+        alertname: MagazijnOpschonenFaalt
+        exp_alerts:
+          - exp_labels: {severity: warning, omgeving: test, magazijn: B}
+          - exp_labels: {severity: warning, omgeving: test, magazijn: C}
+      - eval_time: 3h
+        alertname: MagazijnOpschonenFaalt
+        exp_alerts:
+          - exp_labels: {severity: warning, omgeving: test, magazijn: B}
+      - eval_time: 30h
+        alertname: MagazijnOpschonenFaalt
+        exp_alerts:
+          - exp_labels: {severity: warning, omgeving: test, magazijn: B}
+
   - name: het opschonen van de outbox blijft uit, ook als de pods steeds herstarten
     interval: 5m
     input_series:
@@ -480,6 +512,25 @@ tests:
         values: '0x800'
       - series: 'process_uptime_seconds{dienst="berichtenmagazijn", omgeving="test", magazijn="E"}'
         values: '0+300x800'
+      # F: pod f1 draait elke dag een ronde, pod f2 komt er op t=30h bij en had er nog geen.
+      - series: 'fbs_publicatie_opschonen_laatste_ronde_seconds{dienst="berichtenmagazijn", omgeving="test", magazijn="F", instance="f1"}'
+        values: '0x11 3600x287 90000x287 176400x200'
+      - series: 'process_uptime_seconds{dienst="berichtenmagazijn", omgeving="test", magazijn="F", instance="f1"}'
+        values: '0+300x800'
+      - series: 'fbs_publicatie_opschonen_laatste_ronde_seconds{dienst="berichtenmagazijn", omgeving="test", magazijn="F", instance="f2"}'
+        values: '_x360 0x400'
+      - series: 'process_uptime_seconds{dienst="berichtenmagazijn", omgeving="test", magazijn="F", instance="f2"}'
+        values: '_x360 0+300x400'
+      # G: de nieuwe versie viel op t=40h na een kwartier om; de oude, zonder deze meetwaarde, draait door.
+      - series: 'fbs_publicatie_opschonen_laatste_ronde_seconds{dienst="berichtenmagazijn", omgeving="test", magazijn="G", instance="g2"}'
+        values: '_x480 0x3 stale'
+      - series: 'process_uptime_seconds{dienst="berichtenmagazijn", omgeving="test", magazijn="G", instance="g1"}'
+        values: '0+300x800'
+      # H: draaide nooit een ronde, en de metingen ontbreken van t=10h tot t=12h.
+      - series: 'fbs_publicatie_opschonen_laatste_ronde_seconds{dienst="berichtenmagazijn", omgeving="test", magazijn="H"}'
+        values: '0x119 _x24 0x650'
+      - series: 'process_uptime_seconds{dienst="berichtenmagazijn", omgeving="test", magazijn="H"}'
+        values: '0+300x119 _x24 43200+300x650'
     alert_rule_test:
       - eval_time: 34h
         alertname: MagazijnOpschonenBlijftUit
@@ -489,22 +540,32 @@ tests:
         alertname: MagazijnOpschonenBlijftUit
         exp_alerts:
           - exp_labels: {severity: warning, omgeving: test, magazijn: E}
+          - exp_labels: {severity: warning, omgeving: test, magazijn: H}
       - eval_time: 40h
         alertname: MagazijnOpschonenBlijftUit
         exp_alerts:
           - exp_labels: {severity: warning, omgeving: test, magazijn: A}
           - exp_labels: {severity: warning, omgeving: test, magazijn: E}
+          - exp_labels: {severity: warning, omgeving: test, magazijn: H}
+      - eval_time: 47h30m
+        alertname: MagazijnOpschonenBlijftUit
+        exp_alerts:
+          - exp_labels: {severity: warning, omgeving: test, magazijn: A}
+          - exp_labels: {severity: warning, omgeving: test, magazijn: E}
+          - exp_labels: {severity: warning, omgeving: test, magazijn: H}
       - eval_time: 50h
         alertname: MagazijnOpschonenBlijftUit
         exp_alerts:
           - exp_labels: {severity: warning, omgeving: test, magazijn: A}
           - exp_labels: {severity: warning, omgeving: test, magazijn: E}
+          - exp_labels: {severity: warning, omgeving: test, magazijn: H}
       - eval_time: 58h
         alertname: MagazijnOpschonenBlijftUit
         exp_alerts:
           - exp_labels: {severity: warning, omgeving: test, magazijn: A}
           - exp_labels: {severity: warning, omgeving: test, magazijn: C}
           - exp_labels: {severity: warning, omgeving: test, magazijn: E}
+          - exp_labels: {severity: warning, omgeving: test, magazijn: H}
 
   - name: de telling van de achterstand staat stil bij het ene magazijn
     interval: 1m
