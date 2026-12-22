@@ -11,10 +11,9 @@ import org.jboss.logging.Logger
  * één plek te houden, blijft een eventuele uitbreiding (rolgebaseerde
  * autorisatie, externe PDP) lokaal.
  *
- * Logging laat opzettelijk de `waarde` weg (kan een BSN zijn): alleen
- * `berichtId` + `ontvanger.type` is voor diagnose voldoende; de Problem-
- * response draagt de correlation-id voor support. De trace- en span-id wijzen
- * de regel in het logboek aan, waar de opgegeven ontvanger wel staat.
+ * Logging laat opzettelijk de `waarde` weg (kan een BSN zijn). De trace- en
+ * span-id wijzen samen de regel in het logboek aan, waar de opgegeven ontvanger
+ * wel staat; de Problem-response draagt de correlation-id voor support.
  */
 internal object BerichtAutorisatie {
 

@@ -66,7 +66,7 @@ groups:
           severity: warning
         annotations:
           summary: "Magazijn {{ $labels.magazijn }} weigert opvallend vaak toegang tot berichten"
-          description: "Zo'n tien keer of vaker in een kwartier vroeg iemand een bericht op, of wijzigde of verwijderde het, dat van een andere ontvanger is. Dat wijst op misbruik, of op een afnemer die de verkeerde ontvanger meestuurt. Wat te doen: zoek 'Autorisatie geweigerd' in de log. De trace-id daarin wijst de regel in het logboek aan, met de ontvanger die is opgegeven. Welke afnemer het was, staat in het transactielog van de FSC-inway."
+          description: "Zo'n tien keer of vaker in een kwartier vroeg iemand een bericht op, of wijzigde of verwijderde het, dat van een andere ontvanger is. Dat wijst op misbruik, of op een afnemer die de verkeerde ontvanger meestuurt. Wat te doen: zoek 'Autorisatie geweigerd' in de log. Welke afnemer het was, zoek je op tijdstip in het transactielog van de FSC-inway. Is ook de opgegeven ontvanger nodig: trace_id en span_id uit de logregel wijzen samen de regel in het logboek aan, voor iemand met inzage daarin."
           runbook_url: https://github.com/MinBZK/moza-poc-fbs-berichtenbox/blob/main/docs/operator-handleiding.md#meldingen
 
       - alert: MagazijnPublicatieStaatStil

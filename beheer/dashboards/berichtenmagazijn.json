@@ -453,7 +453,7 @@
     {
       "type": "timeseries",
       "title": "Geweigerde toegang",
-      "description": "Opvragingen en wijzigingen die het magazijn weigerde omdat de vrager niet de ontvanger van het bericht is. In gewoon gebruik komt dat nauwelijks voor.",
+      "description": "Verzoeken om een bericht te openen, te wijzigen of te verwijderen die het magazijn weigerde omdat de vrager niet de ontvanger is. In gewoon gebruik komt dat nauwelijks voor.",
       "id": 34,
       "datasource": {
         "type": "prometheus",

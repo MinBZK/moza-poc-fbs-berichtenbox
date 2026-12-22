@@ -99,7 +99,7 @@ class LdvPostgresIntegrationTest {
                 """
                 {
                   "afzender": "00000001003214345000",
-                  "ontvanger": { "type": "BSN", "waarde": "999993653" },
+                  "ontvanger": { "type": "BSN", "waarde": "$EIGENAAR" },
                   "onderwerp": "LDV-integratietest",
                   "inhoud": "Inhoud",
                   "publicatietijdstip": "2026-08-06T10:00:00Z"
@@ -119,7 +119,7 @@ class LdvPostgresIntegrationTest {
 
         val (traceId, spanId) = checkNotNull(Regex("""Autorisatie geweigerd.*\[(\w+):(\w+)]""").find(tekst)) { tekst }.destructured
 
-        assertFalse(ANDER in tekst, "de opgegeven ontvanger hoort niet in de applicatielog")
+        listOf(EIGENAAR, ANDER).forEach { assertFalse(it in tekst, "$it staat in de applicatielog") }
 
         dataSource.connection.use { connection ->
             connection.prepareStatement(
@@ -137,6 +137,7 @@ class LdvPostgresIntegrationTest {
     }
 
     private companion object {
+        const val EIGENAAR = "999993653"
         const val ANDER = "123456782"
     }
 }
