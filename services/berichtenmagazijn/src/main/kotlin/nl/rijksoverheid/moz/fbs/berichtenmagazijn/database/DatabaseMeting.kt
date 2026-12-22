@@ -7,6 +7,7 @@ import io.quarkus.runtime.StartupEvent
 import io.quarkus.scheduler.Scheduled
 import jakarta.enterprise.context.ApplicationScoped
 import jakarta.enterprise.event.Observes
+import nl.rijksoverheid.moz.fbs.kern.exception.Foutspoor
 import org.jboss.logging.Logger
 import java.sql.ResultSet
 import java.sql.SQLException
@@ -85,7 +86,11 @@ class DatabaseMeting(
         } catch (ex: SQLException) {
             // Alleen de eerste keer met de oorzaak, anders elke minuut dezelfde stack.
             if (bereikbaar.getAndSet(0) == 1L) {
-                log.errorf(ex, "Database niet bereikbaar of geen verbinding vrij (SQLState %s)", ex.sqlState)
+                log.errorf(
+                    Foutspoor.van(ex),
+                    "Database niet bereikbaar of geen verbinding vrij (SQLState %s)",
+                    ex.sqlState,
+                )
             } else {
                 log.warnf("Database nog steeds niet bereikbaar (SQLState %s)", ex.sqlState)
             }

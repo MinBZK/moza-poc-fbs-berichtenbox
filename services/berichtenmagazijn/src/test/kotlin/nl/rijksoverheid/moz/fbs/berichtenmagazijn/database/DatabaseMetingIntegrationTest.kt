@@ -5,8 +5,10 @@ import io.micrometer.core.instrument.MeterRegistry
 import io.quarkus.test.junit.QuarkusTest
 import io.restassured.RestAssured.given
 import jakarta.inject.Inject
+import nl.rijksoverheid.moz.fbs.testhulp.Logvanger
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import java.sql.SQLException
@@ -99,6 +101,20 @@ class DatabaseMetingIntegrationTest {
         meting.meet()
 
         assertEquals(1.0, waarde("fbs.database.bereikbaar"))
+    }
+
+    // De message komt van de driver en kan van alles citeren; type en SQLState wijzen de oorzaak aan.
+    @Test
+    fun `een storing komt in de log met de SQLState, zonder de message van de driver`() {
+        meting.meet()
+
+        val tekst = Logvanger().use { log ->
+            repeat(2) { meting.meet { throw SQLException("citaat van de driver", "08001") } }
+            log.tekst()
+        }
+
+        assertTrue("java.sql.SQLException (SQLState=08001)" in tekst, tekst)
+        assertFalse("citaat van de driver" in tekst, tekst)
     }
 
     @Test
