@@ -265,7 +265,7 @@ jobs:
         # `!= 'false'` en niet `== 'true'`: valt de stap hierboven om, dan is de output leeg, en dan
         # hoort er gewoon verwijderd te worden.
         if: ${{ !cancelled() && steps.bestaat.outputs.bestaat != 'false' }}
-        uses: RijksICTGilde/zad-actions/cleanup@d651ea0387224a478335935822136e4f8d7d4dda # v4.5.1
+        uses: RijksICTGilde/zad-actions/cleanup@2c99d4ac120597e1184450241d6948d148fad0fe # v4.5.2
         with:
           api-key: ${{ secrets[matrix.key] }}
           project-id: ${{ matrix.project }}
