@@ -226,7 +226,7 @@ groups:
           severity: critical
         annotations:
           summary: "Magazijn {{ $labels.magazijn }} bereikt zijn database niet"
-          description: "Minstens één pod bereikt de database niet; aanleveren, ophalen en publiceren falen daar. Wat te doen: zoek 'niet bereikbaar' in de log en neem de laatste regel. SQLState 08... is een verbindingsfout (draait de database?), 57P... een database die start of stopt, 57014 een database die te traag antwoordt, 53300 een vol maximum van de rol of de server, 28... een inlogfout; zonder SQLState was de pool van de pod op. Antwoordt de database weer en blijft de melding staan, dan houden verzoeken van tijdens de storing hun verbinding vast: herstart de pod."
+          description: "Minstens één pod bereikt de database niet; aanleveren, ophalen en publiceren falen daar. Wat te doen: zoek 'niet bereikbaar' in de log en neem de laatste regel. SQLState 08... is een verbindingsfout (draait de database?), 57P... een database die start of stopt, 57014 een database die te traag antwoordt, 53300 een vol maximum van de rol of de server, 28... een inlogfout; zonder SQLState was de pool van de pod op. Antwoordt de database weer, dan herstelt de pod binnen enkele minuten; blijft de melding daarna staan, herstart dan de pod."
           runbook_url: https://github.com/MinBZK/moza-poc-fbs-berichtenbox/blob/main/docs/operator-handleiding.md#meldingen
 
       # Hangt de meting of draait ze niet, dan blijft fbs_database_bereikbaar op zijn oude stand. max: een
