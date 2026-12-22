@@ -194,7 +194,7 @@ groups:
           severity: warning
         annotations:
           summary: "Fouten bij het definitief wissen bij magazijn {{ $labels.magazijn }} ({{ $labels.soort }})"
-          description: "wissen: een bericht was niet te wissen; logboek: gewist zonder logregel (ook LDV_WISSEN_ONTBREEKT); ronde: de hele ronde brak af. Wat te doen: de log van HardDeleteService, en bij logboek de registratie herstellen."
+          description: "wissen: een bericht was niet te wissen, of dat is onbekend (dan ook LDV_WISSEN_ONTBREEKT); logboek: gewist zonder logregel (ook LDV_WISSEN_ONTBREEKT); ronde: de hele ronde brak af. Wat te doen: de log van HardDeleteService, en bij logboek de registratie herstellen."
           runbook_url: https://github.com/MinBZK/moza-poc-fbs-berichtenbox/blob/main/docs/operator-handleiding.md#meldingen
 
       - alert: MagazijnLogboekWeigert

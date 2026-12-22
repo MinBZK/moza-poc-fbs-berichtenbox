@@ -65,11 +65,14 @@ class HardDeleteTransactionalOps(
     @Transactional(Transactional.TxType.REQUIRES_NEW)
     fun isGewist(candidate: HardDeleteKandidaat): Boolean = berichtRepository.isGewist(candidate.id)
 
-    /** Retourneert het aantal verwijderde bericht-rijen (0 of 1). */
+    /**
+     * Geeft het aantal verwijderde bericht-rijen (0 of 1) aan [voorCommit]. Een returnwaarde gaat verloren
+     * als de commit mislukt, en juist dan moet de aanroeper weten of er iets te committen viel.
+     */
     @Transactional(Transactional.TxType.REQUIRES_NEW)
-    fun deleteOne(candidate: HardDeleteKandidaat): Int {
+    fun deleteOne(candidate: HardDeleteKandidaat, voorCommit: (Int) -> Unit) {
         bijlageRepository.deleteByBerichtDbId(candidate.id)
         statusRepository.deleteByBerichtDbId(candidate.id)
-        return berichtRepository.hardDeleteByDbId(candidate.id)
+        voorCommit(berichtRepository.hardDeleteByDbId(candidate.id))
     }
 }
