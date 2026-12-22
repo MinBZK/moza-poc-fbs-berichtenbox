@@ -324,7 +324,7 @@
     {
       "type": "timeseries",
       "title": "Aanleveringen per uitkomst",
-      "description": "Aanleveringen per seconde. Tijdelijk geweigerd: een circuit staat open na herhaalde storingen. Toestemming onbekend: de Profiel-service gaf geen bruikbaar antwoord.",
+      "description": "Aanleveringen per seconde. Tijdelijk geweigerd: een circuit staat open na herhaalde storingen. Toestemming onbekend: de Profiel-service gaf geen bruikbaar antwoord. Afgebroken: de aanleveraar haakte af vóór het antwoord; het bericht kan toch opgeslagen zijn.",
       "id": 36,
       "datasource": {
         "type": "prometheus",
@@ -364,7 +364,7 @@
     {
       "type": "timeseries",
       "title": "Afgekeurd, per reden",
-      "description": "Aantal per interval. Technische controle: een bijlage die geen PDF is. Te groot: het hele verzoek is groter dan 40 MB; een te lange inhoud telt als ongeldige invoer.",
+      "description": "Aantal per interval. Technische controle: een bijlage met een ander type dan PDF. Te groot: het hele verzoek is groter dan 40 MB; een te lange inhoud telt als ongeldige invoer.",
       "id": 37,
       "datasource": {
         "type": "prometheus",
@@ -408,7 +408,7 @@
     {
       "type": "timeseries",
       "title": "Duur van een aanlevering",
-      "description": "Gemiddelde duur over het venster, en het maximum sinds de vorige scrape; met de toestemmingscontrole erin.",
+      "description": "Gemiddelde duur over het venster, en het maximum over de laatste paar minuten; met de toestemmingscontrole erin.",
       "id": 38,
       "datasource": {
         "type": "prometheus",

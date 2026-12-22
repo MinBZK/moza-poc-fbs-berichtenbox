@@ -326,6 +326,9 @@ muteer "elke oorzaak behalve een foutantwoord telt als certificaatfout" "een cer
 muteer "certificaatfout dooft te snel" "een certificaatfout meldt per bestemming" berichtenmagazijn.yml 'oorzaak="tls_fout"}[15m]' 'oorzaak="tls_fout"}[5m]'
 muteer "een verwijderd bericht meldt" "een certificaatfout meldt per bestemming" berichtenmagazijn.yml ', oorzaak!="bericht_ontbreekt"}' '}'
 muteer "tien weigeringen melden al" "een piek in geweigerde toegang" berichtenmagazijn.yml 'uitkomst="geweigerd"}[15m])) > 10' 'uitkomst="geweigerd"}[15m])) >= 10'
+muteer "een storing telt als afkeuring" "een piek in afkeuringen" berichtenmagazijn.yml 'ongeldige_invoer|te_groot"}[30m])) / ' 'ongeldige_invoer|te_groot|interne_fout"}[30m])) / '
+muteer "afkeuringen zonder ondergrens" "een piek in afkeuringen" berichtenmagazijn.yml '[30m])) > 20' '[30m])) > 0'
+muteer "mislukte controles zonder aandeel" "een Profiel-service die het magazijn weigert" berichtenmagazijn.yml 'uitkomst="mislukt"}[15m])) > 5 and' 'uitkomst="mislukt"}[15m])) > 5 or'
 muteer "opschoonfout dooft voor de volgende ronde" "het opschonen van de outbox" berichtenmagazijn.yml '[25h]' '[24h]'
 muteer "herstarts zonder drempel" "steeds herstarten" berichtenmagazijn.yml '[1h])) >= 3' '[1h])) >= 1'
 muteer "verdwenen magazijn telt bij de wisronde" "de wisronde blijft uit" berichtenmagazijn.yml ' and on (omgeving, magazijn) group by (omgeving, magazijn) (process_uptime_seconds{dienst="berichtenmagazijn", omgeving!~"pr-.*"})

@@ -68,6 +68,19 @@ groups:
           description: "In een halfuur zijn meer dan twintig aanleveringen afgekeurd, en meer dan de helft van het totaal. Wat te doen: kijk in het dashboard (rij Aanleveren) welke reden stijgt, en neem contact op met de aanleverende organisatie; zij kreeg bij elke afkeuring de reden terug."
           runbook_url: https://github.com/MinBZK/moza-poc-fbs-berichtenbox/blob/main/docs/operator-handleiding.md#meldingen
 
+      # Een 4xx van de Profiel-service opent het circuit niet en is geen 5xx: zonder deze regel blijft het
+      # stil terwijl elke aanlevering aan een burger of bedrijf mislukt. Een aandeel van de controles, want
+      # een aanlevering aan een organisatie heeft er geen.
+      - alert: MagazijnToestemmingOnbekend
+        expr: sum by (omgeving, magazijn) (increase(fbs_aanlevering_toestemmingscontrole_seconds_count{dienst="berichtenmagazijn", omgeving!~"pr-.*", uitkomst="mislukt"}[15m])) > 5 and sum by (omgeving, magazijn) (increase(fbs_aanlevering_toestemmingscontrole_seconds_count{dienst="berichtenmagazijn", omgeving!~"pr-.*", uitkomst="mislukt"}[15m])) / sum by (omgeving, magazijn) (increase(fbs_aanlevering_toestemmingscontrole_seconds_count{dienst="berichtenmagazijn", omgeving!~"pr-.*"}[15m])) > 0.5
+        for: 0m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Magazijn {{ $labels.magazijn }} kan toestemming niet controleren en neemt berichten niet aan"
+          description: "Meer dan de helft van de toestemmingscontroles bij de Profiel-service mislukt. Aanleveringen aan burgers en bedrijven komen er dan niet door; de organisatie moet ze opnieuw aanbieden. Wat te doen: kijk in de log naar de status van de Profiel-service. 401 of 403 wijst op de toegang van het magazijn (credential, grant), een 5xx of netwerkfout op een storing daar."
+          runbook_url: https://github.com/MinBZK/moza-poc-fbs-berichtenbox/blob/main/docs/operator-handleiding.md#meldingen
+
       # Elke weigering telt: het circuit gaat pas open als minstens de helft van twintig aanleveringen faalt.
       - alert: MagazijnWeigertAanleveringen
         expr: sum by (omgeving, magazijn) (increase(fbs_aanlevering_total{dienst="berichtenmagazijn", omgeving!~"pr-.*", uitkomst="tijdelijk_geweigerd"}[5m])) > 0

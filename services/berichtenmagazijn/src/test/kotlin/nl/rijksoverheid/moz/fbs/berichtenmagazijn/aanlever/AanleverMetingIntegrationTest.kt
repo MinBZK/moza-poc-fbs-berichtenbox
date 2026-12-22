@@ -3,6 +3,7 @@ package nl.rijksoverheid.moz.fbs.berichtenmagazijn.aanlever
 import io.micrometer.core.instrument.MeterRegistry
 import io.mockk.every
 import io.mockk.mockk
+import io.quarkus.narayana.jta.QuarkusTransaction
 import io.quarkus.test.common.http.TestHTTPResource
 import io.quarkus.test.junit.QuarkusMock
 import io.quarkus.test.junit.QuarkusTest
@@ -21,14 +22,18 @@ import org.eclipse.microprofile.rest.client.inject.RestClient
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
 import java.net.ConnectException
 import java.net.Socket
 import java.net.URL
+import java.time.Duration
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
-/** Via HTTP: het tellen zit op de Vert.x-laag, en de helft van de uitkomsten ontstaat vóór de resource. */
+/** Via HTTP: het tellen zit op de Vert.x-laag, en een te grote of onleesbare body bereikt de resource niet. */
 @QuarkusTest
 class AanleverMetingIntegrationTest {
 
@@ -38,6 +43,9 @@ class AanleverMetingIntegrationTest {
     @Inject
     @RestClient
     lateinit var profielClient: ProfielServiceClient
+
+    @Inject
+    lateinit var berichten: BerichtRepository
 
     @TestHTTPResource
     lateinit var adres: URL
@@ -84,10 +92,10 @@ class AanleverMetingIntegrationTest {
     """.trimIndent()
 
     private fun leverAan(body: String = payload(), pad: String = PAD): Int =
-        given().contentType(ContentType.JSON).body(body).`when`().post(pad).statusCode
+        given().contentType(ContentType.JSON).body(body).urlEncodingEnabled(false).`when`().post(pad).statusCode
 
     @ParameterizedTest
-    @ValueSource(strings = [PAD, "$PAD/"])
+    @ValueSource(strings = [PAD, "$PAD/", "$PAD;a=b"])
     fun `een opgeslagen bericht`(pad: String) {
         assertTelt("opgeslagen", controle = "toegestaan") { assertEquals(201, leverAan(pad = pad)) }
     }
@@ -139,12 +147,58 @@ class AanleverMetingIntegrationTest {
         }
     }
 
-    // Een 403 van de Profiel-service gaat ongewijzigd door, maar is geen weigering van de ontvanger.
-    @Test
-    fun `een Profiel-service die het magazijn weigert, is geen ontbrekende toestemming`() {
-        profiel.antwoordSupplier = { _, _ -> throw WebApplicationException(403) }
+    // De code van de Profiel-service gaat ongewijzigd door, maar zegt niets over de ontvanger of het bericht.
+    @ParameterizedTest
+    @ValueSource(ints = [401, 403, 413])
+    fun `een Profiel-service die het magazijn weigert, is geen afkeuring`(status: Int) {
+        profiel.antwoordSupplier = { _, _ -> throw WebApplicationException(status) }
 
-        assertTelt("toestemming_onbekend", controle = "mislukt") { assertEquals(403, leverAan()) }
+        assertTelt("toestemming_onbekend", controle = "mislukt") { assertEquals(status, leverAan()) }
+    }
+
+    private fun wachtOp(wat: String, voorwaarde: () -> Boolean) {
+        val einde = System.nanoTime() + WACHTTIJD.toNanos()
+
+        while (!voorwaarde()) {
+            check(System.nanoTime() < einde) { "$wat bleef uit" }
+            Thread.sleep(20)
+        }
+    }
+
+    private fun opgeslagen(): Long = QuarkusTransaction.requiringNew().call { berichten.count() }
+
+    // Tijdens een trage controle: de aanleveraar heeft geen antwoord, het bericht wordt wel opgeslagen.
+    @Test
+    fun `een aanleveraar die afhaakt, telt als afgebroken`() {
+        val bezig = CountDownLatch(1)
+        val verder = CountDownLatch(1)
+        val opgeslagenVoor = opgeslagen()
+        val afgebrokenVoor = tellers().getValue("afgebroken")
+        profiel.antwoordSupplier = { _, _ ->
+            bezig.countDown()
+            verder.await(WACHTTIJD.toSeconds(), TimeUnit.SECONDS)
+            MockProfielServiceClient.defaultPartij(afzenderOin = AFZENDER)
+        }
+
+        assertTelt("afgebroken", controle = "toegestaan") {
+            try {
+                Socket(adres.host, adres.port).use { socket ->
+                    val body = payload().toByteArray()
+                    socket.getOutputStream().write(
+                        "POST $PAD HTTP/1.1\r\nHost: ${adres.host}\r\nContent-Type: application/json\r\nContent-Length: ${body.size}\r\n\r\n"
+                            .toByteArray() + body,
+                    )
+
+                    assertTrue(bezig.await(WACHTTIJD.toSeconds(), TimeUnit.SECONDS), "de controle begon niet")
+                }
+
+                wachtOp("de telling") { tellers().getValue("afgebroken") > afgebrokenVoor }
+            } finally {
+                verder.countDown()
+            }
+
+            wachtOp("het opgeslagen bericht") { opgeslagen() > opgeslagenVoor }
+        }
     }
 
     @Test
@@ -196,5 +250,6 @@ class AanleverMetingIntegrationTest {
         const val AFZENDER = "00000001003214345000"
         const val ONTVANGER = "999993653"
         const val ONDERWERP = "onderwerp-7f3a"
+        val WACHTTIJD: Duration = Duration.ofSeconds(5)
     }
 }

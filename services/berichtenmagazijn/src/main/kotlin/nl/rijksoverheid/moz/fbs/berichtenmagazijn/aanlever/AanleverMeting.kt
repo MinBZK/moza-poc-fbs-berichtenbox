@@ -11,6 +11,7 @@ import io.vertx.ext.web.RoutingContext
 import jakarta.enterprise.context.ApplicationScoped
 import jakarta.enterprise.event.Observes
 import nl.rijksoverheid.moz.fbs.common.profiel.ToestemmingGeweigerdException
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Telt elke aanlevering met haar uitkomst, en meet de duur van de toestemmingscontrole.
@@ -18,7 +19,8 @@ import nl.rijksoverheid.moz.fbs.common.profiel.ToestemmingGeweigerdException
  * Geteld op de Vert.x-laag, vlak voor het antwoord de deur uit gaat: een te grote body, onleesbare
  * JSON en een geweigerd veld bereiken [AanleverResource] niet. De statuscode bepaalt de uitkomst, op
  * [markeer] na: een `403` of `503` van de Profiel-service komt met dezelfde code naar buiten als een
- * weigering van het magazijn zelf.
+ * weigering van het magazijn zelf. Haakt de aanleveraar af vóór het antwoord, dan zijn er geen headers en
+ * telt het einde van het verzoek.
  *
  * Alleen vaste labelwaarden: geen ontvanger, afzender of inhoud. Alles staat vanaf de start op 0,
  * anders ziet `increase()` het eerste geval niet.
@@ -36,12 +38,15 @@ class AanleverMeting(
         ONGELDIGE_INVOER("ongeldige_invoer"),
         TE_GROOT("te_groot"),
 
-        /** Een circuit staat open na herhaalde storingen; er is niets geprobeerd. */
+        /** Een circuit staat open na herhaalde storingen; het bericht is niet opgeslagen. */
         TIJDELIJK_GEWEIGERD("tijdelijk_geweigerd"),
 
         /** De Profiel-service gaf geen bruikbaar antwoord, dus of er toestemming is, is onbekend. */
         TOESTEMMING_ONBEKEND("toestemming_onbekend"),
         INTERNE_FOUT("interne_fout"),
+
+        /** De connection viel weg vóór het antwoord. De verwerking loopt door, dus het bericht kan opgeslagen zijn. */
+        AFGEBROKEN("afgebroken"),
     }
 
     private enum class Controle(val label: String) {
@@ -56,9 +61,7 @@ class AanleverMeting(
 
         filters.register(
             { context ->
-                if (isAanlevering(context)) {
-                    context.addHeadersEndHandler { teller(uitkomst(context)).increment() }
-                }
+                if (isAanlevering(context)) telAan(context)
 
                 context.next()
             },
@@ -66,15 +69,27 @@ class AanleverMeting(
         )
     }
 
+    private fun telAan(context: RoutingContext) {
+        val geteld = AtomicBoolean()
+
+        context.addHeadersEndHandler {
+            if (geteld.compareAndSet(false, true)) teller(uitkomst(context)).increment()
+        }
+
+        context.addEndHandler {
+            if (geteld.compareAndSet(false, true)) teller(Uitkomst.AFGEBROKEN).increment()
+        }
+    }
+
     /** Legt de uitkomst van het lopende verzoek vast waar de statuscode die niet eenduidig geeft. */
     fun markeer(uitkomst: Uitkomst) {
-        // Buiten een HTTP-verzoek (een test, een fuzzer) is er niets om te markeren.
+        // Buiten een HTTP-verzoek, zoals in een unittest, is er niets om te markeren.
         if (Arc.container()?.requestContext()?.isActive != true) return
 
         verzoek.current?.put(SLEUTEL, uitkomst)
     }
 
-    /** Meet [controle] als geheel, dus met alle pogingen van de client, en markeert een afwijzing. */
+    /** Meet [controle] als geheel, dus met alle pogingen van de client, en markeert een afwijzing of een mislukte controle. */
     fun toestemmingscontrole(controle: () -> Unit) {
         val start = Timer.start(registry)
         var resultaat = Controle.MISLUKT
@@ -96,16 +111,19 @@ class AanleverMeting(
         }
     }
 
+    // JAX-RS negeert een matrixparameter (`;a=b`) bij het kiezen van de resource.
     private fun isAanlevering(context: RoutingContext): Boolean =
-        context.request().method() == HttpMethod.POST && context.normalizedPath().removeSuffix("/") == PAD
+        context.request().method() == HttpMethod.POST &&
+            context.normalizedPath().substringBefore(';').removeSuffix("/") == PAD
 
     private fun uitkomst(context: RoutingContext): Uitkomst {
         val gemarkeerd: Uitkomst? = context.get(SLEUTEL)
 
-        return when (val status = context.response().statusCode) {
+        return gemarkeerd ?: when (context.response().statusCode) {
             in GESLAAGD -> Uitkomst.OPGESLAGEN
             TE_GROOT -> Uitkomst.TE_GROOT
-            else -> gemarkeerd ?: if (status in CLIENTFOUT) Uitkomst.ONGELDIGE_INVOER else Uitkomst.INTERNE_FOUT
+            in CLIENTFOUT -> Uitkomst.ONGELDIGE_INVOER
+            else -> Uitkomst.INTERNE_FOUT
         }
     }
 
