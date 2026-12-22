@@ -222,6 +222,52 @@ tests:
         alertname: MagazijnPublicatieMislukt
         exp_alerts: []
 
+  # A: veel en een groot deel. B: even veel, maar een klein deel. C: alles afgekeurd, maar weinig.
+  - name: een piek in afkeuringen, per magazijn
+    interval: 1m
+    input_series:
+      - series: 'fbs_aanlevering_total{dienst="berichtenmagazijn", omgeving="test", magazijn="A", uitkomst="geen_toestemming"}'
+        values: '0+1x60'
+      - series: 'fbs_aanlevering_total{dienst="berichtenmagazijn", omgeving="test", magazijn="A", uitkomst="te_groot"}'
+        values: '0+1x60'
+      - series: 'fbs_aanlevering_total{dienst="berichtenmagazijn", omgeving="test", magazijn="A", uitkomst="opgeslagen"}'
+        values: '0+1x60'
+      - series: 'fbs_aanlevering_total{dienst="berichtenmagazijn", omgeving="test", magazijn="B", uitkomst="ongeldige_invoer"}'
+        values: '0+2x60'
+      - series: 'fbs_aanlevering_total{dienst="berichtenmagazijn", omgeving="test", magazijn="B", uitkomst="opgeslagen"}'
+        values: '0+3x60'
+      - series: 'fbs_aanlevering_total{dienst="berichtenmagazijn", omgeving="test", magazijn="C", uitkomst="technische_controle"}'
+        values: '0x20 5 10 15 15x40'
+      - series: 'fbs_aanlevering_total{dienst="berichtenmagazijn", omgeving="test", magazijn="C", uitkomst="opgeslagen"}'
+        values: '0x60'
+    alert_rule_test:
+      - eval_time: 40m
+        alertname: MagazijnKeurtVeelAf
+        exp_alerts:
+          - exp_labels: {severity: warning, omgeving: test, magazijn: A}
+
+  # Een storing (B) of een afkeuring is geen weigering; A weigert één keer en lost daarna op.
+  - name: een magazijn dat aanleveringen tijdelijk weigert
+    interval: 1m
+    input_series:
+      - series: 'fbs_aanlevering_total{dienst="berichtenmagazijn", omgeving="test", magazijn="A", uitkomst="tijdelijk_geweigerd"}'
+        values: '0x5 1x20'
+      - series: 'fbs_aanlevering_total{dienst="berichtenmagazijn", omgeving="test", magazijn="B", uitkomst="tijdelijk_geweigerd"}'
+        values: '0x25'
+      - series: 'fbs_aanlevering_total{dienst="berichtenmagazijn", omgeving="test", magazijn="B", uitkomst="interne_fout"}'
+        values: '0+5x25'
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: MagazijnWeigertAanleveringen
+        exp_alerts: []
+      - eval_time: 7m
+        alertname: MagazijnWeigertAanleveringen
+        exp_alerts:
+          - exp_labels: {severity: critical, omgeving: test, magazijn: A}
+      - eval_time: 15m
+        alertname: MagazijnWeigertAanleveringen
+        exp_alerts: []
+
   # A telt door tot elf; B blijft op precies tien, en veel toegestane verzoeken tellen niet. De reeksen
   # beginnen op 0, want daar rekent increase() niets door.
   - name: een piek in geweigerde toegang, per magazijn

@@ -1,11 +1,14 @@
 package nl.rijksoverheid.moz.fbs.berichtenmagazijn.validatie
 
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry
 import io.mockk.Called
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import jakarta.ws.rs.WebApplicationException
 import jakarta.ws.rs.core.Response
+import io.quarkus.vertx.http.runtime.CurrentVertxRequest
+import nl.rijksoverheid.moz.fbs.berichtenmagazijn.aanlever.AanleverMeting
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.aanlever.BijlageInvoer
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.opslag.Bericht
 import nl.rijksoverheid.moz.fbs.kern.exception.DomainValidationException
@@ -35,7 +38,8 @@ import java.util.UUID
 class BerichtValidatieServiceTest {
 
     private val profielServiceClient = mockk<ProfielServiceClient>()
-    private val service = BerichtValidatieService(profielServiceClient)
+    private val meting = AanleverMeting(SimpleMeterRegistry(), CurrentVertxRequest())
+    private val service = BerichtValidatieService(profielServiceClient, meting)
 
     private val afzender = Oin("00000001003214345000")
     private val andereAfzender = Oin("00000001003214345999")

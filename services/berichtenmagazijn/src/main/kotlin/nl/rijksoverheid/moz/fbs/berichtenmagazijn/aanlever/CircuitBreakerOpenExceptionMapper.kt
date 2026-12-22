@@ -16,11 +16,13 @@ import java.util.UUID
  * Zonder deze mapper valt de exception door naar 500 en is het contract verbroken.
  */
 @Provider
-class CircuitBreakerOpenExceptionMapper : ExceptionMapper<CircuitBreakerOpenException> {
+class CircuitBreakerOpenExceptionMapper(private val meting: AanleverMeting) : ExceptionMapper<CircuitBreakerOpenException> {
 
     private val log = Logger.getLogger(CircuitBreakerOpenExceptionMapper::class.java)
 
     override fun toResponse(exception: CircuitBreakerOpenException): Response {
+        meting.markeer(AanleverMeting.Uitkomst.TIJDELIJK_GEWEIGERD)
+
         val errorId = UUID.randomUUID()
         // Log op warn (niet error): de root-cause is al gelogd toen het circuit opende;
         // elke daaropvolgende request zou anders een duplicate error + stacktrace spammen.
