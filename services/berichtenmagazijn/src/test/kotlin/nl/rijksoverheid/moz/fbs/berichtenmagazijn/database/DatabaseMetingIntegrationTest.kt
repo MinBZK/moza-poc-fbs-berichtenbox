@@ -11,12 +11,13 @@ import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertTimeoutPreemptively
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import java.net.ServerSocket
 import java.sql.DriverManager
 import java.sql.SQLException
 import java.time.Duration
-import java.time.Instant
 
 @QuarkusTest
 class DatabaseMetingIntegrationTest {
@@ -32,6 +33,9 @@ class DatabaseMetingIntegrationTest {
 
     @ConfigProperty(name = "quarkus.datasource.jdbc.url")
     lateinit var url: String
+
+    @ConfigProperty(name = "magazijn.database.meting.interval")
+    lateinit var interval: Duration
 
     private fun voerUit(vararg sql: String) = dataSource.connection.use { connection ->
         connection.createStatement().use { statement -> sql.forEach(statement::execute) }
@@ -201,15 +205,16 @@ class DatabaseMetingIntegrationTest {
     }
 
     @Test
-    fun `het tijdstip van de meting loopt door, ook als ze mislukt`() {
-        listOf<() -> DatabaseMeting.Stand>(meting::lees, { throw SQLException("test") }).forEach { lezer ->
-            val voor = Instant.now().epochSecond.toDouble()
-            meting.meet { DatabaseMeting.Stand(emptyMap(), null) }
-            Thread.sleep(1_100)
+    fun `de leeftijd van de meting begint na elke meting opnieuw, ook als ze mislukt`() {
+        listOf<() -> DatabaseMeting.Stand>({ meting.lees() }, { throw SQLException("test") }).forEach { lezer ->
+            meting.meet()
+            Thread.sleep(WACHT_MS)
+            val leeftijd = waarde("fbs.database.meting.leeftijd.seconds")
 
             meting.meet(lezer)
 
-            assertTrue(waarde("fbs.database.gemeten.op.seconds") > voor)
+            assertTrue(leeftijd >= WACHT_MS / 1_000.0, "leeftijd=$leeftijd")
+            assertTrue(waarde("fbs.database.meting.leeftijd.seconds") < leeftijd)
         }
     }
 
@@ -227,6 +232,42 @@ class DatabaseMetingIntegrationTest {
         }
 
         assertTrue(Duration.ofNanos(System.nanoTime() - start) < Duration.ofSeconds(5))
+    }
+
+    // Een lock laat de tweede query wachten. Met een verbroken connection is dat geen kwestie van omvang meer.
+    @Test
+    fun `de meting zelf houdt zich aan de grens`() {
+        val start = System.nanoTime()
+
+        dataSource.connection.use { connection ->
+            connection.autoCommit = false
+
+            try {
+                connection.createStatement().use { it.execute("LOCK TABLE berichten IN ACCESS EXCLUSIVE MODE") }
+
+                assertThrows(SQLException::class.java) { meting.lees(Duration.ofMillis(200)) }
+            } finally {
+                connection.rollback()
+                connection.autoCommit = true
+            }
+        }
+
+        assertTrue(Duration.ofNanos(System.nanoTime() - start) < Duration.ofSeconds(3))
+    }
+
+    // Een server die de connection aanneemt en dan zwijgt: zonder `loginTimeout` wacht de driver eindeloos,
+    // want de acquisition-timeout van de pool telt voor het openen niet.
+    @Test
+    fun `een nieuwe connection wacht niet eindeloos op een zwijgende server`() {
+        val eigenschappen = dataSource.configuration.connectionPoolConfiguration().connectionFactoryConfiguration().jdbcProperties()
+
+        ServerSocket(0).use { zwijger ->
+            assertTimeoutPreemptively(Duration.ofSeconds(20)) {
+                assertThrows(SQLException::class.java) {
+                    DriverManager.getConnection("jdbc:postgresql://localhost:${zwijger.localPort}/x", eigenschappen)
+                }
+            }
+        }
     }
 
     @Test
@@ -286,7 +327,7 @@ class DatabaseMetingIntegrationTest {
 
     @Test
     fun `de query leest de statistiek van PostgreSQL`() {
-        voerUit("CREATE TABLE proef_omvang AS SELECT generate_series(1, 250) AS nummer", "ANALYZE proef_omvang")
+        voerUit("CREATE TABLE proef_omvang AS SELECT generate_series(1, 250) AS nummer", TELLING_NU, "ANALYZE proef_omvang")
 
         assertEquals(250, rijenInProef())
 
@@ -326,18 +367,33 @@ class DatabaseMetingIntegrationTest {
     fun `werk buiten een verzoek telt als achtergrond, met de tijd dat de connection vast was`() {
         val verzoekVoor = bewerkingen("verzoek")
         val achtergrondVoor = bewerkingen("achtergrond")
+        val duurVoor = achtergrondDuur()
 
         voerUit("SELECT pg_sleep(0.2)")
 
         assertEquals(verzoekVoor, bewerkingen("verzoek"))
         assertTrue(bewerkingen("achtergrond") > achtergrondVoor)
-        assertTrue(registry.get("fbs.database.bewerking").tag("herkomst", "achtergrond").timer().max(MILLISECONDEN) >= 200)
+        assertTrue(achtergrondDuur() - duurVoor >= 200)
+    }
+
+    private fun achtergrondDuur(): Double =
+        registry.get("fbs.database.bewerking").tag("herkomst", "achtergrond").timer().totalTime(MILLISECONDEN)
+
+    // De melding over een stilstaande meting gaat na drie minuten af.
+    @Test
+    fun `de meting draait minstens elke minuut`() {
+        assertTrue(interval <= Duration.ofMinutes(1), "interval=$interval")
     }
 
     private companion object {
         const val ANDERE_ROL = "proef_rol"
 
         const val POGINGEN = 10
+
+        const val WACHT_MS = 300L
+
+        // PostgreSQL telt anders pas na een seconde, en dan boven op de stand van ANALYZE.
+        const val TELLING_NU = "SELECT pg_stat_force_next_flush()"
 
         const val CLIENTS = "SELECT count(*) FROM pg_stat_activity WHERE backend_type = 'client backend'"
 

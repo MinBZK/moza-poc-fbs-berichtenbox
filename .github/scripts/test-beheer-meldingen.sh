@@ -330,7 +330,7 @@ muteer "een storing telt als afkeuring" "een piek in afkeuringen" berichtenmagaz
 muteer "afkeuringen zonder ondergrens" "een piek in afkeuringen" berichtenmagazijn.yml '[30m])) > 20' '[30m])) > 0'
 muteer "mislukte controles zonder aandeel" "een Profiel-service die het magazijn weigert" berichtenmagazijn.yml 'uitkomst="mislukt"}[15m])) > 5 and' 'uitkomst="mislukt"}[15m])) > 5 or'
 muteer "een gezonde pod verbergt een pod zonder database" "een magazijn dat zijn database niet bereikt" berichtenmagazijn.yml 'min by (omgeving, magazijn) (fbs_database_bereikbaar' 'max by (omgeving, magazijn) (fbs_database_bereikbaar'
-muteer "een gezonde pod verbergt een hangende meting" "een databasemeting die stilstaat" berichtenmagazijn.yml 'min by (omgeving, magazijn) (fbs_database_gemeten_op_seconds' 'max by (omgeving, magazijn) (fbs_database_gemeten_op_seconds'
+muteer "een gezonde pod verbergt een hangende meting" "een databasemeting die stilstaat" berichtenmagazijn.yml 'max by (omgeving, magazijn) (fbs_database_meting_leeftijd_seconds' 'min by (omgeving, magazijn) (fbs_database_meting_leeftijd_seconds'
 muteer "verbindingen van pods opgeteld" "de verbindingen van de database" berichtenmagazijn.yml 'max by (omgeving, magazijn, grens) (' 'sum by (omgeving, magazijn, grens) ('
 muteer "pools van pods opgeteld" "de pool van een pod" berichtenmagazijn.yml 'max by (omgeving, magazijn) (agroal_active_count' 'sum by (omgeving, magazijn) (agroal_active_count'
 muteer "opschoonfout dooft voor de volgende ronde" "het opschonen van de outbox" berichtenmagazijn.yml '[25h]' '[24h]'

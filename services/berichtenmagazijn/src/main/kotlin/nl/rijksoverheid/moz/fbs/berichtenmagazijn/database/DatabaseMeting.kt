@@ -13,7 +13,6 @@ import java.sql.Connection
 import java.sql.ResultSet
 import java.sql.SQLException
 import java.time.Duration
-import java.time.Instant
 import java.util.concurrent.atomic.AtomicLong
 
 /**
@@ -39,7 +38,7 @@ class DatabaseMeting(
     private val bereikbaar = AtomicLong(1)
 
     // Vanaf de start, zodat een pod waar de meting nooit draait na een paar minuten opvalt.
-    private val gemetenOp = AtomicLong(Instant.now().epochSecond)
+    private val laatsteMeting = AtomicLong(System.nanoTime())
 
     private val inGebruik = Grens.entries.associateWith { AtomicLong() }
 
@@ -51,7 +50,13 @@ class DatabaseMeting(
 
     fun registreer(@Observes start: StartupEvent) {
         gauge("fbs.database.bereikbaar", bereikbaar, "Of de laatste meting de database bereikte (1 = ja)")
-        gauge("fbs.database.gemeten.op.seconds", gemetenOp, "Tijdstip waarop de laatste meting klaar was, geslaagd of niet")
+
+        // Een leeftijd en geen tijdstip: dan doet een klok die afwijkt van die van Prometheus er niet toe.
+        Gauge.builder("fbs.database.meting.leeftijd.seconds", laatsteMeting) {
+            (System.nanoTime() - it.get()) / NANOS_PER_SECONDE
+        }
+            .description("Hoe lang geleden de laatste meting klaar was, geslaagd of niet")
+            .register(registry)
 
         for (grens in Grens.entries) {
             // Zonder verse telling geen waarde: een oude stand wijst bij een volle database naar ruimte die er niet is.
@@ -93,7 +98,7 @@ class DatabaseMeting(
 
     /**
      * Mislukt de meting, dan is `bereikbaar` het signaal. Hangt ze, of draait ze niet, dan blijft die op
-     * zijn oude stand en loopt `gemeten.op` achter.
+     * zijn oude stand en loopt `meting.leeftijd` op.
      */
     // Elke fout, ook een die geen SQLException is: de scheduler zou haar loggen en `bereikbaar` op 1 laten.
     @Suppress("TooGenericExceptionCaught")
@@ -116,12 +121,12 @@ class DatabaseMeting(
                 log.warnf("Database nog steeds niet bereikbaar (SQLState %s)", sqlState)
             }
         } finally {
-            gemetenOp.set(Instant.now().epochSecond)
+            laatsteMeting.set(System.nanoTime())
         }
     }
 
-    internal fun lees(): Stand = dataSource.connection.use { connection ->
-        connection.begrensd(NETWERK_TIMEOUT) { Stand(leesConnections(connection), leesTabellen(connection)) }
+    internal fun lees(grens: Duration = NETWERK_TIMEOUT): Stand = dataSource.connection.use { connection ->
+        connection.begrensd(grens) { Stand(leesConnections(connection), leesTabellen(connection)) }
     }
 
     private fun leesConnections(connection: Connection): Map<Grens, Connections> =
@@ -146,6 +151,9 @@ class DatabaseMeting(
                 }
             }
         } catch (ex: SQLException) {
+            // Dan is niet de omvang het probleem, maar de database of het netwerk.
+            if (connection.isClosed) throw ex
+
             log.warnf("Omvang van de database niet gemeten; vorige waarden blijven staan (SQLState %s)", ex.sqlState)
             null
         }
@@ -200,6 +208,8 @@ class DatabaseMeting(
 
         private val GETELD = setOf("berichten", "bijlagen")
 
+        private const val NANOS_PER_SECONDE = 1e9
+
         private const val QUERY_TIMEOUT_SECONDEN = 5
 
         /** Ruimer dan beide queries samen, dus alleen voor een server die niet meer antwoordt. */
@@ -235,7 +245,7 @@ class DatabaseMeting(
 /**
  * Voert [werk] uit met een grens op het wachten op de server. `queryTimeout` alleen volstaat niet: die vraagt
  * de server om te stoppen, en een server die niet antwoordt doet dat ook niet. De driver sluit de connection
- * als de grens bereikt is.
+ * als de grens bereikt is. Het openen van een connection valt hierbuiten; daarvoor geldt `loginTimeout`.
  */
 internal fun <T> Connection.begrensd(grens: Duration, werk: () -> T): T {
     val vorige = networkTimeout

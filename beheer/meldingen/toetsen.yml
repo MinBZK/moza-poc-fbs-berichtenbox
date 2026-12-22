@@ -933,31 +933,35 @@ tests:
       - eval_time: 6m
         alertname: MagazijnDatabaseOnbereikbaar
         exp_alerts: []
-      - eval_time: 8m
+      - eval_time: 7m
         alertname: MagazijnDatabaseOnbereikbaar
         exp_alerts:
           - exp_labels: {severity: critical, omgeving: test, magazijn: A}
 
-  # A: één van twee pods hangt sinds minuut 5. B: loopt steeds een minuut achter.
+  # A: één van twee pods hangt sinds minuut 5. B staat precies op de grens, C er net boven.
   - name: een databasemeting die stilstaat
     interval: 1m
     input_series:
-      - series: 'fbs_database_gemeten_op_seconds{dienst="berichtenmagazijn", omgeving="test", magazijn="A", instance="1"}'
-        values: '0+60x20'
-      - series: 'fbs_database_gemeten_op_seconds{dienst="berichtenmagazijn", omgeving="test", magazijn="A", instance="2"}'
-        values: '0+60x5 300x15'
-      - series: 'fbs_database_gemeten_op_seconds{dienst="berichtenmagazijn", omgeving="test", magazijn="B"}'
-        values: '0 0+60x19'
-      - series: 'fbs_database_gemeten_op_seconds{dienst="berichtenmagazijn", omgeving="pr-512", magazijn="A"}'
+      - series: 'fbs_database_meting_leeftijd_seconds{dienst="berichtenmagazijn", omgeving="test", magazijn="A", instance="1"}'
         values: '0x20'
+      - series: 'fbs_database_meting_leeftijd_seconds{dienst="berichtenmagazijn", omgeving="test", magazijn="A", instance="2"}'
+        values: '0x5 60+60x14'
+      - series: 'fbs_database_meting_leeftijd_seconds{dienst="berichtenmagazijn", omgeving="test", magazijn="B"}'
+        values: '180x20'
+      - series: 'fbs_database_meting_leeftijd_seconds{dienst="berichtenmagazijn", omgeving="test", magazijn="C"}'
+        values: '181x20'
+      - series: 'fbs_database_meting_leeftijd_seconds{dienst="berichtenmagazijn", omgeving="pr-512", magazijn="A"}'
+        values: '600x20'
     alert_rule_test:
       - eval_time: 8m
         alertname: MagazijnDatabasemetingStaatStil
-        exp_alerts: []
+        exp_alerts:
+          - exp_labels: {severity: critical, omgeving: test, magazijn: C}
       - eval_time: 9m
         alertname: MagazijnDatabasemetingStaatStil
         exp_alerts:
           - exp_labels: {severity: critical, omgeving: test, magazijn: A}
+          - exp_labels: {severity: critical, omgeving: test, magazijn: C}
 
   # A: de rol is bijna vol, de server niet. B: precies op de grens. C: andersom dan A. D: twee pods lezen
   # hetzelfde aantal, en dat telt niet op.
@@ -993,10 +997,10 @@ tests:
       - series: 'fbs_database_connections_maximum{dienst="berichtenmagazijn", omgeving="test", magazijn="D", grens="rol", instance="2"}'
         values: '100x20'
     alert_rule_test:
-      - eval_time: 8m
+      - eval_time: 9m
         alertname: MagazijnVerbindingenBijnaOp
         exp_alerts: []
-      - eval_time: 11m
+      - eval_time: 10m
         alertname: MagazijnVerbindingenBijnaOp
         exp_alerts:
           - exp_labels: {severity: warning, omgeving: test, magazijn: A, grens: rol}
@@ -1016,7 +1020,7 @@ tests:
       - series: 'fbs_database_pool_maximum{dienst="berichtenmagazijn", omgeving="test", magazijn="A", instance="2", datasource="default"}'
         values: '20x20'
       - series: 'agroal_active_count{dienst="berichtenmagazijn", omgeving="test", magazijn="B", instance="1", datasource="default"}'
-        values: '1x5 20x3 1x12'
+        values: '20x3 1x17'
       - series: 'fbs_database_pool_maximum{dienst="berichtenmagazijn", omgeving="test", magazijn="B", instance="1", datasource="default"}'
         values: '20x20'
       - series: 'agroal_active_count{dienst="berichtenmagazijn", omgeving="test", magazijn="C", instance="1", datasource="default"}'
@@ -1039,7 +1043,7 @@ tests:
       - eval_time: 4m
         alertname: MagazijnPoolBijnaOp
         exp_alerts: []
-      - eval_time: 6m
+      - eval_time: 5m
         alertname: MagazijnPoolBijnaOp
         exp_alerts:
           - exp_labels: {severity: warning, omgeving: test, magazijn: A}
