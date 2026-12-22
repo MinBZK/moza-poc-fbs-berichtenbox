@@ -207,6 +207,7 @@ class DownstreamClientTest {
             DownstreamResultaat.SerialisatieFout.voorVerzending("x") to "serialisatiefout",
             DownstreamResultaat.OpbouwFout.voorVerzending("x") to "opbouwfout",
             DownstreamResultaat.ConfiguratieFout.voorVerzending("x") to "configuratiefout",
+            DownstreamResultaat.TlsFout.bijHandshake("x") to "tls_fout",
         )
 
         assertEquals(verwacht.values.toList(), verwacht.keys.map { DownstreamClient.uitkomstLabel(it) })
@@ -245,10 +246,10 @@ class DownstreamClientTest {
     }
 
     @Test
-    fun `mapDeliveryException SSLHandshakeException naar ConfiguratieFout (non-herstelbaar)`() {
+    fun `mapDeliveryException SSLHandshakeException naar TlsFout (non-herstelbaar)`() {
         // Round 8 H2 + Round 9 M2 invariant: SSLHandshakeException = cert-config-fout.
         // Retry binnen pollvenster zinloos — herstel vereist cert-rotatie. Mapping
-        // moet ConfiguratieFout (non-herstelbaar) zijn; eerdere flaky network-test
+        // moet TlsFout (non-herstelbaar) zijn; eerdere flaky network-test
         // (TCP-garbage server) is vervangen door deze deterministische unit-test
         // op de geëxtraheerde mapping-functie.
         every { config.downstreams() } returns emptyMap()
@@ -260,10 +261,10 @@ class DownstreamClientTest {
         )
 
         assertTrue(
-            resultaat is DownstreamResultaat.ConfiguratieFout,
-            "SSLHandshakeException moet ConfiguratieFout (non-herstelbaar) worden — gevonden: $resultaat",
+            resultaat is DownstreamResultaat.TlsFout,
+            "SSLHandshakeException moet TlsFout (non-herstelbaar) worden — gevonden: $resultaat",
         )
-        val reden = (resultaat as DownstreamResultaat.ConfiguratieFout).reden
+        val reden = (resultaat as DownstreamResultaat.TlsFout).reden
         assertTrue(
             reden.contains("TLS-handshake"),
             "reden moet TLS-handshake-categorie aangeven — gevonden: $reden",
@@ -278,7 +279,7 @@ class DownstreamClientTest {
     fun `mapDeliveryException generieke SSLException naar NetwerkFout (herstelbaar)`() {
         // Verschilt van SSLHandshakeException: SSLProtocolException, partial-handshake-RST,
         // transient cert-rotatie-window — kunnen na pod-restart slagen. Daarom
-        // herstelbaar = NetwerkFout. Mag NIET als ConfiguratieFout (eindeloos
+        // herstelbaar = NetwerkFout. Mag NIET als TlsFout (eindeloos
         // retry-besluit) of als generieke IOException (mist TLS-context in log).
         every { config.downstreams() } returns emptyMap()
         client = DownstreamClient(config, objectMapper, openTelemetry, "prod", registry)
@@ -304,7 +305,7 @@ class DownstreamClientTest {
         // Borgt de when-volgorde-invariant: SSLHandshakeException IS-A SSLException
         // (Java class-hierarchy). Een refactor die de when-branches herordent zou
         // SSLHandshakeException naar de generieke SSLException-tak laten vallen
-        // → NetwerkFout i.p.v. ConfiguratieFout → eindeloos retry op cert-faal.
+        // → NetwerkFout i.p.v. TlsFout → eindeloos retry op cert-faal.
         // Deze test mist als de mapping `is SSLException` vóór `is SSLHandshakeException`
         // zou plaatsen.
         every { config.downstreams() } returns emptyMap()
@@ -316,11 +317,11 @@ class DownstreamClientTest {
 
         val resultaat = client.mapDeliveryException(handshake, Publicatiedoel("aanmeld"))
 
-        // Specifiekere subklasse moet eerst matchen → ConfiguratieFout, niet NetwerkFout
+        // Specifiekere subklasse moet eerst matchen → TlsFout, niet NetwerkFout
         assertEquals(
-            DownstreamResultaat.ConfiguratieFout::class,
+            DownstreamResultaat.TlsFout::class,
             resultaat::class,
-            "SSLHandshakeException moet specifiekere ConfiguratieFout-tak raken vóór generieke SSLException-tak",
+            "SSLHandshakeException moet specifiekere TlsFout-tak raken vóór generieke SSLException-tak",
         )
     }
 

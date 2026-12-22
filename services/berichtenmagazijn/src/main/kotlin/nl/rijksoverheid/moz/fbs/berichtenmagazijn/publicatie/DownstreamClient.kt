@@ -340,10 +340,10 @@ class DownstreamClient(
         }
         is SSLHandshakeException -> {
             // Cert/CA-mismatch, expired cert, SNI/downgrade: herstel vereist cert-rotatie,
-            // niet een nieuwe poging. ConfiguratieFout (non-herstelbaar) → direct MISLUKT
+            // niet een nieuwe poging. TlsFout (non-herstelbaar) → direct MISLUKT
             // i.p.v. retry tot maxPogingen.
             log.errorf(ex, "TLS-handshake faalt bij downstream-aflevering: doel=%s", doel)
-            DownstreamResultaat.ConfiguratieFout.voorVerzending(
+            DownstreamResultaat.TlsFout.bijHandshake(
                 FoutBeschrijving.saneer("TLS-handshake naar $doel: ${ex.javaClass.simpleName}"),
             )
         }
@@ -593,15 +593,9 @@ class DownstreamClient(
         /** Begint met een `_`, dus nooit gelijk aan een geldige [Publicatiedoel]-key. */
         const val ONBEKEND_DOEL = "_onbekend"
 
-        // Geen else: een nieuw resultaat-subtype moet hier een eigen, begrensde waarde krijgen.
         internal fun uitkomstLabel(resultaat: DownstreamResultaat): String = when (resultaat) {
             DownstreamResultaat.Geslaagd -> "geslaagd"
-            is DownstreamResultaat.HttpFout -> "http_fout"
-            is DownstreamResultaat.Timeout -> "timeout"
-            is DownstreamResultaat.NetwerkFout -> "netwerkfout"
-            is DownstreamResultaat.SerialisatieFout -> "serialisatiefout"
-            is DownstreamResultaat.OpbouwFout -> "opbouwfout"
-            is DownstreamResultaat.ConfiguratieFout -> "configuratiefout"
+            is DownstreamResultaat.Mislukt -> Mislukoorzaak.van(resultaat).label
         }
 
         /** De statusklasse (`2xx`, `5xx`) en niet de code: dat houdt de reeksen per doel klein. */
@@ -777,11 +771,23 @@ sealed interface DownstreamResultaat {
         override val zekerNietVerzonden: Boolean = true
 
         companion object {
-            /**
-             * De afnemer heeft het verzoek niet verwerkt: de fout viel vóór verzending, of in
-             * een TLS-handshake die niet slaagde.
-             */
+            /** De afnemer heeft het verzoek niet verwerkt: de fout viel vóór verzending. */
             fun voorVerzending(reden: String): ConfiguratieFout = ConfiguratieFout(reden)
+        }
+    }
+
+    /**
+     * De TLS-handshake faalde, meestal op een certificaat. Een eigen type naast [ConfiguratieFout],
+     * zodat een verlopen certificaat als zodanig te meten en te melden is.
+     */
+    @ConsistentCopyVisibility
+    data class TlsFout private constructor(override val reden: String) : Mislukt {
+        override val herstelbaar: Boolean = false
+        override val zekerNietVerzonden: Boolean = true
+
+        companion object {
+            /** De beveiligde verbinding kwam er niet: er is niets verzonden. */
+            fun bijHandshake(reden: String): TlsFout = TlsFout(reden)
         }
     }
 }

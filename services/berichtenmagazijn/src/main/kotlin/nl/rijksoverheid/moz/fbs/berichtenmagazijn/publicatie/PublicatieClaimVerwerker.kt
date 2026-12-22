@@ -196,7 +196,12 @@ class PublicatieClaimVerwerker(
                 "Bericht ontbreekt voor claim claimId=%d berichtId=%s; markeer MISLUKT",
                 claim.claimId, claim.berichtId,
             )
-            claimer.markeerMislukt(claim.claimId, "Bericht niet gevonden", volgendePoging = null)
+            claimer.markeerMislukt(
+                claim.claimId,
+                "Bericht niet gevonden",
+                Mislukoorzaak.BERICHT_ONTBREEKT,
+                volgendePoging = null,
+            )
             // Als attribuut, niet als status-description: de wrapper zet daarna
             // setStatus(status) zonder description en gooit die tekst dus weg.
             span.setAttribute("publicatie.fout", "bericht-niet-gevonden")
@@ -314,7 +319,7 @@ class PublicatieClaimVerwerker(
         }
         val gesaneerdeReden = FoutBeschrijving.saneer(resultaat.reden)
 
-        claimer.markeerMislukt(claim.claimId, gesaneerdeReden, volgendePoging)
+        claimer.markeerMislukt(claim.claimId, gesaneerdeReden, Mislukoorzaak.van(resultaat), volgendePoging)
 
         if (volgendePoging == null) {
             log.errorf(

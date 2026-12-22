@@ -50,6 +50,8 @@ class LeveringMisluktTest {
             Arguments.of(DownstreamResultaat.NetwerkFout.geenVerbinding(REDEN), "NetwerkFout"),
             Arguments.of(DownstreamResultaat.SerialisatieFout.voorVerzending(REDEN), "SerialisatieFout"),
             Arguments.of(DownstreamResultaat.ConfiguratieFout.voorVerzending(REDEN), "ConfiguratieFout"),
+            // Het logboek houdt één categorie voor beide; de meetwaarden onderscheiden ze wel.
+            Arguments.of(DownstreamResultaat.TlsFout.bijHandshake(REDEN), "ConfiguratieFout"),
             Arguments.of(DownstreamResultaat.OpbouwFout.voorVerzending(REDEN), "OpbouwFout"),
         )
     }

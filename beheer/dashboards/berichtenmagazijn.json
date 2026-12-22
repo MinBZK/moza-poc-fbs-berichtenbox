@@ -404,7 +404,7 @@
     {
       "type": "timeseries",
       "title": "Definitief mislukt",
-      "description": "Aanmeldingen waarvoor alle pogingen op zijn of waarvan de fout geen retry krijgt, per magazijn en bestemming.",
+      "description": "Aanmeldingen waarvoor alle pogingen op zijn of waarvan de fout geen retry krijgt, per magazijn, bestemming en oorzaak van de laatste poging.",
       "id": 10,
       "datasource": {
         "type": "prometheus",
@@ -436,15 +436,15 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum by (magazijn, doel) (increase(fbs_publicatie_mislukt_total{dienst=\"berichtenmagazijn\", omgeving=~\"$omgeving\", magazijn=~\"$magazijn\"}[$__rate_interval]))",
-          "legendFormat": "{{magazijn}} {{doel}}"
+          "expr": "sum by (magazijn, doel, oorzaak) (increase(fbs_publicatie_mislukt_total{dienst=\"berichtenmagazijn\", omgeving=~\"$omgeving\", magazijn=~\"$magazijn\"}[$__rate_interval]))",
+          "legendFormat": "{{magazijn}} {{doel}} {{oorzaak}}"
         }
       ]
     },
     {
       "type": "timeseries",
       "title": "Afleverpogingen per uitkomst",
-      "description": "Elke poging om een CloudEvent af te leveren, per bestemming en uitkomst.",
+      "description": "Elke poging om een CloudEvent af te leveren, per bestemming en uitkomst. Alleen netwerkfout, timeout, tls_fout of 5xx, en geen geslaagd: het magazijn kan die bestemming niet bereiken. Geen lijn betekent geen pogingen; dan zegt alleen het statusdashboard of de bestemming draait.",
       "id": 11,
       "datasource": {
         "type": "prometheus",
@@ -522,6 +522,91 @@
       ]
     },
     {
+      "type": "timeseries",
+      "title": "Opnieuw gepland",
+      "description": "Mislukte pogingen waarna het magazijn de aanmelding opnieuw aanbiedt, per magazijn, bestemming en oorzaak.",
+      "id": 28,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 34
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (magazijn, doel, oorzaak) (increase(fbs_publicatie_opnieuw_gepland_total{dienst=\"berichtenmagazijn\", omgeving=~\"$omgeving\", magazijn=~\"$magazijn\"}[$__rate_interval]))",
+          "legendFormat": "{{magazijn}} {{doel}} {{oorzaak}}"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Mislukt opschonen van de outbox",
+      "description": "Rondes die gepubliceerde aanmeldingen van meer dan 30 dagen oud niet konden verwijderen, per uur. Zolang dat mislukt, groeit de outbox.",
+      "id": 29,
+      "interval": "1h",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 34
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 80
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (magazijn) (increase(fbs_publicatie_opschonen_fouten_total{dienst=\"berichtenmagazijn\", omgeving=~\"$omgeving\", magazijn=~\"$magazijn\"}[$__rate_interval]))",
+          "legendFormat": "{{magazijn}}"
+        }
+      ]
+    },
+    {
       "type": "row",
       "title": "Definitief wissen (retentie)",
       "id": 13,
@@ -530,7 +615,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 34
+        "y": 42
       },
       "panels": []
     },
@@ -547,7 +632,7 @@
         "h": 8,
         "w": 8,
         "x": 0,
-        "y": 35
+        "y": 43
       },
       "fieldConfig": {
         "defaults": {
@@ -587,7 +672,7 @@
         "h": 8,
         "w": 8,
         "x": 8,
-        "y": 35
+        "y": 43
       },
       "fieldConfig": {
         "defaults": {
@@ -627,7 +712,7 @@
         "h": 8,
         "w": 8,
         "x": 16,
-        "y": 35
+        "y": 43
       },
       "fieldConfig": {
         "defaults": {
@@ -677,7 +762,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 43
+        "y": 51
       },
       "fieldConfig": {
         "defaults": {
@@ -726,7 +811,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 51
+        "y": 59
       },
       "panels": []
     },
@@ -743,7 +828,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 52
+        "y": 60
       },
       "fieldConfig": {
         "defaults": {
@@ -783,7 +868,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 52
+        "y": 60
       },
       "fieldConfig": {
         "defaults": {
@@ -819,7 +904,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 60
+        "y": 68
       },
       "panels": []
     },
@@ -836,7 +921,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 61
+        "y": 69
       },
       "fieldConfig": {
         "defaults": {
@@ -885,7 +970,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 61
+        "y": 69
       },
       "fieldConfig": {
         "defaults": {
@@ -921,7 +1006,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 69
+        "y": 77
       },
       "panels": []
     },
@@ -938,7 +1023,7 @@
         "h": 8,
         "w": 8,
         "x": 0,
-        "y": 70
+        "y": 78
       },
       "fieldConfig": {
         "defaults": {
@@ -978,7 +1063,7 @@
         "h": 8,
         "w": 8,
         "x": 8,
-        "y": 70
+        "y": 78
       },
       "fieldConfig": {
         "defaults": {
@@ -1018,7 +1103,7 @@
         "h": 8,
         "w": 8,
         "x": 16,
-        "y": 70
+        "y": 78
       },
       "fieldConfig": {
         "defaults": {

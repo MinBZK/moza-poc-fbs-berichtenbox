@@ -4,6 +4,7 @@ import jakarta.enterprise.context.ApplicationScoped
 import jakarta.persistence.EntityManager
 import jakarta.transaction.Transactional
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.publicatie.DeliveryStatus
+import nl.rijksoverheid.moz.fbs.berichtenmagazijn.publicatie.Mislukoorzaak
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.publicatie.PublicatieAchterstand
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.publicatie.PublicatieClaim
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.publicatie.PublicatieClaimer
@@ -68,7 +69,7 @@ internal class PostgresPublicatieClaimer(
     }
 
     @Transactional(Transactional.TxType.MANDATORY)
-    override fun markeerMislukt(claimId: Long, fout: String, volgendePoging: Instant?) {
+    override fun markeerMislukt(claimId: Long, fout: String, oorzaak: Mislukoorzaak, volgendePoging: Instant?) {
         val entity = entityManager.find(PublicatieDeliveryEntity::class.java, claimId)
             ?: throw IllegalStateException(
                 "markeerMislukt: delivery claimId=$claimId niet gevonden ondanks claim-lock; " +
@@ -76,7 +77,11 @@ internal class PostgresPublicatieClaimer(
             )
         entity.markeerMislukt(fout, volgendePoging)
 
-        // Hier en niet bij elke aanroeper: elke definitieve mislukking komt langs deze ene plek.
-        if (volgendePoging == null) achterstand.definitiefMislukt(entity.doel)
+        // Hier en niet bij elke aanroeper: elke mislukking komt langs deze ene plek.
+        if (volgendePoging == null) {
+            achterstand.definitiefMislukt(entity.doel, oorzaak)
+        } else {
+            achterstand.opnieuwGepland(entity.doel, oorzaak)
+        }
     }
 }

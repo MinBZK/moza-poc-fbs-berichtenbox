@@ -222,6 +222,50 @@ tests:
         alertname: MagazijnPublicatieMislukt
         exp_alerts: []
 
+  # De reeks bestaat vanaf de start op 0; een andere oorzaak bij B is geen certificaatfout.
+  - name: een certificaatfout meldt per bestemming, naast de definitieve mislukking
+    interval: 1m
+    input_series:
+      - series: 'fbs_publicatie_mislukt_total{dienst="berichtenmagazijn", omgeving="test", magazijn="A", doel="aanmeld", oorzaak="tls_fout"}'
+        values: '0 0 0 1 1 1x20'
+      - series: 'fbs_publicatie_mislukt_total{dienst="berichtenmagazijn", omgeving="test", magazijn="B", doel="aanmeld", oorzaak="http_fout"}'
+        values: '0 0 0 1 1 1x20'
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: MagazijnPublicatieTlsFout
+        exp_alerts: []
+      - eval_time: 5m
+        alertname: MagazijnPublicatieTlsFout
+        exp_alerts:
+          - exp_labels: {severity: critical, omgeving: test, magazijn: A, doel: aanmeld}
+      - eval_time: 5m
+        alertname: MagazijnPublicatieMislukt
+        exp_alerts:
+          - exp_labels: {severity: warning, omgeving: test, magazijn: A, doel: aanmeld}
+          - exp_labels: {severity: warning, omgeving: test, magazijn: B, doel: aanmeld}
+      - eval_time: 20m
+        alertname: MagazijnPublicatieTlsFout
+        exp_alerts: []
+
+  - name: het opschonen van de outbox mislukt bij het ene magazijn
+    interval: 1m
+    input_series:
+      - series: 'fbs_publicatie_opschonen_fouten_total{dienst="berichtenmagazijn", omgeving="test", magazijn="A"}'
+        values: '0 0 0 0 0 1x80'
+      - series: 'fbs_publicatie_opschonen_fouten_total{dienst="berichtenmagazijn", omgeving="test", magazijn="B"}'
+        values: '0x85'
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: MagazijnOpschonenFaalt
+        exp_alerts: []
+      - eval_time: 10m
+        alertname: MagazijnOpschonenFaalt
+        exp_alerts:
+          - exp_labels: {severity: warning, omgeving: test, magazijn: A}
+      - eval_time: 80m
+        alertname: MagazijnOpschonenFaalt
+        exp_alerts: []
+
   - name: de telling van de achterstand staat stil bij het ene magazijn
     interval: 1m
     input_series:

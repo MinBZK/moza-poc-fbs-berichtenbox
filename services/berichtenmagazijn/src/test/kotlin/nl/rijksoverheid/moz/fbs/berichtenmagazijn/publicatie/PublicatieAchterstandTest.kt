@@ -121,29 +121,44 @@ class PublicatieAchterstandTest {
         assertThrows<IllegalArgumentException> { achterstand.tel { throw IllegalArgumentException("programmeerfout") } }
     }
 
+    private fun teller(naam: String, doel: String, oorzaak: Mislukoorzaak) =
+        registry.get(naam).tags("doel", doel, "oorzaak", oorzaak.label).counter().count()
+
     @Test
-    fun `definitief mislukte aanmeldingen tellen per bestemming, vanaf nul`() {
-        val teller = { doel: String -> registry.get("fbs.publicatie.mislukt").tag("doel", doel).counter().count() }
+    fun `elke combinatie van bestemming en oorzaak bestaat vanaf de start, op nul`() {
+        for (naam in listOf("fbs.publicatie.mislukt", "fbs.publicatie.opnieuw.gepland")) {
+            val tellers = registry.find(naam).counters()
 
-        assertEquals(0.0, teller("aanmeld"))
-        assertEquals(0.0, teller(DownstreamClient.ONBEKEND_DOEL))
+            assertEquals(3 * Mislukoorzaak.entries.size, tellers.size, naam)
+            tellers.forEach { assertEquals(0.0, it.count(), naam) }
+        }
+    }
 
-        achterstand.definitiefMislukt("aanmeld")
-        achterstand.definitiefMislukt("aanmeld")
-        achterstand.definitiefMislukt("notificatie")
+    @Test
+    fun `definitief mislukt en opnieuw gepland tellen apart, per bestemming en oorzaak`() {
+        achterstand.definitiefMislukt("aanmeld", Mislukoorzaak.TLS_FOUT)
+        achterstand.definitiefMislukt("aanmeld", Mislukoorzaak.TLS_FOUT)
+        achterstand.definitiefMislukt("notificatie", Mislukoorzaak.HTTP_FOUT)
+        achterstand.opnieuwGepland("aanmeld", Mislukoorzaak.TIMEOUT)
 
-        assertEquals(2.0, teller("aanmeld"))
-        assertEquals(1.0, teller("notificatie"))
+        assertEquals(2.0, teller("fbs.publicatie.mislukt", "aanmeld", Mislukoorzaak.TLS_FOUT))
+        assertEquals(1.0, teller("fbs.publicatie.mislukt", "notificatie", Mislukoorzaak.HTTP_FOUT))
+        assertEquals(0.0, teller("fbs.publicatie.mislukt", "aanmeld", Mislukoorzaak.TIMEOUT))
+        assertEquals(1.0, teller("fbs.publicatie.opnieuw.gepland", "aanmeld", Mislukoorzaak.TIMEOUT))
+        assertEquals(0.0, teller("fbs.publicatie.opnieuw.gepland", "aanmeld", Mislukoorzaak.TLS_FOUT))
     }
 
     // Een vervallen bestemming maakt geen eigen reeks aan.
     @Test
     fun `een onbekende bestemming telt als onbekend`() {
-        achterstand.definitiefMislukt("oud-a")
-        achterstand.definitiefMislukt("oud-b")
+        achterstand.definitiefMislukt("oud-a", Mislukoorzaak.CONFIGURATIEFOUT)
+        achterstand.definitiefMislukt("oud-b", Mislukoorzaak.CONFIGURATIEFOUT)
 
-        assertEquals(2.0, registry.get("fbs.publicatie.mislukt").tag("doel", DownstreamClient.ONBEKEND_DOEL).counter().count())
-        assertEquals(3, registry.find("fbs.publicatie.mislukt").counters().size)
+        assertEquals(
+            2.0,
+            teller("fbs.publicatie.mislukt", DownstreamClient.ONBEKEND_DOEL, Mislukoorzaak.CONFIGURATIEFOUT),
+        )
+        assertEquals(3 * Mislukoorzaak.entries.size, registry.find("fbs.publicatie.mislukt").counters().size)
     }
 
     companion object {

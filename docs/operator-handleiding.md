@@ -122,8 +122,8 @@ per status en bestemming, en de leeftijd van de oudste aanmelding die al had mog
 * **`fbs_publicatie_achterstand_oudste_seconds` loopt op**, met als oorzaken, in volgorde van
   waarschijnlijkheid:
   1. De bestemming weigert of is onbereikbaar, en de aanmelding wacht in de backoff. Zie
-     `fbs_publicatie_aflevering_seconds_count{uitkomst!="geslaagd"}` per `doel`; in de log staan
-     WARN-regels `Bericht-publicatie mislukt; retry gepland`.
+     `fbs_publicatie_aflevering_seconds_count{uitkomst!="geslaagd"}` per `doel`, en
+     `fbs_publicatie_opnieuw_gepland_total` per `oorzaak`; in de log staan WARN-regels `Bericht-publicatie mislukt; retry gepland`.
   2. Een poison-pill of database-uitval in de poller. In de log kan dan
      `Onverwachte fout in pollronde (opeenvolgendeFouten=…)` (ERROR) staan, en na
      `magazijn.publicatie.polling.max-opeenvolgende-fouten` keer op rij
@@ -139,7 +139,8 @@ per status en bestemming, en de leeftijd van de oudste aanmelding die al had mog
   ziet de operator `ERROR Outbox-opschoning faalde (persistence|transactie)
   — outbox kan groeien tot volgende ronde slaagt`. Grep-anchor:
   `Outbox-opschoning faalde` matcht beide varianten. Volgende ronde retried
-  automatisch.
+  automatisch. Elke mislukte ronde telt in `fbs_publicatie_opschonen_fouten_total`
+  (melding `MagazijnOpschonenFaalt`).
 
 ## Logging & observability
 
@@ -277,6 +278,8 @@ silence. Drempels en de reden ervoor:
 | `MagazijnFoutpercentageHoog` | critical | Meer dan 5% van de verzoeken eindigt in een 5xx; een open circuit breaker (503) telt mee | Gaat `MagazijnLogboekWeigert` ook af, dan is het logboek de oorzaak. Anders de log op `errorId` en de database (databaseverbindingen in het dashboard) |
 | `MagazijnPublicatieStaatStil` | warning | Een aanmelding wacht al meer dan een kwartier op publicatie | Meestal de bestemming: kijk naar de afleverpogingen per uitkomst; zie [Outbox-monitoring](#outbox-monitoring) |
 | `MagazijnPublicatieMislukt` | warning | Een aanmelding is definitief mislukt; het magazijn probeert hem niet opnieuw. Bij `notificatie` krijgt de ontvanger geen melding, bij `aanmeld` ziet hij het bericht pas bij zijn volgende ophaalronde | Zoek `Bericht-publicatie definitief mislukt` in de log (met `berichtId`, `doel` en `reden`) en herstel de bestemming. De rij blijft staan voor onderzoek ([Outbox-monitoring](#outbox-monitoring)) |
+| `MagazijnPublicatieTlsFout` | critical | De TLS-handshake met een bestemming faalt. Zo'n aanmelding krijgt geen retry: elke nieuwe aanmelding naar die bestemming mislukt meteen definitief (`MagazijnPublicatieMislukt` gaat ook af) | Zoek `TLS-handshake faalt bij downstream-aflevering` in de log; controleer het certificaat van de bestemming (verlopen, verkeerde naam) en de trust-store van het magazijn |
+| `MagazijnOpschonenFaalt` | warning | Een ronde van het opschonen van de outbox mislukte; oude, gepubliceerde aanmeldingen blijven staan | Zoek `Outbox-opschoning` in de log, en controleer de database; de volgende ronde probeert het opnieuw ([Outbox-monitoring](#outbox-monitoring)) |
 | `MagazijnTellingVerouderd` | warning | De telling van de achterstand loopt meer dan tien minuten achter, of slaagde sinds de start nooit | De log op `Telling van de publicatie-achterstand mislukt`, en de database. Zolang dat zo is, zegt `MagazijnPublicatieStaatStil` niets; `MagazijnPublicatieMislukt` telt los van de telling en blijft werken |
 | `MagazijnWissenStaatStil` | warning | Het definitief wissen loopt meer dan twee dagen achter | `fbs_retentie_fouten_total` per soort, en de log van `HardDeleteJob` |
 | `MagazijnWisrondeBlijftUit` | warning | Er is al meer dan anderhalve dag geen wisronde gedraaid, terwijl het magazijn er toen al was (ook als de pods intussen herstartten) | De log van `HardDeleteJob` en de scheduler (`retentie.hard-delete.cron`). De achterstand hierboven wordt alleen bij een ronde gemeten, dus die regel ziet dit niet |
@@ -286,7 +289,7 @@ silence. Drempels en de reden ervoor:
 
 ## Bekende monitoring-follow-ups (vóór productie)
 
-Twee event-categorieën verdienen nog een eigen counter:
+Eén event-categorie verdient nog een eigen counter:
 
 * **`traceparent_processor_rejections_total`** (geen labels). Telt elke
   whitelist-rejection in `AanleverResource.leverBerichtAan`, óók die de
@@ -295,24 +298,10 @@ Twee event-categorieën verdienen nog een eigen counter:
   terwijl de werkelijke rate 100/sec kan zijn (cluster-aanval-detectie
   blind spot). Counter is goedkoop (geen labels = geen high-cardinality
   risico) en geeft onmiskenbaar volume-signaal in dashboards.
-* **`downstream_tls_handshake_fail_total{doel=...}`** in `DownstreamClient`
-  bij `SSLHandshakeException`-catch. Reden: handshake-fouten worden direct
-  als terminal MISLUKT gemarkeerd (correct gedrag — retry zinloos voor
-  cert-config-fouten). Zonder counter ziet ops aanhoudende terminale
-  TLS-faal pas via uitblijvende deliveries, niet binnen seconden via
-  alert-rule. `doel`-label is bounded (≤ aantal geconfigureerde
-  downstreams = 2-5).
 
-Tot beide counters bestaan: scrape de logs op deze concrete patronen
-(grep-anchors) voor trend-signaal:
-
-* (a) **`traceparent-processor whitelist-rejection`** — exact-substring uit
-  `AanleverResource.leverBerichtAan` warn-log; pak `WARN`-records met deze
-  string voor rejection-frequency.
-* (b) **`TLS-handshake faalt bij downstream-aflevering`** — exact-substring
-  uit `DownstreamClient` `SSLHandshakeException`-catch (ERROR-niveau);
-  pak ERROR-records om aanhoudende terminale TLS-faal binnen seconden
-  te detecteren.
+Tot die counter bestaat: scrape de logs op **`traceparent-processor whitelist-rejection`**, een
+exact-substring uit de warn-log van `AanleverResource.leverBerichtAan`; pak `WARN`-records met deze
+string voor rejection-frequency.
 
 ## Pre-existing aandachtspunten
 

@@ -30,7 +30,8 @@ class LeveringMislukt private constructor(beschrijving: String) :
                     is DownstreamResultaat.Timeout -> "Timeout"
                     is DownstreamResultaat.NetwerkFout -> "NetwerkFout"
                     is DownstreamResultaat.SerialisatieFout -> "SerialisatieFout"
-                    is DownstreamResultaat.ConfiguratieFout -> "ConfiguratieFout"
+                    // Eén categorie: het logboek legt vast dat er niets verstrekt is, niet wat er stuk was.
+                    is DownstreamResultaat.ConfiguratieFout, is DownstreamResultaat.TlsFout -> "ConfiguratieFout"
                     is DownstreamResultaat.OpbouwFout -> "OpbouwFout"
                 },
             )

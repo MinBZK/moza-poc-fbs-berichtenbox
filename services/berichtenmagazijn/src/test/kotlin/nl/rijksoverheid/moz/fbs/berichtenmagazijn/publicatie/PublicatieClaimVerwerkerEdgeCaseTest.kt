@@ -156,7 +156,7 @@ class PublicatieClaimVerwerkerEdgeCaseTest {
         justRun { processingHandler.enforceWriteAcknowledgement(any()) }
         every { downstreamClient.lever(claim.doel, event) } returns
             DownstreamResultaat.ConfiguratieFout.voorVerzending("Downstream '${claim.doel.key}' niet geconfigureerd")
-        justRun { claimer.markeerMislukt(any(), any(), any()) }
+        justRun { claimer.markeerMislukt(any(), any(), any(), any()) }
 
         val processorAttribuut = slot<String>()
         every {
@@ -167,7 +167,7 @@ class PublicatieClaimVerwerkerEdgeCaseTest {
 
         assertEquals("<onbekend>", processorAttribuut.captured)
         // ConfiguratieFout is non-herstelbaar → MISLUKT met volgendePoging=null.
-        verify { claimer.markeerMislukt(claim.claimId, any(), null) }
+        verify { claimer.markeerMislukt(claim.claimId, any(), any(), null) }
     }
 
     @Test
@@ -183,7 +183,7 @@ class PublicatieClaimVerwerkerEdgeCaseTest {
         justRun { processingHandler.enforceWriteAcknowledgement(any()) }
         every { downstreamClient.lever(claim.doel, event) } returns
             DownstreamResultaat.ConfiguratieFout.voorVerzending("Downstream '${claim.doel.key}' niet geconfigureerd")
-        justRun { claimer.markeerMislukt(any(), any(), any()) }
+        justRun { claimer.markeerMislukt(any(), any(), any(), any()) }
 
         val ldvContextSlot = slot<LogboekContext>()
         every { processingHandler.addLogboekContextToSpan(span, capture(ldvContextSlot), any()) } returns logregels
@@ -213,12 +213,12 @@ class PublicatieClaimVerwerkerEdgeCaseTest {
         every { downstreamClient.lever(claim.doel, event) } returns
             DownstreamResultaat.NetwerkFout.geenVerbinding("transient")
         every { processingHandler.recordFailedOutcome(any<Collection<Logregel>>(), any()) } returns emptyList()
-        justRun { claimer.markeerMislukt(any(), any(), any()) }
+        justRun { claimer.markeerMislukt(any(), any(), any(), any()) }
 
         verwerker.verwerkEenClaim()
 
         // Terminal: volgendePoging == null omdat aanmeld.maxPogingen=1 is bereikt.
-        verify { claimer.markeerMislukt(claim.claimId, any(), null) }
+        verify { claimer.markeerMislukt(claim.claimId, any(), Mislukoorzaak.NETWERKFOUT, null) }
     }
 
     @Test
@@ -285,7 +285,7 @@ class PublicatieClaimVerwerkerEdgeCaseTest {
         every { processingHandler.addLogboekContextToSpan(any(), any<LogboekContext>(), any()) } returns logregels
         justRun { processingHandler.enforceWriteAcknowledgement(any()) }
         every { downstreamClient.lever(claim.doel, event) } returns resultaat
-        justRun { claimer.markeerMislukt(any(), any(), any()) }
+        justRun { claimer.markeerMislukt(any(), any(), any(), any()) }
         val fout = slot<Throwable>()
         every { processingHandler.recordFailedOutcome(logregels, capture(fout)) } returns emptyList()
 
@@ -300,7 +300,7 @@ class PublicatieClaimVerwerkerEdgeCaseTest {
         verifyOrder {
             downstreamClient.lever(claim.doel, event)
             processingHandler.recordFailedOutcome(logregels, any())
-            claimer.markeerMislukt(claim.claimId, any(), any())
+            claimer.markeerMislukt(claim.claimId, any(), any(), any())
         }
     }
 
@@ -313,12 +313,12 @@ class PublicatieClaimVerwerkerEdgeCaseTest {
         every { processingHandler.addLogboekContextToSpan(any(), any<LogboekContext>(), any()) } returns logregels
         justRun { processingHandler.enforceWriteAcknowledgement(any()) }
         every { downstreamClient.lever(claim.doel, event) } returns resultaat
-        justRun { claimer.markeerMislukt(any(), any(), any()) }
+        justRun { claimer.markeerMislukt(any(), any(), any(), any()) }
 
         verwerker.verwerkEenClaim()
 
         verify(exactly = 0) { processingHandler.recordFailedOutcome(any<Collection<Logregel>>(), any()) }
-        verify { claimer.markeerMislukt(claim.claimId, any(), any()) }
+        verify { claimer.markeerMislukt(claim.claimId, any(), any(), any()) }
     }
 
     @Test
@@ -364,7 +364,7 @@ class PublicatieClaimVerwerkerEdgeCaseTest {
         assertThrows<IllegalStateException> { verwerker.verwerkEenClaim() }
 
         verify(exactly = 0) { processingHandler.recordFailedOutcome(any<Collection<Logregel>>(), any()) }
-        verify(exactly = 0) { claimer.markeerMislukt(any(), any(), any()) }
+        verify(exactly = 0) { claimer.markeerMislukt(any(), any(), any(), any()) }
     }
 
     @Test
@@ -378,11 +378,11 @@ class PublicatieClaimVerwerkerEdgeCaseTest {
             DownstreamResultaat.NetwerkFout.geenVerbinding("geweigerd")
         every { processingHandler.recordFailedOutcome(any<Collection<Logregel>>(), any()) } throws
             NoSuchMethodError("recordFailedOutcome")
-        justRun { claimer.markeerMislukt(any(), any(), any()) }
+        justRun { claimer.markeerMislukt(any(), any(), any(), any()) }
 
         verwerker.verwerkEenClaim()
 
-        verify { claimer.markeerMislukt(claim.claimId, any(), any()) }
+        verify { claimer.markeerMislukt(claim.claimId, any(), any(), any()) }
     }
 
     @Test
@@ -410,7 +410,7 @@ class PublicatieClaimVerwerkerEdgeCaseTest {
         justRun { processingHandler.enforceWriteAcknowledgement(any()) }
         every { downstreamClient.lever(claim.doel, event) } returns
             DownstreamResultaat.ConfiguratieFout.voorVerzending("Downstream '${claim.doel.key}' niet geconfigureerd")
-        justRun { claimer.markeerMislukt(any(), any(), any()) }
+        justRun { claimer.markeerMislukt(any(), any(), any(), any()) }
 
         verwerker.verwerkEenClaim()
 
@@ -429,7 +429,7 @@ class PublicatieClaimVerwerkerEdgeCaseTest {
         val fout = slot<Throwable>()
         every { processingHandler.recordFailedOutcome(logregels, capture(fout)) } returns emptyList()
         val reden = slot<String>()
-        justRun { claimer.markeerMislukt(claim.claimId, capture(reden), null) }
+        justRun { claimer.markeerMislukt(claim.claimId, capture(reden), any(), null) }
 
         verwerker.verwerkEenClaim()
 
@@ -476,7 +476,7 @@ class PublicatieClaimVerwerkerEdgeCaseTest {
             every { downstreamClient.lever(claim.doel, event) } returns
                 DownstreamResultaat.NetwerkFout.geenVerbinding("geweigerd")
             every { processingHandler.recordFailedOutcome(any<Collection<Logregel>>(), any()) } returns logregels
-            justRun { claimer.markeerMislukt(any(), any(), any()) }
+            justRun { claimer.markeerMislukt(any(), any(), any(), any()) }
 
             verwerker.verwerkEenClaim()
         } finally {
@@ -499,11 +499,11 @@ class PublicatieClaimVerwerkerEdgeCaseTest {
         justRun { processingHandler.enforceWriteAcknowledgement(any()) }
         every { downstreamClient.lever(claim.doel, event) } returns DownstreamResultaat.Timeout.bijVerbinden("traag")
         every { processingHandler.recordFailedOutcome(any<Collection<Logregel>>(), any()) } returns logregels
-        justRun { claimer.markeerMislukt(any(), any(), any()) }
+        justRun { claimer.markeerMislukt(any(), any(), any(), any()) }
 
         verwerker.verwerkEenClaim()
 
-        verify { claimer.markeerMislukt(claim.claimId, any(), any()) }
+        verify { claimer.markeerMislukt(claim.claimId, any(), any(), any()) }
     }
 
     @ParameterizedTest
@@ -529,7 +529,8 @@ class PublicatieClaimVerwerkerEdgeCaseTest {
             Arguments.of(DownstreamResultaat.SerialisatieFout.voorVerzending("ontvanger 999993653"), "SerialisatieFout"),
             // Een geconfigureerd doel met een ongeldige URL of TLS-handshake-fout; anders dan
             // een onbekend doel staat de logregel dan nog op UNSET.
-            Arguments.of(DownstreamResultaat.ConfiguratieFout.voorVerzending("TLS-handshake ontvanger 999993653"), "ConfiguratieFout"),
+            Arguments.of(DownstreamResultaat.ConfiguratieFout.voorVerzending("URL van 999993653"), "ConfiguratieFout"),
+            Arguments.of(DownstreamResultaat.TlsFout.bijHandshake("TLS-handshake ontvanger 999993653"), "ConfiguratieFout"),
         )
 
         @JvmStatic

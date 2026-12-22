@@ -76,6 +76,28 @@ groups:
           description: "Alle pogingen zijn op, of de fout krijgt geen retry; het magazijn probeert deze aanmelding niet opnieuw. Bij notificatie krijgt de ontvanger geen melding; bij aanmeld ziet hij het bericht pas bij zijn volgende ophaalronde. Wat te doen: zoek 'Bericht-publicatie definitief mislukt' in de log (berichtId, doel, reden) en herstel de bestemming; de rij blijft staan voor onderzoek (outbox-monitoring)."
           runbook_url: https://github.com/MinBZK/moza-poc-fbs-berichtenbox/blob/main/docs/operator-handleiding.md#meldingen
 
+      # Naast MagazijnPublicatieMislukt, die ook afgaat: hier is de oorzaak bekend, en elke volgende
+      # aanmelding naar deze bestemming mislukt meteen definitief tot het certificaat klopt.
+      - alert: MagazijnPublicatieTlsFout
+        expr: sum by (omgeving, magazijn, doel) (increase(fbs_publicatie_mislukt_total{dienst="berichtenmagazijn", omgeving!~"pr-.*", oorzaak="tls_fout"}[15m])) > 0
+        for: 0m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Magazijn {{ $labels.magazijn }} krijgt geen beveiligde verbinding met {{ $labels.doel }}"
+          description: "De TLS-handshake faalt, meestal op een verlopen of niet vertrouwd certificaat. Zo'n aanmelding krijgt geen retry, dus elke nieuwe aanmelding naar deze bestemming gaat verloren tot dit is hersteld. Wat te doen: zoek 'TLS-handshake faalt' in de log, en controleer het certificaat van de bestemming en de trust-store van het magazijn."
+          runbook_url: https://github.com/MinBZK/moza-poc-fbs-berichtenbox/blob/main/docs/operator-handleiding.md#meldingen
+
+      - alert: MagazijnOpschonenFaalt
+        expr: sum by (omgeving, magazijn) (increase(fbs_publicatie_opschonen_fouten_total{dienst="berichtenmagazijn", omgeving!~"pr-.*"}[1h])) > 0
+        for: 0m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Het opschonen van de outbox bij magazijn {{ $labels.magazijn }} mislukt"
+          description: "Gepubliceerde aanmeldingen ouder dan 30 dagen blijven staan en de tabel groeit; de volgende ronde (magazijn.publicatie.opschonen.interval, dagelijks) probeert het opnieuw. Wat te doen: zoek 'Outbox-opschoning' in de log, en controleer de database."
+          runbook_url: https://github.com/MinBZK/moza-poc-fbs-berichtenbox/blob/main/docs/operator-handleiding.md#meldingen
+
       # Ook als de telling sinds de start nooit slaagde (gemeten_op 0): na tien minuten draaien hoort
       # er een te zijn. Juist na een deploy die de telling breekt, staat MagazijnPublicatieStaatStil anders blind.
       - alert: MagazijnTellingVerouderd
