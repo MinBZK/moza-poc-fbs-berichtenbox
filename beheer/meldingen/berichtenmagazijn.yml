@@ -89,8 +89,8 @@ groups:
           description: "De TLS-handshake faalt, meestal op een verlopen of niet vertrouwd certificaat. Zo'n aanmelding krijgt geen retry, dus elke nieuwe aanmelding naar deze bestemming mislukt meteen definitief tot dit is hersteld. Wat te doen: zoek 'TLS-handshake faalt' in de log, en controleer het certificaat van de bestemming en de trust-store van het magazijn. Lost de melding vanzelf op, dan is dat nog geen herstel: misschien was er een kwartier geen aanmelding."
           runbook_url: https://github.com/MinBZK/moza-poc-fbs-berichtenbox/blob/main/docs/operator-handleiding.md#meldingen
 
-      # Een uur langer dan de tijd tussen twee rondes: zo blijft de melding staan tot de volgende ronde
-      # het beter doet. Verander je magazijn.publicatie.opschonen.interval, verander dit venster dan mee.
+      # Een uur langer dan de tijd tussen twee rondes, zodat de melding niet dooft terwijl elke ronde
+      # faalt. Ze blijft daardoor ook staan als een ronde na een herstart al slaagde. Verander je magazijn.publicatie.opschonen.interval, verander dit venster dan mee.
       - alert: MagazijnOpschonenFaalt
         expr: sum by (omgeving, magazijn) (increase(fbs_publicatie_opschonen_fouten_total{dienst="berichtenmagazijn", omgeving!~"pr-.*"}[25h])) > 0
         for: 0m
@@ -98,7 +98,7 @@ groups:
           severity: warning
         annotations:
           summary: "Het opschonen van de outbox bij magazijn {{ $labels.magazijn }} mislukt"
-          description: "Gepubliceerde aanmeldingen ouder dan 30 dagen blijven staan en de tabel groeit; de volgende ronde (magazijn.publicatie.opschonen.interval, dagelijks) probeert het opnieuw. Wat te doen: zoek 'Outbox-opschoning' in de log, en controleer de database. Staat daar niets, zoek dan op 'PublicatieDeliveriesOpschoner': een onverwachte fout logt de scheduler. Na een herstart van de pod kan de melding verdwijnen zonder dat er een ronde slaagde."
+          description: "Gepubliceerde aanmeldingen ouder dan 30 dagen blijven staan en de tabel groeit; de volgende ronde (magazijn.publicatie.opschonen.interval, dagelijks) probeert het opnieuw. Wat te doen: zoek een ERROR met 'Outbox-opschoning' in de log, en controleer de database. Staat die er niet, zoek dan op 'PublicatieDeliveriesOpschoner': een onverwachte fout logt de scheduler. De melding blijft tot 25 uur na de laatste fout staan, ook als een ronde intussen slaagde. Na een herstart van de pod draait er na vijf minuten een nieuwe ronde; geeft die geen nieuwe fout, dan is het verholpen."
           runbook_url: https://github.com/MinBZK/moza-poc-fbs-berichtenbox/blob/main/docs/operator-handleiding.md#meldingen
 
       # Ook als de telling sinds de start nooit slaagde (gemeten_op 0): na tien minuten draaien hoort

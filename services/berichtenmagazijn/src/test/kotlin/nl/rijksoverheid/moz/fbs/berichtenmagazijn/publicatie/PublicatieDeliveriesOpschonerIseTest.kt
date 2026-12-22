@@ -92,7 +92,8 @@ class PublicatieDeliveriesOpschonerIseTest {
         assertEquals(2, records.count { it.level == Level.SEVERE })
     }
 
-    // De driver citeert in zijn melding de rij, en daar kan een BSN in staan.
+    // Een databasemelding kan de rij citeren, met een BSN erin. De driverinstelling die dat uitzet, mag
+    // niet het enige zijn dat hem uit de log houdt.
     @ParameterizedTest
     @MethodSource("databasefouten")
     fun `de melding van de fout blijft uit de log, het type niet`(fout: RuntimeException) {

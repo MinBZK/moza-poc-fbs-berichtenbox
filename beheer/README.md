@@ -70,7 +70,7 @@ gezond magazijn een vastgelopen magazijn niet verbergt.
 |---|---|
 | Publicatie: oudste aanmelding > 15 min | Met de standaardinstellingen (vijf pogingen, backoff vanaf 1 s, een pollronde per minuut) is een retry-reeks binnen enkele minuten klaar; een `Retry-After` van de bestemming rekt elke wachttijd op tot hooguit een uur (het plafond van de backoff), en de reeks dus tot enkele uren. Een kwartier is ruim langer dan een gewone storing |
 | Certificaatfout: één in een kwartier | Deze fout krijgt geen retry, dus elke volgende aanmelding naar die bestemming mislukt ook; wachten op meer kost aanmeldingen |
-| Opschonen mislukt: venster van 25 uur | De ronde is dagelijks (`magazijn.publicatie.opschonen.interval`); een uur marge laat de melding staan tot de volgende ronde het beter doet |
+| Opschonen mislukt: venster van 25 uur | De ronde is dagelijks (`magazijn.publicatie.opschonen.interval`); met een uur marge dooft de melding niet terwijl elke ronde faalt. Ze blijft ook staan als een ronde na een herstart al slaagde |
 | Telling verouderd > 10 min | De telling draait elke minuut; de eerste tien minuten na de start geldt nog geen oordeel |
 | Wissen: oudste achterstand > 2 dagen | De cron draait dagelijks; twee rondes gemist is een stilstand, geen toeval |
 | Wisronde > 36 uur geleden | Dezelfde cron plus een halve dag marge; de achterstand wordt alleen bij een ronde gemeten en bevriest dus als de cron stilvalt. De laatste ronde telt over drie dagen, zodat een herstart (die hem in het geheugen op 0 zet) hem niet wist |

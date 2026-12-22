@@ -320,10 +320,10 @@ class DownstreamClient(
      * Mapt een [IOException] uit [HttpClient.send] naar het juiste [DownstreamResultaat].
      * Geëxtraheerd uit [lever] zodat de SSL-takken zonder netwerk-trigger testbaar zijn.
      *
-     * **Volgorde-invariant** (gepind door [DownstreamClientExceptionMappingTest]): de
+     * **Volgorde-invariant** (gepind door `DownstreamClientTest`): de
      * `when`-`is`-branches matchen op subklasse-volgorde, eerste match wint —
      * [HttpConnectTimeoutException] vóór [HttpTimeoutException], [SSLHandshakeException]
-     * (cert-config, non-herstelbaar) vóór [SSLException] (mogelijk transient), beide vóór
+     * (non-herstelbaar, behalve een verbroken connection) vóór [SSLException] (mogelijk transient), beide vóór
      * de generieke [IOException]-tak. Verkeerde volgorde → zinloze retries op cert-faal.
      */
     internal fun mapDeliveryException(ex: IOException, doel: Publicatiedoel): DownstreamResultaat = when (ex) {
@@ -339,7 +339,7 @@ class DownstreamClient(
                 FoutBeschrijving.saneer("Read-timeout naar $doel: ${ex.message}"),
             )
         }
-        is SSLHandshakeException -> if (verbindingVerbroken(ex)) {
+        is SSLHandshakeException -> if (connectionVerbroken(ex)) {
             // Een herstartende bestemming of load balancer, geen fout in het certificaat.
             log.warnf(ex, "Verbinding verbroken tijdens de TLS-handshake: doel=%s", doel)
             DownstreamResultaat.NetwerkFout.geenVerbinding(
@@ -380,15 +380,15 @@ class DownstreamClient(
     }
 
     /**
-     * De JDK heeft voor een verbinding die tijdens de handshake wegvalt geen eigen type, alleen deze
-     * melding. Verandert die tekst, dan geldt zo'n fout weer als TLS-fout. Met een beveiligingsfout in
+     * De JDK heeft voor een connection die voor of tijdens de handshake wegvalt geen eigen type, alleen
+     * twee meldingen. Verandert zo'n tekst, dan geldt de fout weer als TLS-fout. Met een beveiligingsfout in
      * de keten (zoals een lege trust-store) ligt de oorzaak wel bij TLS.
      */
-    private fun verbindingVerbroken(ex: SSLHandshakeException): Boolean {
+    private fun connectionVerbroken(ex: SSLHandshakeException): Boolean {
         val keten = generateSequence<Throwable>(ex) { it.cause }.take(MAX_OORZAKEN).toList()
 
         return keten.none { it is GeneralSecurityException } &&
-            keten.any { it.message.orEmpty().contains(HANDSHAKE_AFGEBROKEN) }
+            keten.any { fout -> HANDSHAKE_AFGEBROKEN.any { it in fout.message.orEmpty() } }
     }
 
     /**
@@ -654,7 +654,8 @@ class DownstreamClient(
          */
         private const val MAX_FAALREDEN_BODY = 200
 
-        private const val HANDSHAKE_AFGEBROKEN = "Remote host terminated the handshake"
+        private val HANDSHAKE_AFGEBROKEN =
+            setOf("Remote host terminated the handshake", "Remote host closed the channel")
 
         /** Begrenst het doorlopen van de oorzaken; een keten kan in zichzelf teruglopen. */
         private const val MAX_OORZAKEN = 10
@@ -751,7 +752,10 @@ sealed interface DownstreamResultaat {
         override val herstelbaar: Boolean = true
 
         companion object {
-            /** De verbinding werd geweigerd of de host was onvindbaar: er is niets verzonden. */
+            /**
+             * De connection werd geweigerd, de host was onvindbaar, of de connection viel weg tijdens
+             * de TLS-handshake: de afnemer heeft het verzoek niet verwerkt.
+             */
             fun geenVerbinding(reden: String): NetwerkFout = NetwerkFout(reden, zekerNietVerzonden = true)
 
             /** De fout viel na het opzetten van de verbinding: de afnemer kan het bericht hebben. */

@@ -155,9 +155,9 @@ PY
 }
 
 promtool() {
-  local map=$1
+  local map=$1 toets=${2:-.*}
 
-  "${CONTAINER[@]}" run --rm --pull=never -v "$map:/r:ro,z" -w /r --entrypoint /bin/promtool "$PROMETHEUS_IMAGE" test rules toetsen.yml
+  "${CONTAINER[@]}" run --rm --pull=never -v "$map:/r:ro,z" -w /r --entrypoint /bin/promtool "$PROMETHEUS_IMAGE" test rules --run "$toets" toetsen.yml
 }
 
 # --- de echte regels ------------------------------------------------------------------------------
@@ -287,8 +287,10 @@ fi
 
 # --- mutaties: een kapotte regel moet een toets laten falen ---------------------------------------
 
+# Draait alleen de toets die de mutatie hoort te vangen: elke mutatie langs alle toetsen bracht deze
+# suite tegen de timeout van de job. Een toetsnaam die niet bestaat, valt op als "blijft groen".
 muteer() {
-  local wat=$1 bestand=$2 van=$3 naar=$4 map uitvoer
+  local wat=$1 toets=$2 bestand=$3 van=$4 naar=$5 map uitvoer
 
   map="$WERK/mutatie-$asserties"
   klaarzetten "$map" >/dev/null
@@ -304,7 +306,7 @@ PY
   # Alleen een falende toets telt: een laadfout of een container die niet start, faalt ook, maar
   # bewijst niet dat de toetsen deze regel bewaken. Een toetsfout noemt de melding en het tijdstip; een
   # laadfout begint met de bestandsnaam.
-  if uitvoer=$(promtool "$map" 2>&1); then
+  if uitvoer=$(promtool "$map" "^$toets" 2>&1); then
     fout "mutatie '$wat' blijft groen: de toetsen bewaken dit niet"
   elif grep -qE '^[[:space:]]+alertname: [A-Za-z0-9_]+, time: ' <<<"$uitvoer" \
     && ! grep -qE '^[^[:space:]]+\.yml: ' <<<"$uitvoer"; then
@@ -314,22 +316,21 @@ PY
   fi
 }
 
-muteer "drempel foutpercentage 50%" berichtenmagazijn.yml 'omgeving!~"pr-.*", status!="429"}[5m])) > 0.05' 'omgeving!~"pr-.*", status!="429"}[5m])) > 0.5'
-muteer "previews niet uitgesloten" stelselregister.yml 'fbs_stelseldocument_geldig_tot_seconds{dienst="stelselregister", omgeving!~"pr-.*"}' 'fbs_stelseldocument_geldig_tot_seconds{dienst="stelselregister"}'
-muteer "429 telt als fout" berichtenuitvraag.yml 'omgeving!~"pr-.*", status=~"5.."}' 'omgeving!~"pr-.*", status=~"[45].."}'
-muteer "magazijnen samengenomen" berichtenmagazijn.yml 'min by (omgeving, magazijn) (fbs_retentie_achterstand_oudste_seconds' 'min by (omgeving) (fbs_retentie_achterstand_oudste_seconds'
-muteer "4xx telt als uitval" berichtenuitvraag.yml 'outcome=~"SERVER_ERROR|UNKNOWN"' 'outcome!="SUCCESS"'
-muteer "wisronde zonder geheugen" berichtenmagazijn.yml '(max_over_time(fbs_retentie_laatste_ronde_seconds{dienst="berichtenmagazijn", omgeving!~"pr-.*"}[3d]))' '(fbs_retentie_laatste_ronde_seconds{dienst="berichtenmagazijn", omgeving!~"pr-.*"})'
-muteer "elke oorzaak telt als certificaatfout" berichtenmagazijn.yml 'omgeving!~"pr-.*", oorzaak="tls_fout"}' 'omgeving!~"pr-.*"}'
-muteer "elke oorzaak behalve een foutantwoord telt als certificaatfout" berichtenmagazijn.yml 'oorzaak="tls_fout"}' 'oorzaak!="http_fout"}'
-muteer "certificaatfout dooft te snel" berichtenmagazijn.yml 'oorzaak="tls_fout"}[15m]' 'oorzaak="tls_fout"}[5m]'
-muteer "een verwijderd bericht meldt" berichtenmagazijn.yml ', oorzaak!="bericht_ontbreekt"}' '}'
-muteer "opschoonfout dooft voor de volgende ronde" berichtenmagazijn.yml '[25h]' '[1h]'
-muteer "herstarts zonder drempel" berichtenmagazijn.yml '[1h])) >= 3' '[1h])) >= 1'
-muteer "verdwenen magazijn telt bij de wisronde" berichtenmagazijn.yml ' and on (omgeving, magazijn) group by (omgeving, magazijn) (process_uptime_seconds{dienst="berichtenmagazijn", omgeving!~"pr-.*"})
+muteer "drempel foutpercentage 50%" "foutpercentage geeft binnen tien minuten" berichtenmagazijn.yml 'omgeving!~"pr-.*", status!="429"}[5m])) > 0.05' 'omgeving!~"pr-.*", status!="429"}[5m])) > 0.5'
+muteer "previews niet uitgesloten" "een preview meldt niet" stelselregister.yml 'fbs_stelseldocument_geldig_tot_seconds{dienst="stelselregister", omgeving!~"pr-.*"}' 'fbs_stelseldocument_geldig_tot_seconds{dienst="stelselregister"}'
+muteer "429 telt als fout" "een bovengrens geeft geen foutmelding" berichtenuitvraag.yml 'omgeving!~"pr-.*", status=~"5.."}' 'omgeving!~"pr-.*", status=~"[45].."}'
+muteer "magazijnen samengenomen" "het wissen staat stil" berichtenmagazijn.yml 'min by (omgeving, magazijn) (fbs_retentie_achterstand_oudste_seconds' 'min by (omgeving) (fbs_retentie_achterstand_oudste_seconds'
+muteer "4xx telt als uitval" "een magazijn dat uitvalt" berichtenuitvraag.yml 'outcome=~"SERVER_ERROR|UNKNOWN"' 'outcome!="SUCCESS"'
+muteer "wisronde zonder geheugen" "de wisronde blijft uit" berichtenmagazijn.yml '(max_over_time(fbs_retentie_laatste_ronde_seconds{dienst="berichtenmagazijn", omgeving!~"pr-.*"}[3d]))' '(fbs_retentie_laatste_ronde_seconds{dienst="berichtenmagazijn", omgeving!~"pr-.*"})'
+muteer "elke oorzaak behalve een foutantwoord telt als certificaatfout" "een certificaatfout meldt per bestemming" berichtenmagazijn.yml 'oorzaak="tls_fout"}' 'oorzaak!="http_fout"}'
+muteer "certificaatfout dooft te snel" "een certificaatfout meldt per bestemming" berichtenmagazijn.yml 'oorzaak="tls_fout"}[15m]' 'oorzaak="tls_fout"}[5m]'
+muteer "een verwijderd bericht meldt" "een certificaatfout meldt per bestemming" berichtenmagazijn.yml ', oorzaak!="bericht_ontbreekt"}' '}'
+muteer "opschoonfout dooft voor de volgende ronde" "het opschonen van de outbox" berichtenmagazijn.yml '[25h]' '[24h]'
+muteer "herstarts zonder drempel" "steeds herstarten" berichtenmagazijn.yml '[1h])) >= 3' '[1h])) >= 1'
+muteer "verdwenen magazijn telt bij de wisronde" "de wisronde blijft uit" berichtenmagazijn.yml ' and on (omgeving, magazijn) group by (omgeving, magazijn) (process_uptime_seconds{dienst="berichtenmagazijn", omgeving!~"pr-.*"})
         for: 15m' '
         for: 15m'
-muteer "for weg bij het foutpercentage" berichtenuitvraag.yml 'status!="429"}[5m])) > 0.05
+muteer "for weg bij het foutpercentage" "binnen tien minuten na" berichtenuitvraag.yml 'status!="429"}[5m])) > 0.05
         for: 5m' 'status!="429"}[5m])) > 0.05
         for: 0m'
 

@@ -285,7 +285,7 @@ class DownstreamClientTest {
 
     @Test
     fun `mapDeliveryException generieke SSLException naar NetwerkFout (herstelbaar)`() {
-        // Verschilt van SSLHandshakeException: SSLProtocolException, partial-handshake-RST,
+        // Verschilt van SSLHandshakeException: SSLProtocolException,
         // transient cert-rotatie-window — kunnen na pod-restart slagen. Daarom
         // herstelbaar = NetwerkFout. Mag NIET als TlsFout (die krijgt geen
         // retry) of als generieke IOException (mist TLS-context in log).
@@ -337,26 +337,37 @@ class DownstreamClientTest {
     @ParameterizedTest(name = "met reset: {0}")
     @ValueSource(booleans = [false, true])
     fun `een verbinding die tijdens de handshake wegvalt is een netwerkfout en krijgt dus een retry`(reset: Boolean) {
-        ServerSocket(0, 50, InetAddress.getByName(SERVER_HOST)).use { luisteraar ->
+        ServerSocket(0, 50, InetAddress.getByName(SERVER_HOST)).use { serverSocket ->
             thread(isDaemon = true) {
                 runCatching {
                     while (true) {
-                        luisteraar.accept().use { verbinding ->
-                            verbinding.getInputStream().read(ByteArray(CLIENT_HELLO_MAX))
+                        serverSocket.accept().use { connection ->
+                            connection.getInputStream().read(ByteArray(CLIENT_HELLO_MAX))
 
-                            if (reset) verbinding.setSoLinger(true, 0)
+                            if (reset) connection.setSoLinger(true, 0)
                         }
                     }
                 }
             }
+
             every { config.downstreams() } returns mapOf(
-                "aanmeld" to DownstreamStub("https://$SERVER_HOST:${luisteraar.localPort}/events"),
+                "aanmeld" to DownstreamStub("https://$SERVER_HOST:${serverSocket.localPort}/events"),
             )
 
             val resultaat = client.lever(Publicatiedoel("aanmeld"), event)
 
             assertTrue(resultaat is DownstreamResultaat.NetwerkFout, "kreeg $resultaat")
         }
+    }
+
+    // De tweede melding komt als de connection wegvalt voordat de handshake begon. Met een echte server
+    // is niet te sturen welke van de twee de JDK geeft.
+    @ParameterizedTest
+    @ValueSource(strings = ["Remote host terminated the handshake", "Remote host closed the channel"])
+    fun `elke melding van de JDK voor een afgebroken handshake is een netwerkfout`(melding: String) {
+        val resultaat = client.mapDeliveryException(SSLHandshakeException(melding), Publicatiedoel("aanmeld"))
+
+        assertTrue(resultaat is DownstreamResultaat.NetwerkFout, "kreeg $resultaat")
     }
 
     @Test

@@ -68,7 +68,7 @@ aanstaan.
 | `magazijn.publicatie.batch-grootte` | `50` | Lager bij trage downstreams om transactie-duur te beperken; verhogen alleen bij hoge throughput + snelle downstreams (langere transactie verhoogt kans op `idle_in_transaction_session_timeout`) |
 | `magazijn.publicatie.downstreams.<key>.max-pogingen` | `5` | Per downstream; verhoog bij een doel met lange recovery |
 | `magazijn.publicatie.downstreams.<key>.backoff.basis` / `plafond` | `PT1S` / `PT1H` | Per downstream; plafond voorkomt runaway-backoff |
-| `magazijn.publicatie.opschonen.interval` | `24h` | Verlaag interval (bv. `1h`) bij hoog volume voor frequenter opruimen; verhoog (bv. `7d`) bij lage throughput |
+| `magazijn.publicatie.opschonen.interval` | `24h` | Verlaag interval (bv. `1h`) bij hoog volume voor frequenter opruimen; verhoog (bv. `7d`) bij lage throughput. Pas het venster van `MagazijnOpschonenFaalt` (25 uur) dan mee aan |
 | `magazijn.publicatie.achterstand.interval` | `60s` | Hoe vaak de outbox geteld wordt voor de meetwaarden (`fbs_publicatie_achterstand`). Eén query per pod per ronde over de hele outbox; lager maakt de meetwaarde actueler, hoger spaart de database |
 
 ## Downstream-URL conventies
@@ -138,7 +138,7 @@ per status en bestemming, en de leeftijd van de oudste aanmelding die al had mog
   ruimt deze elke `magazijn.publicatie.opschonen.interval`. Bij DB-uitval
   ziet de operator `ERROR Outbox-opschoning faalde (persistence|transactie)
   — outbox kan groeien tot volgende ronde slaagt`. Grep-anchor:
-  `Outbox-opschoning` matcht deze varianten en ook een ISE buiten het shutdown-window; een
+  een `ERROR` met `Outbox-opschoning` matcht deze varianten en ook een ISE buiten het shutdown-window; een
   onverwachte fout logt alleen de scheduler, op `PublicatieDeliveriesOpschoner`. Volgende ronde retried
   automatisch. Elke mislukte ronde telt in `fbs_publicatie_opschonen_fouten_total`
   (melding `MagazijnOpschonenFaalt`).
@@ -184,7 +184,7 @@ niet (Logius-standaarden/logboek-dataverwerkingen#314).
 * **Liever te veel dan te weinig.** Een ERROR-child komt er alleen als vaststaat dat de
   verwerking niet plaatsvond. Bij publiceren: een fout bij het opbouwen van het bericht of het
   verzoek, een configuratiefout (URL-validatie, grant-hash, TLS-handshake) of een fout bij het
-  opzetten van de verbinding (geweigerd, onbekende host, connect-timeout). Bij een read-timeout, een verbroken
+  opzetten van de verbinding (geweigerd, onbekende host, connect-timeout, verbroken tijdens de TLS-handshake). Bij een read-timeout, een verbroken
   antwoord of een HTTP-foutantwoord kan de afnemer het bericht wél hebben; die poging blijft als
   verstrekking staan. Bij aanleveren blijft de ERROR-child ook weg als de database de opslag
   mogelijk toch vastlegde: de commit was verstuurd maar de bevestiging bleef uit. Een fout
@@ -232,8 +232,8 @@ niet (Logius-standaarden/logboek-dataverwerkingen#314).
   heen te volgen is in het Logboek Dataverwerkingen. Dat vertrouwt op authenticatie aan de clusterrand
   (mTLS met PKIoverheid, of OAuth): zonder die rand kiest elke aanroeper zelf de trace-id.
 * Stuurt de aanroeper ook `traceparent-processor`, dan komt die in de logregel als
-  `dpl.core.foreign_operation.processor`, ontdaan van controltekens en afgekapt
-  (`FoutBeschrijving.saneer`). Een waarde wordt niet geweigerd, dus er is ook geen teller voor.
+  `dpl.core.foreign_operation.processor`, ontdaan van controltekens en afgekapt.
+  Een reeks van zeven of meer cijfers wordt `[REDACTED]`, dus ook een OIN (`FoutBeschrijving.saneer`). Een waarde wordt niet geweigerd, dus er is ook geen teller voor.
 
 ## Meetgegevens
 
@@ -267,7 +267,7 @@ silence. Drempels en de reden ervoor:
 | `MagazijnPublicatieStaatStil` | warning | Een aanmelding wacht al meer dan een kwartier op publicatie | Meestal de bestemming: kijk naar de afleverpogingen per uitkomst; zie [Outbox-monitoring](#outbox-monitoring) |
 | `MagazijnPublicatieMislukt` | warning | Een aanmelding is definitief mislukt; het magazijn probeert hem niet opnieuw. Een bericht dat al verwijderd was, telt niet mee. Bij `notificatie` krijgt de ontvanger geen melding, bij `aanmeld` ziet hij het bericht pas bij zijn volgende ophaalronde | Zoek `Bericht-publicatie definitief mislukt` in de log (met `berichtId`, `doel` en `reden`) en herstel de bestemming. De rij blijft staan voor onderzoek ([Outbox-monitoring](#outbox-monitoring)) |
 | `MagazijnPublicatieTlsFout` | critical | De TLS-handshake met een bestemming faalt. Zo'n aanmelding krijgt geen retry: elke nieuwe aanmelding naar die bestemming mislukt meteen definitief (`MagazijnPublicatieMislukt` gaat ook af) | Zoek `TLS-handshake faalt bij downstream-aflevering` in de log; controleer het certificaat van de bestemming (verlopen, verkeerde naam) en de trust-store van het magazijn. Lost de melding vanzelf op, dan is dat nog geen herstel: misschien was er een kwartier geen aanmelding |
-| `MagazijnOpschonenFaalt` | warning | Een ronde van het opschonen van de outbox mislukte; oude, gepubliceerde aanmeldingen blijven staan | Zoek `Outbox-opschoning` in de log (staat daar niets, dan `PublicatieDeliveriesOpschoner`), en controleer de database; de volgende ronde, een dag later, probeert het opnieuw. Na een herstart kan de melding verdwijnen zonder dat er een ronde slaagde ([Outbox-monitoring](#outbox-monitoring)) |
+| `MagazijnOpschonenFaalt` | warning | Een ronde van het opschonen van de outbox mislukte; oude, gepubliceerde aanmeldingen blijven staan | Zoek een `ERROR` met `Outbox-opschoning` in de log (staat die er niet, dan `PublicatieDeliveriesOpschoner`), en controleer de database. De volgende ronde komt een dag later, of vijf minuten na een herstart. De melding blijft tot 25 uur na de laatste fout staan, ook als een ronde intussen slaagde ([Outbox-monitoring](#outbox-monitoring)) |
 | `MagazijnTellingVerouderd` | warning | De telling van de achterstand loopt meer dan tien minuten achter, of slaagde sinds de start nooit | De log op `Telling van de publicatie-achterstand mislukt`, en de database. Zolang dat zo is, zegt `MagazijnPublicatieStaatStil` niets; `MagazijnPublicatieMislukt` telt los van de telling en blijft werken |
 | `MagazijnWissenStaatStil` | warning | Het definitief wissen loopt meer dan twee dagen achter | `fbs_retentie_fouten_total` per soort, en de log van `HardDeleteJob` |
 | `MagazijnWisrondeBlijftUit` | warning | Er is al meer dan anderhalve dag geen wisronde gedraaid, terwijl het magazijn er toen al was (ook als de pods intussen herstartten) | De log van `HardDeleteJob` en de scheduler (`retentie.hard-delete.cron`). De achterstand hierboven wordt alleen bij een ronde gemeten, dus die regel ziet dit niet |

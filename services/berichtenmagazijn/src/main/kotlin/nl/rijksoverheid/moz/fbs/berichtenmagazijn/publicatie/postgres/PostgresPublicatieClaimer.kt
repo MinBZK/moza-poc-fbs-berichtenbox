@@ -93,8 +93,8 @@ internal class PostgresPublicatieClaimer(
     }
 
     /**
-     * Een teruggedraaide claim komt de volgende ronde terug. Zou hij al tellen, dan meldt een storing
-     * van het logboek elke ronde dezelfde aanmelding opnieuw als definitief mislukt.
+     * Een teruggedraaide claim komt de volgende ronde terug en zou dan opnieuw tellen: bij een mislukte
+     * commit, of bij een ontbrekend bericht als het logboek de regel weigert.
      */
     private fun naCommit(tel: () -> Unit) = transactie.registerInterposedSynchronization(
         object : Synchronization {

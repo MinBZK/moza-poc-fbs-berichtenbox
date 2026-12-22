@@ -134,10 +134,12 @@ class PublicatieDeliveriesOpschonerIntegrationTest {
         opschoner.verwijderTerminaleRijen()
 
         assertEquals(foutenVoor, fouten())
+
         val resterend = QuarkusTransaction.requiringNew().call {
             entityManager.createNativeQuery("SELECT doel FROM publicatie_deliveries")
                 .resultList.map { it.toString() }.toSet()
         }
+
         assertTrue("oud-gepubliceerd" !in resterend, "oude GEPUBLICEERD-rij moest weg zijn: $resterend")
         assertTrue("nieuw-gepubliceerd" in resterend, "recente rij moet blijven")
         assertTrue("oud-mislukt" in resterend, "MISLUKT moet altijd blijven (forensisch)")

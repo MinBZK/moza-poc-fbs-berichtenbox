@@ -235,6 +235,8 @@ tests:
         values: '0 0 0 1 1 1x20'
       - series: 'fbs_publicatie_mislukt_total{dienst="berichtenmagazijn", omgeving="test", magazijn="C", doel="aanmeld", oorzaak="bericht_ontbreekt"}'
         values: '0 0 0 1 1 1x20'
+      - series: 'fbs_publicatie_mislukt_total{dienst="berichtenmagazijn", omgeving="pr-512", magazijn="A", doel="aanmeld", oorzaak="tls_fout"}'
+        values: '0 0 0 1 1 1x20'
     alert_rule_test:
       - eval_time: 2m
         alertname: MagazijnPublicatieTlsFout
@@ -262,6 +264,8 @@ tests:
     input_series:
       - series: 'fbs_publicatie_opschonen_fouten_total{dienst="berichtenmagazijn", omgeving="test", magazijn="A"}'
         values: '0 0 0 0 0 1x1600'
+      - series: 'fbs_publicatie_opschonen_fouten_total{dienst="berichtenmagazijn", omgeving="pr-512", magazijn="A"}'
+        values: '0 0 0 0 0 1x1600'
       - series: 'fbs_publicatie_opschonen_fouten_total{dienst="berichtenmagazijn", omgeving="test", magazijn="B"}'
         values: '0x1605'
     alert_rule_test:
@@ -272,8 +276,8 @@ tests:
         alertname: MagazijnOpschonenFaalt
         exp_alerts:
           - exp_labels: {severity: warning, omgeving: test, magazijn: A}
-      # Pas na de volgende dagelijkse ronde lost hij op.
-      - eval_time: 24h
+      # De melding overbrugt de tijd tot de volgende dagelijkse ronde (24h05).
+      - eval_time: 24h30m
         alertname: MagazijnOpschonenFaalt
         exp_alerts:
           - exp_labels: {severity: warning, omgeving: test, magazijn: A}
