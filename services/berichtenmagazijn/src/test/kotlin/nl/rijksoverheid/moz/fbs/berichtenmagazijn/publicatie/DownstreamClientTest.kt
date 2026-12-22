@@ -19,10 +19,12 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.Timeout
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.EnumSource
 import org.junit.jupiter.params.provider.NullSource
 import org.junit.jupiter.params.provider.ValueSource
 import java.net.InetAddress
 import java.net.ServerSocket
+import java.net.Socket
 import java.security.cert.CertificateException
 import java.time.Instant
 import java.util.Optional
@@ -53,6 +55,14 @@ class DownstreamClientTest {
             override fun basis(): java.time.Duration = java.time.Duration.ofSeconds(1)
             override fun plafond(): java.time.Duration = java.time.Duration.ofHours(1)
         }
+    }
+
+    enum class Afbreking(val breekAf: (Socket) -> Unit) {
+        SLUITEN({}),
+        RESET({ it.setSoLinger(true, 0) }),
+
+        // De alerts user_canceled en close_notify; de JDK meldt dan "Remote host closed the channel".
+        NETJES({ it.getOutputStream().write(byteArrayOf(21, 3, 3, 0, 2, 1, 90, 21, 3, 3, 0, 2, 1, 0)) }),
     }
 
     private class SimuleerdeJsonFout(msg: String) : JsonProcessingException(msg)
@@ -334,9 +344,9 @@ class DownstreamClientTest {
     }
 
     // Een echte verbinding, want de indeling hangt aan de meldingstekst van de JDK.
-    @ParameterizedTest(name = "met reset: {0}")
-    @ValueSource(booleans = [false, true])
-    fun `een verbinding die tijdens de handshake wegvalt is een netwerkfout en krijgt dus een retry`(reset: Boolean) {
+    @ParameterizedTest(name = "{0}")
+    @EnumSource(Afbreking::class)
+    fun `een verbinding die tijdens de handshake wegvalt is een netwerkfout en krijgt dus een retry`(afbreking: Afbreking) {
         ServerSocket(0, 50, InetAddress.getByName(SERVER_HOST)).use { serverSocket ->
             thread(isDaemon = true) {
                 runCatching {
@@ -344,7 +354,7 @@ class DownstreamClientTest {
                         serverSocket.accept().use { connection ->
                             connection.getInputStream().read(ByteArray(CLIENT_HELLO_MAX))
 
-                            if (reset) connection.setSoLinger(true, 0)
+                            afbreking.breekAf(connection)
                         }
                     }
                 }
@@ -360,8 +370,6 @@ class DownstreamClientTest {
         }
     }
 
-    // De tweede melding komt als de connection wegvalt voordat de handshake begon. Met een echte server
-    // is niet te sturen welke van de twee de JDK geeft.
     @ParameterizedTest
     @ValueSource(strings = ["Remote host terminated the handshake", "Remote host closed the channel"])
     fun `elke melding van de JDK voor een afgebroken handshake is een netwerkfout`(melding: String) {
