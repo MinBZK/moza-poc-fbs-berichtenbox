@@ -69,6 +69,7 @@ gezond magazijn een vastgelopen magazijn niet verbergt.
 | Drempel | Waarom |
 |---|---|
 | Publicatie: oudste aanmelding > 15 min | Met de standaardinstellingen (vijf pogingen, backoff vanaf 1 s, een pollronde per minuut) is een retry-reeks binnen enkele minuten klaar; een `Retry-After` van de bestemming rekt elke wachttijd op tot hooguit een uur (het plafond van de backoff), en de reeks dus tot enkele uren. Een kwartier is ruim langer dan een gewone storing |
+| Geweigerde toegang > 10 in 15 min | Een portaal vraagt alleen berichten op uit de eigen lijst van de ontvanger, dus in gewoon gebruik komt een weigering nauwelijks voor. Een enkele (een gedeelde link, een wissel van account) is geen melding waard. De grens is een aanname; stel hem bij zodra er productiecijfers zijn |
 | Certificaatfout: één in een kwartier | Deze fout krijgt geen retry, dus elke volgende aanmelding naar die bestemming mislukt ook; wachten op meer kost aanmeldingen |
 | Opschonen mislukt: venster van 25 uur | De ronde is dagelijks (`magazijn.publicatie.opschonen.interval`); met een uur marge dooft de melding niet terwijl elke ronde faalt. Ze blijft ook staan als een ronde na een herstart al slaagde |
 | Telling verouderd > 10 min | De telling draait elke minuut; de eerste tien minuten na de start geldt nog geen oordeel |

@@ -23,6 +23,7 @@ internal object BerichtAutorisatie {
         // type-mismatch als waarde-mismatch, zonder dat callers het risico lopen
         // om één van beide te vergeten.
         if (bericht.ontvanger != ontvanger) {
+            AutorisatieMeting.tel(AutorisatieMeting.Uitkomst.GEWEIGERD)
             log.warnf(
                 "Autorisatie geweigerd: ontvanger-mismatch berichtId=%s berichtOntvangerType=%s headerOntvangerType=%s",
                 bericht.berichtId,
@@ -31,5 +32,7 @@ internal object BerichtAutorisatie {
             )
             throw ForbiddenException("Geen toegang tot dit bericht")
         }
+
+        AutorisatieMeting.tel(AutorisatieMeting.Uitkomst.TOEGESTAAN)
     }
 }
