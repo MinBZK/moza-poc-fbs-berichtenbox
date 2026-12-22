@@ -97,17 +97,15 @@ class BerichtenResource(
         val bijlage = ophaalService.haalBijlageOp(berichtId, bijlageId, ontvanger)
         // Een ongeldig MIME-type in de DB duidt op een aanlever-bug of data-corruptie:
         // serveer in dat geval geen bytes onder een verkeerd Content-Type — werp 500
-        // zodat het uitvalt en zichtbaar wordt. De waarde komt niet in de response
-        // (alleen in de log) om geen interne details aan de client te lekken;
-        // mimeType is geen PII en mag in de applicatielog staan voor diagnose.
+        // zodat het uitvalt en zichtbaar wordt. De waarde is vrije tekst en komt niet in de
+        // response of de log; met de twee id's is de rij te vinden.
         val mediaType = BijlageMediaType.parse(bijlage.mimeType)
 
         if (mediaType == null) {
             log.warnf(
-                "Ongeldig MIME-type in bijlage; serveer geen content. berichtId=%s bijlageId=%s mimeType=%s",
+                "Ongeldig MIME-type in bijlage; serveer geen content. berichtId=%s bijlageId=%s",
                 berichtId,
                 bijlageId,
-                bijlage.mimeType,
             )
 
             throw InternalServerErrorException("Ongeldig MIME-type in bijlage")
