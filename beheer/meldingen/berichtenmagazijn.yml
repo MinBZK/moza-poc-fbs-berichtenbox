@@ -216,3 +216,37 @@ groups:
           summary: "Waarschuwing van het logboek bij magazijn {{ $labels.magazijn }}: {{ $labels.code }}"
           description: "Het logboek geeft een verwerking mogelijk onjuist weer, of gegevens verdwijnen zonder logregel. Wat te doen: per code in de sectie 'Logging & observability' van de operator-handleiding."
           runbook_url: https://github.com/MinBZK/moza-poc-fbs-berichtenbox/blob/main/docs/operator-handleiding.md#meldingen
+
+      # De meting van een pod faalde: de database is weg, of er was geen verbinding vrij. Twee minuten, dus
+      # minstens twee metingen op rij. min: één pod zonder database faalt voor zijn deel van het verkeer.
+      - alert: MagazijnDatabaseOnbereikbaar
+        expr: min by (omgeving, magazijn) (fbs_database_bereikbaar{dienst="berichtenmagazijn", omgeving!~"pr-.*"}) == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Magazijn {{ $labels.magazijn }} bereikt zijn database niet"
+          description: "Aanleveren, ophalen en publiceren falen. Wat te doen: zoek 'Database niet bereikbaar' in de log. SQLState 08... is een verbindingsfout (draait de database?), 53300 een vol maximum van de rol of de server, 28... een inlogfout; zonder SQLState was de pool van de pod op."
+          runbook_url: https://github.com/MinBZK/moza-poc-fbs-berichtenbox/blob/main/docs/operator-handleiding.md#meldingen
+
+      # De rol en de server apart: een vol maximum weigert elke nieuwe verbinding, ook als de pool van
+      # het magazijn zelf ruimte heeft.
+      - alert: MagazijnVerbindingenBijnaOp
+        expr: max by (omgeving, magazijn, grens) (fbs_database_connections{dienst="berichtenmagazijn", omgeving!~"pr-.*"} / fbs_database_connections_maximum{dienst="berichtenmagazijn", omgeving!~"pr-.*"}) > 0.8
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "De databaseverbindingen van magazijn {{ $labels.magazijn }} zijn bijna op (grens: {{ $labels.grens }})"
+          description: "Meer dan 80% van het maximum is in gebruik. Bij 100% weigert de database nieuwe verbindingen en falen aanleveringen en opvragingen. Wat te doen: bij grens rol, kijk welke onderdelen dezelfde rol delen en of de limiet nog past bij de som van hun pools; bij grens server, neem contact op met de beheerder van de databaseserver."
+          runbook_url: https://github.com/MinBZK/moza-poc-fbs-berichtenbox/blob/main/docs/operator-handleiding.md#meldingen
+
+      - alert: MagazijnPoolBijnaOp
+        expr: max by (omgeving, magazijn) (agroal_active_count{dienst="berichtenmagazijn", omgeving!~"pr-.*"} / fbs_database_pool_maximum{dienst="berichtenmagazijn", omgeving!~"pr-.*"}) > 0.8
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Een pod van magazijn {{ $labels.magazijn }} gebruikt bijna al zijn databaseverbindingen"
+          description: "Meer dan 80% van de pool is vijf minuten lang bezet; is hij vol, dan wachten verzoeken en falen ze na vijf seconden. Wat te doen: kijk in het dashboard (rij Database) of bewerkingen langer duren dan normaal. Zo ja, zoek de trage query of de vastgehouden transactie; zo nee, dan is er meer verkeer dan de pool aankan."
+          runbook_url: https://github.com/MinBZK/moza-poc-fbs-berichtenbox/blob/main/docs/operator-handleiding.md#meldingen

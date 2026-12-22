@@ -918,3 +918,72 @@ tests:
         alertname: StelselregisterFoutpercentageHoog
         exp_alerts:
           - exp_labels: {severity: critical, omgeving: a}
+
+  # A: één van twee pods zonder database. B: één gemiste meting, die herstelt.
+  - name: een magazijn dat zijn database niet bereikt
+    interval: 1m
+    input_series:
+      - series: 'fbs_database_bereikbaar{dienst="berichtenmagazijn", omgeving="test", magazijn="A", instance="1"}'
+        values: '1x20'
+      - series: 'fbs_database_bereikbaar{dienst="berichtenmagazijn", omgeving="test", magazijn="A", instance="2"}'
+        values: '1x4 0x15'
+      - series: 'fbs_database_bereikbaar{dienst="berichtenmagazijn", omgeving="test", magazijn="B"}'
+        values: '1x4 0 1x14'
+    alert_rule_test:
+      - eval_time: 6m
+        alertname: MagazijnDatabaseOnbereikbaar
+        exp_alerts: []
+      - eval_time: 10m
+        alertname: MagazijnDatabaseOnbereikbaar
+        exp_alerts:
+          - exp_labels: {severity: critical, omgeving: test, magazijn: A}
+
+  # A: de rol is bijna vol, de server niet. B: precies op de grens.
+  - name: de verbindingen van de database zijn bijna op, per grens
+    interval: 1m
+    input_series:
+      - series: 'fbs_database_connections{dienst="berichtenmagazijn", omgeving="test", magazijn="A", grens="rol"}'
+        values: '10x4 85x15'
+      - series: 'fbs_database_connections_maximum{dienst="berichtenmagazijn", omgeving="test", magazijn="A", grens="rol"}'
+        values: '100x20'
+      - series: 'fbs_database_connections{dienst="berichtenmagazijn", omgeving="test", magazijn="A", grens="server"}'
+        values: '300x20'
+      - series: 'fbs_database_connections_maximum{dienst="berichtenmagazijn", omgeving="test", magazijn="A", grens="server"}'
+        values: '500x20'
+      - series: 'fbs_database_connections{dienst="berichtenmagazijn", omgeving="test", magazijn="B", grens="rol"}'
+        values: '16x20'
+      - series: 'fbs_database_connections_maximum{dienst="berichtenmagazijn", omgeving="test", magazijn="B", grens="rol"}'
+        values: '20x20'
+    alert_rule_test:
+      - eval_time: 8m
+        alertname: MagazijnVerbindingenBijnaOp
+        exp_alerts: []
+      - eval_time: 15m
+        alertname: MagazijnVerbindingenBijnaOp
+        exp_alerts:
+          - exp_labels: {severity: warning, omgeving: test, magazijn: A, grens: rol}
+
+  # Per pod gedeeld: bij A zit één van twee pods vol. B heeft een korte piek.
+  - name: de pool van een pod is bijna op
+    interval: 1m
+    input_series:
+      - series: 'agroal_active_count{dienst="berichtenmagazijn", omgeving="test", magazijn="A", instance="1", datasource="default"}'
+        values: '1x20'
+      - series: 'fbs_database_pool_maximum{dienst="berichtenmagazijn", omgeving="test", magazijn="A", instance="1", datasource="default"}'
+        values: '20x20'
+      - series: 'agroal_active_count{dienst="berichtenmagazijn", omgeving="test", magazijn="A", instance="2", datasource="default"}'
+        values: '19x20'
+      - series: 'fbs_database_pool_maximum{dienst="berichtenmagazijn", omgeving="test", magazijn="A", instance="2", datasource="default"}'
+        values: '20x20'
+      - series: 'agroal_active_count{dienst="berichtenmagazijn", omgeving="test", magazijn="B", instance="1", datasource="default"}'
+        values: '1x5 20x3 1x12'
+      - series: 'fbs_database_pool_maximum{dienst="berichtenmagazijn", omgeving="test", magazijn="B", instance="1", datasource="default"}'
+        values: '20x20'
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: MagazijnPoolBijnaOp
+        exp_alerts: []
+      - eval_time: 9m
+        alertname: MagazijnPoolBijnaOp
+        exp_alerts:
+          - exp_labels: {severity: warning, omgeving: test, magazijn: A}
