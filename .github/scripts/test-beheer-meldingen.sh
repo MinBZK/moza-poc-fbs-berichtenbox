@@ -333,11 +333,32 @@ muteer "een gezonde pod verbergt een pod zonder database" "een magazijn dat zijn
 muteer "een gezonde pod verbergt een hangende meting" "een databasemeting die stilstaat" berichtenmagazijn.yml 'max by (omgeving, magazijn) (fbs_database_meting_leeftijd_seconds' 'min by (omgeving, magazijn) (fbs_database_meting_leeftijd_seconds'
 muteer "verbindingen van pods opgeteld" "de verbindingen van de database" berichtenmagazijn.yml 'max by (omgeving, magazijn, grens) (' 'sum by (omgeving, magazijn, grens) ('
 muteer "pools van pods opgeteld" "de pool van een pod" berichtenmagazijn.yml 'max by (omgeving, magazijn) (agroal_active_count' 'sum by (omgeving, magazijn) (agroal_active_count'
-muteer "opschoonfout dooft voor de volgende ronde" "het opschonen van de outbox" berichtenmagazijn.yml '[25h]' '[24h]'
+muteer "opschoonfout vergeten na een herstart" "het opschonen van de outbox mislukt" berichtenmagazijn.yml '(max_over_time(fbs_publicatie_opschonen_laatste_ronde_seconds{dienst="berichtenmagazijn", omgeving!~"pr-.*"}[3d])) > max' '(fbs_publicatie_opschonen_laatste_ronde_seconds{dienst="berichtenmagazijn", omgeving!~"pr-.*"}) > max'
+muteer "geslaagde opschoonronde van een andere pod telt niet" "het opschonen van de outbox mislukt" berichtenmagazijn.yml '> max by (omgeving, magazijn) (max_over_time(fbs_publicatie_opschonen_laatste_geslaagde_ronde_seconds{dienst="berichtenmagazijn", omgeving!~"pr-.*"}' '> min by (omgeving, magazijn) (max_over_time(fbs_publicatie_opschonen_laatste_geslaagde_ronde_seconds{dienst="berichtenmagazijn", omgeving!~"pr-.*"}'
+muteer "opschoonronde zonder geheugen" "het opschonen van de outbox blijft uit" berichtenmagazijn.yml '(time() - max by (omgeving, magazijn) (max_over_time(fbs_publicatie_opschonen_laatste_ronde_seconds{dienst="berichtenmagazijn", omgeving!~"pr-.*"}[3d])))' '(time() - max by (omgeving, magazijn) (fbs_publicatie_opschonen_laatste_ronde_seconds{dienst="berichtenmagazijn", omgeving!~"pr-.*"}))'
 muteer "herstarts zonder drempel" "steeds herstarten" berichtenmagazijn.yml '[1h])) >= 3' '[1h])) >= 1'
 muteer "verdwenen magazijn telt bij de wisronde" "de wisronde blijft uit" berichtenmagazijn.yml ' and on (omgeving, magazijn) group by (omgeving, magazijn) (process_uptime_seconds{dienst="berichtenmagazijn", omgeving!~"pr-.*"})
-        for: 15m' '
-        for: 15m'
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Magazijn {{ $labels.magazijn }} heeft al meer dan anderhalve dag geen' '
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Magazijn {{ $labels.magazijn }} heeft al meer dan anderhalve dag geen'
+muteer "verdwenen magazijn telt bij het opschonen" "het opschonen van de outbox blijft uit" berichtenmagazijn.yml ' and on (omgeving, magazijn) group by (omgeving, magazijn) (process_uptime_seconds{dienst="berichtenmagazijn", omgeving!~"pr-.*"})
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Magazijn {{ $labels.magazijn }} heeft de outbox al' '
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Magazijn {{ $labels.magazijn }} heeft de outbox al'
 muteer "for weg bij het foutpercentage" "binnen tien minuten na" berichtenuitvraag.yml 'status!="429"}[5m])) > 0.05
         for: 5m' 'status!="429"}[5m])) > 0.05
         for: 0m'

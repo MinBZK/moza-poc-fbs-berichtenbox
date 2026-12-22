@@ -138,16 +138,31 @@ groups:
           description: "De TLS-handshake faalt, meestal op een verlopen of niet vertrouwd certificaat. Zo'n aanmelding krijgt geen retry, dus elke nieuwe aanmelding naar deze bestemming mislukt meteen definitief tot dit is hersteld. Wat te doen: zoek 'TLS-handshake faalt' in de log, en controleer het certificaat van de bestemming en de trust-store van het magazijn. Lost de melding vanzelf op, dan is dat nog geen herstel: misschien was er een kwartier geen aanmelding."
           runbook_url: https://github.com/MinBZK/moza-poc-fbs-berichtenbox/blob/main/docs/operator-handleiding.md#meldingen
 
-      # Een uur langer dan de tijd tussen twee rondes, zodat de melding niet dooft terwijl elke ronde
-      # faalt. Ze blijft daardoor ook staan als een ronde na een herstart al slaagde. Verander je magazijn.publicatie.opschonen.interval, verander dit venster dan mee.
+      # De laatste ronde is nieuwer dan de laatste geslaagde, dus mislukt; de melding dooft zodra er een slaagt,
+      # van welke pod ook. De tijdstippen staan in het geheugen van de pod: het maximum over drie dagen
+      # houdt ze vast bij een herstart.
       - alert: MagazijnOpschonenFaalt
-        expr: sum by (omgeving, magazijn) (increase(fbs_publicatie_opschonen_fouten_total{dienst="berichtenmagazijn", omgeving!~"pr-.*"}[25h])) > 0
+        expr: max by (omgeving, magazijn) (max_over_time(fbs_publicatie_opschonen_laatste_ronde_seconds{dienst="berichtenmagazijn", omgeving!~"pr-.*"}[3d])) > max by (omgeving, magazijn) (max_over_time(fbs_publicatie_opschonen_laatste_geslaagde_ronde_seconds{dienst="berichtenmagazijn", omgeving!~"pr-.*"}[3d]))
         for: 0m
         labels:
           severity: warning
         annotations:
           summary: "Het opschonen van de outbox bij magazijn {{ $labels.magazijn }} mislukt"
-          description: "Gepubliceerde aanmeldingen ouder dan 30 dagen blijven staan en de tabel groeit; de volgende ronde (magazijn.publicatie.opschonen.interval, dagelijks) probeert het opnieuw. Wat te doen: zoek een ERROR met 'Outbox-opschoning' in de log, en controleer de database. Staat die er niet, zoek dan op 'PublicatieDeliveriesOpschoner': een onverwachte fout logt de scheduler. De melding blijft tot 25 uur na de laatste fout staan, ook als een ronde intussen slaagde. Na een herstart van de pod draait er na vijf minuten een nieuwe ronde; geeft die geen nieuwe fout, dan is het verholpen."
+          description: "Gepubliceerde aanmeldingen ouder dan 30 dagen blijven staan en de tabel groeit; de volgende ronde (magazijn.publicatie.opschonen.interval, dagelijks) probeert het opnieuw. Wat te doen: zoek een ERROR met 'Outbox-opschoning' in de log, en controleer de database. Staat die er niet, zoek dan op 'PublicatieDeliveriesOpschoner': een onverwachte fout logt de scheduler. De melding dooft zodra een ronde slaagt; na een herstart van de pod draait er na vijf minuten een nieuwe."
+          runbook_url: https://github.com/MinBZK/moza-poc-fbs-berichtenbox/blob/main/docs/operator-handleiding.md#meldingen
+
+      # Een ronde die niet draait of blijft hangen, mislukt ook niet; deze regel kijkt daarom naar de ronde
+      # zelf: 36 uur is de dagelijkse ronde plus een halve dag marge. Een magazijn dat er 36 uur geleden nog
+      # niet was, krijgt nog geen oordeel; een dat nu niets levert ook niet, dat meldt MagazijnVerdwenen.
+      # Verander je magazijn.publicatie.opschonen.interval, verander de 36 uur (tweemaal) dan mee.
+      - alert: MagazijnOpschonenBlijftUit
+        expr: (time() - max by (omgeving, magazijn) (max_over_time(fbs_publicatie_opschonen_laatste_ronde_seconds{dienst="berichtenmagazijn", omgeving!~"pr-.*"}[3d]))) > 129600 and on (omgeving, magazijn) group by (omgeving, magazijn) (max_over_time(process_uptime_seconds{dienst="berichtenmagazijn", omgeving!~"pr-.*"}[1h] offset 36h)) and on (omgeving, magazijn) group by (omgeving, magazijn) (process_uptime_seconds{dienst="berichtenmagazijn", omgeving!~"pr-.*"})
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Magazijn {{ $labels.magazijn }} heeft de outbox al meer dan anderhalve dag niet opgeschoond"
+          description: "Gepubliceerde aanmeldingen ouder dan 30 dagen blijven staan en de tabel groeit. Er is al die tijd geen ronde afgerond, ook geen mislukte: hij draait niet, of hij hangt. Gaat MagazijnOpschonenFaalt ook af, dan mislukte de laatste ronde daarvoor. Wat te doen: zoek in de log op 'PublicatieDeliveriesOpschoner' en op meldingen van de scheduler. Een herstart van de pod start na vijf minuten een nieuwe ronde."
           runbook_url: https://github.com/MinBZK/moza-poc-fbs-berichtenbox/blob/main/docs/operator-handleiding.md#meldingen
 
       # Ook als de telling sinds de start nooit slaagde (gemeten_op 0): na tien minuten draaien hoort
