@@ -113,8 +113,7 @@ class AanleverMeting(
 
     // JAX-RS negeert een matrixparameter (`;a=b`) bij het kiezen van de resource.
     private fun isAanlevering(context: RoutingContext): Boolean =
-        context.request().method() == HttpMethod.POST &&
-            context.normalizedPath().substringBefore(';').removeSuffix("/") == PAD
+        context.request().method() == HttpMethod.POST && PAD.matches(context.normalizedPath())
 
     private fun uitkomst(context: RoutingContext): Uitkomst {
         val gemarkeerd: Uitkomst? = context.get(SLEUTEL)
@@ -140,7 +139,7 @@ class AanleverMeting(
             .register(registry)
 
     private companion object {
-        const val PAD = "/api/v1/aanleveringen"
+        val PAD = Regex("/api/v1/aanleveringen(;[^/]*)?/?")
 
         const val SLEUTEL = "fbs.aanlevering.uitkomst"
 

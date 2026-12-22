@@ -232,7 +232,8 @@ class AanleverMetingIntegrationTest {
     fun `een ander verzoek telt niet`() {
         assertTelt(null) {
             assertEquals(405, given().`when`().get(PAD).statusCode)
-            assertEquals(404, given().contentType(ContentType.JSON).body("{}").`when`().post("$PAD/bestaat-niet").statusCode)
+            assertEquals(404, leverAan("{}", "$PAD/bestaat-niet"))
+            assertEquals(404, leverAan("{}", "$PAD;a=b/bestaat-niet"))
         }
     }
 

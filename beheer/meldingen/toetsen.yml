@@ -224,6 +224,8 @@ tests:
 
   # A: veel en een groot deel. B: even veel, maar een klein deel. C: alles afgekeurd, maar weinig. D: precies
   # twintig. E: 21 van 41, over twee redenen. F: precies de helft, want een storing is geen afkeuring.
+  # G, H en I: ook wat niet lukte, is geen afkeuring. De reeksen beginnen op 0, want daar rekent increase()
+  # niets door.
   - name: een piek in afkeuringen, per magazijn
     interval: 1m
     input_series:
@@ -255,6 +257,12 @@ tests:
         values: '0x20 30x40'
       - series: 'fbs_aanlevering_total{dienst="berichtenmagazijn", omgeving="test", magazijn="F", uitkomst="interne_fout"}'
         values: '0x20 30x40'
+      - series: 'fbs_aanlevering_total{dienst="berichtenmagazijn", omgeving="test", magazijn="G", uitkomst="toestemming_onbekend"}'
+        values: '0x20 30x40'
+      - series: 'fbs_aanlevering_total{dienst="berichtenmagazijn", omgeving="test", magazijn="H", uitkomst="tijdelijk_geweigerd"}'
+        values: '0x20 30x40'
+      - series: 'fbs_aanlevering_total{dienst="berichtenmagazijn", omgeving="test", magazijn="I", uitkomst="afgebroken"}'
+        values: '0x20 30x40'
       - series: 'fbs_aanlevering_total{dienst="berichtenmagazijn", omgeving="pr-512", magazijn="A", uitkomst="te_groot"}'
         values: '0x20 100x40'
     alert_rule_test:
@@ -270,7 +278,7 @@ tests:
           - exp_labels: {severity: warning, omgeving: test, magazijn: A}
 
   # A: zes van elf. B: precies vijf, alles mislukt. C: precies de helft; een weigering van de ontvanger is
-  # een geslaagde controle.
+  # een geslaagde controle. D: tien van honderd.
   - name: een Profiel-service die het magazijn weigert
     interval: 1m
     input_series:
@@ -284,13 +292,17 @@ tests:
         values: '0x5 10x40'
       - series: 'fbs_aanlevering_toestemmingscontrole_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="C", uitkomst="geweigerd"}'
         values: '0x5 10x40'
+      - series: 'fbs_aanlevering_toestemmingscontrole_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="D", uitkomst="mislukt"}'
+        values: '0x5 10x40'
+      - series: 'fbs_aanlevering_toestemmingscontrole_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="D", uitkomst="toegestaan"}'
+        values: '0x5 90x40'
       - series: 'fbs_aanlevering_toestemmingscontrole_seconds_count{dienst="berichtenmagazijn", omgeving="pr-512", magazijn="A", uitkomst="mislukt"}'
         values: '0x5 50x40'
     alert_rule_test:
       - eval_time: 5m
         alertname: MagazijnToestemmingOnbekend
         exp_alerts: []
-      - eval_time: 16m
+      - eval_time: 6m
         alertname: MagazijnToestemmingOnbekend
         exp_alerts:
           - exp_labels: {severity: critical, omgeving: test, magazijn: A}

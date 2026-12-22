@@ -78,7 +78,7 @@ groups:
           severity: critical
         annotations:
           summary: "Magazijn {{ $labels.magazijn }} kan toestemming niet controleren en neemt berichten niet aan"
-          description: "Meer dan de helft van de toestemmingscontroles bij de Profiel-service mislukt. Aanleveringen aan burgers en bedrijven komen er dan niet door; de organisatie moet ze opnieuw aanbieden. Wat te doen: kijk in de log naar de status van de Profiel-service. 401 of 403 wijst op de toegang van het magazijn (credential, grant), een 5xx of netwerkfout op een storing daar."
+          description: "Meer dan de helft van de toestemmingscontroles bij de Profiel-service mislukt. Aanleveringen aan burgers en bedrijven komen er dan niet door; de organisatie moet ze opnieuw aanbieden. Wat te doen: zoek in de log 'Client error 401' of 403 met type=ClientWebApplicationException (toegang van het magazijn: credential, grant), 'Profiel-service 404 die geen' (adres of koppeling), 'Server error' met datzelfde type of 'ProcessingException' (storing of netwerk)."
           runbook_url: https://github.com/MinBZK/moza-poc-fbs-berichtenbox/blob/main/docs/operator-handleiding.md#meldingen
 
       # Elke weigering telt: het circuit gaat pas open als minstens de helft van twintig aanleveringen faalt.
