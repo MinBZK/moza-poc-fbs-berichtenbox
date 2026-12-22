@@ -130,6 +130,7 @@ class BerichtenResource(
     ): Bericht {
         val ontvanger = Identificatienummer.fromHeader(xOntvanger)
         registreerLdvSubject(ontvanger)
+
         val bericht = meldOnzekereCommit(berichtId) {
             beheerService.wijzigStatus(
                 berichtId = berichtId,
@@ -163,9 +164,11 @@ class BerichtenResource(
         } catch (ex: Exception) {
             if (Commituitkomst.onzeker(ex)) {
                 log.warnf(
-                    "%s: uitkomst van de wijziging onzeker na %s; het logboek toont haar als mislukt (berichtId=%s)",
+                    "%s: uitkomst van de wijziging onzeker na %s (SQLState %s); " +
+                        "het logboek toont haar als mislukt, als het schrijven daarvan lukte (berichtId=%s)",
                     AanleverResource.OPSLAG_ONZEKER_ALERT_TOKEN,
                     ex.javaClass.name,
+                    Commituitkomst.sqlStates(ex).ifEmpty { listOf("onbekend") }.joinToString(),
                     berichtId,
                 )
                 LogboekMeting.waarschuwing(LogboekMeting.Waarschuwing.OPSLAG_ONZEKER)

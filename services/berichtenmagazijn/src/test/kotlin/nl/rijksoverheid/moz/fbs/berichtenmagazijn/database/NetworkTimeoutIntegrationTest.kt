@@ -16,6 +16,8 @@ import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
+import java.net.InetAddress
+import java.net.ServerSocket
 import java.net.SocketTimeoutException
 import java.nio.file.Path
 import java.sql.Connection
@@ -80,30 +82,44 @@ class NetworkTimeoutIntegrationTest {
         }
     }
 
+    // Ruim onder de vijftien seconden: daarboven breekt `socketTimeout` de poging ook af.
+    @Test
+    fun `een server die zwijgt bij het openen houdt een connection buiten de pool niet vast`() {
+        ServerSocket(0, 1, InetAddress.getLoopbackAddress()).use { zwijger ->
+            zwijger.soTimeout = 2_000
+            // Zonder TLS, want op het antwoord daarop heeft de driver al een eigen timeout.
+            val adres = "jdbc:postgresql://127.0.0.1:${zwijger.localPort}/x?sslmode=disable"
+            val start = System.nanoTime()
+
+            assertThrows(SQLException::class.java) { DriverManager.getConnection(adres, gebruiker, wachtwoord) }
+
+            assertTrue(Duration.ofNanos(System.nanoTime() - start) < Duration.ofSeconds(13))
+
+            // Ook de socket gaat dicht; zonder de eigen executor blijft hij achter.
+            zwijger.accept().use { socket ->
+                socket.soTimeout = 2_000
+                socket.getInputStream().readAllBytes()
+            }
+        }
+    }
+
     // De test verkort de timeout per connection; die van de pool afwachten duurt te lang.
     @Test
     fun `een query die blijft hangen kost geen plek in de pool en geen sessie op de server`() {
         val plaatsen = dataSource.configuration.connectionPoolConfiguration().maxSize()
 
-        repeat(plaatsen + 2) {
-            val fout = assertThrows(SQLException::class.java) {
-                dataSource.connection.use { connection ->
-                    connection.begrensd(Duration.ofMillis(50)) {
-                        connection.createStatement().use { it.execute(HANGT) }
-                    }
-                }
-            }
-
-            assertEquals(SocketTimeoutException::class.java, fout.cause?.javaClass)
-        }
+        repeat(plaatsen + 2) { laatHangen(dataSource::getConnection) }
 
         assertEquals(0, dataSource.metrics.activeCount())
+        wachtTotSessiesWegZijn()
+    }
 
-        val einde = System.nanoTime() + Duration.ofSeconds(15).toNanos()
+    // Het logboek opent na elke afgebroken insert een nieuwe connection.
+    @Test
+    fun `een hangende query buiten de pool kost geen sessie op de server`() {
+        repeat(3) { laatHangen { DriverManager.getConnection(url, gebruiker, wachtwoord) } }
 
-        while (hangendeSessies() > 0 && System.nanoTime() < einde) Thread.sleep(250)
-
-        assertEquals(0, hangendeSessies(), "PostgreSQL hoort te stoppen als de client weg is")
+        wachtTotSessiesWegZijn()
     }
 
     // De meting zet een eigen timeout. Blijft die van de pool daarna weg, dan verdwijnt hij connection voor connection.
@@ -124,6 +140,26 @@ class NetworkTimeoutIntegrationTest {
     @Test
     fun `de migraties van de dienst hebben geen timeout`() {
         assertTrue(flyway.configuration.callbacks.any { it is MigratieZonderTimeout })
+    }
+
+    private fun laatHangen(open: () -> Connection) {
+        val fout = assertThrows(SQLException::class.java) {
+            open().use { connection ->
+                connection.begrensd(Duration.ofMillis(50)) {
+                    connection.createStatement().use { it.execute(HANGT) }
+                }
+            }
+        }
+
+        assertEquals(SocketTimeoutException::class.java, fout.cause?.javaClass)
+    }
+
+    private fun wachtTotSessiesWegZijn() {
+        val einde = System.nanoTime() + Duration.ofSeconds(15).toNanos()
+
+        while (hangendeSessies() > 0 && System.nanoTime() < einde) Thread.sleep(250)
+
+        assertEquals(0, hangendeSessies(), "PostgreSQL hoort te stoppen als de client weg is")
     }
 
     private fun hangendeSessies(): Int = dataSource.connection.use { connection ->
