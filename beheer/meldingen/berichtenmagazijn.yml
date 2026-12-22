@@ -56,8 +56,9 @@ groups:
           description: "Een open circuit breaker (503) telt mee. Wat te doen: kijk of MagazijnLogboekWeigert ook afgaat (dan is het logboek de oorzaak), anders de log op errorId's en de database."
           runbook_url: https://github.com/MinBZK/moza-poc-fbs-berichtenbox/blob/main/docs/operator-handleiding.md#meldingen
 
-      # Een portaal vraagt alleen op wat het zelf in de lijst kreeg, dus een weigering hoort niet voor te
-      # komen. Een aantal en geen aandeel: bij veel gewoon verkeer zou een aandeel een aftaster verbergen.
+      # In gewoon gebruik komt een weigering nauwelijks voor. Een aantal en geen aandeel: bij veel gewoon
+      # verkeer zou een aandeel een reeks weigeringen verbergen. Een onbekend bericht-id geeft een 404 en
+      # telt niet mee.
       - alert: MagazijnToegangGeweigerd
         expr: sum by (omgeving, magazijn) (increase(fbs_autorisatie_besluit_total{dienst="berichtenmagazijn", omgeving!~"pr-.*", uitkomst="geweigerd"}[15m])) > 10
         for: 0m
@@ -65,7 +66,7 @@ groups:
           severity: warning
         annotations:
           summary: "Magazijn {{ $labels.magazijn }} weigert opvallend vaak toegang tot berichten"
-          description: "Meer dan tien keer in een kwartier vroeg iemand een bericht op, of wijzigde het, dat van een andere ontvanger is. Dat wijst op misbruik, of op een afnemer die de verkeerde ontvanger meestuurt. Wat te doen: zoek 'Autorisatie geweigerd' in de log (berichtId en type ontvanger), en ga via het logboek na welke afnemer dit was."
+          description: "Zo'n tien keer of vaker in een kwartier vroeg iemand een bericht op, of wijzigde of verwijderde het, dat van een andere ontvanger is. Dat wijst op misbruik, of op een afnemer die de verkeerde ontvanger meestuurt. Wat te doen: zoek 'Autorisatie geweigerd' in de log. De trace-id daarin wijst de regel in het logboek aan, met de ontvanger die is opgegeven. Welke afnemer het was, staat in het transactielog van de FSC-inway."
           runbook_url: https://github.com/MinBZK/moza-poc-fbs-berichtenbox/blob/main/docs/operator-handleiding.md#meldingen
 
       - alert: MagazijnPublicatieStaatStil

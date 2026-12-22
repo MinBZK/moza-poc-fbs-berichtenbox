@@ -11,7 +11,8 @@ import jakarta.enterprise.event.Observes
  * Telt de uitkomst van elke ontvanger-check van [BerichtAutorisatie]. Een piek in weigeringen kan op
  * misbruik wijzen, of op een fout in de keten die de verkeerde ontvanger meestuurt.
  *
- * Alleen de uitkomst als label: wie wat opvroeg is een persoonsgegeven en staat in het logboek.
+ * Alleen de uitkomst als label: de ontvanger is een persoonsgegeven, en een bericht-id geeft een reeks per
+ * bericht.
  *
  * De globale registry, omdat [BerichtAutorisatie] geen bean is; Quarkus hangt zijn eigen registry
  * daaronder.
@@ -32,7 +33,7 @@ internal object AutorisatieMeting {
             .register(registry)
 }
 
-/** Zet elke teller vanaf de start op 0: een reeks die pas bij de eerste weigering verschijnt, mist `increase()`. */
+/** Zet elke teller vanaf de start op 0: `increase()` telt de weigering waarmee een reeks begint niet mee. */
 @ApplicationScoped
 internal class AutorisatieMetingStart {
 

@@ -364,7 +364,7 @@
     {
       "type": "timeseries",
       "title": "Uitkomst van ophalen en beheren",
-      "description": "Verzoeken per seconde, per methode en status. 403 is een geweigerde ontvanger, 404 een onbekend bericht, 410 een verwijderd bericht.",
+      "description": "Verzoeken per seconde, per methode en status. 403 is een geweigerde ontvanger; 404 een onbekend bericht of een onbekende bijlage, of bij GET een verwijderd bericht; 410 een statuswijziging op een verwijderd bericht.",
       "id": 32,
       "datasource": {
         "type": "prometheus",
@@ -404,7 +404,7 @@
     {
       "type": "timeseries",
       "title": "Duur van ophalen en beheren",
-      "description": "Gemiddelde duur over het venster, en het maximum sinds de vorige scrape.",
+      "description": "Gemiddelde duur over het venster, en het maximum over de laatste paar minuten.",
       "id": 33,
       "datasource": {
         "type": "prometheus",
