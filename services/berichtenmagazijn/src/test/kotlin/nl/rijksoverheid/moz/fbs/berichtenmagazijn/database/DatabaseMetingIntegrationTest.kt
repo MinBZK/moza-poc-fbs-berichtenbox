@@ -19,6 +19,7 @@ import java.net.ServerSocket
 import java.sql.DriverManager
 import java.sql.SQLException
 import java.time.Duration
+import java.util.Properties
 
 @QuarkusTest
 class DatabaseMetingIntegrationTest {
@@ -260,15 +261,16 @@ class DatabaseMetingIntegrationTest {
     // want de acquisition-timeout van de pool telt voor het openen niet.
     @Test
     fun `een nieuwe connection wacht niet eindeloos op een zwijgende server`() {
-        val eigenschappen = dataSource.configuration.connectionPoolConfiguration().connectionFactoryConfiguration().jdbcProperties()
-
         ServerSocket(0).use { zwijger ->
+            // Faalt het openen al vóór er een socket is, dan hoort `accept` niet eindeloos te wachten.
+            zwijger.soTimeout = 2_000
+
             // Zonder TLS, want op het antwoord daarop heeft de driver al een eigen timeout.
             val adres = "jdbc:postgresql://localhost:${zwijger.localPort}/x?sslmode=disable"
 
             assertTimeoutPreemptively(Duration.ofSeconds(20)) {
                 assertThrows(SQLException::class.java) {
-                    DriverManager.getConnection(adres, eigenschappen)
+                    DriverManager.getConnection(adres, driverEigenschappen())
                 }
             }
 
@@ -389,6 +391,17 @@ class DatabaseMetingIntegrationTest {
 
     private fun achtergrondDuur(): Double =
         registry.get("fbs.database.bewerking").tag("herkomst", "achtergrond").timer().totalTime(MILLISECONDEN)
+
+    private fun driverEigenschappen(): Properties =
+        dataSource.configuration.connectionPoolConfiguration().connectionFactoryConfiguration().jdbcProperties()
+
+    // Zo blijft een hangende meting ruim binnen haar interval.
+    @Test
+    fun `openen en meten samen duren hooguit een halve minuut`() {
+        val openen = Duration.ofSeconds(driverEigenschappen().getProperty("loginTimeout").toLong())
+
+        assertTrue(openen + DatabaseMeting.NETWERK_TIMEOUT <= Duration.ofSeconds(30))
+    }
 
     // De melding over een stilstaande meting gaat na drie minuten af.
     @Test

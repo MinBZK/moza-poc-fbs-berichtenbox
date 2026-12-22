@@ -213,7 +213,7 @@ class DatabaseMeting(
         private const val QUERY_TIMEOUT_SECONDEN = 5
 
         /** Ruimer dan beide queries samen, dus alleen voor een server die niet meer antwoordt. */
-        private val NETWERK_TIMEOUT = Duration.ofSeconds(15)
+        internal val NETWERK_TIMEOUT = Duration.ofSeconds(15)
 
         /** `rolconnlimit` van een rol zonder eigen limiet. */
         private const val GEEN_LIMIET = -1L
