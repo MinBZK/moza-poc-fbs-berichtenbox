@@ -1524,7 +1524,7 @@
     {
       "type": "timeseries",
       "title": "Omvang van de opslag",
-      "description": "Schijfruimte per tabel, met indexen en bijlagen. Na het wissen van berichten daalt hij niet vanzelf: PostgreSQL hergebruikt de ruimte.",
+      "description": "Schijfruimte per tabel, met indexen en grote velden. Na het wissen van berichten daalt hij niet vanzelf: PostgreSQL hergebruikt de ruimte.",
       "id": 43,
       "datasource": {
         "type": "prometheus",
@@ -1564,7 +1564,7 @@
     {
       "type": "timeseries",
       "title": "Database bereikbaar",
-      "description": "1 = elke pod bereikte de database bij zijn laatste meting; 0 = minstens één pod kreeg geen verbinding.",
+      "description": "1 = elke pod bereikte de database bij zijn laatste meting; 0 = minstens één pod kreeg geen verbinding. Staat de meting zelf stil, dan zegt dit paneel niets; daarvoor is er een melding.",
       "id": 44,
       "datasource": {
         "type": "prometheus",

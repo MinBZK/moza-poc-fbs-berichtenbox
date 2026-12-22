@@ -6,12 +6,17 @@ import io.quarkus.test.junit.QuarkusTest
 import io.restassured.RestAssured.given
 import jakarta.inject.Inject
 import nl.rijksoverheid.moz.fbs.testhulp.Logvanger
+import org.eclipse.microprofile.config.inject.ConfigProperty
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import java.sql.DriverManager
 import java.sql.SQLException
+import java.time.Duration
+import java.time.Instant
 
 @QuarkusTest
 class DatabaseMetingIntegrationTest {
@@ -25,6 +30,9 @@ class DatabaseMetingIntegrationTest {
     @Inject
     lateinit var dataSource: AgroalDataSource
 
+    @ConfigProperty(name = "quarkus.datasource.jdbc.url")
+    lateinit var url: String
+
     private fun voerUit(vararg sql: String) = dataSource.connection.use { connection ->
         connection.createStatement().use { statement -> sql.forEach(statement::execute) }
     }
@@ -33,7 +41,11 @@ class DatabaseMetingIntegrationTest {
 
     @AfterEach
     fun herstel() {
-        voerUit("ALTER ROLE CURRENT_USER CONNECTION LIMIT -1", "DROP TABLE IF EXISTS proef_omvang")
+        voerUit(
+            "ALTER ROLE CURRENT_USER CONNECTION LIMIT -1",
+            "DROP TABLE IF EXISTS proef_omvang",
+            "DROP ROLE IF EXISTS $ANDERE_ROL",
+        )
         meting.meet()
     }
 
@@ -46,6 +58,59 @@ class DatabaseMetingIntegrationTest {
 
         assertTrue(rol >= 1, "rol=$rol")
         assertTrue(server >= rol, "server=$server hoort minstens rol=$rol te zijn")
+    }
+
+    private fun getal(sql: String): Double = dataSource.connection.use { connection ->
+        connection.createStatement().use { statement ->
+            statement.executeQuery(sql).use { rij ->
+                rij.next()
+                rij.getDouble(1)
+            }
+        }
+    }
+
+    @Test
+    fun `een andere rol telt alleen mee voor de server`() {
+        voerUit("CREATE ROLE $ANDERE_ROL LOGIN PASSWORD '$ANDERE_ROL'")
+
+        DriverManager.getConnection(url, ANDERE_ROL, ANDERE_ROL).use {
+            // De pool kan tussen twee tellingen een connection openen of sluiten; dan nog eens.
+            val gelijk = (1..POGINGEN).any {
+                meting.meet()
+
+                val verschil = waarde("fbs.database.connections", "grens", "server") -
+                    waarde("fbs.database.connections", "grens", "rol")
+
+                verschil == 1.0 && waarde("fbs.database.connections", "grens", "server") == getal(CLIENTS)
+            }
+
+            assertTrue(gelijk, "server hoort één meer te zijn dan rol, zonder achtergrondprocessen")
+        }
+    }
+
+    @Test
+    fun `het maximum van de server telt de gereserveerde plaatsen niet mee`() {
+        meting.meet()
+
+        val gereserveerd = getal("SHOW superuser_reserved_connections") + getal("SHOW reserved_connections")
+
+        assertTrue(gereserveerd > 0, "zonder reservering toetst dit niets")
+        assertEquals(
+            getal("SHOW max_connections") - gereserveerd,
+            waarde("fbs.database.connections.maximum", "grens", "server"),
+        )
+    }
+
+    @Test
+    fun `een limiet boven die van de server is niet haalbaar`() {
+        voerUit("ALTER ROLE CURRENT_USER CONNECTION LIMIT 100000")
+
+        meting.meet()
+
+        assertEquals(
+            waarde("fbs.database.connections.maximum", "grens", "server"),
+            waarde("fbs.database.connections.maximum", "grens", "rol"),
+        )
     }
 
     @Test
@@ -89,18 +154,101 @@ class DatabaseMetingIntegrationTest {
     }
 
     @Test
-    fun `een storing zet bereikbaar op 0 en laat de vorige waarden staan`() {
+    fun `een storing zet bereikbaar op 0, zonder oud aantal connections`() {
         meting.meet()
-        val maximum = waarde("fbs.database.connections.maximum", "grens", "server")
+        val omvang = waarde("fbs.database.omvang.bytes", "tabel", "berichten")
 
-        repeat(2) { meting.meet { throw SQLException("Sorry, acquisition timeout!") } }
+        // Ook een fout die geen SQLException is.
+        listOf(SQLException("Sorry, acquisition timeout!"), IllegalStateException("test")).forEach { fout ->
+            meting.meet { throw fout }
 
-        assertEquals(0.0, waarde("fbs.database.bereikbaar"))
-        assertEquals(maximum, waarde("fbs.database.connections.maximum", "grens", "server"))
+            assertEquals(0.0, waarde("fbs.database.bereikbaar"))
+            assertTrue(waarde("fbs.database.connections", "grens", "rol").isNaN())
+            assertEquals(omvang, waarde("fbs.database.omvang.bytes", "tabel", "berichten"))
 
+            meting.meet()
+
+            assertEquals(1.0, waarde("fbs.database.bereikbaar"))
+            assertTrue(waarde("fbs.database.connections", "grens", "rol") >= 1)
+        }
+    }
+
+    // De database antwoordt gewoon; alleen de omvang van de tabel op slot is niet te lezen.
+    @Test
+    fun `een lock op een tabel is geen onbereikbare database`() {
         meting.meet()
+        val omvang = waarde("fbs.database.omvang.bytes", "tabel", "berichten")
 
+        val tekst = dataSource.connection.use { connection ->
+            connection.autoCommit = false
+
+            try {
+                connection.createStatement().use { it.execute("LOCK TABLE berichten IN ACCESS EXCLUSIVE MODE") }
+
+                Logvanger().use { log ->
+                    meting.meet()
+                    log.tekst()
+                }
+            } finally {
+                connection.rollback()
+                connection.autoCommit = true
+            }
+        }
+
+        assertTrue("Omvang van de database niet gemeten" in tekst && "57014" in tekst, tekst)
         assertEquals(1.0, waarde("fbs.database.bereikbaar"))
+        assertEquals(omvang, waarde("fbs.database.omvang.bytes", "tabel", "berichten"))
+    }
+
+    @Test
+    fun `het tijdstip van de meting loopt door, ook als ze mislukt`() {
+        listOf<() -> DatabaseMeting.Stand>(meting::lees, { throw SQLException("test") }).forEach { lezer ->
+            val voor = Instant.now().epochSecond.toDouble()
+            meting.meet { DatabaseMeting.Stand(emptyMap(), null) }
+            Thread.sleep(1_100)
+
+            meting.meet(lezer)
+
+            assertTrue(waarde("fbs.database.gemeten.op.seconds") > voor)
+        }
+    }
+
+    // Zonder grens wacht de driver eindeloos op een server die niet meer antwoordt.
+    @Test
+    fun `een server die niet antwoordt, houdt de meting niet vast`() {
+        val start = System.nanoTime()
+
+        assertThrows(SQLException::class.java) {
+            dataSource.connection.use { connection ->
+                connection.begrensd(Duration.ofMillis(200)) {
+                    connection.createStatement().use { it.execute("SELECT pg_sleep(10)") }
+                }
+            }
+        }
+
+        assertTrue(Duration.ofNanos(System.nanoTime() - start) < Duration.ofSeconds(5))
+    }
+
+    @Test
+    fun `de grens op het wachten blijft niet op de connection staan`() {
+        dataSource.connection.use { connection ->
+            val voor = connection.networkTimeout
+
+            assertEquals(7_000, connection.begrensd(Duration.ofSeconds(7)) { connection.networkTimeout })
+            assertEquals(voor, connection.networkTimeout)
+        }
+    }
+
+    // Meer verbroken connections dan de pool plaatsen heeft: elke plek hoort weer vrij te komen.
+    @Test
+    fun `een verbroken connection kost geen plek in de pool`() {
+        val plaatsen = dataSource.configuration.connectionPoolConfiguration().maxSize()
+
+        repeat(plaatsen + 2) {
+            assertThrows(SQLException::class.java) { voerUit("SELECT pg_terminate_backend(pg_backend_pid())") }
+        }
+
+        assertTrue(meting.lees().connections.isNotEmpty())
     }
 
     // De message komt van de driver en kan van alles citeren; type en SQLState wijzen de oorzaak aan.
@@ -108,11 +256,15 @@ class DatabaseMetingIntegrationTest {
     fun `een storing komt in de log met de SQLState, zonder de message van de driver`() {
         meting.meet()
 
-        val tekst = Logvanger().use { log ->
-            repeat(2) { meting.meet { throw SQLException("citaat van de driver", "08001") } }
-            log.tekst()
+        val (tekst, regels) = Logvanger().use { log ->
+            repeat(3) { meting.meet { throw SQLException("citaat van de driver", "08001") } }
+            meting.meet()
+            log.tekst() to log.regels().filter { it.loggerName == DatabaseMeting::class.java.name }
         }
 
+        // Alleen de eerste met de stack; daarna één korte regel per meting, en één bij herstel.
+        assertEquals(listOf(true, false, false, false), regels.map { it.thrown != null }, tekst)
+        assertTrue("weer bereikbaar" in regels.last().message, tekst)
         assertTrue("java.sql.SQLException (SQLState=08001)" in tekst, tekst)
         assertFalse("citaat van de driver" in tekst, tekst)
     }
@@ -136,14 +288,25 @@ class DatabaseMetingIntegrationTest {
     fun `de query leest de statistiek van PostgreSQL`() {
         voerUit("CREATE TABLE proef_omvang AS SELECT generate_series(1, 250) AS nummer", "ANALYZE proef_omvang")
 
-        assertEquals(250, meting.lees().tabellen.single { it.naam == "proef_omvang" }.rijen)
+        assertEquals(250, rijenInProef())
+
+        // Zo staat de lopende telling er ook bij na een crash van PostgreSQL.
+        voerUit("SELECT pg_stat_reset_single_table_counters('proef_omvang'::regclass)")
+
+        assertEquals(250, rijenInProef())
     }
+
+    private fun rijenInProef(): Long = meting.lees().tabellen!!.single { it.naam == "proef_omvang" }.rijen
 
     @Test
     fun `de pool meldt zijn maximum met hetzelfde label als de meters van Agroal`() {
         assertEquals(
             dataSource.configuration.connectionPoolConfiguration().maxSize().toDouble(),
-            waarde("fbs.database.pool.maximum", "datasource", "default"),
+            waarde("fbs.database.pool.maximum"),
+        )
+        assertEquals(
+            registry.get("agroal.active.count").gauge().id.tags.toSet(),
+            registry.get("fbs.database.pool.maximum").gauge().id.tags.toSet(),
         )
     }
 
@@ -172,6 +335,12 @@ class DatabaseMetingIntegrationTest {
     }
 
     private companion object {
+        const val ANDERE_ROL = "proef_rol"
+
+        const val POGINGEN = 10
+
+        const val CLIENTS = "SELECT count(*) FROM pg_stat_activity WHERE backend_type = 'client backend'"
+
         val MILLISECONDEN = java.util.concurrent.TimeUnit.MILLISECONDS
     }
 }

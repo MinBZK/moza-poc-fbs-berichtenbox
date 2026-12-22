@@ -7,8 +7,9 @@ import io.quarkus.arc.Arc
 import io.quarkus.vertx.http.runtime.CurrentVertxRequest
 import jakarta.enterprise.context.ApplicationScoped
 import java.sql.Connection
+import java.sql.SQLException
 import java.util.Collections
-import java.util.IdentityHashMap
+import java.util.WeakHashMap
 import java.util.concurrent.TimeUnit
 
 /**
@@ -24,9 +25,9 @@ class ConnectionMeting(
     private val verzoek: CurrentVertxRequest,
 ) : AgroalPoolInterceptor {
 
-    // Op de connection van de driver zelf: Agroal geeft bij elke aanroep een nieuwe wrapper mee. En op
-    // identiteit, want een driver mag equals zelf invullen.
-    private val gestart: MutableMap<Connection, Long> = Collections.synchronizedMap(IdentityHashMap())
+    // Op de connection van de driver zelf: Agroal geeft bij elke aanroep een nieuwe wrapper mee. Zwak,
+    // want een verbroken connection is niet meer op te zoeken en mag hier niet blijven hangen.
+    private val gestart: MutableMap<Connection, Long> = Collections.synchronizedMap(WeakHashMap())
 
     private val timers = Herkomst.entries.associateWith { herkomst ->
         Timer.builder("fbs.database.bewerking")
@@ -36,21 +37,28 @@ class ConnectionMeting(
     }
 
     override fun onConnectionAcquire(connection: Connection) {
-        gestart[connection.vanDriver()] = System.nanoTime()
+        connection.vanDriver()?.let { gestart[it] = System.nanoTime() }
     }
 
     override fun onConnectionReturn(connection: Connection) {
-        val start = gestart.remove(connection.vanDriver()) ?: return
+        val start = connection.vanDriver()?.let(gestart::remove) ?: return
 
         timers.getValue(herkomst()).record(System.nanoTime() - start, TimeUnit.NANOSECONDS)
     }
 
     // Een connection die stukgaat, komt niet altijd terug in de pool.
     override fun onConnectionDestroy(connection: Connection) {
-        gestart.remove(connection.vanDriver())
+        connection.vanDriver()?.let(gestart::remove)
     }
 
-    private fun Connection.vanDriver(): Connection = unwrap(Connection::class.java)
+    // De driver weigert unwrap op een verbroken connection. Gooit een interceptor, dan ruimt Agroal die
+    // connection niet op en is haar plek in de pool voorgoed bezet.
+    private fun Connection.vanDriver(): Connection? =
+        try {
+            unwrap(Connection::class.java)
+        } catch (_: SQLException) {
+            null
+        }
 
     private fun herkomst(): Herkomst {
         val inVerzoek = Arc.container()?.requestContext()?.isActive == true && verzoek.current != null

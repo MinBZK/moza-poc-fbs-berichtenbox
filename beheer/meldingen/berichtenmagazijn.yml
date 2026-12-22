@@ -226,7 +226,19 @@ groups:
           severity: critical
         annotations:
           summary: "Magazijn {{ $labels.magazijn }} bereikt zijn database niet"
-          description: "Aanleveren, ophalen en publiceren falen. Wat te doen: zoek 'Database niet bereikbaar' in de log. SQLState 08... is een verbindingsfout (draait de database?), 53300 een vol maximum van de rol of de server, 28... een inlogfout; zonder SQLState was de pool van de pod op."
+          description: "Minstens één pod bereikt de database niet; aanleveren, ophalen en publiceren falen daar. Wat te doen: zoek 'niet bereikbaar' in de log en neem de laatste regel. SQLState 08... is een verbindingsfout (draait de database?), 57P... een database die start of stopt, 57014 een database die te traag antwoordt, 53300 een vol maximum van de rol of de server, 28... een inlogfout; zonder SQLState was de pool van de pod op."
+          runbook_url: https://github.com/MinBZK/moza-poc-fbs-berichtenbox/blob/main/docs/operator-handleiding.md#meldingen
+
+      # Hangt de meting of draait ze niet, dan blijft fbs_database_bereikbaar op zijn oude stand. min: een
+      # gezonde pod mag een hangende niet verbergen. De waarde begint op de start van de pod.
+      - alert: MagazijnDatabasemetingStaatStil
+        expr: (time() - min by (omgeving, magazijn) (fbs_database_gemeten_op_seconds{dienst="berichtenmagazijn", omgeving!~"pr-.*"})) > 180
+        for: 0m
+        labels:
+          severity: critical
+        annotations:
+          summary: "De databasemeting van magazijn {{ $labels.magazijn }} staat stil"
+          description: "Minstens één pod rondde drie minuten lang geen meting af; ze draait elke minuut. Meestal antwoordt de database of het netwerk niet meer, en dan hangen verzoeken ook. Wat te doen: kijk of de database draait en vanuit de pod te bereiken is; is dat in orde, herstart dan de pod."
           runbook_url: https://github.com/MinBZK/moza-poc-fbs-berichtenbox/blob/main/docs/operator-handleiding.md#meldingen
 
       # De rol en de server apart: een vol maximum weigert elke nieuwe verbinding, ook als de pool van

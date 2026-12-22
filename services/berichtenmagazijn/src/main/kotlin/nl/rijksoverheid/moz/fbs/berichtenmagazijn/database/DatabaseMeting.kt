@@ -9,8 +9,11 @@ import jakarta.enterprise.context.ApplicationScoped
 import jakarta.enterprise.event.Observes
 import nl.rijksoverheid.moz.fbs.kern.exception.Foutspoor
 import org.jboss.logging.Logger
+import java.sql.Connection
 import java.sql.ResultSet
 import java.sql.SQLException
+import java.time.Duration
+import java.time.Instant
 import java.util.concurrent.atomic.AtomicLong
 
 /**
@@ -35,6 +38,9 @@ class DatabaseMeting(
     // Flyway heeft de database al bereikt voordat deze bean bestaat.
     private val bereikbaar = AtomicLong(1)
 
+    // Vanaf de start, zodat een pod waar de meting nooit draait na een paar minuten opvalt.
+    private val gemetenOp = AtomicLong(Instant.now().epochSecond)
+
     private val inGebruik = Grens.entries.associateWith { AtomicLong() }
 
     private val maximum = Grens.entries.associateWith { AtomicLong() }
@@ -45,9 +51,17 @@ class DatabaseMeting(
 
     fun registreer(@Observes start: StartupEvent) {
         gauge("fbs.database.bereikbaar", bereikbaar, "Of de laatste meting de database bereikte (1 = ja)")
+        gauge("fbs.database.gemeten.op.seconds", gemetenOp, "Tijdstip waarop de laatste meting klaar was, geslaagd of niet")
 
         for (grens in Grens.entries) {
-            gauge("fbs.database.connections", inGebruik.getValue(grens), "Open connections", "grens", grens.label)
+            // Zonder verse telling geen waarde: een oude stand wijst bij een volle database naar ruimte die er niet is.
+            Gauge.builder("fbs.database.connections", inGebruik.getValue(grens)) {
+                if (bereikbaar.get() == 1L) it.get().toDouble() else Double.NaN
+            }
+                .description("Open connections")
+                .tag("grens", grens.label)
+                .register(registry)
+
             gauge(
                 "fbs.database.connections.maximum",
                 maximum.getValue(grens),
@@ -77,50 +91,71 @@ class DatabaseMeting(
     @Scheduled(every = "{magazijn.database.meting.interval}", concurrentExecution = Scheduled.ConcurrentExecution.SKIP)
     fun meet() = meet(::lees)
 
-    /** Mislukt de meting, dan blijven de vorige waarden staan; `bereikbaar` is dan het signaal. */
+    /**
+     * Mislukt de meting, dan is `bereikbaar` het signaal. Hangt ze, of draait ze niet, dan blijft die op
+     * zijn oude stand en loopt `gemeten.op` achter.
+     */
+    // Elke fout, ook een die geen SQLException is: de scheduler zou haar loggen en `bereikbaar` op 1 laten.
+    @Suppress("TooGenericExceptionCaught")
     internal fun meet(lezer: () -> Stand) {
         try {
             zet(lezer())
 
             if (bereikbaar.getAndSet(1) == 0L) log.info("Database weer bereikbaar")
-        } catch (ex: SQLException) {
+        } catch (ex: Exception) {
+            val sqlState = (ex as? SQLException)?.sqlState
+
             // Alleen de eerste keer met de oorzaak, anders elke minuut dezelfde stack.
             if (bereikbaar.getAndSet(0) == 1L) {
                 log.errorf(
                     Foutspoor.van(ex),
                     "Database niet bereikbaar of geen verbinding vrij (SQLState %s)",
-                    ex.sqlState,
+                    sqlState,
                 )
             } else {
-                log.warnf("Database nog steeds niet bereikbaar (SQLState %s)", ex.sqlState)
+                log.warnf("Database nog steeds niet bereikbaar (SQLState %s)", sqlState)
             }
+        } finally {
+            gemetenOp.set(Instant.now().epochSecond)
         }
     }
 
     internal fun lees(): Stand = dataSource.connection.use { connection ->
+        connection.begrensd(NETWERK_TIMEOUT) { Stand(leesConnections(connection), leesTabellen(connection)) }
+    }
+
+    private fun leesConnections(connection: Connection): Map<Grens, Connections> =
         connection.createStatement().use { statement ->
             statement.queryTimeout = QUERY_TIMEOUT_SECONDEN
 
-            val connections = statement.executeQuery(CONNECTIONS).use { rij ->
+            statement.executeQuery(CONNECTIONS).use { rij ->
                 rij.next()
-                leesConnections(rij)
+                naarConnections(rij)
             }
-
-            val tabellen = statement.executeQuery(TABELOMVANG).use { rij ->
-                generateSequence { if (rij.next()) Tabel(rij.getString(1), rij.getLong(2), rij.getLong(3)) else null }
-                    .toList()
-            }
-
-            Stand(connections, tabellen)
         }
-    }
 
-    private fun leesConnections(rij: ResultSet): Map<Grens, Connections> {
+    /** `null` als de omvang niet te lezen is, bijvoorbeeld door een lock op een tabel; de database antwoordt dan wel. */
+    private fun leesTabellen(connection: Connection): List<Tabel>? =
+        try {
+            connection.createStatement().use { statement ->
+                statement.queryTimeout = QUERY_TIMEOUT_SECONDEN
+
+                statement.executeQuery(TABELOMVANG).use { rij ->
+                    generateSequence { if (rij.next()) Tabel(rij.getString(1), rij.getLong(2), rij.getLong(3)) else null }
+                        .toList()
+                }
+            }
+        } catch (ex: SQLException) {
+            log.warnf("Omvang van de database niet gemeten; vorige waarden blijven staan (SQLState %s)", ex.sqlState)
+            null
+        }
+
+    private fun naarConnections(rij: ResultSet): Map<Grens, Connections> {
         val serverMaximum = rij.getLong(4)
         val rolMaximum = rij.getLong(3).takeIf { it != GEEN_LIMIET } ?: serverMaximum
 
         return mapOf(
-            Grens.ROL to Connections(rij.getLong(1), rolMaximum),
+            Grens.ROL to Connections(rij.getLong(1), minOf(rolMaximum, serverMaximum)),
             Grens.SERVER to Connections(rij.getLong(2), serverMaximum),
         )
     }
@@ -131,7 +166,8 @@ class DatabaseMeting(
             maximum.getValue(grens).set(waarde.maximum)
         }
 
-        val perLabel = stand.tabellen.groupBy { if (it.naam in TABELLEN) it.naam else OVERIG }
+        val tabellen = stand.tabellen ?: return
+        val perLabel = tabellen.groupBy { if (it.naam in TABELLEN) it.naam else OVERIG }
 
         omvang.forEach { (tabel, waarde) -> waarde.set(perLabel[tabel].orEmpty().sumOf { it.bytes }) }
         rijen.forEach { (tabel, waarde) -> waarde.set(perLabel[tabel].orEmpty().sumOf { it.rijen }) }
@@ -153,7 +189,7 @@ class DatabaseMeting(
 
     internal data class Tabel(val naam: String, val bytes: Long, val rijen: Long)
 
-    internal data class Stand(val connections: Map<Grens, Connections>, val tabellen: List<Tabel>)
+    internal data class Stand(val connections: Map<Grens, Connections>, val tabellen: List<Tabel>?)
 
     internal companion object {
         /** Vaste labelwaarden; een andere tabel in het schema telt onder [OVERIG]. */
@@ -164,16 +200,20 @@ class DatabaseMeting(
 
         private val GETELD = setOf("berichten", "bijlagen")
 
-        private const val QUERY_TIMEOUT_SECONDEN = 10
+        private const val QUERY_TIMEOUT_SECONDEN = 5
+
+        /** Ruimer dan beide queries samen, dus alleen voor een server die niet meer antwoordt. */
+        private val NETWERK_TIMEOUT = Duration.ofSeconds(15)
 
         /** `rolconnlimit` van een rol zonder eigen limiet. */
         private const val GEEN_LIMIET = -1L
 
         // Een gewone rol ziet van andermans sessies wel het bestaan en de gebruiker, niet de query.
-        // Achtergrondprocessen van de server hebben geen gebruiker en tellen zo niet mee.
+        // Achtergrondprocessen van de server missen een database of een gebruiker en tellen zo niet mee;
+        // `backend_type` is voor een gewone rol leeg bij andermans sessies.
         private val CONNECTIONS = """
-            SELECT (SELECT count(*) FROM pg_stat_activity WHERE usename = current_user),
-                   (SELECT count(*) FROM pg_stat_activity WHERE usesysid IS NOT NULL),
+            SELECT (SELECT count(*) FROM pg_stat_activity WHERE usename = current_user AND datid IS NOT NULL),
+                   (SELECT count(*) FROM pg_stat_activity WHERE usesysid IS NOT NULL AND datid IS NOT NULL),
                    (SELECT rolconnlimit FROM pg_roles WHERE rolname = current_user),
                    current_setting('max_connections')::int
                      - current_setting('superuser_reserved_connections')::int
@@ -181,12 +221,29 @@ class DatabaseMeting(
         """.trimIndent()
 
         // Per tabel en niet per database: magazijnen kunnen een database delen, elk met een eigen schema.
-        // Het aantal rijen is de schatting van PostgreSQL; elke minuut echt tellen leest de hele tabel.
+        // Het aantal rijen is een schatting; elke minuut echt tellen leest de hele tabel. De lopende telling
+        // begint na een crash van PostgreSQL op 0, `reltuples` blijft dan op de stand van de laatste analyse.
         private val TABELOMVANG = """
-            SELECT c.relname, pg_total_relation_size(c.oid), coalesce(pg_stat_get_live_tuples(c.oid), 0)
+            SELECT c.relname, pg_total_relation_size(c.oid), greatest(pg_stat_get_live_tuples(c.oid), c.reltuples::bigint, 0)
             FROM pg_class c
             JOIN pg_namespace n ON n.oid = c.relnamespace
             WHERE n.nspname = current_schema() AND c.relkind = 'r'
         """.trimIndent()
+    }
+}
+
+/**
+ * Voert [werk] uit met een grens op het wachten op de server. `queryTimeout` alleen volstaat niet: die vraagt
+ * de server om te stoppen, en een server die niet antwoordt doet dat ook niet. De driver sluit de connection
+ * als de grens bereikt is.
+ */
+internal fun <T> Connection.begrensd(grens: Duration, werk: () -> T): T {
+    val vorige = networkTimeout
+    setNetworkTimeout(Runnable::run, grens.toMillis().toInt())
+
+    try {
+        return werk()
+    } finally {
+        if (!isClosed) setNetworkTimeout(Runnable::run, vorige)
     }
 }

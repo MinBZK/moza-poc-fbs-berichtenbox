@@ -933,17 +933,39 @@ tests:
       - eval_time: 6m
         alertname: MagazijnDatabaseOnbereikbaar
         exp_alerts: []
-      - eval_time: 10m
+      - eval_time: 8m
         alertname: MagazijnDatabaseOnbereikbaar
         exp_alerts:
           - exp_labels: {severity: critical, omgeving: test, magazijn: A}
 
-  # A: de rol is bijna vol, de server niet. B: precies op de grens.
+  # A: één van twee pods hangt sinds minuut 5. B: loopt steeds een minuut achter.
+  - name: een databasemeting die stilstaat
+    interval: 1m
+    input_series:
+      - series: 'fbs_database_gemeten_op_seconds{dienst="berichtenmagazijn", omgeving="test", magazijn="A", instance="1"}'
+        values: '0+60x20'
+      - series: 'fbs_database_gemeten_op_seconds{dienst="berichtenmagazijn", omgeving="test", magazijn="A", instance="2"}'
+        values: '0+60x5 300x15'
+      - series: 'fbs_database_gemeten_op_seconds{dienst="berichtenmagazijn", omgeving="test", magazijn="B"}'
+        values: '0 0+60x19'
+      - series: 'fbs_database_gemeten_op_seconds{dienst="berichtenmagazijn", omgeving="pr-512", magazijn="A"}'
+        values: '0x20'
+    alert_rule_test:
+      - eval_time: 8m
+        alertname: MagazijnDatabasemetingStaatStil
+        exp_alerts: []
+      - eval_time: 9m
+        alertname: MagazijnDatabasemetingStaatStil
+        exp_alerts:
+          - exp_labels: {severity: critical, omgeving: test, magazijn: A}
+
+  # A: de rol is bijna vol, de server niet. B: precies op de grens. C: andersom dan A. D: twee pods lezen
+  # hetzelfde aantal, en dat telt niet op.
   - name: de verbindingen van de database zijn bijna op, per grens
     interval: 1m
     input_series:
       - series: 'fbs_database_connections{dienst="berichtenmagazijn", omgeving="test", magazijn="A", grens="rol"}'
-        values: '10x4 85x15'
+        values: '10x4 81x15'
       - series: 'fbs_database_connections_maximum{dienst="berichtenmagazijn", omgeving="test", magazijn="A", grens="rol"}'
         values: '100x20'
       - series: 'fbs_database_connections{dienst="berichtenmagazijn", omgeving="test", magazijn="A", grens="server"}'
@@ -954,16 +976,34 @@ tests:
         values: '16x20'
       - series: 'fbs_database_connections_maximum{dienst="berichtenmagazijn", omgeving="test", magazijn="B", grens="rol"}'
         values: '20x20'
+      - series: 'fbs_database_connections{dienst="berichtenmagazijn", omgeving="test", magazijn="C", grens="rol"}'
+        values: '10x20'
+      - series: 'fbs_database_connections_maximum{dienst="berichtenmagazijn", omgeving="test", magazijn="C", grens="rol"}'
+        values: '100x20'
+      - series: 'fbs_database_connections{dienst="berichtenmagazijn", omgeving="test", magazijn="C", grens="server"}'
+        values: '10x4 450x15'
+      - series: 'fbs_database_connections_maximum{dienst="berichtenmagazijn", omgeving="test", magazijn="C", grens="server"}'
+        values: '500x20'
+      - series: 'fbs_database_connections{dienst="berichtenmagazijn", omgeving="test", magazijn="D", grens="rol", instance="1"}'
+        values: '45x20'
+      - series: 'fbs_database_connections_maximum{dienst="berichtenmagazijn", omgeving="test", magazijn="D", grens="rol", instance="1"}'
+        values: '100x20'
+      - series: 'fbs_database_connections{dienst="berichtenmagazijn", omgeving="test", magazijn="D", grens="rol", instance="2"}'
+        values: '45x20'
+      - series: 'fbs_database_connections_maximum{dienst="berichtenmagazijn", omgeving="test", magazijn="D", grens="rol", instance="2"}'
+        values: '100x20'
     alert_rule_test:
       - eval_time: 8m
         alertname: MagazijnVerbindingenBijnaOp
         exp_alerts: []
-      - eval_time: 15m
+      - eval_time: 11m
         alertname: MagazijnVerbindingenBijnaOp
         exp_alerts:
           - exp_labels: {severity: warning, omgeving: test, magazijn: A, grens: rol}
+          - exp_labels: {severity: warning, omgeving: test, magazijn: C, grens: server}
 
-  # Per pod gedeeld: bij A zit één van twee pods vol. B heeft een korte piek.
+  # Per pod gedeeld: bij A zit één van twee pods vol. B heeft een korte piek. C staat precies op de grens,
+  # D er net boven, en bij E is geen van beide pods vol.
   - name: de pool van een pod is bijna op
     interval: 1m
     input_series:
@@ -979,11 +1019,28 @@ tests:
         values: '1x5 20x3 1x12'
       - series: 'fbs_database_pool_maximum{dienst="berichtenmagazijn", omgeving="test", magazijn="B", instance="1", datasource="default"}'
         values: '20x20'
+      - series: 'agroal_active_count{dienst="berichtenmagazijn", omgeving="test", magazijn="C", instance="1", datasource="default"}'
+        values: '16x20'
+      - series: 'fbs_database_pool_maximum{dienst="berichtenmagazijn", omgeving="test", magazijn="C", instance="1", datasource="default"}'
+        values: '20x20'
+      - series: 'agroal_active_count{dienst="berichtenmagazijn", omgeving="test", magazijn="D", instance="1", datasource="default"}'
+        values: '17x20'
+      - series: 'fbs_database_pool_maximum{dienst="berichtenmagazijn", omgeving="test", magazijn="D", instance="1", datasource="default"}'
+        values: '20x20'
+      - series: 'agroal_active_count{dienst="berichtenmagazijn", omgeving="test", magazijn="E", instance="1", datasource="default"}'
+        values: '9x20'
+      - series: 'fbs_database_pool_maximum{dienst="berichtenmagazijn", omgeving="test", magazijn="E", instance="1", datasource="default"}'
+        values: '20x20'
+      - series: 'agroal_active_count{dienst="berichtenmagazijn", omgeving="test", magazijn="E", instance="2", datasource="default"}'
+        values: '9x20'
+      - series: 'fbs_database_pool_maximum{dienst="berichtenmagazijn", omgeving="test", magazijn="E", instance="2", datasource="default"}'
+        values: '20x20'
     alert_rule_test:
       - eval_time: 4m
         alertname: MagazijnPoolBijnaOp
         exp_alerts: []
-      - eval_time: 9m
+      - eval_time: 6m
         alertname: MagazijnPoolBijnaOp
         exp_alerts:
           - exp_labels: {severity: warning, omgeving: test, magazijn: A}
+          - exp_labels: {severity: warning, omgeving: test, magazijn: D}
