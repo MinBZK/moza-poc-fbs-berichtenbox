@@ -444,7 +444,7 @@
     {
       "type": "timeseries",
       "title": "Afleverpogingen per uitkomst",
-      "description": "Elke poging om een CloudEvent af te leveren, per bestemming en uitkomst. Alleen netwerkfout, timeout, tls_fout of 5xx, en geen geslaagd: het magazijn kan die bestemming niet bereiken. Geen lijn betekent geen pogingen; dan zegt alleen het statusdashboard of de bestemming draait.",
+      "description": "Elke poging om een CloudEvent af te leveren, per bestemming, uitkomst en statusklasse. Alleen netwerkfout, timeout of tls_fout, en geen geslaagd: het magazijn krijgt geen werkende verbinding met die bestemming. Bij http_fout kwam er wel antwoord: 5xx wijst op een storing daar, 4xx op een geweigerd verzoek. Geen lijn, of alles op 0: er zijn geen pogingen, en dan zegt dit paneel niets over de bestemming.",
       "id": 11,
       "datasource": {
         "type": "prometheus",
@@ -476,8 +476,8 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum by (doel, uitkomst) (rate(fbs_publicatie_aflevering_seconds_count{dienst=\"berichtenmagazijn\", omgeving=~\"$omgeving\", magazijn=~\"$magazijn\"}[$__rate_interval]))",
-          "legendFormat": "{{doel}} {{uitkomst}}"
+          "expr": "sum by (doel, uitkomst, status) (rate(fbs_publicatie_aflevering_seconds_count{dienst=\"berichtenmagazijn\", omgeving=~\"$omgeving\", magazijn=~\"$magazijn\"}[$__rate_interval]))",
+          "legendFormat": "{{doel}} {{uitkomst}} {{status}}"
         }
       ]
     },

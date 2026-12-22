@@ -8,6 +8,7 @@ import jakarta.persistence.EntityManager
 import jakarta.persistence.PersistenceException
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -15,6 +16,7 @@ import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.MethodSource
 import org.junit.jupiter.params.provider.ValueSource
+import java.sql.SQLException
 import java.util.logging.Handler
 import java.util.logging.Level
 import java.util.logging.LogRecord
@@ -82,11 +84,27 @@ class PublicatieDeliveriesOpschonerIseTest {
     @ParameterizedTest
     @MethodSource("databasefouten")
     fun `elke mislukte ronde telt en geeft een ERROR`(fout: RuntimeException) {
-        opschoner.verwijderTerminaleRijen { throw fout }
-        opschoner.verwijderTerminaleRijen { throw fout }
+        every { entityManager.isOpen } returns true
+
+        repeat(2) { opschoner.verwijderTerminaleRijen { throw fout } }
 
         assertEquals(2.0, fouten())
         assertEquals(2, records.count { it.level == Level.SEVERE })
+    }
+
+    // De driver citeert in zijn melding de rij, en daar kan een BSN in staan.
+    @ParameterizedTest
+    @MethodSource("databasefouten")
+    fun `de melding van de fout blijft uit de log, het type niet`(fout: RuntimeException) {
+        every { entityManager.isOpen } returns true
+
+        opschoner.verwijderTerminaleRijen { throw fout }
+
+        val record = records.single { it.level == Level.SEVERE }
+        val spoor = record.thrown.stackTraceToString()
+
+        assertFalse(BSN in spoor || BSN in record.message, spoor)
+        assertTrue(fout.javaClass.name in spoor, spoor)
     }
 
     @Test
@@ -148,10 +166,13 @@ class PublicatieDeliveriesOpschonerIseTest {
     }
 
     companion object {
+        private const val BSN = "999993653"
+
         @JvmStatic
         fun databasefouten(): List<RuntimeException> = listOf(
-            PersistenceException("database weg"),
-            QuarkusTransactionException(IllegalStateException("commit mislukt")),
+            PersistenceException("rij van $BSN", SQLException("rij van $BSN")),
+            QuarkusTransactionException(IllegalStateException("commit van $BSN mislukt")),
+            IllegalStateException("transactie van $BSN"),
         )
     }
 }

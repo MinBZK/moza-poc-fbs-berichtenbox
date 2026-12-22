@@ -27,6 +27,7 @@ import java.net.http.HttpRequest
 import java.net.http.HttpRequest.BodyPublishers
 import java.net.http.HttpResponse.BodyHandlers
 import java.net.http.HttpTimeoutException
+import java.security.GeneralSecurityException
 import java.time.Duration
 import javax.net.ssl.SSLContext
 import javax.net.ssl.SSLException
@@ -323,7 +324,7 @@ class DownstreamClient(
      * `when`-`is`-branches matchen op subklasse-volgorde, eerste match wint —
      * [HttpConnectTimeoutException] vóór [HttpTimeoutException], [SSLHandshakeException]
      * (cert-config, non-herstelbaar) vóór [SSLException] (mogelijk transient), beide vóór
-     * de generieke [IOException]-tak. Verkeerde volgorde → eindeloze retry op cert-faal.
+     * de generieke [IOException]-tak. Verkeerde volgorde → zinloze retries op cert-faal.
      */
     internal fun mapDeliveryException(ex: IOException, doel: Publicatiedoel): DownstreamResultaat = when (ex) {
         is HttpConnectTimeoutException -> {
@@ -338,7 +339,13 @@ class DownstreamClient(
                 FoutBeschrijving.saneer("Read-timeout naar $doel: ${ex.message}"),
             )
         }
-        is SSLHandshakeException -> {
+        is SSLHandshakeException -> if (verbindingVerbroken(ex)) {
+            // Een herstartende bestemming of load balancer, geen fout in het certificaat.
+            log.warnf(ex, "Verbinding verbroken tijdens de TLS-handshake: doel=%s", doel)
+            DownstreamResultaat.NetwerkFout.geenVerbinding(
+                FoutBeschrijving.saneer("Verbinding met $doel verbroken tijdens de TLS-handshake"),
+            )
+        } else {
             // Cert/CA-mismatch, expired cert, SNI/downgrade: herstel vereist cert-rotatie,
             // niet een nieuwe poging. TlsFout (non-herstelbaar) → direct MISLUKT
             // i.p.v. retry tot maxPogingen.
@@ -370,6 +377,18 @@ class DownstreamClient(
                 FoutBeschrijving.saneer("${ex.javaClass.simpleName} naar $doel: ${ex.message}"),
             )
         }
+    }
+
+    /**
+     * De JDK heeft voor een verbinding die tijdens de handshake wegvalt geen eigen type, alleen deze
+     * melding. Verandert die tekst, dan geldt zo'n fout weer als TLS-fout. Met een beveiligingsfout in
+     * de keten (zoals een lege trust-store) ligt de oorzaak wel bij TLS.
+     */
+    private fun verbindingVerbroken(ex: SSLHandshakeException): Boolean {
+        val keten = generateSequence<Throwable>(ex) { it.cause }.take(MAX_OORZAKEN).toList()
+
+        return keten.none { it is GeneralSecurityException } &&
+            keten.any { it.message.orEmpty().contains(HANDSHAKE_AFGEBROKEN) }
     }
 
     /**
@@ -635,6 +654,11 @@ class DownstreamClient(
          */
         private const val MAX_FAALREDEN_BODY = 200
 
+        private const val HANDSHAKE_AFGEBROKEN = "Remote host terminated the handshake"
+
+        /** Begrenst het doorlopen van de oorzaken; een keten kan in zichzelf teruglopen. */
+        private const val MAX_OORZAKEN = 10
+
         /**
          * Laat alleen W3C `traceparent` door; `tracestate` (vendor-routing/sampling)
          * wordt gefilterd zodat interne details niet cross-organisatie lekken.
@@ -786,7 +810,7 @@ sealed interface DownstreamResultaat {
         override val zekerNietVerzonden: Boolean = true
 
         companion object {
-            /** De beveiligde verbinding kwam er niet: er is niets verzonden. */
+            /** De handshake slaagde niet, dus de afnemer heeft het verzoek niet verwerkt. */
             fun bijHandshake(reden: String): TlsFout = TlsFout(reden)
         }
     }

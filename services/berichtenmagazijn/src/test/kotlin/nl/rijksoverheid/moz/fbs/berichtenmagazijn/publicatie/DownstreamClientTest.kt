@@ -21,10 +21,15 @@ import org.junit.jupiter.api.Timeout
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.NullSource
 import org.junit.jupiter.params.provider.ValueSource
+import java.net.InetAddress
+import java.net.ServerSocket
+import java.security.cert.CertificateException
 import java.time.Instant
 import java.util.Optional
 import java.util.UUID
 import java.util.concurrent.TimeUnit
+import javax.net.ssl.SSLHandshakeException
+import kotlin.concurrent.thread
 
 /**
  * Unit-tests voor [DownstreamClient]: succes-pad, foutpaden en URL-validatie.
@@ -55,6 +60,9 @@ class DownstreamClientTest {
     private companion object {
         /** Waar [DownstreamHttpServer] op bindt, en daarmee de outway-host in deze tests. */
         const val SERVER_HOST = "127.0.0.1"
+
+        /** Ruim boven een ClientHello: blijft er iets ongelezen, dan stuurt sluiten altijd een reset. */
+        const val CLIENT_HELLO_MAX = 65_536
     }
 
     private lateinit var server: DownstreamHttpServer
@@ -279,8 +287,8 @@ class DownstreamClientTest {
     fun `mapDeliveryException generieke SSLException naar NetwerkFout (herstelbaar)`() {
         // Verschilt van SSLHandshakeException: SSLProtocolException, partial-handshake-RST,
         // transient cert-rotatie-window — kunnen na pod-restart slagen. Daarom
-        // herstelbaar = NetwerkFout. Mag NIET als TlsFout (eindeloos
-        // retry-besluit) of als generieke IOException (mist TLS-context in log).
+        // herstelbaar = NetwerkFout. Mag NIET als TlsFout (die krijgt geen
+        // retry) of als generieke IOException (mist TLS-context in log).
         every { config.downstreams() } returns emptyMap()
         client = DownstreamClient(config, objectMapper, openTelemetry, "prod", registry)
 
@@ -305,7 +313,7 @@ class DownstreamClientTest {
         // Borgt de when-volgorde-invariant: SSLHandshakeException IS-A SSLException
         // (Java class-hierarchy). Een refactor die de when-branches herordent zou
         // SSLHandshakeException naar de generieke SSLException-tak laten vallen
-        // → NetwerkFout i.p.v. TlsFout → eindeloos retry op cert-faal.
+        // → NetwerkFout i.p.v. TlsFout → zinloze retries op cert-faal.
         // Deze test mist als de mapping `is SSLException` vóór `is SSLHandshakeException`
         // zou plaatsen.
         every { config.downstreams() } returns emptyMap()
@@ -323,6 +331,42 @@ class DownstreamClientTest {
             resultaat::class,
             "SSLHandshakeException moet specifiekere TlsFout-tak raken vóór generieke SSLException-tak",
         )
+    }
+
+    // Een echte verbinding, want de indeling hangt aan de meldingstekst van de JDK.
+    @ParameterizedTest(name = "met reset: {0}")
+    @ValueSource(booleans = [false, true])
+    fun `een verbinding die tijdens de handshake wegvalt is een netwerkfout en krijgt dus een retry`(reset: Boolean) {
+        ServerSocket(0, 50, InetAddress.getByName(SERVER_HOST)).use { luisteraar ->
+            thread(isDaemon = true) {
+                runCatching {
+                    while (true) {
+                        luisteraar.accept().use { verbinding ->
+                            verbinding.getInputStream().read(ByteArray(CLIENT_HELLO_MAX))
+
+                            if (reset) verbinding.setSoLinger(true, 0)
+                        }
+                    }
+                }
+            }
+            every { config.downstreams() } returns mapOf(
+                "aanmeld" to DownstreamStub("https://$SERVER_HOST:${luisteraar.localPort}/events"),
+            )
+
+            val resultaat = client.lever(Publicatiedoel("aanmeld"), event)
+
+            assertTrue(resultaat is DownstreamResultaat.NetwerkFout, "kreeg $resultaat")
+        }
+    }
+
+    @Test
+    fun `een afgebroken handshake met een certificaatfout als oorzaak blijft een TLS-fout`() {
+        val fout = SSLHandshakeException("Remote host terminated the handshake")
+        fout.initCause(CertificateException("verlopen"))
+
+        val resultaat = client.mapDeliveryException(fout, Publicatiedoel("aanmeld"))
+
+        assertTrue(resultaat is DownstreamResultaat.TlsFout, "kreeg $resultaat")
     }
 
     @Test

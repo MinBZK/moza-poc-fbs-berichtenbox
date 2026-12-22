@@ -15,6 +15,7 @@ import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 import java.time.Instant
 import java.util.UUID
 
@@ -186,32 +187,54 @@ class PostgresPublicatieClaimerIntegrationTest {
     private fun teller(naam: String, oorzaak: Mislukoorzaak): Double =
         registry.get(naam).tags("doel", AANMELD, "oorzaak", oorzaak.label).counter().count()
 
+    private fun <T> gecommit(actie: () -> T): T = QuarkusTransaction.requiringNew().call(actie)
+
+    private fun markeer(berichtId: UUID, oorzaak: Mislukoorzaak, volgendePoging: Instant?) {
+        val claim = claimer.claimNuVerwerkbaar(maxBatch = 100).first { it.berichtId == berichtId && it.doel.key == AANMELD }
+
+        claimer.markeerMislukt(claim.claimId, "test", oorzaak, volgendePoging)
+    }
+
     // Op de plek waar elke mislukking langskomt: een retry telt apart van een definitieve mislukking.
     @Test
-    @Transactional
     fun `een definitieve mislukking en een retry tellen apart, onder hun oorzaak`() {
         val nu = Instant.now()
-        val ids = List(2) { maakBericht(nu.minusSeconds(60)) }
-        val claims = claimer.claimNuVerwerkbaar(maxBatch = 100).filter { it.doel.key == AANMELD }.associateBy { it.berichtId }
+        val ids = gecommit { List(2) { maakBericht(nu.minusSeconds(60)) } }
         val mislukt = { teller("fbs.publicatie.mislukt", Mislukoorzaak.TLS_FOUT) }
         val opnieuw = { teller("fbs.publicatie.opnieuw.gepland", Mislukoorzaak.TIMEOUT) }
         val misluktVoor = mislukt()
         val opnieuwVoor = opnieuw()
 
-        claimer.markeerMislukt(
-            claims.getValue(ids[0]).claimId,
-            "test",
-            Mislukoorzaak.TIMEOUT,
-            volgendePoging = nu.plusSeconds(30),
-        )
+        gecommit { markeer(ids[0], Mislukoorzaak.TIMEOUT, volgendePoging = nu.plusSeconds(30)) }
 
         assertEquals(misluktVoor, mislukt(), "een retry is geen definitieve mislukking")
         assertEquals(opnieuwVoor + 1, opnieuw())
 
-        claimer.markeerMislukt(claims.getValue(ids[1]).claimId, "test", Mislukoorzaak.TLS_FOUT, volgendePoging = null)
+        gecommit { markeer(ids[1], Mislukoorzaak.TLS_FOUT, volgendePoging = null) }
 
         assertEquals(misluktVoor + 1, mislukt())
         assertEquals(opnieuwVoor + 1, opnieuw())
+    }
+
+    @Test
+    fun `een teruggedraaide mislukking telt niet, de volgende ronde wel`() {
+        val nu = Instant.now()
+        val id = gecommit { maakBericht(nu.minusSeconds(60)) }
+        val mislukt = { teller("fbs.publicatie.mislukt", Mislukoorzaak.TLS_FOUT) }
+        val voor = mislukt()
+
+        assertThrows<RuntimeException> {
+            gecommit {
+                markeer(id, Mislukoorzaak.TLS_FOUT, volgendePoging = null)
+                error("logboek weg")
+            }
+        }
+
+        assertEquals(voor, mislukt())
+
+        gecommit { markeer(id, Mislukoorzaak.TLS_FOUT, volgendePoging = null) }
+
+        assertEquals(voor + 1, mislukt())
     }
 
     private fun zetAangemaaktOp(berichtId: UUID, secondenGeleden: Long) {

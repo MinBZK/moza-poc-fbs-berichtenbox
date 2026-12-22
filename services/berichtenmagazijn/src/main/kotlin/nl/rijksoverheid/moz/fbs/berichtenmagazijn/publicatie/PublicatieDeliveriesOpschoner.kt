@@ -9,6 +9,7 @@ import io.quarkus.scheduler.Scheduled
 import jakarta.enterprise.context.ApplicationScoped
 import jakarta.persistence.EntityManager
 import jakarta.persistence.PersistenceException
+import nl.rijksoverheid.moz.fbs.kern.exception.Foutspoor
 import org.jboss.logging.Logger
 
 /**
@@ -75,14 +76,14 @@ class PublicatieDeliveriesOpschoner(
         } catch (ex: PersistenceException) {
             fouten.increment()
             log.errorf(
-                ex,
+                Foutspoor.van(ex),
                 "Outbox-opschoning faalde (persistence) — outbox kan groeien tot volgende ronde slaagt; categorie=%s",
                 ex.javaClass.simpleName,
             )
         } catch (ex: QuarkusTransactionException) {
             fouten.increment()
             log.errorf(
-                ex,
+                Foutspoor.van(ex),
                 "Outbox-opschoning faalde (transactie) — outbox kan groeien tot volgende ronde slaagt; categorie=%s",
                 ex.javaClass.simpleName,
             )
@@ -110,7 +111,7 @@ class PublicatieDeliveriesOpschoner(
             // wijst op een echte lifecycle-/programmeerbug. ERROR zodat ops het ziet.
             fouten.increment()
             log.errorf(
-                ex,
+                Foutspoor.van(ex),
                 "Outbox-opschoning ISE buiten shutdown-window: onverwachte transactie-/sessie-state " +
                     "(geen DB-uitval — anders zou PersistenceException gevangen zijn); categorie=%s",
                 ex.javaClass.simpleName,

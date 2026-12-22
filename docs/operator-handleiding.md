@@ -138,7 +138,8 @@ per status en bestemming, en de leeftijd van de oudste aanmelding die al had mog
   ruimt deze elke `magazijn.publicatie.opschonen.interval`. Bij DB-uitval
   ziet de operator `ERROR Outbox-opschoning faalde (persistence|transactie)
   — outbox kan groeien tot volgende ronde slaagt`. Grep-anchor:
-  `Outbox-opschoning faalde` matcht beide varianten. Volgende ronde retried
+  `Outbox-opschoning` matcht deze varianten en ook een ISE buiten het shutdown-window; een
+  onverwachte fout logt alleen de scheduler, op `PublicatieDeliveriesOpschoner`. Volgende ronde retried
   automatisch. Elke mislukte ronde telt in `fbs_publicatie_opschonen_fouten_total`
   (melding `MagazijnOpschonenFaalt`).
 
@@ -199,8 +200,8 @@ niet (Logius-standaarden/logboek-dataverwerkingen#314).
 * **Foutattributen:** `exception.type` op een ERROR-child is een vaste samenvattingsklasse
   (`…common.LdvFoutSamenvatting` of `…publicatie.LeveringMislukt`), nooit het echte fouttype.
   Filter daarom op `exception.message`: bij aanleveren de volledige klassenaam van de fout, bij
-  publiceren een categorie (`NetwerkFout`, `Timeout`, `SerialisatieFout`, `ConfiguratieFout`,
-  `OpbouwFout`). De foutmelding zelf staat er nooit in,
+  publiceren een categorie (`NetwerkFout`, `Timeout`, `SerialisatieFout`, `ConfiguratieFout`
+  (ook een mislukte TLS-handshake, in de meetwaarden `tls_fout`), `OpbouwFout`). De foutmelding zelf staat er nooit in,
   want die rijen gaan bij een inzageverzoek naar buiten; het foutbeeld staat, gesaneerd, in de
   applicatielog.
 * **`LDV_UITKOMST_ONTBREEKT`** (ERROR, met soort verwerking, `berichtId`, bij publiceren ook doel
@@ -227,25 +228,12 @@ niet (Logius-standaarden/logboek-dataverwerkingen#314).
   cross-organisatie te voorkomen.
 
 ### W3C Trace Context (inbound naar Aanlever-endpoint)
-* Inbound `traceparent` wordt **NIET** als parent geadopteerd — elke
-  aanlever-request start een nieuwe root-span. Reden: het aanlever-endpoint
-  is in de PoC ongeauthentiseerd; een aanvaller kan anders via een
-  zelfgekozen trace-id requests van verschillende afzenders cross-organisatie
-  aan dezelfde keten koppelen, of een trace-id naar Aanmeld/Notificatie
-  laten propageren. (Zie `AanleverResource` KDoc + `leverBerichtAan`
-  `processingHandler.startSpan(..., null)`.)
-* **Gevolg voor LDV-keten reconstructie**: legitieme upstream-systemen
-  zien een keten-breuk bij het magazijn — hun trace-id is in centrale
-  audit niet gelinkt aan downstream publicatie-spans. Wanneer mTLS
-  (PKIoverheid) of OAuth2 client-credentials op het endpoint actief zijn,
-  kan deze keuze worden heroverwogen — dan kan `traceparent` als parent
-  of als `addLink` geadopteerd worden.
-* **`traceparent-processor`-header (LDV vendor-extension)**: wordt
-  whitelist-gevalideerd (`^[A-Za-z0-9._=:/-]{1,256}$`) vóór het als
-  span-attribute geschreven wordt. Voorkomt log-poisoning (CWE-117) en
-  audit-DoS via oversized of hex-only payloads. Niet-matchende waardes
-  worden gereduceerd tot lege string. (Zie `AanleverResource.leverBerichtAan`
-  finally-blok + companion `TRACEPARENT_PROCESSOR_PATTERN`.)
+* Een inkomende `traceparent` wordt als parent overgenomen, zodat een aanlevering over organisaties
+  heen te volgen is in het Logboek Dataverwerkingen. Dat vertrouwt op authenticatie aan de clusterrand
+  (mTLS met PKIoverheid, of OAuth): zonder die rand kiest elke aanroeper zelf de trace-id.
+* Stuurt de aanroeper ook `traceparent-processor`, dan komt die in de logregel als
+  `dpl.core.foreign_operation.processor`, ontdaan van controltekens en afgekapt
+  (`FoutBeschrijving.saneer`). Een waarde wordt niet geweigerd, dus er is ook geen teller voor.
 
 ## Meetgegevens
 
@@ -277,31 +265,15 @@ silence. Drempels en de reden ervoor:
 | `MagazijnHerstartSteeds` | warning | Drie of meer herstarts in een uur | De log vlak voor elke herstart, en of het geheugen op is (OOM) |
 | `MagazijnFoutpercentageHoog` | critical | Meer dan 5% van de verzoeken eindigt in een 5xx; een open circuit breaker (503) telt mee | Gaat `MagazijnLogboekWeigert` ook af, dan is het logboek de oorzaak. Anders de log op `errorId` en de database (databaseverbindingen in het dashboard) |
 | `MagazijnPublicatieStaatStil` | warning | Een aanmelding wacht al meer dan een kwartier op publicatie | Meestal de bestemming: kijk naar de afleverpogingen per uitkomst; zie [Outbox-monitoring](#outbox-monitoring) |
-| `MagazijnPublicatieMislukt` | warning | Een aanmelding is definitief mislukt; het magazijn probeert hem niet opnieuw. Bij `notificatie` krijgt de ontvanger geen melding, bij `aanmeld` ziet hij het bericht pas bij zijn volgende ophaalronde | Zoek `Bericht-publicatie definitief mislukt` in de log (met `berichtId`, `doel` en `reden`) en herstel de bestemming. De rij blijft staan voor onderzoek ([Outbox-monitoring](#outbox-monitoring)) |
-| `MagazijnPublicatieTlsFout` | critical | De TLS-handshake met een bestemming faalt. Zo'n aanmelding krijgt geen retry: elke nieuwe aanmelding naar die bestemming mislukt meteen definitief (`MagazijnPublicatieMislukt` gaat ook af) | Zoek `TLS-handshake faalt bij downstream-aflevering` in de log; controleer het certificaat van de bestemming (verlopen, verkeerde naam) en de trust-store van het magazijn |
-| `MagazijnOpschonenFaalt` | warning | Een ronde van het opschonen van de outbox mislukte; oude, gepubliceerde aanmeldingen blijven staan | Zoek `Outbox-opschoning` in de log, en controleer de database; de volgende ronde probeert het opnieuw ([Outbox-monitoring](#outbox-monitoring)) |
+| `MagazijnPublicatieMislukt` | warning | Een aanmelding is definitief mislukt; het magazijn probeert hem niet opnieuw. Een bericht dat al verwijderd was, telt niet mee. Bij `notificatie` krijgt de ontvanger geen melding, bij `aanmeld` ziet hij het bericht pas bij zijn volgende ophaalronde | Zoek `Bericht-publicatie definitief mislukt` in de log (met `berichtId`, `doel` en `reden`) en herstel de bestemming. De rij blijft staan voor onderzoek ([Outbox-monitoring](#outbox-monitoring)) |
+| `MagazijnPublicatieTlsFout` | critical | De TLS-handshake met een bestemming faalt. Zo'n aanmelding krijgt geen retry: elke nieuwe aanmelding naar die bestemming mislukt meteen definitief (`MagazijnPublicatieMislukt` gaat ook af) | Zoek `TLS-handshake faalt bij downstream-aflevering` in de log; controleer het certificaat van de bestemming (verlopen, verkeerde naam) en de trust-store van het magazijn. Lost de melding vanzelf op, dan is dat nog geen herstel: misschien was er een kwartier geen aanmelding |
+| `MagazijnOpschonenFaalt` | warning | Een ronde van het opschonen van de outbox mislukte; oude, gepubliceerde aanmeldingen blijven staan | Zoek `Outbox-opschoning` in de log (staat daar niets, dan `PublicatieDeliveriesOpschoner`), en controleer de database; de volgende ronde, een dag later, probeert het opnieuw. Na een herstart kan de melding verdwijnen zonder dat er een ronde slaagde ([Outbox-monitoring](#outbox-monitoring)) |
 | `MagazijnTellingVerouderd` | warning | De telling van de achterstand loopt meer dan tien minuten achter, of slaagde sinds de start nooit | De log op `Telling van de publicatie-achterstand mislukt`, en de database. Zolang dat zo is, zegt `MagazijnPublicatieStaatStil` niets; `MagazijnPublicatieMislukt` telt los van de telling en blijft werken |
 | `MagazijnWissenStaatStil` | warning | Het definitief wissen loopt meer dan twee dagen achter | `fbs_retentie_fouten_total` per soort, en de log van `HardDeleteJob` |
 | `MagazijnWisrondeBlijftUit` | warning | Er is al meer dan anderhalve dag geen wisronde gedraaid, terwijl het magazijn er toen al was (ook als de pods intussen herstartten) | De log van `HardDeleteJob` en de scheduler (`retentie.hard-delete.cron`). De achterstand hierboven wordt alleen bij een ronde gemeten, dus die regel ziet dit niet |
 | `MagazijnWissenFouten` | warning | Fouten bij het wissen: een bericht niet te wissen, gewist zonder logregel, of een afgebroken ronde | De log van `HardDeleteService`; bij `logboek` ook `LDV_WISSEN_ONTBREEKT` |
 | `MagazijnLogboekWeigert` | critical | Het logboek kon een verwerking niet vastleggen; het magazijn faalt dicht | De database van het logboek, en de log op `Onverwachte exception` met `type=…LogboekWriteException` of `type=…SpanStorageException` |
 | `MagazijnLogboekWaarschuwing` | warning | Een alert-token van het logboek (label `code`) | Per token in [Logging & observability](#logging--observability) |
-
-## Bekende monitoring-follow-ups (vóór productie)
-
-Eén event-categorie verdient nog een eigen counter:
-
-* **`traceparent_processor_rejections_total`** (geen labels). Telt elke
-  whitelist-rejection in `AanleverResource.leverBerichtAan`, óók die de
-  `LogStormLimiter`-cooldown opslokt. Reden: de log-cooldown is een
-  defense tegen log-volume DoS; zonder counter ziet ops "1 rejection/min"
-  terwijl de werkelijke rate 100/sec kan zijn (cluster-aanval-detectie
-  blind spot). Counter is goedkoop (geen labels = geen high-cardinality
-  risico) en geeft onmiskenbaar volume-signaal in dashboards.
-
-Tot die counter bestaat: scrape de logs op **`traceparent-processor whitelist-rejection`**, een
-exact-substring uit de warn-log van `AanleverResource.leverBerichtAan`; pak `WARN`-records met deze
-string voor rejection-frequency.
 
 ## Pre-existing aandachtspunten
 

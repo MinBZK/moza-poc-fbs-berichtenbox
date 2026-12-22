@@ -321,6 +321,10 @@ muteer "magazijnen samengenomen" berichtenmagazijn.yml 'min by (omgeving, magazi
 muteer "4xx telt als uitval" berichtenuitvraag.yml 'outcome=~"SERVER_ERROR|UNKNOWN"' 'outcome!="SUCCESS"'
 muteer "wisronde zonder geheugen" berichtenmagazijn.yml '(max_over_time(fbs_retentie_laatste_ronde_seconds{dienst="berichtenmagazijn", omgeving!~"pr-.*"}[3d]))' '(fbs_retentie_laatste_ronde_seconds{dienst="berichtenmagazijn", omgeving!~"pr-.*"})'
 muteer "elke oorzaak telt als certificaatfout" berichtenmagazijn.yml 'omgeving!~"pr-.*", oorzaak="tls_fout"}' 'omgeving!~"pr-.*"}'
+muteer "elke oorzaak behalve een foutantwoord telt als certificaatfout" berichtenmagazijn.yml 'oorzaak="tls_fout"}' 'oorzaak!="http_fout"}'
+muteer "certificaatfout dooft te snel" berichtenmagazijn.yml 'oorzaak="tls_fout"}[15m]' 'oorzaak="tls_fout"}[5m]'
+muteer "een verwijderd bericht meldt" berichtenmagazijn.yml ', oorzaak!="bericht_ontbreekt"}' '}'
+muteer "opschoonfout dooft voor de volgende ronde" berichtenmagazijn.yml '[25h]' '[1h]'
 muteer "herstarts zonder drempel" berichtenmagazijn.yml '[1h])) >= 3' '[1h])) >= 1'
 muteer "verdwenen magazijn telt bij de wisronde" berichtenmagazijn.yml ' and on (omgeving, magazijn) group by (omgeving, magazijn) (process_uptime_seconds{dienst="berichtenmagazijn", omgeving!~"pr-.*"})
         for: 15m' '

@@ -203,7 +203,7 @@ tests:
       # Een andere status telt niet.
       - series: 'fbs_publicatie_achterstand_oudste_seconds{dienst="berichtenmagazijn", omgeving="test", magazijn="B", status="mislukt", doel="aanmeld"}'
         values: '99999x20'
-      - series: 'fbs_publicatie_mislukt_total{dienst="berichtenmagazijn", omgeving="test", magazijn="B", doel="notificatie"}'
+      - series: 'fbs_publicatie_mislukt_total{dienst="berichtenmagazijn", omgeving="test", magazijn="B", doel="notificatie", oorzaak="http_fout"}'
         values: '0 0 0 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1'
     alert_rule_test:
       - eval_time: 3m
@@ -222,13 +222,18 @@ tests:
         alertname: MagazijnPublicatieMislukt
         exp_alerts: []
 
-  # De reeks bestaat vanaf de start op 0; een andere oorzaak bij B is geen certificaatfout.
+  # De reeks bestaat vanaf de start op 0; de andere oorzaken bij B zijn geen certificaatfout, en een
+  # verwijderd bericht bij C is helemaal geen melding.
   - name: een certificaatfout meldt per bestemming, naast de definitieve mislukking
     interval: 1m
     input_series:
       - series: 'fbs_publicatie_mislukt_total{dienst="berichtenmagazijn", omgeving="test", magazijn="A", doel="aanmeld", oorzaak="tls_fout"}'
         values: '0 0 0 1 1 1x20'
       - series: 'fbs_publicatie_mislukt_total{dienst="berichtenmagazijn", omgeving="test", magazijn="B", doel="aanmeld", oorzaak="http_fout"}'
+        values: '0 0 0 1 1 1x20'
+      - series: 'fbs_publicatie_mislukt_total{dienst="berichtenmagazijn", omgeving="test", magazijn="B", doel="notificatie", oorzaak="netwerkfout"}'
+        values: '0 0 0 1 1 1x20'
+      - series: 'fbs_publicatie_mislukt_total{dienst="berichtenmagazijn", omgeving="test", magazijn="C", doel="aanmeld", oorzaak="bericht_ontbreekt"}'
         values: '0 0 0 1 1 1x20'
     alert_rule_test:
       - eval_time: 2m
@@ -243,6 +248,11 @@ tests:
         exp_alerts:
           - exp_labels: {severity: warning, omgeving: test, magazijn: A, doel: aanmeld}
           - exp_labels: {severity: warning, omgeving: test, magazijn: B, doel: aanmeld}
+          - exp_labels: {severity: warning, omgeving: test, magazijn: B, doel: notificatie}
+      - eval_time: 15m
+        alertname: MagazijnPublicatieTlsFout
+        exp_alerts:
+          - exp_labels: {severity: critical, omgeving: test, magazijn: A, doel: aanmeld}
       - eval_time: 20m
         alertname: MagazijnPublicatieTlsFout
         exp_alerts: []
@@ -251,9 +261,9 @@ tests:
     interval: 1m
     input_series:
       - series: 'fbs_publicatie_opschonen_fouten_total{dienst="berichtenmagazijn", omgeving="test", magazijn="A"}'
-        values: '0 0 0 0 0 1x80'
+        values: '0 0 0 0 0 1x1600'
       - series: 'fbs_publicatie_opschonen_fouten_total{dienst="berichtenmagazijn", omgeving="test", magazijn="B"}'
-        values: '0x85'
+        values: '0x1605'
     alert_rule_test:
       - eval_time: 4m
         alertname: MagazijnOpschonenFaalt
@@ -262,7 +272,12 @@ tests:
         alertname: MagazijnOpschonenFaalt
         exp_alerts:
           - exp_labels: {severity: warning, omgeving: test, magazijn: A}
-      - eval_time: 80m
+      # Pas na de volgende dagelijkse ronde lost hij op.
+      - eval_time: 24h
+        alertname: MagazijnOpschonenFaalt
+        exp_alerts:
+          - exp_labels: {severity: warning, omgeving: test, magazijn: A}
+      - eval_time: 26h
         alertname: MagazijnOpschonenFaalt
         exp_alerts: []
 

@@ -69,6 +69,7 @@ class DownstreamVerzendzekerheidTest {
             Arguments.of(HttpConnectTimeoutException("connect timed out"), true),
             Arguments.of(ConnectException("Connection refused"), true),
             Arguments.of(SSLHandshakeException("Unable to find valid certification path"), true),
+            Arguments.of(SSLHandshakeException("Remote host terminated the handshake"), true),
             Arguments.of(HttpTimeoutException("request timed out"), false),
             Arguments.of(IOException("Connection reset"), false),
             Arguments.of(SSLProtocolException("Connection reset during read"), false),

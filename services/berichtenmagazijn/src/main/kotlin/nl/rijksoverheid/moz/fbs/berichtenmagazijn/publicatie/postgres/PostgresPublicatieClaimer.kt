@@ -2,6 +2,9 @@ package nl.rijksoverheid.moz.fbs.berichtenmagazijn.publicatie.postgres
 
 import jakarta.enterprise.context.ApplicationScoped
 import jakarta.persistence.EntityManager
+import jakarta.transaction.Status
+import jakarta.transaction.Synchronization
+import jakarta.transaction.TransactionSynchronizationRegistry
 import jakarta.transaction.Transactional
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.publicatie.DeliveryStatus
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.publicatie.Mislukoorzaak
@@ -29,6 +32,7 @@ internal class PostgresPublicatieClaimer(
     private val entityManager: EntityManager,
     private val clock: Clock,
     private val achterstand: PublicatieAchterstand,
+    private val transactie: TransactionSynchronizationRegistry,
 ) : PublicatieClaimer {
 
     @Transactional(Transactional.TxType.MANDATORY)
@@ -77,11 +81,28 @@ internal class PostgresPublicatieClaimer(
             )
         entity.markeerMislukt(fout, volgendePoging)
 
-        // Hier en niet bij elke aanroeper: elke mislukking komt langs deze ene plek.
-        if (volgendePoging == null) {
-            achterstand.definitiefMislukt(entity.doel, oorzaak)
-        } else {
-            achterstand.opnieuwGepland(entity.doel, oorzaak)
+        val doel = entity.doel
+
+        naCommit {
+            if (volgendePoging == null) {
+                achterstand.definitiefMislukt(doel, oorzaak)
+            } else {
+                achterstand.opnieuwGepland(doel, oorzaak)
+            }
         }
     }
+
+    /**
+     * Een teruggedraaide claim komt de volgende ronde terug. Zou hij al tellen, dan meldt een storing
+     * van het logboek elke ronde dezelfde aanmelding opnieuw als definitief mislukt.
+     */
+    private fun naCommit(tel: () -> Unit) = transactie.registerInterposedSynchronization(
+        object : Synchronization {
+            override fun beforeCompletion() = Unit
+
+            override fun afterCompletion(status: Int) {
+                if (status == Status.STATUS_COMMITTED) tel()
+            }
+        },
+    )
 }

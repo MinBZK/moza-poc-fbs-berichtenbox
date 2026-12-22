@@ -321,6 +321,28 @@ class PublicatieClaimVerwerkerEdgeCaseTest {
         verify { claimer.markeerMislukt(claim.claimId, any(), any(), any()) }
     }
 
+    @ParameterizedTest(name = "{1}, retry: {2}")
+    @MethodSource("oorzaken")
+    fun `elke mislukking geeft haar eigen oorzaak door, en krijgt alleen een retry als die zin heeft`(
+        resultaat: DownstreamResultaat.Mislukt,
+        oorzaak: Mislukoorzaak,
+        metRetry: Boolean,
+    ) {
+        stubClaimMetBericht()
+        every { processingHandler.addLogboekContextToSpan(any(), any<LogboekContext>(), any()) } returns logregels
+        justRun { processingHandler.enforceWriteAcknowledgement(any()) }
+        every { processingHandler.recordFailedOutcome(any<Collection<Logregel>>(), any()) } returns logregels
+        every { downstreamClient.lever(claim.doel, event) } returns resultaat
+        val doorgegeven = slot<Mislukoorzaak>()
+        val volgendePoging = mutableListOf<Instant?>()
+        justRun { claimer.markeerMislukt(claim.claimId, any(), capture(doorgegeven), captureNullable(volgendePoging)) }
+
+        verwerker.verwerkEenClaim()
+
+        assertEquals(oorzaak, doorgegeven.captured)
+        assertEquals(metRetry, volgendePoging.single() != null)
+    }
+
     @Test
     fun `ook een Error bij het schrijven van de logregel wordt niet door een schrijffout gemaskeerd`() {
         stubClaimMetBericht()
@@ -429,7 +451,7 @@ class PublicatieClaimVerwerkerEdgeCaseTest {
         val fout = slot<Throwable>()
         every { processingHandler.recordFailedOutcome(logregels, capture(fout)) } returns emptyList()
         val reden = slot<String>()
-        justRun { claimer.markeerMislukt(claim.claimId, capture(reden), any(), null) }
+        justRun { claimer.markeerMislukt(claim.claimId, capture(reden), Mislukoorzaak.SERIALISATIEFOUT, null) }
 
         verwerker.verwerkEenClaim()
 
@@ -527,10 +549,24 @@ class PublicatieClaimVerwerkerEdgeCaseTest {
             Arguments.of(DownstreamResultaat.Timeout.bijVerbinden("connect ontvanger 999993653"), "Timeout"),
             Arguments.of(DownstreamResultaat.NetwerkFout.geenVerbinding("ontvanger 999993653"), "NetwerkFout"),
             Arguments.of(DownstreamResultaat.SerialisatieFout.voorVerzending("ontvanger 999993653"), "SerialisatieFout"),
-            // Een geconfigureerd doel met een ongeldige URL of TLS-handshake-fout; anders dan
-            // een onbekend doel staat de logregel dan nog op UNSET.
+            // Een geconfigureerd doel met een ongeldige URL; anders dan bij een onbekend doel staat de
+            // logregel dan nog op UNSET.
             Arguments.of(DownstreamResultaat.ConfiguratieFout.voorVerzending("URL van 999993653"), "ConfiguratieFout"),
+            // Een certificaatfout heeft in het logboek geen eigen categorie.
             Arguments.of(DownstreamResultaat.TlsFout.bijHandshake("TLS-handshake ontvanger 999993653"), "ConfiguratieFout"),
+        )
+
+        // Uitgeschreven en niet via Mislukoorzaak.van: een verwisseling daar hoort hier op te vallen.
+        @JvmStatic
+        fun oorzaken(): List<Arguments> = listOf(
+            Arguments.of(DownstreamResultaat.HttpFout(503, null, "x"), Mislukoorzaak.HTTP_FOUT, true),
+            Arguments.of(DownstreamResultaat.HttpFout(400, null, "x"), Mislukoorzaak.HTTP_FOUT, false),
+            Arguments.of(DownstreamResultaat.Timeout.bijLezen("x"), Mislukoorzaak.TIMEOUT, true),
+            Arguments.of(DownstreamResultaat.NetwerkFout.onderweg("x"), Mislukoorzaak.NETWERKFOUT, true),
+            Arguments.of(DownstreamResultaat.OpbouwFout.voorVerzending("x"), Mislukoorzaak.OPBOUWFOUT, true),
+            Arguments.of(DownstreamResultaat.TlsFout.bijHandshake("x"), Mislukoorzaak.TLS_FOUT, false),
+            Arguments.of(DownstreamResultaat.ConfiguratieFout.voorVerzending("x"), Mislukoorzaak.CONFIGURATIEFOUT, false),
+            Arguments.of(DownstreamResultaat.SerialisatieFout.voorVerzending("x"), Mislukoorzaak.SERIALISATIEFOUT, false),
         )
 
         @JvmStatic
