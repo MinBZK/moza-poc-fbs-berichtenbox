@@ -66,6 +66,12 @@ class NetworkTimeoutIntegrationTest {
         assertEquals(List(3) { netwerk.toMillis().toInt() }, timeouts(3))
     }
 
+    // De limiet van de databaserol op ZAD is op dit getal berekend.
+    @Test
+    fun `de pool heeft twintig plaatsen`() {
+        assertEquals(20, dataSource.configuration.connectionPoolConfiguration().maxSize())
+    }
+
     // Zo opent het logboek zijn connection: buiten de pool, met alleen de URL uit de omgeving.
     @Test
     fun `een connection buiten de pool heeft ook een grens`() {
