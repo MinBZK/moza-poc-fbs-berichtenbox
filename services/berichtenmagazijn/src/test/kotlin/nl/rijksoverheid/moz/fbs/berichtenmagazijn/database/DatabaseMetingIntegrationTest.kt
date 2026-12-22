@@ -220,7 +220,7 @@ class DatabaseMetingIntegrationTest {
         }
     }
 
-    // Zonder grens wacht de driver eindeloos op een server die niet meer antwoordt.
+    // Zonder eigen grens wacht de meting zo lang als de timeout van de pool, en die is veel ruimer.
     @Test
     fun `een server die niet antwoordt, houdt de meting niet vast`() {
         val start = System.nanoTime()

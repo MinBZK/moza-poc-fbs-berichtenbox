@@ -16,8 +16,11 @@ import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
+import java.net.SocketTimeoutException
 import java.nio.file.Path
 import java.sql.Connection
+import java.sql.DriverManager
+import java.sql.SQLException
 import java.time.Duration
 import kotlin.io.path.writeText
 
@@ -43,7 +46,10 @@ class NetworkTimeoutIntegrationTest {
     lateinit var wachtwoord: String
 
     @ConfigProperty(name = "quarkus.transaction-manager.default-transaction-timeout")
-    lateinit var transactie: Duration
+    lateinit var transactieTimeout: Duration
+
+    @ConfigProperty(name = "quarkus.datasource.jdbc.network-timeout")
+    lateinit var netwerk: Duration
 
     @TempDir
     lateinit var map: Path
@@ -53,10 +59,45 @@ class NetworkTimeoutIntegrationTest {
         dataSource.connection.use { it.createStatement().use { s -> s.execute("DROP SCHEMA IF EXISTS $SCHEMA CASCADE") } }
     }
 
-    // Korter breekt werk af dat nog kon slagen; langer helpt niet, want dan is de transactie al verlopen.
+    // Eerst de transactie, die annuleert een trage query ook op de server; daarna pas de driver.
     @Test
-    fun `elke connection heeft de timeout van een transactie`() {
-        assertEquals(List(3) { transactie.toMillis().toInt() }, timeouts(3))
+    fun `elke connection wacht iets langer dan een transactie duurt`() {
+        assertTrue(netwerk > transactieTimeout && netwerk <= transactieTimeout.multipliedBy(2), "netwerk=$netwerk")
+        assertEquals(List(3) { netwerk.toMillis().toInt() }, timeouts(3))
+    }
+
+    // Zo opent het logboek zijn connection: buiten de pool, met alleen de URL uit de omgeving.
+    @Test
+    fun `een connection buiten de pool heeft ook een grens`() {
+        DriverManager.getConnection(url, gebruiker, wachtwoord).use {
+            assertEquals(15_000, it.networkTimeout)
+        }
+    }
+
+    // De test verkort de timeout per connection; die van de pool afwachten duurt te lang.
+    @Test
+    fun `een query die blijft hangen kost geen plek in de pool en geen sessie op de server`() {
+        val plaatsen = dataSource.configuration.connectionPoolConfiguration().maxSize()
+
+        repeat(plaatsen + 2) {
+            val fout = assertThrows(SQLException::class.java) {
+                dataSource.connection.use { connection ->
+                    connection.begrensd(Duration.ofMillis(50)) {
+                        connection.createStatement().use { it.execute(HANGT) }
+                    }
+                }
+            }
+
+            assertEquals(SocketTimeoutException::class.java, fout.cause?.javaClass)
+        }
+
+        assertEquals(0, dataSource.metrics.activeCount())
+
+        val einde = System.nanoTime() + Duration.ofSeconds(15).toNanos()
+
+        while (hangendeSessies() > 0 && System.nanoTime() < einde) Thread.sleep(250)
+
+        assertEquals(0, hangendeSessies(), "PostgreSQL hoort te stoppen als de client weg is")
     }
 
     // De meting zet een eigen timeout. Blijft die van de pool daarna weg, dan verdwijnt hij connection voor connection.
@@ -64,7 +105,7 @@ class NetworkTimeoutIntegrationTest {
     fun `de databasemeting laat de timeout van de pool staan`() {
         repeat(3) { meting.lees() }
 
-        assertEquals(List(3) { transactie.toMillis().toInt() }, timeouts(3))
+        assertEquals(List(3) { netwerk.toMillis().toInt() }, timeouts(3))
     }
 
     @Test
@@ -77,6 +118,15 @@ class NetworkTimeoutIntegrationTest {
     @Test
     fun `de migraties van de dienst hebben geen timeout`() {
         assertTrue(flyway.configuration.callbacks.any { it is MigratieZonderTimeout })
+    }
+
+    private fun hangendeSessies(): Int = dataSource.connection.use { connection ->
+        connection.createStatement().use { statement ->
+            statement.executeQuery("SELECT count(*) FROM pg_stat_activity WHERE query = '$HANGT'").use { rij ->
+                rij.next()
+                rij.getInt(1)
+            }
+        }
     }
 
     private fun timeouts(aantal: Int): List<Int> {
@@ -95,8 +145,8 @@ class NetworkTimeoutIntegrationTest {
         map.resolve("V1__traag.sql").writeText("SELECT pg_sleep(1);")
 
         val configuratie = AgroalDataSourceConfigurationSupplier().connectionPoolConfiguration { pool ->
-            pool.maxSize(3).connectionFactoryConfiguration { fabriek ->
-                fabriek.jdbcUrl(url)
+            pool.maxSize(3).connectionFactoryConfiguration { factory ->
+                factory.jdbcUrl(url)
                     .principal(NamePrincipal(gebruiker))
                     .credential(SimplePassword(wachtwoord))
                     .networkTimeout(Duration.ofMillis(300))
@@ -117,5 +167,6 @@ class NetworkTimeoutIntegrationTest {
 
     private companion object {
         const val SCHEMA = "proef_migratie"
+        const val HANGT = "SELECT pg_sleep(60)"
     }
 }

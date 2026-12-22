@@ -61,6 +61,10 @@ class HardDeleteTransactionalOps(
             minSoftDeleteLeeftijd,
         )
 
+    /** Eigen transactie om dezelfde reden als [claim]. */
+    @Transactional(Transactional.TxType.REQUIRES_NEW)
+    fun isGewist(candidate: HardDeleteKandidaat): Boolean = berichtRepository.isGewist(candidate.id)
+
     /** Retourneert het aantal verwijderde bericht-rijen (0 of 1). */
     @Transactional(Transactional.TxType.REQUIRES_NEW)
     fun deleteOne(candidate: HardDeleteKandidaat): Int {

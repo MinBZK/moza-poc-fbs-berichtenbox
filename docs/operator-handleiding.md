@@ -71,7 +71,8 @@ aanstaan.
 | `magazijn.publicatie.opschonen.interval` | `24h` | Verlaag interval (bv. `1h`) bij hoog volume voor frequenter opruimen; verhoog (bv. `7d`) bij lage throughput. Pas het venster van `MagazijnOpschonenFaalt` (25 uur) dan mee aan |
 | `magazijn.publicatie.achterstand.interval` | `60s` | Hoe vaak de outbox geteld wordt voor de meetwaarden (`fbs_publicatie_achterstand`). Eén query per pod per ronde over de hele outbox; lager maakt de meetwaarde actueler, hoger spaart de database |
 | `magazijn.database.meting.interval` | `60s` | Hoe vaak elke pod de verbindingen en de omvang van de database meet (`fbs_database_*`). Twee korte queries op systeemtabellen. Boven `60s`: verhoog ook de grens van `MagazijnDatabasemetingStaatStil` en de `for` van `MagazijnDatabaseOnbereikbaar` |
-| `quarkus.datasource.jdbc.network-timeout` | `60s` | Hoe lang een query op de database wacht. Daarna faalt het verzoek en komt de verbinding vrij; zonder deze grens bleef een pod na een storing vastzitten. Niet boven `quarkus.transaction-manager.default-transaction-timeout`: dan is de transactie al verlopen. Migraties vallen erbuiten |
+| `quarkus.datasource.jdbc.network-timeout` | `75s` | Hoe lang het magazijn op antwoord van de database wacht. Daarna faalt het verzoek en komt de verbinding vrij. Houd hem iets boven `quarkus.transaction-manager.default-transaction-timeout` (60 s) en wijzig ze samen: is hij lager, dan lopen afgebroken queries op de server door. Geldt niet voor migraties en niet voor het verzenden: een grote bijlage kan bij een stilgevallen database langer blijven hangen |
+| `socketTimeout` en `loginTimeout` in `LDV_POSTGRES_URL` | `15` en `10` (s) | De grenzen op de verbinding met het logboek. Ze gelden vanzelf; zet ze alleen in de URL om af te wijken |
 
 ## Downstream-URL conventies
 
@@ -214,7 +215,10 @@ niet (Logius-standaarden/logboek-dataverwerkingen#314).
 * **`LDV_OPSLAG_ONZEKER`** (WARN, met het fouttype, de SQLState en `berichtId`): bij een
   aanlevering faalde de commit zonder dat vaststaat of de database het bericht vastlegde. De
   aanleveraar kreeg een fout, het logboek toont de verwerking als geslaagd. Ga met het
-  `berichtId` na of het bericht er staat; staat het er niet, dan is dit over-rapportage.
+  `berichtId` na of het bericht er staat; staat het er niet, dan is dit over-rapportage. Staat het
+  er wel, dan geeft een herhaalde aanlevering een dubbel bericht. Bij beheren (status bijwerken,
+  verwijderen) is het omgekeerd: het logboek toont de verwerking als mislukt, en is de wijziging
+  toch doorgevoerd, dan is dat onder-rapportage.
 * **`LDV_ZONDER_LOGREGEL`** (ERROR, met methode en pad): een wijzigend verzoek (status bijwerken,
   verwijderen) kreeg een 500 omdat het logboek niet kon schrijven, maar de wijziging was al
   doorgevoerd: de wrapper schrijft pas ná de methode. Het logboek mist die verwerking. Meld de
@@ -222,7 +226,8 @@ niet (Logius-standaarden/logboek-dataverwerkingen#314).
   hier niet onder: die schrijft het logboek vóór de opslag, en telt als geweigerd.
 * **`LDV_WISSEN_ONTBREEKT`** (ERROR, met `berichtId` en type ontvanger): het definitief wissen
   slaagde, de logregel daarvan niet. Het bericht is weg en het logboek toont het nog. Meld de
-  ontbrekende regel; de rest van de ronde gaat door.
+  ontbrekende regel; de rest van de ronde gaat door. Zegt de regel `onbekend of het bericht gewist
+  is`, ga dan eerst na of het bericht er nog staat; zo ja, dan wist een volgende ronde het alsnog.
 
 ### W3C Trace Context (outbound)
 * Alleen `traceparent` wordt naar downstream gestuurd; `tracestate`

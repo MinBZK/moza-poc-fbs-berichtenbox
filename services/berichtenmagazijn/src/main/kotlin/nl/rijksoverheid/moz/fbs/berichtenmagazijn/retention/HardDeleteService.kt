@@ -4,6 +4,7 @@ import io.quarkus.runtime.StartupEvent
 import jakarta.enterprise.context.ApplicationScoped
 import jakarta.enterprise.event.Observes
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.ldv.LogboekMeting
+import nl.rijksoverheid.moz.fbs.berichtenmagazijn.opslag.Commituitkomst
 import org.jboss.logging.Logger
 import java.time.Duration
 import java.time.Instant
@@ -157,6 +158,8 @@ class HardDeleteService(
         val deletedRows = try {
             ops.deleteOne(candidate)
         } catch (ex: Exception) {
+            if (Commituitkomst.onzeker(ex)) return naOnzekereCommit(candidate, ex)
+
             log.errorf(
                 ex,
                 "hard-delete failed berichtId=%s ontvangerType=%s",
@@ -176,7 +179,46 @@ class HardDeleteService(
             return KandidaatUitkomst.OVERGESLAGEN
         }
 
-        return try {
+        return legVast(candidate)
+    }
+
+    /**
+     * De database kan het bericht toch gewist hebben. De volgende ronde vindt het dan niet meer, dus een
+     * ontbrekende logregel komt alleen hier nog goed.
+     */
+    private fun naOnzekereCommit(candidate: HardDeleteKandidaat, commitfout: Exception): KandidaatUitkomst {
+        val gewist = try {
+            ops.isGewist(candidate)
+        } catch (ex: Exception) {
+            commitfout.addSuppressed(ex)
+            null
+        }
+
+        if (gewist == true) return legVast(candidate)
+
+        if (gewist == false) {
+            log.errorf(
+                commitfout,
+                "hard-delete failed berichtId=%s ontvangerType=%s",
+                candidate.berichtId,
+                candidate.ontvangerType,
+            )
+        } else {
+            log.errorf(
+                commitfout,
+                "%s: onbekend of het bericht gewist is, geen logregel; berichtId=%s ontvangerType=%s",
+                LDV_ALERT_TOKEN,
+                candidate.berichtId,
+                candidate.ontvangerType,
+            )
+            LogboekMeting.waarschuwing(LogboekMeting.Waarschuwing.WISSEN_ONTBREEKT)
+        }
+
+        return KandidaatUitkomst.FOUT
+    }
+
+    private fun legVast(candidate: HardDeleteKandidaat): KandidaatUitkomst =
+        try {
             ldv.logHardDelete(candidate)
             KandidaatUitkomst.VERWIJDERD
         } catch (ex: Exception) {
@@ -190,7 +232,6 @@ class HardDeleteService(
             LogboekMeting.waarschuwing(LogboekMeting.Waarschuwing.WISSEN_ONTBREEKT)
             KandidaatUitkomst.VERWIJDERD_LDV_FOUT
         }
-    }
 
     private fun remainingBatchSize(totaal: Int, batchSize: Int): Int =
         minOf(batchSize, MAX_PER_RUN - totaal)
@@ -207,7 +248,7 @@ class HardDeleteService(
         /** Veiligheidsplafond: nooit meer dan dit aantal verwijderingen per cron-run. */
         const val MAX_PER_RUN = 100_000
 
-        /** Het bericht is definitief weg, zonder logregel van het wissen. */
+        /** Het bericht is definitief weg, of kan dat zijn, zonder logregel van het wissen. */
         const val LDV_ALERT_TOKEN = "LDV_WISSEN_ONTBREEKT"
     }
 }

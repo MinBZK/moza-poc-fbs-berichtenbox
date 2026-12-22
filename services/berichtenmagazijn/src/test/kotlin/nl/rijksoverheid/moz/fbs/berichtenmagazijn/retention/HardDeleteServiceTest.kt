@@ -13,6 +13,7 @@ import org.junit.jupiter.api.assertThrows
 import java.time.Instant
 import java.time.Period
 import java.util.UUID
+import javax.transaction.xa.XAException
 
 class HardDeleteServiceTest {
 
@@ -89,6 +90,42 @@ class HardDeleteServiceTest {
         assertEquals(1, result.fouten)
         verify(exactly = 1) { ldv.logHardDelete(b) }
         verify(exactly = 0) { ldv.logHardDelete(a) }
+    }
+
+    @Test
+    fun `onzekere commit — teruggedraaid is een gewone fout, zonder logregel`() {
+        val resultaat = runMetOnzekereCommit { every { ops.isGewist(any()) } returns false }
+
+        assertEquals(1, resultaat.fouten)
+        assertEquals(0, resultaat.totaalVerwijderd)
+        verify(exactly = 0) { ldv.logHardDelete(any()) }
+    }
+
+    @Test
+    fun `onzekere commit — uitkomst niet na te gaan geeft een waarschuwing over het logboek`() {
+        val logboek = SimpleMeterRegistry()
+        Metrics.globalRegistry.add(logboek)
+
+        val resultaat = try {
+            runMetOnzekereCommit { every { ops.isGewist(any()) } throws RuntimeException("database weg") }
+        } finally {
+            Metrics.globalRegistry.remove(logboek)
+        }
+
+        assertEquals(1, resultaat.fouten)
+        assertEquals(
+            1.0,
+            logboek.get("fbs.logboek.waarschuwing").tag("code", HardDeleteService.LDV_ALERT_TOKEN).counter().count(),
+        )
+        verify(exactly = 0) { ldv.logHardDelete(any()) }
+    }
+
+    private fun runMetOnzekereCommit(stubUitkomst: () -> Unit): HardDeleteService.RunResultaat {
+        every { ops.deleteOne(any()) } throws RuntimeException("commit", XAException(XAException.XAER_RMFAIL))
+        every { ops.claim(any(), any(), any()) } returnsMany listOf(listOf(kandidaat()), emptyList())
+        stubUitkomst()
+
+        return service.run()
     }
 
     @Test
