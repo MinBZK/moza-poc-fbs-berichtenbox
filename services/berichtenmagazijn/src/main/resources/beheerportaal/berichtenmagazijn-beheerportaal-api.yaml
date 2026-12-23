@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: FBS Berichtenmagazijn Beheerportaal-API
-  version: 0.1.0
+  version: 0.2.0
   description: |
     Wat het magazijnportaal uit het berichtenmagazijn leest. De API staat op de beheerpoort, zonder
     publiek adres, en eist een eigen bearer-token.
@@ -36,6 +36,8 @@ security:
 tags:
   - name: Aanmeldingen
     description: De publicatie-wachtrij van het magazijn
+  - name: Instellingen
+    description: De instellingen van het magazijn die aandacht vragen
   - name: Specificatie
     description: Dit document
 
@@ -105,6 +107,35 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
+  /instellingen:
+    get:
+      operationId: getInstellingen
+      tags: [Instellingen]
+      summary: De instellingen die aandacht vragen
+      description: |
+        Een lege lijst betekent dat geen van de beveiligingen die het magazijn zelf bewaakt uit staat.
+        Het antwoord noemt de instelling, nooit de waarde ervan.
+      responses:
+        '200':
+          description: De meldingen die nu gelden
+          headers:
+            API-Version:
+              $ref: '#/components/headers/API-Version'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Instellingenlijst'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          description: Onverwachte fout; `instance` draagt de correlatie-id
+          headers:
+            API-Version:
+              $ref: '#/components/headers/API-Version'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
   /openapi.json:
     get:
       operationId: getOpenApiDocument
@@ -135,7 +166,7 @@ components:
       required: true
       schema:
         type: string
-        example: "0.1.0"
+        example: "0.2.0"
 
   responses:
     Unauthorized:
@@ -211,6 +242,38 @@ components:
           type: integer
           description: De HTTP-status van het laatste antwoord; alleen bij `HTTP_FOUT`
           example: 503
+    Instellingenlijst:
+      type: object
+      required: [meldingen]
+      properties:
+        meldingen:
+          type: array
+          items:
+            $ref: '#/components/schemas/Instelling'
+    Instelling:
+      type: object
+      required: [code, soort, instelling]
+      properties:
+        code:
+          type: string
+          description: Het alert-token waarmee het magazijn deze instelling bij de start in de log noemt
+          enum:
+            - OUTBOUND_TLS_DISABLED
+            - OUTWAY_TLS_UNVERIFIED
+            - BEHEERPOORT_ONVERSLEUTELD
+            - DOWNSTREAM_URL_VALIDATIE_UIT
+            - BEHEERPOORT_ZONDER_TOKEN
+            - BEHEERPOORT_TOKEN_TE_KORT
+        soort:
+          type: string
+          description: |
+            `ONVEILIG`: een beveiliging staat uit. `ONVOLLEDIG`: er ontbreekt iets, waardoor een
+            onderdeel dicht blijft.
+          enum: [ONVEILIG, ONVOLLEDIG]
+        instelling:
+          type: string
+          description: De omgevingsvariabele waar het om gaat
+          example: FBS_LDV_UNSAFE_ALLOW_PLAINTEXT_ENDPOINT
     Problem:
       type: object
       description: RFC 9457 Problem Details

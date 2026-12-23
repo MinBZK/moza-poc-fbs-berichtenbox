@@ -100,6 +100,15 @@ tags:
       het niet antwoordde of een fout gaf, en met `urn:fbs:fout:configuratie-mismatch` als het
       portaal niet op het stelselregister is ingericht. Opnieuw proberen helpt dan niet.
     x-beheerportaal: magazijn
+  - name: Instellingen
+    description: |
+      De instellingen van het eigen magazijn die aandacht vragen. Alleen in het magazijnportaal.
+
+      `GET /instellingen` vraagt het magazijn welke van zijn beveiligingen uit staan, en welke
+      onderdelen dicht blijven omdat er een instelling ontbreekt. Het antwoord noemt de instelling,
+      nooit de waarde. Gaf het magazijn geen antwoord, dan volgt `502`, met dezelfde typen als bij de
+      aanmeldingen.
+    x-beheerportaal: magazijn
   - name: Ik
     description: Wie er ingelogd is, en met welke rollen
   - name: Meldingen
@@ -153,6 +162,32 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Aansluiting'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '406':
+          $ref: '#/components/responses/NotAcceptable'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+        '502':
+          $ref: '#/components/responses/BadGateway'
+
+  /instellingen:
+    get:
+      tags: [Instellingen]
+      operationId: getInstellingen
+      summary: De instellingen van het eigen magazijn die aandacht vragen
+      description: |
+        Een lege lijst betekent dat geen van de beveiligingen die het magazijn zelf bewaakt uit staat.
+      responses:
+        '200':
+          description: De meldingen die nu gelden
+          headers:
+            API-Version:
+              $ref: '#/components/headers/API-Version'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Instellingenlijst'
         '403':
           $ref: '#/components/responses/Forbidden'
         '406':
@@ -428,6 +463,38 @@ components:
         magazijnUrl:
           type: string
           description: Het adres waarop een afnemer het magazijn zoekt; in een geldig document een https-URL
+
+    Instellingenlijst:
+      x-beheerportaal: magazijn
+      type: object
+      required: [meldingen, _links]
+      properties:
+        meldingen:
+          type: array
+          items:
+            $ref: '#/components/schemas/Instelling'
+        _links:
+          $ref: '#/components/schemas/Links'
+
+    Instelling:
+      x-beheerportaal: magazijn
+      type: object
+      required: [code, soort, instelling]
+      properties:
+        code:
+          type: string
+          description: Het alert-token waarmee het magazijn deze instelling bij de start in de log noemt
+          example: OUTBOUND_TLS_DISABLED
+        soort:
+          type: string
+          description: |
+            `ONVEILIG`: een beveiliging staat uit. `ONVOLLEDIG`: er ontbreekt iets, waardoor een
+            onderdeel dicht blijft.
+          enum: [ONVEILIG, ONVOLLEDIG]
+        instelling:
+          type: string
+          description: De omgevingsvariabele waar het om gaat
+          example: FBS_LDV_UNSAFE_ALLOW_PLAINTEXT_ENDPOINT
 
     Aanmeldingenlijst:
       x-beheerportaal: magazijn

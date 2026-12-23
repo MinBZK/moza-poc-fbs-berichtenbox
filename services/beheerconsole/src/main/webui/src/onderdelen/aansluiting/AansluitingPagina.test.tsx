@@ -13,8 +13,12 @@ const document_ = {
 };
 const geldig = { oin: OIN, verificatie: { status: "GELDIG" }, inschrijving, document: document_ };
 
+// De instellingen op dit scherm hebben hun eigen test; hier blijven ze aan het laden.
+const bootsStelselNa = (antwoord: () => Response | Promise<Response>) =>
+  bootsApiNa((pad) => (pad.endsWith("/instellingen") ? new Promise<Response>(() => {}) : antwoord()));
+
 const toonMet = (antwoord: object) => {
-  bootsApiNa(() => json(antwoord));
+  bootsStelselNa(() => json(antwoord));
 
   return toon(<AansluitingPagina />);
 };
@@ -83,7 +87,7 @@ test("een onleesbare datum breekt het scherm niet", async () => {
 
 test("tijdens het laden staat er nog geen oordeel", async () => {
   const { belofte, geef } = uitgesteld();
-  bootsApiNa(() => belofte);
+  bootsStelselNa(() => belofte);
   const scherm = await toon(<AansluitingPagina />);
 
   expect(tekst(scherm)).toContain("Het stelseldocument wordt opgehaald.");
@@ -95,11 +99,27 @@ test("tijdens het laden staat er nog geen oordeel", async () => {
 });
 
 test("een fout toont de melding en geen oordeel", async () => {
-  bootsApiNa(() => json({ type: "urn:fbs:fout:configuratie-mismatch" }, 502));
+  bootsStelselNa(() => json({ type: "urn:fbs:fout:configuratie-mismatch" }, 502));
 
   const scherm = await toon(<AansluitingPagina />);
 
   expect(banners(scherm)).toEqual([["critical", "De aansluiting is niet opgehaald"]]);
   expect(tekst(scherm)).toContain("het portaal is niet ingesteld op het stelselregister");
   expect(tekst(scherm)).not.toContain("wordt opgehaald");
+});
+
+test("een storing bij het stelselregister laat de instellingen van het magazijn staan, en andersom", async () => {
+  const storing = () => json({ type: "urn:fbs:fout:keten-fout" }, 502);
+
+  bootsApiNa((pad) => (pad.endsWith("/instellingen") ? json({ meldingen: [] }) : storing()));
+  expect(banners(await toon(<AansluitingPagina />))).toEqual([
+    ["critical", "De aansluiting is niet opgehaald"],
+    ["success", "Het magazijn meldt geen onveilige instellingen"],
+  ]);
+
+  bootsApiNa((pad) => (pad.endsWith("/instellingen") ? storing() : json(geldig)));
+  expect(banners(await toon(<AansluitingPagina />))).toEqual([
+    ["success", "Je magazijn staat in het stelseldocument"],
+    ["critical", "De instellingen zijn niet opgehaald"],
+  ]);
 });

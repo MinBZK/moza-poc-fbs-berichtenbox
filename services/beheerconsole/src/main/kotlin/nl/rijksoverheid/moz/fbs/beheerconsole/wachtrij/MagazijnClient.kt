@@ -30,6 +30,12 @@ interface MagazijnClient {
         @QueryParam("pageSize") paginagrootte: Int,
     ): Magazijnlijst?
 
+    /** `null` als het magazijn een lege body of een JSON-`null` stuurt. */
+    @GET
+    @Path("/instellingen")
+    @Produces(MediaType.APPLICATION_JSON)
+    fun instellingen(@HeaderParam(HttpHeaders.AUTHORIZATION) autorisatie: String?): Magazijninstellingen?
+
     companion object {
         const val CONFIG = "magazijn-beheerpoort"
     }
@@ -37,7 +43,7 @@ interface MagazijnClient {
 
 /**
  * Elk veld is nullable, ook wat de spec verplicht stelt: van een ontbrekend getal maakt Jackson anders
- * stil een 0, en dan leest een onvolledig antwoord als "er wacht niets". [WachtrijResource] weigert het.
+ * stil een 0, en dan leest een onvolledig antwoord als "er wacht niets". [Magazijnlezer] weigert het.
  */
 data class Magazijnlijst(
     val aanmeldingen: List<Magazijnaanmelding?>?,
@@ -57,3 +63,9 @@ data class Magazijnaanmelding(
     val oorzaak: String?,
     val httpStatus: Int?,
 )
+
+/** De instellingen van het magazijn die aandacht vragen; leeg als er geen zijn. */
+data class Magazijninstellingen(val meldingen: List<Magazijninstelling?>?)
+
+/** [soort] als tekst, om dezelfde reden als de oorzaak hierboven. */
+data class Magazijninstelling(val code: String?, val soort: String?, val instelling: String?)

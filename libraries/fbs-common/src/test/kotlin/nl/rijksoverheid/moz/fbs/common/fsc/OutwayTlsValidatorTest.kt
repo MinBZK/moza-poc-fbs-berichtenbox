@@ -3,12 +3,14 @@ package nl.rijksoverheid.moz.fbs.common.fsc
 import io.smallrye.config.EnvConfigSource
 import io.smallrye.config.SmallRyeConfigBuilder
 import org.eclipse.microprofile.config.Config
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertDoesNotThrow
 import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.CsvSource
 import org.junit.jupiter.params.provider.ValueSource
 import java.util.logging.Handler
 import java.util.logging.Level
@@ -120,6 +122,16 @@ class OutwayTlsValidatorTest {
             meldingen.any { it.contains(OutwayTlsValidator.ONGEVERIFIEERD_ALERT_TOKEN) },
             "verwacht het alert-token, kreeg: $meldingen",
         )
+    }
+
+    // De start logt en het beheerportaal toont; beide horen op hetzelfde antwoord te staan.
+    @ParameterizedTest
+    @CsvSource("prod,true,true", "prod,false,false", "dev,true,false")
+    fun `het antwoord zegt of de uitzondering actief is`(profiel: String, trustAll: String, verwacht: Boolean) {
+        val paren = arrayOf("quarkus.tls.outway.trust-store.pem.certs" to "/etc/ca.pem", "quarkus.tls.outway.trust-all" to trustAll)
+
+        assertEquals(verwacht, OutwayTlsValidator.valideer(profiel, config(*paren), true))
+        assertEquals(false, OutwayTlsValidator.valideer(profiel, config(), true))
     }
 
     /**

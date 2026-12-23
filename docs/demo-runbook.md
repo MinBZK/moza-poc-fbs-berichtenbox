@@ -409,7 +409,8 @@ de notificatiedienst of de aanmelding uit, lever een bericht aan, en de aanmeldi
 halve minuut bij, met de oorzaak; zet hem weer aan en hij verdwijnt. Dat werkt hier wel en op ZAD nog
 niet, want daar is de verbinding met het magazijn nog niet ingericht. *Aansluiting* leest hetzelfde
 stelseldocument als het stelselportaal, en toont alleen de inschrijving van het eigen magazijn;
-`demo/up.sh` wacht tot beide portalen die vinden.
+`demo/up.sh` wacht tot beide portalen die vinden. Eronder staan de instellingen van het magazijn: hier
+altijd de melding dat het met ontwikkelinstellingen draait.
 
 Er stuurt geen Alertmanager meldingen naartoe, net als op ZAD. Er komt dus ook
 geen hartslag: na ongeveer een kwartier toont *Meldingen* daar in rood dat de monitoring zwijgt. Dat

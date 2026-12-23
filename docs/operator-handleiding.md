@@ -286,8 +286,8 @@ dat het platform levert (op ZAD de dienst `metrics-scraper`), zie
 ## Beheerportaal-API
 
 Op dezelfde poort staat onder `/q/beheerportaal/v1/` de API voor het magazijnportaal. Hij is alleen om te
-lezen, en toont de wachtende en definitief mislukte aanmeldingen zonder gegevens van ontvangers
-([beheerportaal-api.md](beheerportaal-api.md)).
+lezen, en toont de wachtende en definitief mislukte aanmeldingen zonder gegevens van ontvangers, en
+welke beveiligingen van het magazijn uit staan ([beheerportaal-api.md](beheerportaal-api.md)).
 
 * `BEHEERPORTAAL_TOKEN`: het token van dit magazijn, minstens 32 tekens (`openssl rand -base64 32`). Zonder
   token weigert de API buiten dev/test elk verzoek; de start logt dan `BEHEERPORTAAL_ZONDER_TOKEN`. Dit
@@ -302,6 +302,21 @@ lezen, en toont de wachtende en definitief mislukte aanmeldingen zonder gegevens
 Het magazijnportaal leest de API met `MAGAZIJN_BEHEERPOORT_URL` (de beheerpoort van dit magazijn), hetzelfde
 `BEHEERPORTAAL_TOKEN` en, bij een `http://`-adres, `FBS_BEHEERPOORT_TLS=podnetwerk`. Zonder adres logt het
 portaal bij de start `WACHTRIJ_NIET_INGERICHT`.
+
+Onder *Aansluiting* toont het portaal de instellingen die aandacht vragen. Elke melding draagt het token
+waarmee het magazijn haar bij de start logt:
+
+| Token | Instelling | Betekenis |
+|---|---|---|
+| `OUTBOUND_TLS_DISABLED` | `FBS_LDV_UNSAFE_ALLOW_PLAINTEXT_ENDPOINT` | Het logboek gaat onversleuteld over het netwerk |
+| `OUTWAY_TLS_UNVERIFIED` | `FBS_OUTWAY_UNSAFE_ALLOW_UNVERIFIED_TLS` | Het certificaat van de outway wordt niet gecontroleerd |
+| `BEHEERPOORT_ONVERSLEUTELD` | `FBS_BEHEERPOORT_TLS=podnetwerk` | Het token van het portaal gaat onversleuteld over het netwerk |
+| `DOWNSTREAM_URL_VALIDATIE_UIT` | `QUARKUS_PROFILE=dev` | Ontwikkelinstellingen: geen controle op de adressen van bestemmingen |
+| `BEHEERPOORT_ZONDER_TOKEN` | `METRICS_AUTH_TOKEN` | Niet onveilig: de meetgegevens blijven dicht |
+| `BEHEERPOORT_TOKEN_TE_KORT` | het genoemde token | Niet onveilig: het token geldt niet |
+
+Een uitzondering die pas na de start verandert, ziet het scherm na de volgende start: het magazijn
+beoordeelt zijn instellingen dan.
 
 ## Meldingen
 

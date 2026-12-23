@@ -1,11 +1,15 @@
 package nl.rijksoverheid.moz.fbs.common
 
+import io.quarkus.runtime.StartupEvent
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertDoesNotThrow
 import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.CsvSource
 import org.junit.jupiter.params.provider.ValueSource
+import java.util.Optional
 
 class LdvEndpointValidatorTest {
 
@@ -99,6 +103,25 @@ class LdvEndpointValidatorTest {
                 unsafeAllowPlaintext = true,
             )
         }
+    }
+
+    // De start logt en het beheerportaal toont; beide horen op hetzelfde antwoord te staan.
+    @ParameterizedTest
+    @CsvSource(
+        "prod,clickhouse,http://ch:8123,true",
+        "prod,clickhouse,https://ch:8443,false",
+        "prod,postgresql,jdbc:postgresql://db:5432/ldv,true",
+        "prod,postgresql,jdbc:postgresql://db:5432/ldv?sslmode=verify-full,false",
+        "dev,postgresql,jdbc:postgresql://db:5432/ldv,false",
+    )
+    fun `na de start is bekend of het logboek onversleuteld gaat`(profiel: String, dbms: String, endpoint: String, verwacht: Boolean) {
+        val validator = LdvEndpointValidator(dbms, Optional.of(endpoint), Optional.of(endpoint), profiel, true)
+
+        assertEquals(false, validator.gaatOnversleuteld())
+
+        validator.onStartup(StartupEvent())
+
+        assertEquals(verwacht, validator.gaatOnversleuteld())
     }
 
     @Test

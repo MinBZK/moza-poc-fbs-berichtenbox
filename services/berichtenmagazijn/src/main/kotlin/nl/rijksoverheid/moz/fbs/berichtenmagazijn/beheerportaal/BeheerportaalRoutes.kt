@@ -11,6 +11,8 @@ import jakarta.enterprise.context.ApplicationScoped
 import jakarta.enterprise.event.Observes
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.beheerportaal.model.Aanmelding
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.beheerportaal.model.Aanmeldingenlijst
+import nl.rijksoverheid.moz.fbs.berichtenmagazijn.beheerportaal.model.Instelling
+import nl.rijksoverheid.moz.fbs.berichtenmagazijn.beheerportaal.model.Instellingenlijst
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.publicatie.Wachtrij
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.publicatie.Wachtrijstatus
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.publicatie.WachtendeAanmelding
@@ -35,6 +37,7 @@ import java.util.UUID
 @ApplicationScoped
 class BeheerportaalRoutes(
     private val wachtrij: Wachtrij,
+    private val instellingen: Instellingencontrole,
     private val json: ObjectMapper,
     @ConfigProperty(name = "quarkus.management.root-path", defaultValue = "/q") root: String,
 ) {
@@ -53,6 +56,7 @@ class BeheerportaalRoutes(
 
         router.route("$basis/*").handler(::zetHeaders)
         alleenLezen(beheer, "$basis/aanmeldingen", ::aanmeldingen)
+        alleenLezen(beheer, "$basis/instellingen", ::instellingen)
         alleenLezen(beheer, "$basis/openapi.json") { antwoord(it, spec) }
         router.route("$basis/*").handler { probleem(it, NOT_FOUND, "Not Found", "Dit pad bestaat niet") }
     }
@@ -97,6 +101,17 @@ class BeheerportaalRoutes(
                 .totalElements(gelezen.totaal)
                 .totalPages(Math.ceilDiv(gelezen.totaal, grootte.toLong())),
         )
+    }
+
+    private fun instellingen(context: RoutingContext) {
+        val meldingen = instellingen.actief().map {
+            Instelling()
+                .code(Instelling.CodeEnum.fromValue(it.code))
+                .soort(Instelling.SoortEnum.valueOf(it.soort.name))
+                .instelling(it.instelling)
+        }
+
+        antwoord(context, Instellingenlijst().meldingen(meldingen))
     }
 
     /** De waarde als hij precies één keer meekomt; twee keer dezelfde parameter is geen geldige invoer. */

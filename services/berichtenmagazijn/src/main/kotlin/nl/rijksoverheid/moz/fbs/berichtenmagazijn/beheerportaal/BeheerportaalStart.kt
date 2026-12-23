@@ -25,7 +25,17 @@ class BeheerportaalStart(
 
     private val log = Logger.getLogger(BeheerportaalStart::class.java)
 
+    /** Is het token, of het volgende token, te kort om te gelden? */
+    val tokenTeKort: Boolean = BeheerpoortToegang.teKort(token.orElse(null), profiel)
+    val volgendTokenTeKort: Boolean = BeheerpoortToegang.teKort(tokenVolgend.orElse(null), profiel)
+
     private val tokens = listOf(token.orElse(null), tokenVolgend.orElse(null))
+
+    @Volatile
+    private var onversleuteld = false
+
+    /** Gaat het token van deze API met een bewuste uitzondering leesbaar over het netwerk? Bekend na de start. */
+    fun gaatOnversleuteld(): Boolean = onversleuteld
 
     fun controleer(@Observes start: StartupEvent) {
         if (BeheerpoortToegang.dichtZonderToken(tokens, profiel)) {
@@ -34,7 +44,9 @@ class BeheerportaalStart(
             return
         }
 
-        if (BeheerpoortTransport.valideer(tls.orElse(null), heeftTls(), profiel)) {
+        onversleuteld = BeheerpoortTransport.valideer(tls.orElse(null), heeftTls(), profiel)
+
+        if (onversleuteld) {
             log.warnf(
                 "%s: het token van de beheerportaal-API gaat zonder TLS over het pod-netwerk (fbs.beheerpoort.tls=podnetwerk)",
                 BeheerpoortTransport.ONVERSLEUTELD,

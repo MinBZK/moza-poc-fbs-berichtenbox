@@ -103,7 +103,8 @@ zichtbaar. Quinoa installeert zelf Node `24.22.2` in `.quinoa/`, dus een eigen N
 
 Beide portalen lezen het stelseldocument bij een stelselregister en verifiëren het. Het stelselportaal
 toont alle aangesloten magazijnen (`/stelsel`), het magazijnportaal alleen het eigen magazijn
-(`/aansluiting`): of het erin staat, met welke naam en welk adres.
+(`/aansluiting`): of het erin staat, met welke naam en welk adres. Op datzelfde scherm staan de
+instellingen van het magazijn die aandacht vragen, zoals een beveiliging die uit staat.
 
 | Variabele | Standaard in dev | Betekenis |
 |---|---|---|

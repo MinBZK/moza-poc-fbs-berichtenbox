@@ -1,0 +1,16 @@
+meta {
+  name: instellingen
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{baseUrlBeheerportaal}}/instellingen
+  body: none
+  auth: none
+}
+
+docs {
+  Op de beheerpoort. In dev staat die zonder token open; met `BEHEERPORTAAL_TOKEN` gezet is een
+  header `Authorization: Bearer <token>` nodig.
+}
