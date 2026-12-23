@@ -1,22 +1,25 @@
 import react from "@vitejs/plugin-react";
-import { createLogger } from "vite";
+import { readFile } from "node:fs/promises";
+import type { Plugin } from "vite";
 import { defineConfig } from "vitest/config";
 
-// Het designsysteem levert sourcemaps zonder de bronnen erbij; dat geeft per bestand een waarschuwing
+const DESIGNSYSTEEM = /@nldd\/design-system\/.*\.js$/;
+
+// Het designsysteem levert sourcemaps zonder de bronnen erbij. Dat geeft per bestand een waarschuwing
 // waar wij niets aan kunnen doen, en tientallen regels waartussen een echte verdwijnt.
-const logger = createLogger();
-const { warnOnce } = logger;
+const zonderSourcemap: Plugin = {
+  name: "designsysteem-zonder-sourcemap",
+  enforce: "pre",
+  async load(id) {
+    if (!DESIGNSYSTEEM.test(id)) return;
 
-logger.warnOnce = (bericht, opties) => {
-  if (/@nldd\/design-system.*points to missing source files/.test(bericht)) return;
-
-  warnOnce(bericht, opties);
+    return { code: (await readFile(id, "utf8")).replace(/^\/\/# sourceMappingURL=.*$/m, ""), map: null };
+  },
 };
 
 // Los van vite.config.ts: de tests gaan over de gedeelde schil en de schermen, niet over één portaal.
 export default defineConfig({
-  plugins: [react()],
-  customLogger: logger,
+  plugins: [zonderSourcemap, react()],
   test: {
     environment: "jsdom",
     include: ["src/**/*.test.{ts,tsx}"],
