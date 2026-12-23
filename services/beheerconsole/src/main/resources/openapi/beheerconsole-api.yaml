@@ -87,6 +87,19 @@ tags:
       antwoordde of een fout gaf, en met `urn:fbs:fout:configuratie-mismatch` als het portaal niet
       op het magazijn is ingericht of het magazijn het token weigert. Opnieuw proberen helpt dan niet.
     x-beheerportaal: magazijn
+  - name: Aansluiting
+    description: |
+      Of het eigen magazijn in het stelseldocument staat, en met welke naam en welk adres. Alleen in
+      het magazijnportaal.
+
+      `GET /aansluiting` haalt het stelseldocument op bij het stelselregister en verifieert het zoals
+      een afnemer dat doet. Het antwoord bevat alleen het eigen magazijn; van andere organisaties
+      staat er niets in, ook geen aantal.
+
+      Gaf het stelselregister geen document, dan volgt `502`: met type `urn:fbs:fout:keten-fout` als
+      het niet antwoordde of een fout gaf, en met `urn:fbs:fout:configuratie-mismatch` als het
+      portaal niet op het stelselregister is ingericht. Opnieuw proberen helpt dan niet.
+    x-beheerportaal: magazijn
   - name: Ik
     description: Wie er ingelogd is, en met welke rollen
   - name: Meldingen
@@ -113,6 +126,33 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Stelseloverzicht'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '406':
+          $ref: '#/components/responses/NotAcceptable'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+        '502':
+          $ref: '#/components/responses/BadGateway'
+
+  /aansluiting:
+    get:
+      tags: [Aansluiting]
+      operationId: getAansluiting
+      summary: Het eigen magazijn in het stelseldocument
+      description: |
+        Zonder `inschrijving` staat het magazijn niet in het document. `verificatie.status` zegt of
+        dat oordeel te vertrouwen is.
+      responses:
+        '200':
+          description: De inschrijving van het eigen magazijn, met de uitkomst van de verificatie
+          headers:
+            API-Version:
+              $ref: '#/components/headers/API-Version'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Aansluiting'
         '403':
           $ref: '#/components/responses/Forbidden'
         '406':
@@ -288,7 +328,6 @@ components:
           $ref: '#/components/schemas/Links'
 
     Verificatie:
-      x-beheerportaal: stelsel
       type: object
       required: [status]
       properties:
@@ -304,7 +343,6 @@ components:
           maxLength: 500
 
     Documentgegevens:
-      x-beheerportaal: stelsel
       type: object
       required: [uitgever, omgeving, versie, uitgegevenOp, geldigTot]
       properties:
@@ -357,6 +395,39 @@ components:
         magazijnUrl:
           type: string
           description: Het adres van het magazijn; in een geldig document een https-URL
+
+    Aansluiting:
+      x-beheerportaal: magazijn
+      type: object
+      required: [oin, verificatie, _links]
+      properties:
+        oin:
+          type: string
+          description: De OIN van het eigen magazijn, zoals dit portaal is ingesteld
+          example: '00000001003214345000'
+        verificatie:
+          $ref: '#/components/schemas/Verificatie'
+        inschrijving:
+          $ref: '#/components/schemas/Inschrijving'
+        document:
+          $ref: '#/components/schemas/Documentgegevens'
+        _links:
+          $ref: '#/components/schemas/Links'
+
+    Inschrijving:
+      x-beheerportaal: magazijn
+      type: object
+      description: |
+        Hoe het eigen magazijn in het document staat. Bij `ONGELDIG` of `NIET_GETOETST` is niets
+        gecontroleerd, ook de vorm niet.
+      required: [naam, magazijnUrl]
+      properties:
+        naam:
+          type: string
+          description: De naam van de organisatie
+        magazijnUrl:
+          type: string
+          description: Het adres waarop een afnemer het magazijn zoekt; in een geldig document een https-URL
 
     Aanmeldingenlijst:
       x-beheerportaal: magazijn

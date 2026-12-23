@@ -26,7 +26,7 @@ import org.junit.jupiter.api.Test
 
 /**
  * Het magazijnportaal: gebouwd met `beheerconsole.portaal=magazijn`. De instellingen van het
- * stelsel-onderdeel zijn leeg, zodat de start zelf bewijst dat dit portaal ze niet vraagt.
+ * stelseldocument zijn leeg, zodat de start zelf bewijst dat dit portaal ze niet vraagt.
  */
 class MagazijnportaalProfiel : QuarkusTestProfile {
     override fun getConfigOverrides(): Map<String, String> = mapOf(
@@ -80,11 +80,20 @@ class MagazijnportaalTest {
     }
 
     @Test
+    fun `zonder stelselregister zegt de aansluiting dat het portaal niet is ingericht`() {
+        given().filter(OpenApiValidationFilter("openapi/beheerconsole-api.yaml"))
+            .`when`().get("/api/v1/aansluiting").then()
+            .statusCode(502)
+            .contentType("application/problem+json")
+            .body("type", equalTo("urn:fbs:fout:configuratie-mismatch"))
+    }
+
+    @Test
     fun `de spec beschrijft alleen dit portaal`() {
         val spec = Specboom.gepubliceerd()
 
-        assertEquals(setOf("/aanmeldingen", "/ik", "/meldingen", "/openapi.json"), spec.paden)
-        assertEquals(setOf("Aanmeldingen", "Ik", "Meldingen", "Specificatie"), spec.tags)
+        assertEquals(setOf("/aanmeldingen", "/aansluiting", "/ik", "/meldingen", "/openapi.json"), spec.paden)
+        assertEquals(setOf("Aanmeldingen", "Aansluiting", "Ik", "Meldingen", "Specificatie"), spec.tags)
         assertTrue(spec.componenten.none { "Stelsel" in it }, spec.componenten.toString())
         assertTrue("schemas/Aanmeldingenlijst" in spec.componenten)
     }
@@ -111,7 +120,7 @@ class MagazijnportaalTest {
     fun `de spec noemt het stelselonderdeel niet`() {
         given().`when`().get("/openapi.json").then()
             .body(not(containsString("/stelsel")))
-            .body(not(containsString("stelselregister")))
+            .body(not(containsString("deelnemende organisaties")))
     }
 
     @Test
@@ -127,6 +136,7 @@ class MagazijnportaalTest {
         assertFalse("Beheer berichtenstelsel" in app, "het stelselportaal zit in de bundel")
         assertFalse("api/v1/stelsel" in app, "de bundel roept de API van het stelsel aan")
         assertTrue("api/v1/aanmeldingen" in app, "de bundel leest de wachtrij van het magazijn niet")
+        assertTrue("api/v1/aansluiting" in app, "de bundel leest de aansluiting van het magazijn niet")
     }
 
     @Test

@@ -403,11 +403,13 @@ minuut binnen, en blijft hij tien minuten uit, dan meldt het portaal dat de moni
 melding binnen (§9b). Na een herstart van het portaal zijn de meldingen weg tot Alertmanager ze bij
 zijn volgende herhaling opnieuw stuurt (elke 5 minuten).
 
-**De magazijnportalen** hebben de startpagina ("Beheer van het berichtenmagazijn"), de wachtrij en de
-meldingen. *Wachtrij* leest de publicatie-wachtrij van het eigen magazijn: zet in het bedieningspaneel
+**De magazijnportalen** hebben de startpagina ("Beheer van het berichtenmagazijn"), de wachtrij, de
+aansluiting en de meldingen. *Wachtrij* leest de publicatie-wachtrij van het eigen magazijn: zet in het bedieningspaneel
 de notificatiedienst of de aanmelding uit, lever een bericht aan, en de aanmelding staat er binnen een
 halve minuut bij, met de oorzaak; zet hem weer aan en hij verdwijnt. Dat werkt hier wel en op ZAD nog
-niet, want daar is de verbinding met het magazijn nog niet ingericht.
+niet, want daar is de verbinding met het magazijn nog niet ingericht. *Aansluiting* leest hetzelfde
+stelseldocument als het stelselportaal, en toont alleen de inschrijving van het eigen magazijn;
+`demo/up.sh` wacht tot beide portalen die vinden.
 
 Er stuurt geen Alertmanager meldingen naartoe, net als op ZAD. Er komt dus ook
 geen hartslag: na ongeveer een kwartier toont *Meldingen* daar in rood dat de monitoring zwijgt. Dat
