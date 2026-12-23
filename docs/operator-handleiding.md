@@ -174,7 +174,11 @@ per status en bestemming, en de leeftijd van de oudste aanmelding die al had mog
   `org.jboss.resteasy.reactive.common.core.AbstractResteasyReactiveContext` en `WebApplicationException`
   op INFO, en `org.jboss.resteasy.reactive.client.logging` op WARN: de REST-client logt verzoek en
   antwoord met body op INFO, en de Profiel-aanvraag draagt het BSN. Het verkeer van de client is
-  daardoor niet in de log te krijgen, ook niet met `quarkus.rest-client.logging.scope`. De database-driver laat de rij uit zijn foutmelding
+  daardoor niet in de log te krijgen, ook niet met `quarkus.rest-client.logging.scope`. Ook
+  `org.hibernate.orm.core`, `org.hibernate.orm.jdbc.bind`, `org.hibernate.orm.jdbc.extract` en
+  `org.postgresql.core.v3.QueryExecutorImpl` staan vast op INFO: die loggen de rijen zelf, met
+  ontvanger en berichttekst. Voor onderzoek aan query's is er `org.hibernate.SQL` op DEBUG, die de
+  waarden weglaat. De database-driver laat de rij uit zijn foutmelding
   (`logServerErrorDetail=false`). Zet de root niet op DEBUG: andere bibliotheken zijn niet
   nagelopen. Een `415` noemt de reden niet: die staat op DEBUG in
   `RequestDeserializeHandler`, en die categorie is bewust niet open te zetten.

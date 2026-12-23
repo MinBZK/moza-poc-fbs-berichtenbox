@@ -121,5 +121,18 @@ val QUARKUS_OIDC_MET_TOKEN = listOf(
     "io.quarkus.oidc.runtime.OidcProvider",
 )
 
+/**
+ * De categorieën van Hibernate en de PostgreSQL-driver die de waarden van een databaserij loggen: de
+ * eerste bij elke flush de hele entiteit, zodra heel `org.hibernate` op DEBUG staat, de andere elke
+ * parameter of kolom op TRACE. Een dienst die persoonsgegevens met Hibernate opslaat, zet ze vast op
+ * INFO, met `level` en `min-level`.
+ */
+val DATABASE_MET_RIJEN = listOf(
+    "org.hibernate.orm.core",
+    "org.hibernate.orm.jdbc.bind",
+    "org.hibernate.orm.jdbc.extract",
+    "org.postgresql.core.v3.QueryExecutorImpl",
+)
+
 /** Wat een canary openzet: de root, zodat ook een categorie met een kale naam meetelt. */
 val ALLES = listOf("")
