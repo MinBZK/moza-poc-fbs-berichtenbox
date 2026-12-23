@@ -103,11 +103,15 @@ class ContractoverzichtTest {
         val voorstel = contract(publicatie(), staat = "PROPOSED", van = -1, tot = 600)
         val bijnaOp = contract(publicatie(), van = -5, tot = 10)
         val geldig = contract(publicatie(), van = -20, tot = 200)
+        val opvolger = contract(publicatie(), staat = "PROPOSED", van = 20, tot = 400)
+        val kortAfgewezen = contract(publicatie(), staat = "REJECTED", van = -3, tot = 50)
 
         assertEquals(StatusEnum.GELDIG, status(verlopen, geldig, voorstel, bijnaOp))
         assertEquals(StatusEnum.VERLOOPT_BINNENKORT, status(voorstel, bijnaOp, ingetrokken))
         assertEquals(StatusEnum.VOORGESTELD, status(verlopen, voorstel, ingetrokken))
         assertEquals(StatusEnum.INGETROKKEN, status(ingetrokken, verlopen))
+        assertEquals(StatusEnum.VERLOOPT_BINNENKORT, status(bijnaOp, opvolger))
+        assertEquals(StatusEnum.AFGEWEZEN, status(ingetrokken, kortAfgewezen))
     }
 
     @Test
