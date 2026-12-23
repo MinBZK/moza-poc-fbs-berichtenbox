@@ -116,6 +116,13 @@ Eigen meetwaarden:
 | `fbs_publicatie_opnieuw_gepland_total` | magazijn | `doel`, `oorzaak` | Mislukte pogingen waarna het magazijn de aanmelding opnieuw aanbiedt. Zelfde labels, ook vanaf de start op 0. |
 | `fbs_publicatie_opschonen_fouten_total` | magazijn | — | Rondes van `PublicatieDeliveriesOpschoner` die mislukten; de outbox groeit tot een ronde slaagt. |
 | `fbs_publicatie_achterstand_gemeten_op_seconds` | magazijn | — | Laatste geslaagde telling (sinds 1970). De telling draait elke `magazijn.publicatie.achterstand.interval` (60s); loopt deze waarde achter, dan zijn de twee hierboven verouderd. |
+| `fbs_database_bereikbaar` | magazijn | — | `1` als de laatste meting van deze pod de database bereikte. Zo niet, dan heeft `fbs_database_connections` geen waarde en blijft de rest hieronder op zijn vorige stand staan. De meting draait elke `magazijn.database.meting.interval` (60s). Neem `min()` over de pods. |
+| `fbs_database_meting_leeftijd_seconds` | magazijn | — | Hoe lang geleden de laatste meting van deze pod klaar was, geslaagd of niet; telt vanaf de start van de pod. Loopt hij op, dan hangt de meting of draait ze niet, en zegt `fbs_database_bereikbaar` niets. Neem `max()` over de pods. |
+| `fbs_database_connections`, `fbs_database_connections_maximum` | magazijn | `grens` (`rol`, `server`) | Open verbindingen volgens de database zelf, en hoeveel er mogen. `rol`: alles wat met dezelfde databaserol inlogt; op ZAD zijn dat ook het andere magazijn, het logboek, het bedieningspaneel en de simulator. `server`: alle rollen samen, zonder de plaatsen die voor de beheerder gereserveerd zijn. Heeft de rol geen eigen limiet, dan is het maximum dat van de server. Neem `max()` over de pods. |
+| `fbs_database_pool_maximum` | magazijn | `datasource` | Verbindingen die de pool van deze pod mag openen; deel `agroal_active_count` hierop. |
+| `fbs_database_omvang_bytes` | magazijn | `tabel` | Schijfruimte per tabel in het schema van dit magazijn, met indexen en grote velden; een tabel buiten de vaste lijst telt onder `overig`. Staat een tabel op slot, dan blijft de vorige stand staan. Het logboek telt alleen mee als het in hetzelfde schema staat. |
+| `fbs_database_rijen` | magazijn | `tabel` (`berichten`, `bijlagen`) | Aantal rijen, geschat door PostgreSQL: de hoogste van de lopende telling en de laatste analyse, omdat de telling na een crash op 0 begint. Na een grote wisronde loopt het aantal dus even achter. Verwijderde berichten tellen mee tot ze definitief gewist zijn. |
+| `fbs_database_bewerking_seconds_*` | magazijn | `herkomst` (`verzoek`, `achtergrond`) | Hoe lang een bewerking een verbinding vasthield, van de eerste query tot en met de commit. Bij `achtergrond` telt de tijd mee die de publicatie op haar bestemming wacht. De eigen verbinding van het logboek valt hierbuiten. |
 | `fbs_aanlevering_total` | magazijn | `uitkomst` | Elke aanlevering, ook een die de resource niet bereikt. `opgeslagen`; afgekeurd: `technische_controle` (een bijlage met een ander `mimeType` dan `application/pdf`), `geen_toestemming`, `ongeldige_invoer` (de overige `4xx`, ook een inhoud boven 1 MiB) en `te_groot` (het verzoek boven `quarkus.http.limits.max-body-size`); en niet gelukt: `tijdelijk_geweigerd` (een circuit staat open), `toestemming_onbekend` (de Profiel-service gaf geen bruikbaar antwoord), `interne_fout` en `afgebroken` (de aanleveraar haakte af vóór het antwoord). Bij `interne_fout` kan het bericht toch opgeslagen zijn, zie `LDV_OPSLAG_ONZEKER`; bij `afgebroken` ook, want de verwerking loopt door. Vanaf de start op 0. |
 | `fbs_aanlevering_toestemmingscontrole_seconds_*` | magazijn | `uitkomst` (`toegestaan`, `geweigerd`, `mislukt`) | Duur van de toestemmingscontrole bij de Profiel-service, met alle pogingen van de client. De duur van de hele aanlevering staat in `http_server_requests_seconds_*` met `uri="/aanleveringen"`. |
 | `fbs_autorisatie_besluit_total` | magazijn | `uitkomst` (`toegestaan`, `geweigerd`) | Ontvanger-checks bij het openen, wijzigen of verwijderen van een bericht of bijlage: is de vrager de ontvanger? De lijst telt niet mee: die filtert op de ontvanger en kan dus niets weigeren. Een onbekend bericht (`404`) ook niet. Vanaf de start op 0. |
@@ -131,6 +138,23 @@ Een CloudEvent dat niet op te bouwen is, bereikt `DownstreamClient` niet. Het te
 aflevering, maar wel in `fbs_publicatie_mislukt_total`, met `oorzaak="serialisatiefout"`. Loopt het
 verkeer door de eigen outway, dan ziet het magazijn alleen het certificaat van die outway: een
 certificaatfout verderop in de keten komt terug als `http_fout`.
+
+## Wat het platform van de database bewaakt
+
+Op ZAD draait de database op een server die projecten delen. De dienst `postgresql-database` belooft
+daar een database met gebruiker en backups, en een limiet op het aantal verbindingen per rol
+(`zadctl service describe postgresql-database`, geraadpleegd op 2026-12-22). Bewaking die een project
+kan aflezen, noemt de beschrijving niet.
+
+| Wat | Wie |
+|---|---|
+| De databaseserver, zijn opslag en de backups | Het platform |
+| Bereikbaarheid vanuit het magazijn, verbindingen, omvang, duur van bewerkingen | Het magazijn, met de meetwaarden hierboven en de meldingen in `beheer/` |
+| De limiet van de rol passend houden | Wij, zie [zad-gitops.md](zad-gitops.md#de-database-rol-van-een-deployment-de-connection-limit) |
+| Backups terugzetten, vrije schijfruimte op de server | Niet te zien voor een project; vraag het bij het platformteam na |
+
+Buiten ZAD verschilt de verdeling per organisatie. De meetwaarden en meldingen van het magazijn zelf
+werken op elke PostgreSQL: ze lezen alleen systeemtabellen die elke rol mag lezen.
 
 ## Labels van de dienst
 
