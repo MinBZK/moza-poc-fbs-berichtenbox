@@ -50,9 +50,7 @@ class BerichtValidatieService(
             if (bijlage.mimeType != PDF_MIME_TYPE) {
                 meting.markeer(AanleverMeting.Uitkomst.TECHNISCHE_CONTROLE)
 
-                throw DomainValidationException(
-                    "Bijlage mimeType moet $PDF_MIME_TYPE zijn (was: ${bijlage.mimeType})",
-                )
+                throw DomainValidationException("Bijlage mimeType moet $PDF_MIME_TYPE zijn")
             }
         }
 

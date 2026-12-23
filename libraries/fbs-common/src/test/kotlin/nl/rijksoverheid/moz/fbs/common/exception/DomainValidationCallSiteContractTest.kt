@@ -48,7 +48,7 @@ class DomainValidationCallSiteContractTest {
      */
     private val verbodenRefs = setOf(
         // FBS-domein REST-input
-        "afzender", "ontvanger", "onderwerp", "inhoud", "waarde",
+        "afzender", "ontvanger", "onderwerp", "inhoud", "waarde", "mimetype",
         // Generieke PII-bronnen
         "naam", "voornaam", "achternaam", "voorletters", "geboortedatum",
         "email", "mail", "telefoon", "telefoonnummer", "adres", "postcode",

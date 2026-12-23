@@ -30,8 +30,9 @@ import nl.rijksoverheid.moz.fbs.common.profiel.VoorkeurResponse
 import org.junit.jupiter.api.Assertions.assertDoesNotThrow
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertThrows
-import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 import java.time.Instant
 import java.util.UUID
 
@@ -97,15 +98,16 @@ class BerichtValidatieServiceTest {
         }
     }
 
-    @Test
-    fun `valideer niet-PDF bijlage gooit DomainValidationException met MIME-type in message`() {
-        val nietPdf = BijlageInvoer(naam = "plaatje.png", mimeType = "image/png", content = byteArrayOf(1))
+    // `mimeType` is vrije tekst van de aanleveraar, en de melding gaat naar de log en de client.
+    @ParameterizedTest
+    @ValueSource(strings = ["image/png", "Jan de Vries, 999993653", "x\r\ny"])
+    fun `valideer niet-PDF bijlage noemt het verwachte type, niet het opgegeven`(mimeType: String) {
+        val nietPdf = BijlageInvoer(naam = "plaatje.png", mimeType = mimeType, content = byteArrayOf(1))
 
         val ex = assertThrows(DomainValidationException::class.java) {
             service.valideer(maakBericht(), listOf(nietPdf))
         }
-        assertTrue(ex.message!!.contains("image/png"), "message moet daadwerkelijk MIME-type bevatten: ${ex.message}")
-        assertTrue(ex.message!!.contains("application/pdf"), "message moet verwijzen naar verwacht type: ${ex.message}")
+        assertEquals("Bijlage mimeType moet application/pdf zijn", ex.message)
     }
 
     @Test
@@ -116,10 +118,9 @@ class BerichtValidatieServiceTest {
             pdfBijlage("ook-ok.pdf"),
         )
 
-        val ex = assertThrows(DomainValidationException::class.java) {
+        assertThrows(DomainValidationException::class.java) {
             service.valideer(maakBericht(), bijlagen)
         }
-        assertTrue(ex.message!!.contains("application/msword"))
     }
 
     @Test
