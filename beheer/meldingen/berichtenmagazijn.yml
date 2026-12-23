@@ -56,6 +56,19 @@ groups:
           description: "Een open circuit breaker (503) telt mee. Wat te doen: kijk of MagazijnLogboekWeigert ook afgaat (dan is het logboek de oorzaak), anders de log op errorId's en de database."
           runbook_url: https://github.com/MinBZK/moza-poc-fbs-berichtenbox/blob/main/docs/operator-handleiding.md#meldingen
 
+      # In gewoon gebruik komt een weigering nauwelijks voor. Een aantal en geen aandeel: bij veel gewoon
+      # verkeer zou een aandeel een reeks weigeringen verbergen. Een onbekend bericht-id geeft een 404 en
+      # telt niet mee.
+      - alert: MagazijnToegangGeweigerd
+        expr: sum by (omgeving, magazijn) (increase(fbs_autorisatie_besluit_total{dienst="berichtenmagazijn", omgeving!~"pr-.*", uitkomst="geweigerd"}[15m])) > 10
+        for: 0m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Magazijn {{ $labels.magazijn }} weigert opvallend vaak toegang tot berichten"
+          description: "Zo'n tien keer of vaker in een kwartier vroeg iemand een bericht op, of wijzigde of verwijderde het, dat van een andere ontvanger is. Dat wijst op misbruik, of op een afnemer die de verkeerde ontvanger meestuurt. Wat te doen: zoek 'Autorisatie geweigerd' in de log. Welke afnemer het was, zoek je op tijdstip in het transactielog van de FSC-inway. Is ook de opgegeven ontvanger nodig: trace_id en span_id uit de logregel wijzen samen de regel in het logboek aan, voor iemand met inzage daarin."
+          runbook_url: https://github.com/MinBZK/moza-poc-fbs-berichtenbox/blob/main/docs/operator-handleiding.md#meldingen
+
       - alert: MagazijnPublicatieStaatStil
         expr: max by (omgeving, magazijn, doel) (fbs_publicatie_achterstand_oudste_seconds{dienst="berichtenmagazijn", omgeving!~"pr-.*", status="te_publiceren"}) > 900
         for: 5m

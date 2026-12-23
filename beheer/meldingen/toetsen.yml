@@ -222,6 +222,31 @@ tests:
         alertname: MagazijnPublicatieMislukt
         exp_alerts: []
 
+  # A telt door tot elf; B blijft op precies tien, en veel toegestane verzoeken tellen niet. De reeksen
+  # beginnen op 0, want daar rekent increase() niets door.
+  - name: een piek in geweigerde toegang, per magazijn
+    interval: 1m
+    input_series:
+      - series: 'fbs_autorisatie_besluit_total{dienst="berichtenmagazijn", omgeving="test", magazijn="A", uitkomst="geweigerd"}'
+        values: '0x5 4 8 11 11x40'
+      - series: 'fbs_autorisatie_besluit_total{dienst="berichtenmagazijn", omgeving="pr-512", magazijn="A", uitkomst="geweigerd"}'
+        values: '0x5 4 8 12 12x40'
+      - series: 'fbs_autorisatie_besluit_total{dienst="berichtenmagazijn", omgeving="test", magazijn="B", uitkomst="geweigerd"}'
+        values: '0x5 3 6 10 10x40'
+      - series: 'fbs_autorisatie_besluit_total{dienst="berichtenmagazijn", omgeving="test", magazijn="B", uitkomst="toegestaan"}'
+        values: '0+100x50'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: MagazijnToegangGeweigerd
+        exp_alerts: []
+      - eval_time: 15m
+        alertname: MagazijnToegangGeweigerd
+        exp_alerts:
+          - exp_labels: {severity: warning, omgeving: test, magazijn: A}
+      - eval_time: 24m
+        alertname: MagazijnToegangGeweigerd
+        exp_alerts: []
+
   # De reeks bestaat vanaf de start op 0; de andere oorzaken bij B zijn geen certificaatfout, en een
   # verwijderd bericht bij C is helemaal geen melding.
   - name: een certificaatfout meldt per bestemming, naast de definitieve mislukking
