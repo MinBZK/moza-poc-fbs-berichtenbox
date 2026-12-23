@@ -1,10 +1,7 @@
 package nl.rijksoverheid.moz.fbs.berichtenmagazijn.publicatie
 
-import io.micrometer.core.instrument.Counter
-import io.micrometer.core.instrument.MeterRegistry
 import io.quarkus.narayana.jta.QuarkusTransaction
 import io.quarkus.narayana.jta.QuarkusTransactionException
-import io.quarkus.runtime.Startup
 import io.quarkus.scheduler.Scheduled
 import jakarta.enterprise.context.ApplicationScoped
 import jakarta.persistence.EntityManager
@@ -33,21 +30,14 @@ import org.jboss.logging.Logger
  * identifier af van klasse + methode-naam. Deze bean heeft slechts één
  * `@Scheduled`-methode, dus de auto-afgeleide identifier is gegarandeerd
  * uniek — handmatige `identity` zou alleen ruis zijn.
- *
- * **`@Startup`**: de foutenteller staat zo vanaf de start op 0; `increase()` ziet de eerste fout anders niet.
  */
-@Startup
 @ApplicationScoped
 class PublicatieDeliveriesOpschoner(
     private val entityManager: EntityManager,
-    registry: MeterRegistry,
+    private val meting: OpschonenMeting,
 ) {
 
     private val log = Logger.getLogger(PublicatieDeliveriesOpschoner::class.java)
-
-    private val fouten: Counter = Counter.builder("fbs.publicatie.opschonen.fouten")
-        .description("Rondes van het opschonen van de outbox die mislukten")
-        .register(registry)
 
     @Scheduled(
         every = "{magazijn.publicatie.opschonen.interval}",
@@ -64,24 +54,26 @@ class PublicatieDeliveriesOpschoner(
 
     /**
      * De transactie ligt binnen [verwijderen], zodat ook een mislukte commit hier langskomt. De volgende
-     * ronde probeert het opnieuw (de DELETE is idempotent); de teller en de logregel maken het zichtbaar.
+     * ronde probeert het opnieuw (de DELETE is idempotent); de meting en de logregel maken het zichtbaar.
      */
     internal fun verwijderTerminaleRijen(verwijderen: () -> Int) {
         try {
             val verwijderd = verwijderen()
 
+            meting.geslaagd()
+
             if (verwijderd > 0) {
                 log.infof("Outbox-opschoning verwijderde %d GEPUBLICEERD-rijen ouder dan retentie-grens", verwijderd)
             }
         } catch (ex: PersistenceException) {
-            fouten.increment()
+            meting.mislukt()
             log.errorf(
                 Foutspoor.van(ex),
                 "Outbox-opschoning faalde (persistence) — outbox kan groeien tot volgende ronde slaagt; categorie=%s",
                 ex.javaClass.simpleName,
             )
         } catch (ex: QuarkusTransactionException) {
-            fouten.increment()
+            meting.mislukt()
             log.errorf(
                 Foutspoor.van(ex),
                 "Outbox-opschoning faalde (transactie) — outbox kan groeien tot volgende ronde slaagt; categorie=%s",
@@ -91,7 +83,7 @@ class PublicatieDeliveriesOpschoner(
             meldIllegalState(ex)
         } catch (ex: RuntimeException) {
             // Een programmeerfout: tellen en doorgooien, de scheduler logt hem zelf.
-            fouten.increment()
+            meting.mislukt()
             throw ex
         }
     }
@@ -109,7 +101,7 @@ class PublicatieDeliveriesOpschoner(
         if (emOpen) {
             // EM nog open → geen shutdown en geen DB-uitval (anders PersistenceException):
             // wijst op een echte lifecycle-/programmeerbug. ERROR zodat ops het ziet.
-            fouten.increment()
+            meting.mislukt()
             log.errorf(
                 Foutspoor.van(ex),
                 "Outbox-opschoning ISE buiten shutdown-window: onverwachte transactie-/sessie-state " +

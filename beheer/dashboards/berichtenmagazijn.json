@@ -909,7 +909,7 @@
       },
       "gridPos": {
         "h": 8,
-        "w": 12,
+        "w": 8,
         "x": 0,
         "y": 68
       },
@@ -950,8 +950,8 @@
       },
       "gridPos": {
         "h": 8,
-        "w": 12,
-        "x": 12,
+        "w": 8,
+        "x": 8,
         "y": 68
       },
       "fieldConfig": {
@@ -980,6 +980,55 @@
           },
           "expr": "sum by (magazijn) (increase(fbs_publicatie_opschonen_fouten_total{dienst=\"berichtenmagazijn\", omgeving=~\"$omgeving\", magazijn=~\"$magazijn\"}[$__rate_interval]))",
           "legendFormat": "{{magazijn}}"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Laatste ronde van het opschonen",
+      "description": "Hoe lang de laatste geslaagde ronde en de laatste ronde überhaupt geleden zijn, per magazijn. Loopt alleen 'geslaagd' op, dan mislukken de rondes; lopen ze samen door boven een dag, dan draait er geen. Staat er alleen een lijn 'laatste', dan slaagde er sinds de start nog geen. Geen lijn betekent nog geen ronde sinds de start.",
+      "id": 45,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 16,
+        "y": 68
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "time() - max by (magazijn) (fbs_publicatie_opschonen_laatste_geslaagde_ronde_seconds{dienst=\"berichtenmagazijn\", omgeving=~\"$omgeving\", magazijn=~\"$magazijn\"} > 0)",
+          "legendFormat": "geslaagd {{magazijn}}"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "time() - max by (magazijn) (fbs_publicatie_opschonen_laatste_ronde_seconds{dienst=\"berichtenmagazijn\", omgeving=~\"$omgeving\", magazijn=~\"$magazijn\"} > 0)",
+          "legendFormat": "laatste {{magazijn}}"
         }
       ]
     },

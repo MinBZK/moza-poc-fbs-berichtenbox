@@ -57,6 +57,8 @@ class PublicatieDeliveriesOpschonerIntegrationTest {
 
     private fun fouten(): Double = registry.get("fbs.publicatie.opschonen.fouten").counter().count()
 
+    private fun tijdstip(naam: String): Double = registry.get("fbs.publicatie.opschonen.$naam").gauge().value()
+
     private fun voerUit(vararg sql: String) = QuarkusTransaction.requiringNew().run {
         sql.forEach { entityManager.createNativeQuery(it).executeUpdate() }
     }
@@ -147,12 +149,15 @@ class PublicatieDeliveriesOpschonerIntegrationTest {
 
     @Test
     fun `opschoner is no-op als view leeg is`() {
-        // De opschoner vangt databasefouten zelf af; alleen de teller verraadt een mislukte ronde.
+        // De opschoner vangt databasefouten zelf af; alleen de meting verraadt een mislukte ronde.
         val foutenVoor = fouten()
+        val start = Instant.now().epochSecond
 
         opschoner.verwijderTerminaleRijen()
 
         assertEquals(foutenVoor, fouten())
+        assertTrue(tijdstip("laatste.geslaagde.ronde") >= start)
+        assertEquals(tijdstip("laatste.ronde"), tijdstip("laatste.geslaagde.ronde"))
     }
 
     // Een uitgestelde trigger faalt pas bij de commit, dus nadat de DELETE zelf slaagde.
@@ -160,6 +165,10 @@ class PublicatieDeliveriesOpschonerIntegrationTest {
     fun `een commit die de database weigert telt als mislukte ronde`() {
         insertDelivery(maakBerichtMet(), "oud", "GEPUBLICEERD", Instant.now().minus(31, ChronoUnit.DAYS))
         val foutenVoor = fouten()
+        val geslaagdVoor = tijdstip("laatste.geslaagde.ronde")
+
+        // Het tijdstip telt hele seconden; binnen dezelfde seconde ziet de vergelijking onderaan niets.
+        while (Instant.now().epochSecond.toDouble() <= geslaagdVoor) Thread.sleep(20)
 
         try {
             voerUit(
@@ -178,5 +187,6 @@ class PublicatieDeliveriesOpschonerIntegrationTest {
         }
 
         assertEquals(foutenVoor + 1, fouten())
+        assertEquals(geslaagdVoor, tijdstip("laatste.geslaagde.ronde"))
     }
 }
