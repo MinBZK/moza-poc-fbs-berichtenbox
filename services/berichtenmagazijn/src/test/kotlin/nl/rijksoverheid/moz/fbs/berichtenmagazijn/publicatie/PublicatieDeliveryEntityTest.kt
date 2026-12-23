@@ -1,11 +1,16 @@
 package nl.rijksoverheid.moz.fbs.berichtenmagazijn.publicatie
 
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.opslag.BerichtEntity
+import nl.rijksoverheid.moz.fbs.testhulp.Logvanger
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.CsvSource
 import java.time.Instant
 import java.util.UUID
 
@@ -93,11 +98,26 @@ class PublicatieDeliveryEntityTest {
     fun `toClaim mapt entity-velden naar PublicatieClaim`() {
         val entity = nieuweEntity()
         entity.id = 42L
-        val claim = entity.toClaim()
+        val claim = entity.toClaim() as PublicatieClaim
         assertEquals(42L, claim.claimId)
         assertEquals(berichtId, claim.berichtId)
         assertEquals(Publicatiedoel("aanmeld"), claim.doel)
         assertEquals(0, claim.pogingen)
+    }
+
+    @ParameterizedTest
+    @CsvSource("Geheim Doel,0", "'',0", "aanmeld,-1")
+    fun `toClaim van een niet-conforme rij geeft een onleesbare claim, en logt het doel niet`(doel: String, pogingen: Int) {
+        val entity = nieuweEntity()
+        entity.id = 42L
+        entity.doel = doel
+        entity.pogingen = pogingen
+
+        val (claim, log) = Logvanger().use { vanger -> entity.toClaim() to vanger.tekst() }
+
+        assertEquals(OnleesbareClaim(42L, berichtId), claim)
+        assertTrue(log.contains("Outbox-rij niet-conform: claimId=42"), log)
+        assertFalse(log.contains("Geheim Doel"), log)
     }
 
     // Een eerdere HTTP-fout mag niet blijven staan naast een latere time-out, en ook niet na succes.

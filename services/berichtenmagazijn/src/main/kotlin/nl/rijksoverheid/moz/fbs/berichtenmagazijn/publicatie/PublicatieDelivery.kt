@@ -42,6 +42,19 @@ value class Publicatiedoel(val key: String) {
     }
 }
 
+/** Een geclaimde outbox-rij: een aanmelding om af te leveren, of een rij waar niets mee te beginnen is. */
+sealed interface GeclaimdeRij {
+    val claimId: Long
+    val berichtId: UUID
+}
+
+/**
+ * Een rij met een waarde die het domein niet kent, bijvoorbeeld na een handmatige wijziging. Wel een
+ * claim: gooien bij het lezen draait de transactie terug, en dan houdt deze rij als oudste elke
+ * ronde de hele wachtrij tegen.
+ */
+data class OnleesbareClaim(override val claimId: Long, override val berichtId: UUID) : GeclaimdeRij
+
 /**
  * Domeinrepresentatie van een geclaimde outbox-rij die door [PublicatieStream]
  * wordt afgeleverd. Bewust géén JPA-entity zodat de stream-bean en
@@ -52,11 +65,11 @@ value class Publicatiedoel(val key: String) {
  * gebruikt om de juiste rij bij te werken.
  */
 data class PublicatieClaim(
-    val claimId: Long,
-    val berichtId: UUID,
+    override val claimId: Long,
+    override val berichtId: UUID,
     val doel: Publicatiedoel,
     val pogingen: Int,
-) {
+) : GeclaimdeRij {
     init {
         requireValid(claimId > 0) { "claimId moet positief zijn (kreeg $claimId)" }
         requireValid(pogingen >= 0) { "pogingen mag niet negatief zijn (kreeg $pogingen)" }

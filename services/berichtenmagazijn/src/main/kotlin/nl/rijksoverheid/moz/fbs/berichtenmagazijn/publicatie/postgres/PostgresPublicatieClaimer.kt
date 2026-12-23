@@ -7,9 +7,9 @@ import jakarta.transaction.Synchronization
 import jakarta.transaction.TransactionSynchronizationRegistry
 import jakarta.transaction.Transactional
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.publicatie.DeliveryStatus
+import nl.rijksoverheid.moz.fbs.berichtenmagazijn.publicatie.GeclaimdeRij
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.publicatie.Mislukoorzaak
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.publicatie.PublicatieAchterstand
-import nl.rijksoverheid.moz.fbs.berichtenmagazijn.publicatie.PublicatieClaim
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.publicatie.PublicatieClaimer
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.publicatie.PublicatieDeliveryEntity
 import org.hibernate.LockMode
@@ -36,7 +36,7 @@ internal class PostgresPublicatieClaimer(
 ) : PublicatieClaimer {
 
     @Transactional(Transactional.TxType.MANDATORY)
-    override fun claimNuVerwerkbaar(maxBatch: Int): List<PublicatieClaim> {
+    override fun claimNuVerwerkbaar(maxBatch: Int): List<GeclaimdeRij> {
         val query = entityManager.createQuery(
             """
             SELECT d FROM PublicatieDeliveryEntity d

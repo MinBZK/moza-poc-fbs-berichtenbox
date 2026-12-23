@@ -19,6 +19,9 @@ enum class Mislukoorzaak(val label: String) {
 
     /** Het bericht is verwijderd tussen het plannen en het afleveren; er is geen poging gedaan. */
     BERICHT_ONTBREEKT("bericht_ontbreekt"),
+
+    /** De opgeslagen aanmelding of het bericht zelf voldoet niet aan de eisen; er is geen poging gedaan. */
+    ONLEESBAAR("onleesbaar"),
     ;
 
     companion object {

@@ -7,13 +7,18 @@ import io.restassured.RestAssured.given
 import io.restassured.http.ContentType
 import jakarta.inject.Inject
 import jakarta.transaction.Transactional
+import nl.rijksoverheid.moz.fbs.berichtenmagazijn.opslag.Bericht
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.opslag.BerichtRepository
+import nl.rijksoverheid.moz.fbs.kern.identificatie.Bsn
+import nl.rijksoverheid.moz.fbs.kern.identificatie.Oin
 import org.awaitility.Awaitility
 import org.awaitility.Durations
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import java.time.Instant
+import java.util.UUID
 import java.util.concurrent.TimeUnit
 
 /**
@@ -45,6 +50,9 @@ class PublicatieStreamE2ETest {
 
     @Inject
     lateinit var deliveries: PublicatieDeliveryRepository
+
+    @Inject
+    lateinit var outbox: PublicatieOutbox
 
     private val aanmeld: DownstreamHttpServer
         get() = DownstreamStubLifecycle.server("aanmeld")
@@ -248,6 +256,58 @@ class PublicatieStreamE2ETest {
         val secondId = idRegex.find(bodies[1])?.groupValues?.get(1)
 
         assertEquals(firstId, secondId, "retry moet identieke CloudEvent-id hebben (deterministisch)")
+    }
+
+    /**
+     * Rijen die het magazijn niet kan lezen, stonden als oudste elke ronde vooraan en hielden alles
+     * tegen. Ze worden in één transactie stukgemaakt, zodat de poller ze niet eerder oppakt.
+     */
+    @Test
+    fun `onleesbare rijen worden MISLUKT en de aanmelding erachter gaat gewoon door`() {
+        val nu = Instant.now()
+
+        QuarkusTransaction.requiringNew().run {
+            val stukDoel = planBericht(nu.minusSeconds(600))
+            val stukBericht = planBericht(nu.minusSeconds(300))
+
+            deliveries.findByBerichtId(stukDoel).single { it.doel == "aanmeld" }.doel = "Geen Doel"
+            berichten.findEntityByBerichtId(stukBericht)!!.afzender = "kort"
+        }
+
+        lever(onderwerp = "Achter de stukke rijen", inhoud = "Inhoud")
+
+        Awaitility.await()
+            .atMost(15, TimeUnit.SECONDS)
+            .pollInterval(Durations.ONE_HUNDRED_MILLISECONDS)
+            .untilAsserted {
+                val rijen = transactioneelOphalen()
+                val onleesbaar = rijen.filter { it.laatsteOorzaak == Mislukoorzaak.ONLEESBAAR }
+
+                assertEquals(
+                    listOf("Geen Doel", "aanmeld", "default", "notificatie"),
+                    onleesbaar.filter { it.status == DeliveryStatus.MISLUKT }.map { it.doel }.sorted(),
+                )
+                assertEquals(3, rijen.count { it.status == DeliveryStatus.GEPUBLICEERD }, "de leesbare aanmeldingen")
+            }
+
+        assertEquals(1, aanmeld.aantalAanroepen)
+        assertEquals(2, notificatie.aantalAanroepen)
+    }
+
+    private fun planBericht(publicatietijdstip: Instant): UUID {
+        val bericht = Bericht(
+            berichtId = UUID.randomUUID(),
+            afzender = Oin("00000001003214345000"),
+            ontvanger = Bsn("999993653"),
+            onderwerp = "Test",
+            inhoud = "Inhoud",
+            tijdstipOntvangst = publicatietijdstip,
+            publicatietijdstip = publicatietijdstip,
+        )
+        berichten.save(bericht)
+        outbox.planDeliveries(bericht.berichtId, publicatietijdstip)
+
+        return bericht.berichtId
     }
 
     private fun lever(onderwerp: String, inhoud: String) {

@@ -12,6 +12,9 @@ import jakarta.persistence.JoinColumn
 import jakarta.persistence.ManyToOne
 import jakarta.persistence.Table
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.opslag.BerichtEntity
+import nl.rijksoverheid.moz.fbs.kern.exception.DomainValidationException
+import nl.rijksoverheid.moz.fbs.kern.exception.Foutspoor
+import org.jboss.logging.Logger
 import java.time.Instant
 
 /**
@@ -50,7 +53,7 @@ internal class PublicatieDeliveryEntity {
      * onderliggende type, waardoor Hibernate de converter een raw String
      * doorgeeft en de cast naar `Publicatiedoel` faalt met `ClassCastException`.
      * `toClaim()` en `nieuwe()` valideren rondom de boundary via
-     * `Publicatiedoel(...)`, zodat een corrupte rij alsnog bij read-tijd faalt.
+     * `Publicatiedoel(...)`; een corrupte rij wordt bij het lezen een [OnleesbareClaim].
      */
     @Column(nullable = false, length = 64)
     var doel: String = ""
@@ -90,12 +93,19 @@ internal class PublicatieDeliveryEntity {
     @Column(name = "aangemaakt_op", nullable = false)
     var aangemaaktOp: Instant = Instant.EPOCH
 
-    fun toClaim(): PublicatieClaim = PublicatieClaim(
-        claimId = id,
-        berichtId = bericht.berichtId,
-        doel = Publicatiedoel(doel),
-        pogingen = pogingen,
-    )
+    fun toClaim(): GeclaimdeRij = try {
+        PublicatieClaim(
+            claimId = id,
+            berichtId = bericht.berichtId,
+            doel = Publicatiedoel(doel),
+            pogingen = pogingen,
+        )
+    } catch (ex: DomainValidationException) {
+        // Zonder de waarde: die is per definitie onverwacht.
+        log.errorf(Foutspoor.van(ex), "Outbox-rij niet-conform: claimId=%d doel.length=%d pogingen=%d", id, doel.length, pogingen)
+
+        OnleesbareClaim(id, bericht.berichtId)
+    }
 
     /**
      * Markeer de delivery als succesvol afgeleverd. Status wordt terminal
@@ -139,6 +149,8 @@ internal class PublicatieDeliveryEntity {
     }
 
     companion object {
+        private val log = Logger.getLogger(PublicatieDeliveryEntity::class.java)
+
         // Defense-in-depth dubbel met [FoutBeschrijving.saneer]: die saneert
         // upstream tot 4 KiB; deze entity-grens vangt rauwe inserts (bv. via
         // toekomstige DB-import) op zodat een 1 MiB stack trace de rij niet

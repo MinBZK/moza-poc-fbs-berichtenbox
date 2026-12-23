@@ -25,6 +25,7 @@ const OORZAKEN: Record<string, string> = {
   SERIALISATIEFOUT: "Het magazijn kon de aanmelding niet omzetten om te versturen",
   OPBOUWFOUT: "Het magazijn kon de aanmelding niet opstellen",
   BERICHT_ONTBREEKT: "Het bericht stond niet meer in het magazijn",
+  ONLEESBAAR: "De opgeslagen gegevens van de aanmelding of het bericht kloppen niet",
   ONBEKEND: "Een oorzaak die dit portaal niet kent",
 };
 

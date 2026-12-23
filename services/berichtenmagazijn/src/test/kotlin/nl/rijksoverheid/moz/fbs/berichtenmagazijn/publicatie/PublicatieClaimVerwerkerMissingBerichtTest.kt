@@ -2,6 +2,7 @@ package nl.rijksoverheid.moz.fbs.berichtenmagazijn.publicatie
 
 import nl.mijnoverheidzakelijk.ldv.logboekdataverwerking.Logregel
 import io.opentelemetry.api.trace.SpanContext
+import io.mockk.Called
 import io.mockk.every
 import io.mockk.justRun
 import io.mockk.mockk
@@ -13,9 +14,13 @@ import io.opentelemetry.api.trace.StatusCode
 import nl.mijnoverheidzakelijk.ldv.logboekdataverwerking.LogboekContext
 import nl.mijnoverheidzakelijk.ldv.logboekdataverwerking.LogboekWriteException
 import nl.mijnoverheidzakelijk.ldv.logboekdataverwerking.ProcessingHandler
+import jakarta.persistence.PersistenceException
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.opslag.BerichtRepository
+import nl.rijksoverheid.moz.fbs.berichtenmagazijn.opslag.OnleesbareRijException
+import nl.rijksoverheid.moz.fbs.kern.exception.DomainValidationException
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import java.time.Clock
@@ -164,6 +169,45 @@ class PublicatieClaimVerwerkerMissingBerichtTest {
         assertThrows<StackOverflowError> { verwerker.verwerkEenClaim() }
 
         verify { span.end() }
+    }
+
+    @Test
+    fun `een onleesbaar bericht of een onleesbare aanmelding wordt definitief mislukt, zonder levering`() {
+        stubOntbrekendBericht()
+        every { berichten.findByBerichtId(claim.berichtId) } throws
+            OnleesbareRijException(claim.berichtId, DomainValidationException("kapot"))
+        justRun { claimer.markeerMislukt(any(), any(), any(), any(), any()) }
+        justRun { processingHandler.enforceWriteAcknowledgement(any()) }
+
+        val ldvContexten = mutableListOf<LogboekContext>()
+        every { processingHandler.addLogboekContextToSpan(span, capture(ldvContexten), any()) } returns logregels
+
+        assertTrue(verwerker.verwerkEenClaim(), "de ronde gaat door met de volgende rij")
+
+        val onleesbaar = OnleesbareClaim(claimId = 2L, berichtId = UUID.randomUUID())
+        every { claimer.claimNuVerwerkbaar(maxBatch = 1) } returns listOf(onleesbaar)
+
+        assertTrue(verwerker.verwerkEenClaim(), "de ronde gaat door met de volgende rij")
+
+        verify(exactly = 1) { claimer.markeerMislukt(claim.claimId, any(), Mislukoorzaak.ONLEESBAAR, null, null) }
+        verify(exactly = 1) { claimer.markeerMislukt(2L, any(), Mislukoorzaak.ONLEESBAAR, null, null) }
+        verify { downstreamClient wasNot Called }
+        verify(exactly = 2) { span.setAttribute("publicatie.fout", "gegevens-onleesbaar") }
+        verify(exactly = 1) { processingHandler.startSpan("publicatie-aanmeld", any()) }
+        verify(exactly = 1) { processingHandler.startSpan("publicatie-_onbekend", any()) }
+        assertEquals(listOf(claim.berichtId, onleesbaar.berichtId).map { it.toString() }, ldvContexten.map { it.dataSubjectId })
+        assertTrue(ldvContexten.all { it.status == StatusCode.ERROR && it.dataSubjectType == "BERICHT_ID_ONLY" })
+    }
+
+    // Een storing gaat over: die rij moet blijven staan voor de volgende ronde.
+    @Test
+    fun `een databasefout bij het lezen van het bericht markeert niets en draait terug`() {
+        stubOntbrekendBericht()
+        every { berichten.findByBerichtId(claim.berichtId) } throws PersistenceException("verbinding weg")
+
+        assertThrows<PersistenceException> { verwerker.verwerkEenClaim() }
+
+        verify(exactly = 0) { claimer.markeerMislukt(any(), any(), any(), any(), any()) }
     }
 
     @Test
