@@ -19,6 +19,7 @@ import nl.rijksoverheid.moz.fbs.berichtenmagazijn.opslag.Bericht
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.opslag.BerichtRepository
 import nl.rijksoverheid.moz.fbs.kern.identificatie.Bsn
 import nl.rijksoverheid.moz.fbs.kern.identificatie.Oin
+import nl.rijksoverheid.moz.fbs.testhulp.Logvanger
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -478,6 +479,41 @@ class PublicatieClaimVerwerkerEdgeCaseTest {
         verify { downstreamClient wasNot Called }
     }
 
+    // Saneren haalt een reeks van zeven cijfers weg, en die zit in ongeveer een op de negen id's.
+    @ParameterizedTest
+    @MethodSource("metTransactionId")
+    fun `de transaction-id staat onverkort in de log en in de outbox`(resultaat: DownstreamResultaat.Mislukt) {
+        stubClaimMetBericht()
+        every { processingHandler.addLogboekContextToSpan(any(), any<LogboekContext>(), any()) } returns logregels
+        justRun { processingHandler.enforceWriteAcknowledgement(any()) }
+        every { downstreamClient.lever(claim.doel, event) } returns resultaat
+        val laatsteFout = slot<String>()
+        justRun { claimer.markeerMislukt(claim.claimId, capture(laatsteFout), any(), any(), any()) }
+
+        val log = Logvanger().use { vanger ->
+            verwerker.verwerkEenClaim()
+            vanger.tekst()
+        }
+
+        assertTrue(log.contains("(Fsc-Transaction-Id=$TRANSACTION_ID)"), log)
+        assertTrue(laatsteFout.captured.endsWith("(Fsc-Transaction-Id=$TRANSACTION_ID)"), laatsteFout.captured)
+        assertFalse(laatsteFout.captured.contains("999993653"), laatsteFout.captured)
+    }
+
+    @Test
+    fun `een claim die onverwacht strandt is in de log terug te vinden`() {
+        every { claimer.claimNuVerwerkbaar(maxBatch = 1) } returns listOf(claim)
+        every { berichten.findByBerichtId(claim.berichtId) } throws IllegalStateException("rij van 999993653")
+
+        val log = Logvanger().use { vanger ->
+            assertThrows<IllegalStateException> { verwerker.verwerkEenClaim() }
+            vanger.tekst()
+        }
+
+        assertTrue(log.contains("claimId=${claim.claimId} berichtId=${claim.berichtId} doel=${claim.doel}"), log)
+        assertFalse(log.contains("999993653"), log)
+    }
+
     @Test
     fun `een verloren uitkomst noemt claim, bericht en doel, maar niet de ontvanger`() {
         val records = mutableListOf<LogRecord>()
@@ -569,6 +605,15 @@ class PublicatieClaimVerwerkerEdgeCaseTest {
             Arguments.of(DownstreamResultaat.TlsFout.bijHandshake("x"), Mislukoorzaak.TLS_FOUT, false),
             Arguments.of(DownstreamResultaat.ConfiguratieFout.voorVerzending("x"), Mislukoorzaak.CONFIGURATIEFOUT, false),
             Arguments.of(DownstreamResultaat.SerialisatieFout.voorVerzending("x"), Mislukoorzaak.SERIALISATIEFOUT, false),
+        )
+
+        const val TRANSACTION_ID = "01a2a361-2001-783c-997f-1234567de002"
+
+        @JvmStatic
+        fun metTransactionId(): List<DownstreamResultaat.Mislukt> = listOf(
+            DownstreamResultaat.HttpFout(400, null, "HTTP 400: 999993653", "HTTP 400", TRANSACTION_ID),
+            DownstreamResultaat.Timeout.bijLezen("Read-timeout", TRANSACTION_ID),
+            DownstreamResultaat.NetwerkFout.onderweg("IOException: 999993653", "IOException", TRANSACTION_ID),
         )
 
         @JvmStatic

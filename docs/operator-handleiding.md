@@ -137,10 +137,11 @@ per status en bestemming, en de leeftijd van de oudste aanmelding die al had mog
 * **`status = MISLUKT`** (`fbs_publicatie_achterstand{status="mislukt"}`): definitief mislukt, na
   `max-pogingen` retries of door een niet-herstelbare fout zoals een 4xx. `laatste_fout`,
   `laatste_oorzaak`, `laatste_http_status` en `pogingen` tonen de laatste poging. De logregel noemt de
-  status en, op het outway-pad, de `Fsc-Transaction-Id`; wat de bestemming antwoordde staat alleen in
-  `laatste_fout`, want daar kan een naam of e-mailadres in staan. Daar staat ook of een `400` van de
-  eigen outway komt (`UNKNOWN_GRANT_HASH_IN_HEADER`). Een fout in de eigen instellingen staat wel
-  volledig in de log. In het magazijnportaal
+  status en, als het verzoek door de outway ging, de `Fsc-Transaction-Id`; wat de bestemming antwoordde
+  staat alleen in `laatste_fout`, want daar kan een naam of e-mailadres in staan. Keurt het magazijn zijn
+  eigen instellingen al vóór het versturen af (`categorie=ConfiguratieFout`), dan staat de reden wel
+  volledig in de log. Een grant-hash die pas de outway afwijst, hoort daar niet bij: die
+  `UNKNOWN_GRANT_HASH_IN_HEADER` staat alleen in `laatste_fout`. In het magazijnportaal
   staan deze aanmeldingen onder *Wachtrij*, met de oorzaak, de HTTP-status en het aantal pogingen; het
   nummer daar is `id` in `publicatie_deliveries`. `laatste_fout` staat er bewust niet: die kan een stuk
   van het antwoord van de bestemming bevatten. Tijdens een uitrol vanaf een versie zonder

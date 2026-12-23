@@ -73,6 +73,8 @@ class DownstreamClientTest {
 
         /** Ruim boven een ClientHello: blijft er iets ongelezen, dan stuurt sluiten altijd een reset. */
         const val CLIENT_HELLO_MAX = 65_536
+
+        const val UUID_LENGTE = 36
     }
 
     private lateinit var server: DownstreamHttpServer
@@ -482,6 +484,44 @@ class DownstreamClientTest {
         every { config.downstreams() } returns mapOf("aanmeld" to DownstreamStub("not a url at all"))
         val resultaat = client.lever(Publicatiedoel("aanmeld"), event)
         assertTrue(resultaat is DownstreamResultaat.ConfiguratieFout)
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["https://localhost:0/events", "https://localhost:65536/events", "https://localhost:99999/events"])
+    fun `een poort die niet bestaat is een configuratiefout en geen netwerkfout`(url: String) {
+        val resultaat = client.valideerUrl(url, viaOutway = false)
+
+        assertTrue(resultaat != null && resultaat.logreden.contains("Poort"), "$resultaat")
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["https://localhost/events", "https://localhost:1/events", "https://localhost:65535/events"])
+    fun `een URL zonder poort of met een bestaande poort mag`(url: String) {
+        assertNull(client.valideerUrl(url, viaOutway = false))
+    }
+
+    // De bestemming heeft het verzoek dan al: "zeker niet verzonden" zou te weinig verantwoorden.
+    @Test
+    fun `een antwoord met een onleesbare header is een onzekere netwerkfout met transaction-id`() {
+        ServerSocket(0, 1, InetAddress.getLoopbackAddress()).use { socket ->
+            thread(isDaemon = true) {
+                socket.accept().use { connection ->
+                    connection.getInputStream().read(ByteArray(CLIENT_HELLO_MAX))
+                    connection.getOutputStream().write("HTTP/1.1 200 OK\r\nContent-Length: abc\r\n\r\n".toByteArray())
+                    connection.shutdownOutput()
+                    connection.getInputStream().readAllBytes()
+                }
+            }
+
+            every { config.downstreams() } returns
+                mapOf("aanmeld" to DownstreamStub("http://$SERVER_HOST:${socket.localPort}/events", "hash"))
+
+            val resultaat = client.lever(Publicatiedoel("aanmeld"), event) as DownstreamResultaat.NetwerkFout
+
+            assertTrue(resultaat.herstelbaar)
+            assertFalse(resultaat.zekerNietVerzonden)
+            assertEquals(UUID_LENGTE, resultaat.transactionId?.length)
+        }
     }
 
     @Test
@@ -952,14 +992,16 @@ class DownstreamClientTest {
 
         val resultaat = client.lever(Publicatiedoel("aanmeld"), event)
 
-        val reden = (resultaat as DownstreamResultaat.HttpFout).reden
+        val fout = resultaat as DownstreamResultaat.HttpFout
+        val verstuurd = server.headers.single().entries
+            .single { it.key.equals(FscOutwayHeaders.TRANSACTION_ID_HEADER, ignoreCase = true) }.value.single()
 
-        assertTrue(reden.contains("UNKNOWN_GRANT_HASH_IN_HEADER"), "body ontbreekt in de reden: $reden")
-        assertTrue(reden.contains(FscOutwayHeaders.TRANSACTION_ID_HEADER), "transaction-id ontbreekt: $reden")
+        assertTrue(fout.reden.contains("UNKNOWN_GRANT_HASH_IN_HEADER"), "body ontbreekt in de reden: ${fout.reden}")
+        assertEquals(verstuurd, fout.transactionId)
     }
 
     @Test
-    fun `een rechtstreekse downstream krijgt geen transaction-id in zijn faalreden`() {
+    fun `een rechtstreekse downstream krijgt geen transaction-id in zijn resultaat`() {
         // Zonder outway is er geen txlog om naar te verwijzen; een id in de reden zou suggereren
         // dat die correlatie bestaat.
         server.close()
@@ -970,9 +1012,7 @@ class DownstreamClientTest {
 
         val resultaat = client.lever(Publicatiedoel("aanmeld"), event)
 
-        val reden = (resultaat as DownstreamResultaat.HttpFout).reden
-
-        assertFalse(reden.contains(FscOutwayHeaders.TRANSACTION_ID_HEADER), "onterechte transaction-id: $reden")
+        assertNull((resultaat as DownstreamResultaat.HttpFout).transactionId)
     }
 
     @ParameterizedTest(name = "{0} downstream(s) met grant-hash")

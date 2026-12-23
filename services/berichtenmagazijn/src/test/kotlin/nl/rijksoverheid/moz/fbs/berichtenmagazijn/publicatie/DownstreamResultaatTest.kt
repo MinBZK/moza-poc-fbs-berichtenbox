@@ -85,4 +85,11 @@ class DownstreamResultaatTest {
         assertTrue(DownstreamResultaat.SerialisatieFout.voorVerzending("kapotte json").zekerNietVerzonden)
         assertTrue(DownstreamResultaat.ConfiguratieFout.voorVerzending("ongeldige URL").zekerNietVerzonden)
     }
+
+    // Een vergeten argument mag geen antwoordtekst in de log zetten.
+    @Test
+    fun `zonder opgegeven logreden komt de reden niet in de log`() {
+        assertEquals("HTTP 400", DownstreamResultaat.HttpFout(400, null, "HTTP 400: Jan").logreden)
+        assertEquals("Netwerkfout", DownstreamResultaat.NetwerkFout.onderweg("IOException: Jan").logreden)
+    }
 }
