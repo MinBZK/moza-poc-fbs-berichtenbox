@@ -1,10 +1,8 @@
 package nl.rijksoverheid.moz.fbs.beheerconsole.wachtrij
 
-import io.mockk.every
-import io.mockk.mockk
 import io.quarkus.runtime.StartupEvent
+import io.smallrye.config.SmallRyeConfigBuilder
 import nl.rijksoverheid.moz.fbs.testhulp.Logvanger
-import org.eclipse.microprofile.config.Config
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
@@ -26,9 +24,7 @@ class MagazijnverbindingTest {
         profiel: String = "prod",
         ingesteld: Map<String, String> = emptyMap(),
     ): Magazijnverbinding {
-        val config = mockk<Config> {
-            every { getOptionalValue(any(), String::class.java) } answers { Optional.ofNullable(ingesteld[firstArg()]) }
-        }
+        val config = SmallRyeConfigBuilder().withDefaultValues(ingesteld).build()
 
         return Magazijnverbinding(Optional.ofNullable(url), Optional.ofNullable(token), Optional.ofNullable(tls), profiel, config)
     }
@@ -84,12 +80,18 @@ class MagazijnverbindingTest {
     @ValueSource(
         strings = [
             "quarkus.tls.trust-all=true",
+            "quarkus.tls.trust-all=1",
+            "quarkus.tls.trust-all=yes",
+            "quarkus.tls.beheer.trust-all=on",
             "quarkus.tls.hostname-verification-algorithm=NONE",
             "quarkus.tls.beheer.trust-all=true",
             "quarkus.tls.\"beheer\".trust-all=true",
             "quarkus.tls.beheer.hostname-verification-algorithm=none",
             "quarkus.rest-client.verify-host=false",
             "quarkus.rest-client.magazijn-beheerpoort.verify-host=false",
+            "quarkus.rest-client.verify-host=0",
+            "quarkus.rest-client.magazijn-beheerpoort.verify-host=no",
+            "quarkus.rest-client.magazijn-beheerpoort.hostname-verifier=io.quarkus.restclient.NoopHostnameVerifier",
         ],
     )
     fun `https zonder controle van het certificaat start niet`(instelling: String) {
@@ -111,6 +113,7 @@ class MagazijnverbindingTest {
             "quarkus.tls.beheer.trust-all" to "false",
             "quarkus.tls.beheer.hostname-verification-algorithm" to "HTTPS",
             "quarkus.tls.anders.trust-all" to "true",
+            "quarkus.rest-client.verify-host" to "yes",
         )
 
         assertEquals("", startlog(verbinding(HTTPS, TOKEN, ingesteld = ingesteld)))
