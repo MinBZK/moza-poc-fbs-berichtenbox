@@ -298,11 +298,16 @@ services:
     image: fbs-demo/fbs-magazijnportaal:demo
     profiles: [demo]
     depends_on:
+      stelselregister:
+        condition: service_started
       keycloak:
         condition: service_healthy
     ports:
       - "${DEMO_BIND:-127.0.0.1}:8190:8093"
       - "127.0.0.1:28190:28093"
+    env_file:
+      - path: demo/generated/beheerconsole.env
+        required: false
     environment:
       TZ: Europe/Amsterdam
       QUARKUS_PROFILE: dev
@@ -310,6 +315,10 @@ services:
       MAGAZIJN_OIN: "00000000000000100000"
       # De beheerpoort van het eigen magazijn, voor de wachtrij; onder dev zonder token.
       MAGAZIJN_BEHEERPOORT_URL: http://berichtenmagazijn-a:28090
+      # Het stelseldocument, voor de aansluiting; dezelfde uitgever, omgeving en root als het stelselportaal.
+      STELSELREGISTER_URL: http://stelselregister:8094
+      STELSELDOCUMENT_UITGEVER_OIN: ${STELSELDOCUMENT_UITGEVER_OIN:-00000000000000001000}
+      STELSELDOCUMENT_OMGEVING: demo
       # Inloggen bij de Keycloak hierboven; het profiel dev neemt ook een bearer-token aan.
       QUARKUS_OIDC_AUTH_SERVER_URL: http://keycloak:8080/realms/fbs-demo
       QUARKUS_OIDC_CLIENT_ID: beheerportaal
@@ -325,17 +334,25 @@ services:
     image: fbs-demo/fbs-magazijnportaal:demo
     profiles: [demo]
     depends_on:
+      stelselregister:
+        condition: service_started
       keycloak:
         condition: service_healthy
     ports:
       - "${DEMO_BIND:-127.0.0.1}:8191:8093"
       - "127.0.0.1:28191:28093"
+    env_file:
+      - path: demo/generated/beheerconsole.env
+        required: false
     environment:
       TZ: Europe/Amsterdam
       QUARKUS_PROFILE: dev
       QUARKUS_HTTP_HOST: 0.0.0.0
       MAGAZIJN_OIN: "00000001823288444000"
       MAGAZIJN_BEHEERPOORT_URL: http://berichtenmagazijn-b:28090
+      STELSELREGISTER_URL: http://stelselregister:8094
+      STELSELDOCUMENT_UITGEVER_OIN: ${STELSELDOCUMENT_UITGEVER_OIN:-00000000000000001000}
+      STELSELDOCUMENT_OMGEVING: demo
       # Inloggen bij de Keycloak hierboven; het profiel dev neemt ook een bearer-token aan.
       QUARKUS_OIDC_AUTH_SERVER_URL: http://keycloak:8080/realms/fbs-demo
       QUARKUS_OIDC_CLIENT_ID: beheerportaal

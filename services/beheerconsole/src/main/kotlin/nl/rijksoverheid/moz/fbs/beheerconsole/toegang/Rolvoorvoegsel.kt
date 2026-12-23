@@ -33,7 +33,9 @@ class StelselRolvoorvoegsel : Rolvoorvoegsel {
 class MagazijnRolvoorvoegsel(
     @ConfigProperty(name = "beheerconsole.magazijn.oin") oin: Optional<String>,
 ) : Rolvoorvoegsel {
-    override val waarde = "magazijn-${geldig(oin.orElse(""))}-"
+    val oin: String = geldig(oin.orElse(""))
+
+    override val waarde = "magazijn-${this.oin}-"
 
     companion object {
         fun geldig(oin: String): String = try {

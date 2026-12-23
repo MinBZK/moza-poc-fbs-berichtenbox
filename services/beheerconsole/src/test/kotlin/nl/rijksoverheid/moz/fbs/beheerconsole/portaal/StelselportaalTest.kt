@@ -47,12 +47,17 @@ class StelselportaalTest {
         assertEquals(setOf("Stelsel", "Ik", "Meldingen", "Specificatie"), spec.tags)
         assertTrue("schemas/Stelseloverzicht" in spec.componenten)
         assertTrue("responses/BadGateway" in spec.componenten)
-        assertTrue(spec.componenten.none { "Aanmelding" in it }, spec.componenten.toString())
+        assertTrue(spec.componenten.none { "Aanmelding" in it || "Aansluiting" in it }, spec.componenten.toString())
     }
 
     @Test
     fun `de wachtrij van een magazijn ontbreekt`() {
         given().`when`().get("/api/v1/aanmeldingen?status=WACHTEND").then().statusCode(404)
+    }
+
+    @Test
+    fun `de aansluiting van een magazijn ontbreekt`() {
+        given().`when`().get("/api/v1/aansluiting").then().statusCode(404)
     }
 
     @Test
@@ -75,6 +80,7 @@ class StelselportaalTest {
         assertTrue("Deze pagina bestaat niet" in app, "geen melding voor een pad zonder scherm")
         assertFalse("Beheer berichtenmagazijn" in app, "het magazijnportaal zit in de bundel")
         assertFalse("api/v1/aanmeldingen" in app, "de bundel leest de wachtrij van een magazijn")
+        assertFalse("api/v1/aansluiting" in app, "de bundel leest de aansluiting van een magazijn")
         assertTrue("api/v1/stelsel" in app, "de bundel roept de API van het stelsel niet aan")
     }
 

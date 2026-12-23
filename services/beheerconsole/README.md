@@ -12,7 +12,7 @@ Uit deze module komen twee beheerportalen. Welk portaal een build is, kiest de b
 | `beheerconsole.portaal` | Portaal | Onderdelen | Image |
 |---|---|---|---|
 | `stelsel` (standaard) | Stelselportaal, bij de stelselbeheerder | stelsel, meldingen | `fbs-beheerconsole` |
-| `magazijn` | Magazijnportaal, naast elk magazijn | wachtrij, meldingen | `fbs-magazijnportaal` |
+| `magazijn` | Magazijnportaal, naast elk magazijn | wachtrij, aansluiting, meldingen | `fbs-magazijnportaal` |
 
 ```bash
 # -DskipTests bij het magazijnportaal: de -D gaat ook naar de test-JVM, en de tests zonder eigen
@@ -101,16 +101,17 @@ hoofdstuk 5, en [`magazijnportaal.md`](../../demo/environment/zad-demo/magazijnp
 Quarkus start de Vite-devserver erachter (Quinoa); een wijziging in `src/main/webui` is direct
 zichtbaar. Quinoa installeert zelf Node `24.22.2` in `.quinoa/`, dus een eigen Node is niet nodig.
 
-Het stelseloverzicht (`/stelsel`, alleen in het stelselportaal) leest het stelseldocument bij een
-stelselregister. Lokaal:
+Beide portalen lezen het stelseldocument bij een stelselregister en verifiëren het. Het stelselportaal
+toont alle aangesloten magazijnen (`/stelsel`), het magazijnportaal alleen het eigen magazijn
+(`/aansluiting`): of het erin staat, met welke naam en welk adres.
 
 | Variabele | Standaard in dev | Betekenis |
 |---|---|---|
-| `STELSELREGISTER_URL` | `http://localhost:8094` | Het stelselregister; buiten dev en test alleen `https://` |
+| `STELSELREGISTER_URL` | `http://localhost:8094` | Het stelselregister; buiten dev en test alleen `https://`. Leeg buiten dev: het stelselportaal start niet; het magazijnportaal wel, het scherm zegt dat de instellingen niet kloppen en de start logt `STELSELREGISTER_NIET_INGERICHT`. Met een adres gelden de regels hieronder in beide portalen |
 | `STELSELDOCUMENT_ROOT_PEM` | leeg | De root van de stelselbeheerder (PEM). In dev leeg toegestaan (`NIET_GETOETST`); daarbuiten weigert de start zonder root |
 | `FBS_BEHEERCONSOLE_UNSAFE_ZONDER_ROOT` | `false` | Start buiten dev en test BEWUST zonder root; logt bij elke start `STELSELDOCUMENT_NIET_GETOETST` voor alert-routing |
-| `STELSELDOCUMENT_UITGEVER_OIN` | `00000000000000001000` | De OIN van de stelselbeheerder |
-| `STELSELDOCUMENT_OMGEVING` | `lokaal` | De omgeving waarvoor de console het document accepteert |
+| `STELSELDOCUMENT_UITGEVER_OIN` | `00000000000000001000` | De OIN van de stelselbeheerder; buiten dev verplicht zodra er een adres is |
+| `STELSELDOCUMENT_OMGEVING` | `lokaal` | De omgeving waarvoor de console het document accepteert; buiten dev verplicht zodra er een adres is |
 
 De wachtrij (`/wachtrij`, alleen in het magazijnportaal) leest de publicatie-wachtrij bij het eigen
 magazijn, op de [beheerportaal-API](../../docs/beheerportaal-api.md) van zijn beheerpoort. Het scherm
@@ -150,7 +151,7 @@ of start het stelselregister met een eigen keystore (`docs/operator-handleiding-
 | `src/main/webui/src/onderdelen/<naam>/` | De schermen van één onderdeel; `onderdeel.tsx` exporteert ze. |
 | `src/main/webui/src/portalen/` | Per portaal de titel en de onderdelen. |
 | `src/main/webui/src/main.tsx` | Start het portaal waarvoor de build is gemaakt (`@portaal`). |
-| `src/main/kotlin/` | De backend: security-headers en de API van de schermen, per onderdeel een package (`stelsel/`, `meldingen/`). |
+| `src/main/kotlin/` | De backend: security-headers en de API van de schermen, per onderdeel een package (`stelsel/`, `aansluiting/`, `wachtrij/`, `meldingen/`). |
 
 ## Tests van de schermen
 

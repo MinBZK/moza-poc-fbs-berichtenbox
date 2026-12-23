@@ -18,6 +18,10 @@ export function MagazijnStartPagina() {
           en de aanmeldingen die definitief mislukt zijn.
         </p>
         <p>
+          Onder Aansluiting staat of het magazijn in het stelseldocument staat, met welke naam en welk
+          adres.
+        </p>
+        <p>
           Verkeer en fouten in de tijd staan in de dashboards van de monitoring. De meldingen die
           daaruit voortkomen, komen hier binnen, onder Meldingen.
         </p>

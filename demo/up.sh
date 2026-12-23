@@ -485,6 +485,14 @@ t = datetime.strptime(h[:19], "%Y-%m-%dT%H:%M:%S").replace(tzinfo=timezone.utc).
 sys.exit(0 if t >= float(sys.argv[1]) - 2 else f"laatste hartslag {h} is van vóór deze start")
 '
 wacht_op "stelselportaal toetst het stelseldocument" beheerconsole python3 -c "$STELSEL_CHECK"
+# Elk magazijnportaal vindt zijn eigen magazijn in datzelfde document.
+AANSLUITING_CHECK="$PORTAAL_API"'
+for poort in (8190, 8191):
+    a = portaal(poort, "/api/v1/aansluiting")
+    if a["verificatie"]["status"] != "GELDIG" or "inschrijving" not in a:
+        sys.exit(f"portaal {poort}: {a}")
+'
+wacht_op "magazijnportalen vinden hun inschrijving"  stelselregister python3 -c "$AANSLUITING_CHECK"
 wacht_op "prometheus leest elk target"               prometheus    python3 -c "$TARGETS_CHECK"
 wacht_op "hartslag gaat af in prometheus"            prometheus    python3 -c "$WATCHDOG_CHECK"
 wacht_op "hartslag in het stelselportaal"            alertmanager  python3 -c "$HARTSLAG_CHECK" "$HARTSLAG_VANAF"

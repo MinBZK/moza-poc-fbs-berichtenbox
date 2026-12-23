@@ -5,6 +5,7 @@ import "@nldd/design-system/table";
 import "@nldd/design-system/text-cell";
 import "@nldd/design-system/rich-text";
 import { useEffect, useState } from "react";
+import { langeDatum } from "../../shell/datum";
 import { GeenStelseldocument, haalStelseloverzicht, type Stelseloverzicht } from "./api";
 
 const VERIFICATIE = {
@@ -12,15 +13,6 @@ const VERIFICATIE = {
   ONGELDIG: { variant: "critical", tekst: "Het stelseldocument is niet geldig" },
   NIET_GETOETST: { variant: "warning", tekst: "Het stelseldocument is niet getoetst" },
 } as const;
-
-// Een ongeldig document kan elke waarde bevatten; een onleesbare datum mag het scherm niet breken.
-const datum = (iso: string) => {
-  const d = new Date(iso);
-
-  if (Number.isNaN(d.getTime())) return iso;
-
-  return new Intl.DateTimeFormat("nl-NL", { dateStyle: "long", timeStyle: "short", timeZone: "Europe/Amsterdam" }).format(d);
-};
 
 export function StelselPagina() {
   const [overzicht, setOverzicht] = useState<Stelseloverzicht>();
@@ -56,9 +48,9 @@ function Overzicht({ overzicht }: { overzicht: Stelseloverzicht }) {
         <nldd-rich-text>
           <p>
             Uitgegeven door {document.uitgever} voor de omgeving {document.omgeving}, op{" "}
-            {datum(document.uitgegevenOp)}. Geldig tot {datum(document.geldigTot)}.
+            {langeDatum(document.uitgegevenOp)}. Geldig tot {langeDatum(document.geldigTot)}.
           </p>
-          {ondertekening && <p>Het ondertekencertificaat verloopt op {datum(ondertekening.certificaatGeldigTot)}.</p>}
+          {ondertekening && <p>Het ondertekencertificaat verloopt op {langeDatum(ondertekening.certificaatGeldigTot)}.</p>}
         </nldd-rich-text>
       )}
       <nldd-table columns="minmax(200px,1fr) 220px minmax(240px,1fr)" accessible-label="Aangesloten magazijnen">

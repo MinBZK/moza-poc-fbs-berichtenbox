@@ -23,8 +23,8 @@ class StelseldocumentlezerTest {
     private fun lezer(root: String? = Testketen.geldig.rootPem) = Stelseldocumentlezer(
         object : StelseldocumentConfig {
             override fun root(): Optional<String> = Optional.ofNullable(root)
-            override fun uitgever(): String = Testketen.OIN
-            override fun omgeving(): String = Testketen.OMGEVING
+            override fun uitgever(): Optional<String> = Optional.of(Testketen.OIN)
+            override fun omgeving(): Optional<String> = Optional.of(Testketen.OMGEVING)
             override fun unsafeZonderRoot(): Boolean = false
         },
     )
@@ -82,8 +82,8 @@ class StelseldocumentlezerTest {
         val gelezen = Stelseldocumentlezer(
             object : StelseldocumentConfig {
                 override fun root(): Optional<String> = Optional.of(Testketen.andereUitgever.rootPem)
-                override fun uitgever(): String = Testketen.OIN
-                override fun omgeving(): String = Testketen.OMGEVING
+                override fun uitgever(): Optional<String> = Optional.of(Testketen.OIN)
+                override fun omgeving(): Optional<String> = Optional.of(Testketen.OMGEVING)
                 override fun unsafeZonderRoot(): Boolean = false
             },
         ).lees(Testketen.andereUitgever.document(nu), nu)
@@ -144,8 +144,8 @@ class StelseldocumentlezerTest {
             val gelezen = Stelseldocumentlezer(
                 object : StelseldocumentConfig {
                     override fun root(): Optional<String> = Optional.of(keten.rootPem)
-                    override fun uitgever(): String = Testketen.OIN
-                    override fun omgeving(): String = Testketen.OMGEVING
+                    override fun uitgever(): Optional<String> = Optional.of(Testketen.OIN)
+                    override fun omgeving(): Optional<String> = Optional.of(Testketen.OMGEVING)
                     override fun unsafeZonderRoot(): Boolean = false
                 },
             ).lees(keten.document(nu), nu)

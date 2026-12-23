@@ -5,7 +5,10 @@ import io.smallrye.config.WithDefault
 import io.smallrye.config.WithName
 import java.util.Optional
 
-/** Wat een afnemer vooraf vastlegt om het stelseldocument te kunnen verifiëren. */
+/**
+ * Wat een afnemer vooraf vastlegt om het stelseldocument te kunnen verifiëren. De uitgever en de
+ * omgeving zijn verplicht zodra er een stelselregister is; dat controleert [StelselregisterAdres].
+ */
 @ConfigMapping(prefix = "beheerconsole.stelseldocument")
 interface StelseldocumentConfig {
 
@@ -16,10 +19,10 @@ interface StelseldocumentConfig {
     fun root(): Optional<String>
 
     /** De OIN van de stelselbeheerder: `iss` en het `serialNumber` van het ondertekencertificaat. */
-    fun uitgever(): String
+    fun uitgever(): Optional<String>
 
     /** De omgeving waarvoor deze console het document accepteert (`environment`). */
-    fun omgeving(): String
+    fun omgeving(): Optional<String>
 
     /** Buiten dev en test zonder root starten; alleen bewust, zie `StelselregisterAdres`. */
     @WithName("unsafe-zonder-root")

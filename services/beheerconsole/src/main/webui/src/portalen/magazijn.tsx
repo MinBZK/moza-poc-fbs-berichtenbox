@@ -1,3 +1,4 @@
+import { aansluiting } from "../onderdelen/aansluiting/onderdeel";
 import { meldingen } from "../onderdelen/meldingen/onderdeel";
 import { magazijnStart } from "../onderdelen/start/magazijn";
 import { wachtrij } from "../onderdelen/wachtrij/onderdeel";
@@ -8,5 +9,5 @@ export const portaal: Portaal = {
   titel: "Berichtenmagazijn",
   ondertitel: "Beheer",
   paginatitel: "Beheer berichtenmagazijn",
-  onderdelen: [magazijnStart, wachtrij, meldingen],
+  onderdelen: [magazijnStart, wachtrij, aansluiting, meldingen],
 };
