@@ -1,0 +1,23 @@
+meta {
+  name: 3. Certificaten van het eigen magazijn
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrlBeheerconsole}}/api/v1/certificaten
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{toegangstoken}}
+}
+
+headers {
+  Accept: application/json
+}
+
+docs {
+  Alleen in het magazijnportaal (omgeving `magazijnportaal-a`); het stelselportaal geeft een 404.
+}

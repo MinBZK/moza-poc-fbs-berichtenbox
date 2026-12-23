@@ -109,6 +109,14 @@ tags:
       nooit de waarde. Gaf het magazijn geen antwoord, dan volgt `502`, met dezelfde typen als bij de
       aanmeldingen.
     x-beheerportaal: magazijn
+  - name: Certificaten
+    description: |
+      Wanneer de certificaten van het eigen magazijn verlopen. Alleen in het magazijnportaal.
+
+      `GET /certificaten` leest het certificaat van het adres in het stelseldocument, en van de adressen
+      die bij het portaal zijn ingesteld. Een adres dat niet te lezen is, staat in de lijst met de reden.
+      Certificaten waarmee het magazijn zich bij een ander meldt, zijn zo niet te lezen en ontbreken.
+    x-beheerportaal: magazijn
   - name: Ik
     description: Wie er ingelogd is, en met welke rollen
   - name: Meldingen
@@ -196,6 +204,28 @@ paths:
           $ref: '#/components/responses/InternalServerError'
         '502':
           $ref: '#/components/responses/BadGateway'
+
+  /certificaten:
+    get:
+      tags: [Certificaten]
+      operationId: getCertificaten
+      summary: De certificaten van het eigen magazijn en wanneer ze verlopen
+      responses:
+        '200':
+          description: Per adres het certificaat, of waarom het niet gelezen is
+          headers:
+            API-Version:
+              $ref: '#/components/headers/API-Version'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Certificatenlijst'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '406':
+          $ref: '#/components/responses/NotAcceptable'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
 
   /aanmeldingen:
     get:
@@ -463,6 +493,48 @@ components:
         magazijnUrl:
           type: string
           description: Het adres waarop een afnemer het magazijn zoekt; in een geldig document een https-URL
+
+    Certificatenlijst:
+      x-beheerportaal: magazijn
+      type: object
+      required: [certificaten, _links]
+      properties:
+        certificaten:
+          type: array
+          items:
+            $ref: '#/components/schemas/Certificaat'
+        _links:
+          $ref: '#/components/schemas/Links'
+
+    Certificaat:
+      x-beheerportaal: magazijn
+      type: object
+      required: [naam, status]
+      properties:
+        naam:
+          type: string
+          description: Waar het certificaat bij hoort
+          example: inway
+        adres:
+          type: string
+          description: Waar het gelezen is; ontbreekt als het adres niet bekend is
+          example: inway.magazijn.example:443
+        status:
+          type: string
+          description: |
+            `VERLOOPT_BINNENKORT`: binnen 28 dagen. `NIET_GELEZEN`: `reden` zegt waarom, en
+            `geldigVanaf` en `geldigTot` ontbreken.
+          enum: [GELDIG, VERLOOPT_BINNENKORT, VERLOPEN, NOG_NIET_GELDIG, NIET_GELEZEN]
+        geldigVanaf:
+          type: string
+          format: date-time
+        geldigTot:
+          type: string
+          format: date-time
+        reden:
+          type: string
+          description: Waarom het certificaat niet gelezen is
+          example: Het adres is niet bereikbaar, of biedt geen certificaat aan.
 
     Instellingenlijst:
       x-beheerportaal: magazijn

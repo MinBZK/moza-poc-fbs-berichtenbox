@@ -104,7 +104,9 @@ zichtbaar. Quinoa installeert zelf Node `24.22.2` in `.quinoa/`, dus een eigen N
 Beide portalen lezen het stelseldocument bij een stelselregister en verifiëren het. Het stelselportaal
 toont alle aangesloten magazijnen (`/stelsel`), het magazijnportaal alleen het eigen magazijn
 (`/aansluiting`): of het erin staat, met welke naam en welk adres. Op datzelfde scherm staan de
-instellingen van het magazijn die aandacht vragen, zoals een beveiliging die uit staat.
+instellingen van het magazijn die aandacht vragen, zoals een beveiliging die uit staat, en wanneer zijn
+certificaten verlopen. Die laatste leest het portaal zelf, door TLS op te zetten en het aangeboden
+certificaat te bekijken; het heeft er geen sleutel voor nodig en bouwt nooit een verbinding op.
 
 | Variabele | Standaard in dev | Betekenis |
 |---|---|---|
@@ -121,6 +123,7 @@ halve minuut, tot de gebruiker dat pauzeert:
 
 | Variabele | Standaard in dev | Betekenis |
 |---|---|---|
+| `MAGAZIJN_CERTIFICATEN` | leeg | Adressen waarvan het magazijnportaal het certificaat leest, naast het adres in het stelseldocument: `<naam>=<host>:<poort>`, met komma's ertussen. Een regel die niet klopt, houdt de start tegen |
 | `MAGAZIJN_BEHEERPOORT_URL` | `http://localhost:28090` | De beheerpoort van het eigen magazijn. Leeg buiten dev: het portaal start, het scherm zegt dat de instellingen niet kloppen en de start logt `WACHTRIJ_NIET_INGERICHT` |
 | `BEHEERPORTAAL_TOKEN` | leeg | Hetzelfde token als bij het magazijn. Buiten dev en test verplicht zodra er een adres is |
 | `FBS_BEHEERPOORT_TLS` | leeg | `podnetwerk` staat buiten dev en test een `http://`-adres toe; elke start logt dan `BEHEERPOORT_ONVERSLEUTELD` |

@@ -8,6 +8,7 @@ import "@nldd/design-system/spacer";
 import { useEffect, useState } from "react";
 import { langeDatum } from "../../shell/datum";
 import { haalAansluiting, type Aansluiting } from "./api";
+import { Certificaten } from "./Certificaten";
 import { Instellingen } from "./Instellingen";
 
 export function AansluitingPagina() {
@@ -37,6 +38,18 @@ export function AansluitingPagina() {
       {fout && <nldd-banner variant="critical" text="De aansluiting is niet opgehaald" supporting-text={fout.message} />}
       {!fout && !aansluiting && <p>Het stelseldocument wordt opgehaald.</p>}
       {aansluiting && <Stand aansluiting={aansluiting} />}
+      <nldd-spacer size="32" />
+      <nldd-title size="display-4">
+        <h2>Certificaten</h2>
+      </nldd-title>
+      <nldd-rich-text>
+        <p>
+          Dit zijn de certificaten die je magazijn aan anderen laat zien. Certificaten waarmee het zich
+          zelf bij een ander meldt, zoals die van de outway, staan er niet bij.
+        </p>
+      </nldd-rich-text>
+      <nldd-spacer size="16" />
+      <Certificaten />
       <nldd-spacer size="32" />
       <nldd-title size="display-4">
         <h2>Instellingen</h2>

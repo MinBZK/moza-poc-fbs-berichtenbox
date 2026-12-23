@@ -13,9 +13,9 @@ const document_ = {
 };
 const geldig = { oin: OIN, verificatie: { status: "GELDIG" }, inschrijving, document: document_ };
 
-// De instellingen op dit scherm hebben hun eigen test; hier blijven ze aan het laden.
+// De instellingen en de certificaten hebben hun eigen test; hier blijven ze aan het laden.
 const bootsStelselNa = (antwoord: () => Response | Promise<Response>) =>
-  bootsApiNa((pad) => (pad.endsWith("/instellingen") ? new Promise<Response>(() => {}) : antwoord()));
+  bootsApiNa((pad) => (pad.endsWith("/aansluiting") ? antwoord() : new Promise<Response>(() => {})));
 
 const toonMet = (antwoord: object) => {
   bootsStelselNa(() => json(antwoord));
@@ -108,18 +108,20 @@ test("een fout toont de melding en geen oordeel", async () => {
   expect(tekst(scherm)).not.toContain("wordt opgehaald");
 });
 
-test("een storing bij het stelselregister laat de instellingen van het magazijn staan, en andersom", async () => {
-  const storing = () => json({ type: "urn:fbs:fout:keten-fout" }, 502);
+test("een storing bij één deel laat de andere delen staan", async () => {
+  const antwoorden: Record<string, object> = {
+    "/aansluiting": geldig,
+    "/certificaten": { certificaten: [{ naam: "inway", status: "GELDIG", geldigTot: "2027-06-01T10:00:00Z" }] },
+    "/instellingen": { meldingen: [] },
+  };
+  const goed = ["Je magazijn staat in het stelseldocument", "De gelezen certificaten zijn geldig", "Het magazijn meldt geen onveilige instellingen"];
+  const mis = ["De aansluiting is niet opgehaald", "De certificaten zijn niet opgehaald", "De instellingen zijn niet opgehaald"];
 
-  bootsApiNa((pad) => (pad.endsWith("/instellingen") ? json({ meldingen: [] }) : storing()));
-  expect(banners(await toon(<AansluitingPagina />))).toEqual([
-    ["critical", "De aansluiting is niet opgehaald"],
-    ["success", "Het magazijn meldt geen onveilige instellingen"],
-  ]);
+  for (const [i, kapot] of Object.keys(antwoorden).entries()) {
+    bootsApiNa((pad) =>
+      pad.endsWith(kapot) ? json({ type: "urn:fbs:fout:keten-fout" }, 502) : json(antwoorden[pad.slice(pad.lastIndexOf("/"))]),
+    );
 
-  bootsApiNa((pad) => (pad.endsWith("/instellingen") ? storing() : json(geldig)));
-  expect(banners(await toon(<AansluitingPagina />))).toEqual([
-    ["success", "Je magazijn staat in het stelseldocument"],
-    ["critical", "De instellingen zijn niet opgehaald"],
-  ]);
+    expect(banners(await toon(<AansluitingPagina />)).map(([, titel]) => titel)).toEqual(goed.map((t, j) => (i === j ? mis[j] : t)));
+  }
 });

@@ -23,6 +23,24 @@ export const haalInstellingen = () =>
     vorm: "het antwoord was geen lijst met instellingen; log mogelijk opnieuw in",
   }).then((lijst) => lijst.meldingen);
 
+// De typen volgen het schema Certificatenlijst.
+export interface Certificaat {
+  naam: string;
+  adres?: string;
+  status: "GELDIG" | "VERLOOPT_BINNENKORT" | "VERLOPEN" | "NOG_NIET_GELDIG" | "NIET_GELEZEN";
+  geldigVanaf?: string;
+  geldigTot?: string;
+  reden?: string;
+}
+
+export const haalCertificaten = () =>
+  haalVanBron<{ certificaten: Certificaat[] }>("api/v1/certificaten", {
+    configuratie: "de instellingen van het portaal kloppen niet; opnieuw proberen helpt niet",
+    bron: "de certificaten waren niet te lezen",
+    portaal: "het portaal kon de certificaten niet lezen",
+    vorm: "het antwoord was geen lijst met certificaten; log mogelijk opnieuw in",
+  }).then((lijst) => lijst.certificaten);
+
 export const haalAansluiting = () =>
   haalVanBron<Aansluiting>("api/v1/aansluiting", {
     configuratie: "het portaal is niet ingesteld op het stelselregister, dus opnieuw proberen helpt niet",
