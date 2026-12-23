@@ -315,6 +315,12 @@ waarmee het magazijn haar bij de start logt:
 | `BEHEERPOORT_ZONDER_TOKEN` | `METRICS_AUTH_TOKEN` | Niet onveilig: de meetgegevens blijven dicht |
 | `BEHEERPOORT_TOKEN_TE_KORT` | het genoemde token | Niet onveilig: het token geldt niet |
 
+Daar staat ook wanneer de certificaten van het magazijn verlopen. Het portaal leest dat van het adres in
+het stelseldocument, en van elk adres in `MAGAZIJN_CERTIFICATEN`, bijvoorbeeld
+`inway=inway.example:443,manager=manager.example:443`. Vanaf 28 dagen voor het einde waarschuwt het
+scherm; er gaat geen melding uit. Het certificaat waarmee de outway zich bij een ander meldt, is zo niet te
+lezen: houd die datum zelf bij.
+
 Een uitzondering die pas na de start verandert, ziet het scherm na de volgende start: het magazijn
 beoordeelt zijn instellingen dan.
 

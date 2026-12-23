@@ -250,6 +250,7 @@ Wat je hoe dan ook moet weten:
 | `FBS_BEHEERPOORT_TLS` | leeg | Verplicht buiten dev/test zodra er een `BEHEERPORTAAL_TOKEN` is: `app` (TLS op de beheerpoort) of `podnetwerk` (bewust zonder; logt `BEHEERPOORT_ONVERSLEUTELD`) |
 | `MAGAZIJN_OIN` | leeg | De OIN van het magazijn naast welk een magazijnportaal draait; de rollen in Keycloak heten `magazijn-<OIN>-<rol>`. Het magazijnportaal start niet zonder geldige OIN, het stelselportaal leest hem niet |
 | `MAGAZIJN_BEHEERPOORT_URL` | per profiel | Beheerpoort van het eigen magazijn, waar het magazijnportaal de publicatie-wachtrij leest, met hetzelfde `BEHEERPORTAAL_TOKEN` en `FBS_BEHEERPOORT_TLS` als het magazijn. Leeg = het scherm zegt dat de instellingen niet kloppen (`WACHTRIJ_NIET_INGERICHT` bij de start) |
+| `MAGAZIJN_CERTIFICATEN` | leeg | Adressen waarvan het magazijnportaal het certificaat leest, naast het adres in het stelseldocument: `<naam>=<host>:<poort>`, met komma's ertussen (inway, manager) |
 | `FBS_MEETGEGEVENS_OMGEVING` | `DEPLOYMENT_NAME`, anders `onbekend` (`lokaal` in dev/test) | Het label `omgeving` op elke reeks; de alertregels in `beheer/` tellen per omgeving en sluiten `pr-*` uit. Zet hem buiten ZAD per omgeving |
 
 ## Plannen
