@@ -140,9 +140,11 @@ class PublicatieClaimVerwerkerMissingBerichtTest {
         // propagerende fout niet gemaskeerd wordt.
         stubOntbrekendBericht()
         justRun { claimer.markeerMislukt(any(), any(), any(), any(), any()) }
+
         every {
             processingHandler.addLogboekContextToSpan(any(), any<LogboekContext>(), any())
         } throws IllegalStateException("ldv stuk")
+
         justRun { processingHandler.enforceWriteAcknowledgement(any()) }
 
         assertThrows<IllegalStateException> { verwerker.verwerkEenClaim() }

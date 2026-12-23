@@ -5,7 +5,6 @@ import jakarta.persistence.EntityManager
 import jakarta.transaction.Transactional
 import java.time.Instant
 
-/** Welke aanmeldingen de wachtrij toont. */
 enum class Wachtrijstatus {
     /** Mag gepubliceerd worden en is dat nog niet; ook tussen twee pogingen in. */
     WACHTEND,
@@ -40,10 +39,12 @@ class Wachtrij(private val entityManager: EntityManager) {
 
     @Transactional
     fun lees(status: Wachtrijstatus, pagina: Int, paginagrootte: Int): Wachtrijpagina {
-        // Wachtend: de oudste eerst, die wijst de storing aan. Mislukt: de nieuwste eerst.
+        // Wachtend: de oudste eerst, die wijst de storing aan. Mislukt: de laatste mislukking eerst, en niet
+        // het laatst aangeleverde bericht, want publiceren kan weken na het aanleveren zijn. De volgorde is
+        // die van idx_deliveries_mislukt.
         val (filter, volgorde) = when (status) {
             Wachtrijstatus.WACHTEND -> "d.status = 'TE_PUBLICEREN' AND b.publicatietijdstip <= now()" to "wacht_sinds, d.id"
-            Wachtrijstatus.MISLUKT -> "d.status = 'MISLUKT'" to "d.id DESC"
+            Wachtrijstatus.MISLUKT -> "d.status = 'MISLUKT'" to "d.volgende_poging DESC, d.id DESC"
         }
 
         val totaal = entityManager

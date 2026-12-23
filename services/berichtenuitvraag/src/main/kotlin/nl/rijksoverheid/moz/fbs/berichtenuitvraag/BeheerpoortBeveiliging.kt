@@ -19,14 +19,14 @@ import java.util.concurrent.atomic.AtomicBoolean
  * - op `/q/metrics` dat uit `fbs.beheerpoort.token` (`METRICS_AUTH_TOKEN`, van het platform) of uit
  *   `fbs.beheerpoort.extra-token` (`BEHEERPOORT_EXTRA_TOKEN`, voor een eigen Prometheus);
  * - onder `/q/beheerportaal` dat uit `fbs.beheerportaal.token` of, om zonder onderbreking te
- *   wisselen, uit `fbs.beheerportaal.token-volgend`.
+ *   wisselen, uit `fbs.beheerportaal.token-volgend`. Alleen een dienst met een beheerportaal-API stelt die in.
  *
  * Op elk ander pad geldt geen enkel token. De regel zelf staat in [BeheerpoortToegang]. Een
  * geweigerd verzoek krijgt een kale 401 met `WWW-Authenticate: Bearer`, zonder body.
  *
  * Op de router van de beheerpoort, niet als [io.quarkus.vertx.http.runtime.filters.Filters]:
  * die bereiken alleen de applicatiepoort. De handler staat vóór elke route die een pad bedient,
- * zodat ook een pad dat later op de beheerpoort bijkomt achter het token valt.
+ * zodat een pad dat later op de beheerpoort bijkomt dicht is tot het in [Onderdeel] staat.
  *
  * Per dienst en niet in fbs-common, om dezelfde reden als `SecurityHeadersRegistratie`: een
  * observer op een Vert.x-type in fbs-common zou elke consumer erven, ook die zonder HTTP-laag.

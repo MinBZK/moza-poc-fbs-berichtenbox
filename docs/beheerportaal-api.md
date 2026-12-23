@@ -71,8 +71,7 @@ Overwogen en afgewezen:
      meetgegevens deelt elk component in de deployment; dat kan zolang die tokens hier niet gelden.
    - **De meetgegevens-tokens gelden er niet.** `METRICS_AUTH_TOKEN` en `BEHEERPOORT_EXTRA_TOKEN`
      liggen bij Prometheus en de scraper van het platform; die mogen meetwaarden lezen, geen
-     beheerhandeling doen. Nu laat `BeheerpoortBeveiliging` elk ingesteld token op de hele beheerpoort
-     toe. `BeheerpoortToegang` krijgt een toewijzing van token naar pad die standaard weigert: de
+     beheerhandeling doen. `BeheerpoortToegang` wijst elk token aan een pad toe en weigert standaard: de
      meetgegevens-tokens alleen op een vaste lijst (`/q/metrics`, `/q/metrics/*`), het
      beheerportaal-token alleen onder `/q/beheerportaal/`, en elk ander pad zonder geldend token dicht.
    - **Beslissen op het genormaliseerde pad** (`RoutingContext.normalizedPath()`), niet op het ruwe.
@@ -153,9 +152,8 @@ Daarom:
   de validatie in de handler dat samen.
 - **Wat JAX-RS op de applicatiepoort vanzelf doet, doet hier één gedeelde Vert.x-handler per
   dienst:** de security-headers met de strikte API-policy (`default-src 'none'`), niet de soepelere
-  policy die `SecurityHeaders.voorPad` aan alles onder `/q` geeft. `CSP_STRIKT` is nu `private`;
-  `SecurityHeaders` krijgt daarvoor een functie `voorApi()`, met een test die op
-  `/q/beheerportaal/v1/*` `default-src 'none'` verwacht. `Filters` en `SecurityHeadersRegistratie`
+  policy die `SecurityHeaders.voorPad` aan alles onder `/q` geeft. `SecurityHeaders.voorApi()` geeft
+  die policy, met een test die op `/q/beheerportaal/v1/*` `default-src 'none'` verwacht. `Filters` en `SecurityHeadersRegistratie`
   bereiken de beheerpoort niet. Verder: `API-Version` uit een eigen versieconstante van de
   beheerportaal-spec (de bestaande `ApiInfo` komt alleen uit de publieke spec), fouten als `application/problem+json` met de
   bestaande foutcodes, een vangnet dat een 5xx maskeert met correlation-id, en **validatie van de
@@ -171,6 +169,8 @@ Daarom:
   gegevens van ondernemers: het logboekfilter (`LogboekContextDefaultFilter`) draait op de beheerpoort
   niet. Een route die toch persoonsgegevens raakt, zoals het opvragen van verwerkingen (#1494), krijgt
   eerst een eigen vastlegging in het logboek, en wacht op rollen (#1798), zie hoofdstuk 1, punt 4.
+- **Geen HAL-links.** De enige afnemer is het portaal, dat zelf bladert met `page` en `totalPages`. Een
+  lijst heeft hier dus geen `_links`.
 - **Verder dezelfde afspraken** als de publieke API: `/v1` in het pad, camelCase JSON, `GET` leest
   toestand, en een beheerhandeling is een `POST` op een eigen pad (`.../_<handeling>`, zoals
   `_verlengen` bij de sessies), idempotent waar dat kan. De spec gaat door de ADR-lint

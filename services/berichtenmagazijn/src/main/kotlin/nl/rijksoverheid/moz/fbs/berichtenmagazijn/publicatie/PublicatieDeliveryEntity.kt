@@ -130,6 +130,7 @@ internal class PublicatieDeliveryEntity {
         laatsteFout = fout.take(MAX_FOUT_LENGTE)
         laatsteOorzaak = oorzaak
         laatsteHttpStatus = httpStatus
+
         if (volgendePoging == null) {
             status = DeliveryStatus.MISLUKT
         } else {

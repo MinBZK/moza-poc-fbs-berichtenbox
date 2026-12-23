@@ -7,6 +7,17 @@ info:
     publiek adres, en eist een eigen bearer-token.
 
     Alleen lezen. Er staan geen gegevens van ontvangers in, en niets uit de inhoud van een bericht.
+
+    ## Foutcodes
+
+    | `type` | Status | Betekenis |
+    |---|---|---|
+    | `urn:fbs:fout:ongeldig-verzoek` | 400, 405 | Een parameter ontbreekt of is ongeldig, of het pad kent alleen `GET` (zie `Allow`) |
+    | `urn:fbs:fout:niet-gevonden` | 404 | Dit pad bestaat niet |
+    | `urn:fbs:fout:interne-fout` | 500 | Onverwachte fout; `instance` draagt de correlatie-id |
+
+    Een 401 heeft geen body en geen `API-Version`: hij komt van de beheerpoort zelf, die op elk pad
+    hetzelfde antwoordt en zo niet verraadt welke paden er zijn.
   contact:
     name: MijnOverheid Zakelijk
     email: moza@minbzk.nl
@@ -37,7 +48,7 @@ paths:
       description: |
         Na het opslaan meldt het magazijn elk bericht aan bij zijn bestemmingen. `WACHTEND` geeft de
         aanmeldingen die gepubliceerd mogen worden en dat nog niet zijn, de oudste eerst. `MISLUKT`
-        geeft de aanmeldingen die het magazijn niet opnieuw probeert, de nieuwste eerst.
+        geeft de aanmeldingen die het magazijn niet opnieuw probeert, de laatste mislukking eerst.
       parameters:
         - name: status
           in: query
@@ -84,7 +95,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
         '401':
-          description: Geen geldig token; zonder body
+          $ref: '#/components/responses/Unauthorized'
         '500':
           description: Onverwachte fout; `instance` draagt de correlatie-id
           headers:
@@ -110,7 +121,7 @@ paths:
               schema:
                 type: object
         '401':
-          description: Geen geldig token; zonder body
+          $ref: '#/components/responses/Unauthorized'
 
 components:
   securitySchemes:
@@ -121,9 +132,20 @@ components:
   headers:
     API-Version:
       description: Versie van de API
+      required: true
       schema:
         type: string
         example: "0.1.0"
+
+  responses:
+    Unauthorized:
+      description: Geen geldig token; zonder body
+      headers:
+        WWW-Authenticate:
+          required: true
+          schema:
+            type: string
+            enum: [Bearer]
 
   schemas:
     Aanmeldingenlijst:
