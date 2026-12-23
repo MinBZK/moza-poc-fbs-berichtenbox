@@ -12,7 +12,7 @@ Uit deze module komen twee beheerportalen. Welk portaal een build is, kiest de b
 | `beheerconsole.portaal` | Portaal | Onderdelen | Image |
 |---|---|---|---|
 | `stelsel` (standaard) | Stelselportaal, bij de stelselbeheerder | stelsel, meldingen | `fbs-beheerconsole` |
-| `magazijn` | Magazijnportaal, naast elk magazijn | meldingen | `fbs-magazijnportaal` |
+| `magazijn` | Magazijnportaal, naast elk magazijn | wachtrij, meldingen | `fbs-magazijnportaal` |
 
 ```bash
 # -DskipTests bij het magazijnportaal: de -D gaat ook naar de test-JVM, en de tests zonder eigen
@@ -111,6 +111,20 @@ stelselregister. Lokaal:
 | `FBS_BEHEERCONSOLE_UNSAFE_ZONDER_ROOT` | `false` | Start buiten dev en test BEWUST zonder root; logt bij elke start `STELSELDOCUMENT_NIET_GETOETST` voor alert-routing |
 | `STELSELDOCUMENT_UITGEVER_OIN` | `00000000000000001000` | De OIN van de stelselbeheerder |
 | `STELSELDOCUMENT_OMGEVING` | `lokaal` | De omgeving waarvoor de console het document accepteert |
+
+De wachtrij (`/wachtrij`, alleen in het magazijnportaal) leest de publicatie-wachtrij bij het eigen
+magazijn, op de [beheerportaal-API](../../docs/beheerportaal-api.md) van zijn beheerpoort. Het scherm
+toont wat er wacht en wat definitief mislukt is, zonder gegevens van ontvangers, en ververst elke
+halve minuut:
+
+| Variabele | Standaard in dev | Betekenis |
+|---|---|---|
+| `MAGAZIJN_BEHEERPOORT_URL` | `http://localhost:28090` | De beheerpoort van het eigen magazijn. Leeg buiten dev: het portaal start, het scherm zegt dat de instellingen niet kloppen en de start logt `WACHTRIJ_NIET_INGERICHT` |
+| `BEHEERPORTAAL_TOKEN` | leeg | Hetzelfde token als bij het magazijn. Buiten dev en test verplicht zodra er een adres is |
+| `FBS_BEHEERPOORT_TLS` | leeg | `podnetwerk` staat buiten dev en test een `http://`-adres toe; elke start logt dan `BEHEERPOORT_ONVERSLEUTELD` |
+
+Geeft het magazijn geen lijst, dan antwoordt de API met een 502: `keten-fout` bij een storing,
+`configuratie-mismatch` als het adres ontbreekt of het magazijn het token weigert.
 
 De meldingen (`/meldingen`) komen van Alertmanager, met `POST /q/meldingen` op de beheerpoort (28093, zijn
 webhook-formaat) en het bearer-token uit `MELDINGEN_TOKEN`. In dev en test mag het zonder token;

@@ -3,16 +3,39 @@ package nl.rijksoverheid.moz.fbs.beheerconsole.portaal
 import com.atlassian.oai.validator.OpenApiInteractionValidator
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
+import com.fasterxml.jackson.databind.node.ArrayNode
+import com.fasterxml.jackson.databind.node.ObjectNode
 import com.fasterxml.jackson.dataformat.yaml.YAMLFactory
 import io.restassured.RestAssured.given
 import nl.rijksoverheid.moz.fbs.beheerconsole.specificatie.Portaalspec
 
 /** De spec als boom, met wat de portaaltests erover willen weten. */
-class Specboom(private val boom: JsonNode) {
+data class Specboom(private val boom: JsonNode) {
 
     val paden: Set<String> get() = boom.path("paths").fieldNames().asSequence().toSet()
 
     val tags: Set<String> get() = boom.path("tags").map { it.path("name").asText() }.toSet()
+
+    /**
+     * Deze spec zonder wat bij een ander portaal hoort: de gemarkeerde tags met hun operaties, en de
+     * gemarkeerde componenten. Op de JSON-boom en los van `Portaalspec`, zodat een fout daar opvalt.
+     */
+    fun voor(portaal: String): Specboom {
+        val kopie = boom.deepCopy<ObjectNode>()
+        val vreemd = { knoop: JsonNode -> knoop.path(Portaalspec.EXTENSIE).asText(portaal) != portaal }
+        val vreemdeTags = kopie["tags"].filter(vreemd).map { it["name"].asText() }.toSet()
+
+        (kopie["tags"] as ArrayNode).removeIf(vreemd)
+
+        kopie["paths"].forEach { pad ->
+            (pad as ObjectNode).removeIf { operatie -> operatie.path("tags").any { it.asText() in vreemdeTags } }
+        }
+
+        (kopie["paths"] as ObjectNode).removeIf { it.isEmpty }
+        kopie["components"].forEach { (it as ObjectNode).removeIf(vreemd) }
+
+        return Specboom(kopie)
+    }
 
     /** Elk component als `<soort>/<naam>`, zoals in een `$ref` na `#/components/`. */
     val componenten: Set<String>

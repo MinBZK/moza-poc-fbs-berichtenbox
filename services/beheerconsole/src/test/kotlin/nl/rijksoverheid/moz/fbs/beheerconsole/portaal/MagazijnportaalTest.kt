@@ -1,5 +1,6 @@
 package nl.rijksoverheid.moz.fbs.beheerconsole.portaal
 
+import com.atlassian.oai.validator.restassured.OpenApiValidationFilter
 import io.quarkus.runtime.StartupEvent
 import io.quarkus.test.junit.QuarkusTest
 import io.quarkus.test.junit.QuarkusTestProfile
@@ -34,6 +35,7 @@ class MagazijnportaalProfiel : QuarkusTestProfile {
         "beheerconsole.stelseldocument.uitgever" to "",
         "beheerconsole.stelseldocument.omgeving" to "",
         "quarkus.rest-client.stelselregister.url" to "",
+        "quarkus.rest-client.magazijn-beheerpoort.url" to "",
     )
 }
 
@@ -69,12 +71,27 @@ class MagazijnportaalTest {
     }
 
     @Test
+    fun `zonder adres van het magazijn zegt de wachtrij dat het portaal niet is ingericht`() {
+        given().filter(OpenApiValidationFilter("openapi/beheerconsole-api.yaml"))
+            .`when`().get("/api/v1/aanmeldingen?status=WACHTEND").then()
+            .statusCode(502)
+            .contentType("application/problem+json")
+            .body("type", equalTo("urn:fbs:fout:configuratie-mismatch"))
+    }
+
+    @Test
     fun `de spec beschrijft alleen dit portaal`() {
         val spec = Specboom.gepubliceerd()
 
-        assertEquals(setOf("/ik", "/meldingen", "/openapi.json"), spec.paden)
-        assertEquals(setOf("Ik", "Meldingen", "Specificatie"), spec.tags)
-        assertTrue(spec.componenten.none { "Stelsel" in it || it == "responses/BadGateway" }, spec.componenten.toString())
+        assertEquals(setOf("/aanmeldingen", "/ik", "/meldingen", "/openapi.json"), spec.paden)
+        assertEquals(setOf("Aanmeldingen", "Ik", "Meldingen", "Specificatie"), spec.tags)
+        assertTrue(spec.componenten.none { "Stelsel" in it }, spec.componenten.toString())
+        assertTrue("schemas/Aanmeldingenlijst" in spec.componenten)
+    }
+
+    @Test
+    fun `het gepubliceerde document is de geschreven spec van dit portaal`() {
+        assertEquals(Specboom.geschreven().voor(Portaal.MAGAZIJN), Specboom.gepubliceerd())
     }
 
     @Test
@@ -109,6 +126,7 @@ class MagazijnportaalTest {
         assertTrue("Deze pagina bestaat niet" in app, "geen melding voor een pad zonder scherm")
         assertFalse("Beheer berichtenstelsel" in app, "het stelselportaal zit in de bundel")
         assertFalse("api/v1/stelsel" in app, "de bundel roept de API van het stelsel aan")
+        assertTrue("api/v1/aanmeldingen" in app, "de bundel leest de wachtrij van het magazijn niet")
     }
 
     @Test

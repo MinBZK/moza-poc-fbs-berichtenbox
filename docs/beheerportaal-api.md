@@ -231,6 +231,10 @@ dezelfde vragen, #1472 en #1473.
 |---|---|---|
 | Magazijn | `GET /q/beheerportaal/v1/aanmeldingen` | De wachtende en definitief mislukte aanmeldingen (#1803) |
 
+Het magazijnportaal toont deze route onder *Wachtrij*. Zijn backend leest hem met hetzelfde token en
+geeft de schermen een eigen `GET /api/v1/aanmeldingen`, met de rol meekijker; `MagazijncontractTest` in
+de beheerconsole houdt het portaal aan de spec van het magazijn.
+
 Bij het bouwen zijn drie dingen anders gekozen dan hierboven:
 
 - **Geen vrije fouttekst, ook niet voor een beheerder.** `laatste_fout` kan een stuk van het antwoord van
@@ -244,8 +248,9 @@ Bij het bouwen zijn drie dingen anders gekozen dan hierboven:
 ## Wat dit nog niet regelt
 
 - **De netwerkregel op ZAD.** De eerste route, de publicatie-wachtrij van het magazijn (#1803), staat er,
-  met het token per pad, de padtest uit hoofdstuk 1 en de startcontrole op transport. Op ZAD is de API
-  nog niet ingericht: zonder `BEHEERPORTAAL_TOKEN` weigert hij daar elk verzoek.
+  met het token per pad, de padtest uit hoofdstuk 1 en de startcontrole op transport. Op ZAD zijn de API en
+  het portaal nog niet ingericht: zonder `BEHEERPORTAAL_TOKEN` weigert de API daar elk verzoek, en zonder
+  `MAGAZIJN_BEHEERPOORT_URL` zegt het scherm dat het geen toegang heeft.
 - **TLS op de beheerpoort.** Tot die er is, draait de beheerportaal-API op ZAD en Fundament met de
   klep `podnetwerk` open, en logt elke start `BEHEERPOORT_ONVERSLEUTELD`.
 - **Fundament.** `charts/fbs-dienst` kent de beheerpoort nog niet: geen `containerPort`, geen

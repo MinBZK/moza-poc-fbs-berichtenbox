@@ -19,8 +19,11 @@ tot het eerste magazijnscherm (#1802). Elk heeft een geheugenlimiet van 384 Mi (
 meting), in `test` en in elke preview, en tot hoofdstuk 2b een oauth2-proxy: de kosten schalen met
 twee JVM's maal (1 + het aantal open PR's).
 
-Het portaal heeft nu alleen de gedeelde schil, een startpagina en de meldingen. Er stuurt nog geen
-Alertmanager meldingen naartoe, dus die lijst blijft leeg.
+Het portaal heeft nu de gedeelde schil, een startpagina, de wachtrij en de meldingen. Er stuurt nog geen
+Alertmanager meldingen naartoe, dus die lijst blijft leeg. De wachtrij is hier nog niet ingericht: het
+scherm zegt dat, en de start logt `WACHTRIJ_NIET_INGERICHT`. Het vraagt per portaal
+`MAGAZIJN_BEHEERPOORT_URL`, `BEHEERPORTAAL_TOKEN` en `FBS_BEHEERPOORT_TLS=podnetwerk`, en de laatste twee
+ook bij het magazijn ([`docs/beheerportaal-api.md`](../../../docs/beheerportaal-api.md), hoofdstuk 1).
 
 Dit bestand is de eenmalige inrichting. **Doe hem voordat de PR die de componenten aan `deploy.yml`
 toevoegt uit draft gaat**: een draft- of gestapelde PR rolt niet uit, dus de eerste run die de

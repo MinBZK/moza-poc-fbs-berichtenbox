@@ -1,0 +1,59 @@
+package nl.rijksoverheid.moz.fbs.beheerconsole.wachtrij
+
+import jakarta.ws.rs.GET
+import jakarta.ws.rs.HeaderParam
+import jakarta.ws.rs.Path
+import jakarta.ws.rs.Produces
+import jakarta.ws.rs.QueryParam
+import jakarta.ws.rs.core.HttpHeaders
+import jakarta.ws.rs.core.MediaType
+import org.eclipse.microprofile.rest.client.inject.RegisterRestClient
+import java.time.Instant
+
+/**
+ * De beheerportaal-API van het magazijn, op zijn beheerpoort. Het contract is
+ * `berichtenmagazijn-beheerportaal-api.yaml` in de module van het magazijn; `MagazijncontractTest`
+ * houdt deze client daaraan.
+ */
+@RegisterRestClient(configKey = MagazijnClient.CONFIG)
+@Path("/q/beheerportaal/v1")
+interface MagazijnClient {
+
+    /** `null` als het magazijn een lege body of een JSON-`null` stuurt. */
+    @GET
+    @Path("/aanmeldingen")
+    @Produces(MediaType.APPLICATION_JSON)
+    fun aanmeldingen(
+        @HeaderParam(HttpHeaders.AUTHORIZATION) autorisatie: String?,
+        @QueryParam("status") status: String,
+        @QueryParam("page") pagina: Int,
+        @QueryParam("pageSize") paginagrootte: Int,
+    ): Magazijnlijst?
+
+    companion object {
+        const val CONFIG = "magazijn-beheerpoort"
+    }
+}
+
+/**
+ * Elk veld is nullable, ook wat de spec verplicht stelt: van een ontbrekend getal maakt Jackson anders
+ * stil een 0, en dan leest een onvolledig antwoord als "er wacht niets". [WachtrijResource] weigert het.
+ */
+data class Magazijnlijst(
+    val aanmeldingen: List<Magazijnaanmelding?>?,
+    val page: Int?,
+    val pageSize: Int?,
+    val totalElements: Long?,
+    val totalPages: Long?,
+)
+
+/** [oorzaak] als tekst: een nieuwer magazijn kan een oorzaak noemen die dit portaal niet kent. */
+data class Magazijnaanmelding(
+    val id: Long?,
+    val doel: String?,
+    val wachtSinds: Instant?,
+    val pogingen: Int?,
+    val volgendePoging: Instant?,
+    val oorzaak: String?,
+    val httpStatus: Int?,
+)

@@ -136,9 +136,12 @@ per status en bestemming, en de leeftijd van de oudste aanmelding die al had mog
   3. De poller draait niet (geen pod, een hangende scheduler). Daar hoort geen logregel bij.
 * **`status = MISLUKT`** (`fbs_publicatie_achterstand{status="mislukt"}`): definitief mislukt, na
   `max-pogingen` retries of door een niet-herstelbare fout zoals een 4xx. `laatste_fout`,
-  `laatste_oorzaak`, `laatste_http_status` en `pogingen` tonen de laatste poging. Tijdens een uitrol
-  vanaf een versie zonder `laatste_oorzaak` kan een oude pod een poging doen zonder die kolom bij te
-  werken; `laatste_fout` is dan leidend.
+  `laatste_oorzaak`, `laatste_http_status` en `pogingen` tonen de laatste poging. In het magazijnportaal
+  staan deze aanmeldingen onder *Wachtrij*, met de oorzaak, de HTTP-status en het aantal pogingen; het
+  nummer daar is `id` in `publicatie_deliveries`. `laatste_fout` staat er bewust niet: die kan een stuk
+  van het antwoord van de bestemming bevatten. Tijdens een uitrol vanaf een versie zonder
+  `laatste_oorzaak` kan een oude pod een poging doen zonder die kolom bij te werken; `laatste_fout` is
+  dan leidend.
   Forensisch onderzoek vereist behoud: de opschoner verwijdert deze rijen niet. Ze verdwijnen pas
   met het bericht zelf, als de retentie dat definitief wist (de FK cascadeert).
 * **`status = GEPUBLICEERD` ouder dan retentie-interval**: `PublicatieDeliveriesOpschoner`
@@ -280,6 +283,10 @@ lezen, en toont de wachtende en definitief mislukte aanmeldingen zonder gegevens
   `app` als de beheerpoort zelf TLS heeft (`quarkus.management.ssl.certificate.*` of
   `quarkus.management.tls-configuration-name`), `podnetwerk` als u bewust op het netwerk tussen de pods
   vertrouwt. Dat laatste logt bij elke start `BEHEERPOORT_ONVERSLEUTELD`.
+
+Het magazijnportaal leest de API met `MAGAZIJN_BEHEERPOORT_URL` (de beheerpoort van dit magazijn), hetzelfde
+`BEHEERPORTAAL_TOKEN` en, bij een `http://`-adres, `FBS_BEHEERPOORT_TLS=podnetwerk`. Zonder adres logt het
+portaal bij de start `WACHTRIJ_NIET_INGERICHT`.
 
 ## Meldingen
 
