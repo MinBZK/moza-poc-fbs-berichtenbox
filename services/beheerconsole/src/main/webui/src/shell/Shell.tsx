@@ -39,9 +39,10 @@ export function Shell({ titel, ondertitel, onderdelen, ik, children }: ShellProp
 
   return (
     // Zonder nldd-shell krijgt nldd-page een eigen scrollvak dat bij ons nooit hoeft te scrollen, maar in
-    // recente browsers het muiswiel wel tegenhoudt. Met de shell scrolt het document.
+    // recente browsers het muiswiel wel tegenhoudt. Met de shell scrolt het document. Geen sticky-header:
+    // het designsysteem houdt dan geen ruimte vrij, en een link met focus verdwijnt achter de kop (WCAG 2.4.11).
     <nldd-shell>
-      <nldd-page sticky-header>
+      <nldd-page>
         <nldd-skip-link slot="header" href="#inhoud" />
         <nldd-top-navigation-bar slot="header" logo-title={titel} logo-subtitle={ondertitel} website-title={titel}>
           <nldd-menu-bar slot="global" accessible-label="Hoofdmenu">
@@ -62,7 +63,8 @@ export function Shell({ titel, ondertitel, onderdelen, ik, children }: ShellProp
             <nldd-menu-bar-item text={`Uitloggen (${ik.naam})`} href={import.meta.env.BASE_URL + "uitloggen"} />
           </nldd-menu-bar>
         </nldd-top-navigation-bar>
-        <main id="inhoud">{children}</main>
+        {/* Geen main: die zet nldd-page er zelf al omheen. */}
+        <div id="inhoud">{children}</div>
         <nldd-page-footer slot="footer" />
       </nldd-page>
     </nldd-shell>
