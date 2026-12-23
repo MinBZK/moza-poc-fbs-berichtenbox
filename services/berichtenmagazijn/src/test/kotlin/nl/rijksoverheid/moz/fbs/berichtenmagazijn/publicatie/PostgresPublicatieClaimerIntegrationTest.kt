@@ -119,7 +119,7 @@ class PostgresPublicatieClaimerIntegrationTest {
         val claim = claimer.claimNuVerwerkbaar(maxBatch = 10).first { it.berichtId == berichtId }
 
         val later = nu.plusSeconds(30)
-        claimer.markeerMislukt(claim.claimId, "test-fout", Mislukoorzaak.TIMEOUT, volgendePoging = later)
+        claimer.markeerMislukt(claim.claimId, "test-fout", Mislukoorzaak.TIMEOUT, volgendePoging = later, httpStatus = null)
 
         val rij = deliveries.findById(claim.claimId)!!
         assertEquals(DeliveryStatus.TE_PUBLICEREN, rij.status)
@@ -135,12 +135,14 @@ class PostgresPublicatieClaimerIntegrationTest {
         val berichtId = maakBericht(nu.minusSeconds(60))
         val claim = claimer.claimNuVerwerkbaar(maxBatch = 10).first { it.berichtId == berichtId }
 
-        claimer.markeerMislukt(claim.claimId, "definitief mislukt", Mislukoorzaak.HTTP_FOUT, volgendePoging = null)
+        claimer.markeerMislukt(claim.claimId, "definitief mislukt", Mislukoorzaak.HTTP_FOUT, volgendePoging = null, httpStatus = 404)
 
         val rij = deliveries.findById(claim.claimId)!!
         assertEquals(DeliveryStatus.MISLUKT, rij.status)
         assertEquals(1, rij.pogingen)
         assertEquals("definitief mislukt", rij.laatsteFout)
+        assertEquals(Mislukoorzaak.HTTP_FOUT, rij.laatsteOorzaak)
+        assertEquals(404, rij.laatsteHttpStatus)
     }
 
     @Test
@@ -192,7 +194,7 @@ class PostgresPublicatieClaimerIntegrationTest {
     private fun markeer(berichtId: UUID, oorzaak: Mislukoorzaak, volgendePoging: Instant?) {
         val claim = claimer.claimNuVerwerkbaar(maxBatch = 100).first { it.berichtId == berichtId && it.doel.key == AANMELD }
 
-        claimer.markeerMislukt(claim.claimId, "test", oorzaak, volgendePoging)
+        claimer.markeerMislukt(claim.claimId, "test", oorzaak, volgendePoging, null)
     }
 
     // Op de plek waar elke mislukking langskomt: een retry telt apart van een definitieve mislukking.
@@ -260,7 +262,7 @@ class PostgresPublicatieClaimerIntegrationTest {
         val claims = claimer.claimNuVerwerkbaar(maxBatch = 100).filter { it.doel.key == AANMELD }.associateBy { it.berichtId }
 
         claimer.markeerGeslaagd(claims.getValue(ids[0]).claimId, nu)
-        claimer.markeerMislukt(claims.getValue(ids[1]).claimId, "test", Mislukoorzaak.HTTP_FOUT, volgendePoging = null)
+        claimer.markeerMislukt(claims.getValue(ids[1]).claimId, "test", Mislukoorzaak.HTTP_FOUT, volgendePoging = null, httpStatus = null)
 
         val rijen = achterstand.telRijen().associateBy { it.status to it.doel }
         val anderen = config.downstreams().keys - AANMELD

@@ -186,6 +186,34 @@
             <plugin>
                 <groupId>org.openapitools</groupId>
                 <artifactId>openapi-generator-maven-plugin</artifactId>
+                <executions>
+                    <!-- Alleen de modellen: de routes staan op de beheerpoort, en die kent geen JAX-RS.
+                         Eigen pakket, anders overschrijft hij gelijknamige modellen van de publieke spec. -->
+                    <execution>
+                        <id>generate-beheerportaal</id>
+                        <goals>
+                            <goal>generate</goal>
+                        </goals>
+                        <configuration>
+                            <inputSpec>${project.basedir}/src/main/resources/beheerportaal/berichtenmagazijn-beheerportaal-api.yaml</inputSpec>
+                            <generatorName>jaxrs-spec</generatorName>
+                            <output>${project.build.directory}/generated-sources/openapi</output>
+                            <modelPackage>${api.base.package}.beheerportaal.model</modelPackage>
+                            <generateApis>false</generateApis>
+                            <generateSupportingFiles>false</generateSupportingFiles>
+                            <generateModelTests>false</generateModelTests>
+                            <configOptions>
+                                <useJakartaEe>true</useJakartaEe>
+                                <useSwaggerAnnotations>false</useSwaggerAnnotations>
+                                <dateLibrary>java8</dateLibrary>
+                                <openApiNullable>false</openApiNullable>
+                            </configOptions>
+                            <typeMappings>
+                                <typeMapping>OffsetDateTime=java.time.Instant</typeMapping>
+                            </typeMappings>
+                        </configuration>
+                    </execution>
+                </executions>
             </plugin>
 
             <!-- ApiInfo-generatie: config staat in de parent pluginManagement. -->
@@ -229,6 +257,7 @@
                 <configuration>
                     <excludes>
                         <exclude>nl/rijksoverheid/moz/fbs/berichtenmagazijn/api/**</exclude>
+                        <exclude>nl/rijksoverheid/moz/fbs/berichtenmagazijn/beheerportaal/model/**</exclude>
                         <!-- fbs-kern en fbs-common hebben eigen testsuites; uitsluiten voorkomt dubbele meting. -->
                         <exclude>nl/rijksoverheid/moz/fbs/common/**</exclude>
                         <exclude>nl/rijksoverheid/moz/fbs/kern/**</exclude>
@@ -263,6 +292,7 @@
                         <configuration>
                             <excludes>
                                 <exclude>nl/rijksoverheid/moz/fbs/berichtenmagazijn/api/**</exclude>
+                                <exclude>nl/rijksoverheid/moz/fbs/berichtenmagazijn/beheerportaal/model/**</exclude>
                                 <exclude>nl/rijksoverheid/moz/fbs/common/**</exclude>
                                 <exclude>nl/rijksoverheid/moz/fbs/kern/**</exclude>
                             </excludes>
@@ -273,6 +303,7 @@
                                         <!-- `**` is nodig om ook subpackages (zoals api.model) uit te sluiten;
                                              `*` matcht alleen het laatste segment. -->
                                         <exclude>nl.rijksoverheid.moz.fbs.berichtenmagazijn.api.**</exclude>
+                                        <exclude>nl.rijksoverheid.moz.fbs.berichtenmagazijn.beheerportaal.model.**</exclude>
                                         <exclude>nl.rijksoverheid.moz.fbs.common.**</exclude>
                                         <exclude>nl.rijksoverheid.moz.fbs.kern.**</exclude>
                                     </excludes>

@@ -3,10 +3,13 @@ package nl.rijksoverheid.moz.fbs.common
 import java.security.MessageDigest
 
 /**
- * Wie de beheerpoort (`/q/metrics`) mag lezen: alleen wie een van de ingestelde bearer-tokens
- * meestuurt. Het eerste geeft het platform de dienst als `METRICS_AUTH_TOKEN`; op ZAD is dat de
- * dienst `metrics-scraper`, die hetzelfde token aan de Prometheus van het cluster geeft. Dat token
- * is geheim, ook voor het project zelf; een eigen Prometheus krijgt daarom een tweede token.
+ * Wie wat op de beheerpoort mag: alleen wie een bearer-token meestuurt dat voor dat [Onderdeel]
+ * geldt. Een token voor de meetgegevens opent de beheerportaal-API niet, en andersom.
+ *
+ * Voor de meetgegevens (`/q/metrics`) zijn er twee tokens. Het eerste levert het platform, als
+ * `METRICS_AUTH_TOKEN`; op ZAD doet dat de dienst `metrics-scraper`, die hetzelfde token aan de
+ * Prometheus van het cluster geeft. Dat token is geheim, ook voor het project zelf; een eigen
+ * Prometheus krijgt daarom een tweede token.
  *
  * De poort heeft geen route naar buiten, maar binnen het cluster is het pod-adres bereikbaar
  * voor alles wat het netwerkbeleid doorlaat. De meetwaarden bevatten geen persoonsgegevens,
@@ -19,6 +22,30 @@ import java.security.MessageDigest
  */
 object BeheerpoortToegang {
 
+    /** Een deel van de beheerpoort met eigen tokens. */
+    enum class Onderdeel(private val pad: String) {
+        MEETGEGEVENS("/metrics"),
+        BEHEERPORTAAL("/beheerportaal"),
+        ;
+
+        internal fun omvat(padOnderRoot: String): Boolean = padOnderRoot == pad || padOnderRoot.startsWith("$pad/")
+    }
+
+    /**
+     * Bij welk onderdeel [genormaliseerdPad] hoort, of `null` als bij geen: dan geldt er geen enkel
+     * token. Verwacht het genormaliseerde pad (`RoutingContext.normalizedPath()`), want daarop kiest
+     * Vert.x de route: op het ruwe pad zou `/q/metrics/../beheerportaal/v1/x` als meetgegevens tellen.
+     */
+    fun onderdeel(genormaliseerdPad: String, root: String): Onderdeel? {
+        val voorvoegsel = root.trim('/').let { if (it.isEmpty()) "" else "/$it" }
+
+        if (!genormaliseerdPad.startsWith("$voorvoegsel/")) return null
+
+        val padOnderRoot = genormaliseerdPad.removePrefix(voorvoegsel)
+
+        return Onderdeel.entries.firstOrNull { it.omvat(padOnderRoot) }
+    }
+
     /**
      * De profielen waarin de beheerpoort zonder token open mag staan, zodat een lokale
      * opstelling en de tests zonder geheim werken. Een exacte allowlist, net als bij de
@@ -27,7 +54,7 @@ object BeheerpoortToegang {
      */
     val PROFIELEN_ZONDER_TOKEN = setOf("dev", "test")
 
-    /** Alert-token in de log als de poort buiten dev/test geen token heeft en dus alles weigert. */
+    /** Alert-token in de log als er buiten dev/test geen token voor de meetgegevens is; die zijn dan dicht. */
     const val TOKEN_ONTBREEKT = "BEHEERPOORT_ZONDER_TOKEN"
 
     /** Alert-token in de log als een verzoek zonder geldig token kwam. */
@@ -37,9 +64,10 @@ object BeheerpoortToegang {
     const val TOKEN_TE_KORT = "BEHEERPOORT_TOKEN_TE_KORT"
 
     /**
-     * Minimale lengte van een token dat het team zelf kiest (`BEHEERPOORT_EXTRA_TOKEN`). Pogingen
-     * worden niet begrensd, dus een kort token is te raden door alles wat het netwerk doorlaat. Het
-     * token van het platform valt hier buiten: dat kiest het platform, willekeurig.
+     * Minimale lengte van een token dat niet van het platform komt (`BEHEERPOORT_EXTRA_TOKEN`,
+     * `BEHEERPORTAAL_TOKEN` en `BEHEERPORTAAL_TOKEN_VOLGEND`). Pogingen worden niet begrensd, dus een
+     * kort token is te raden door alles wat het netwerk doorlaat. Het token van
+     * het platform valt hier buiten: dat kiest het platform, willekeurig.
      */
     const val MINIMALE_LENGTE_EIGEN_TOKEN = 32
 
@@ -61,7 +89,7 @@ object BeheerpoortToegang {
         return token.length < MINIMALE_LENGTE_EIGEN_TOKEN && profiel !in PROFIELEN_ZONDER_TOKEN
     }
 
-    /** Is de poort dicht omdat er geen token is? Dan hoort [TOKEN_ONTBREEKT] in de log. */
+    /** Is het onderdeel waar [tokens] voor gelden dicht omdat er geen token is? */
     fun dichtZonderToken(tokens: Collection<String?>, profiel: String): Boolean =
         ingesteld(tokens).isEmpty() && profiel !in PROFIELEN_ZONDER_TOKEN
 

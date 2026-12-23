@@ -41,8 +41,8 @@ dev/test niet, en logt de start `BEHEERPOORT_TOKEN_TE_KORT`. De log noemt bij de
 scrape na de start of na een weigering welk token het was, nooit de waarde. Zonder geldig token antwoordt hij met een kale
 `401` en `WWW-Authenticate: Bearer`, op elk pad van de poort, ook op een pad dat er niet is.
 
-- **Zonder token geconfigureerd** is de poort alleen in de profielen `dev` en `test` open. In elk
-  ander profiel weigert hij dan alles, en logt de dienst bij de start `BEHEERPOORT_ZONDER_TOKEN`.
+- **Zonder token geconfigureerd** zijn de meetgegevens alleen in de profielen `dev` en `test` open. In elk
+  ander profiel zijn ze dan dicht, en logt de dienst bij de start `BEHEERPOORT_ZONDER_TOKEN`.
   Een vergeten geheim levert zo geen open endpoint op. Witruimte om het token telt niet mee (een
   geheim dat met `echo` zonder `-n` is gemaakt), en een token van alleen witruimte geldt als geen
   token.
@@ -55,6 +55,9 @@ scrape na de start of na een weigering welk token het was, nooit de waarde. Zond
 - **Een verzoek mét geldig token** logt hij op INFO ("verzoek met een geldig token ontvangen"): het
   eerste sinds de start, en het eerste na een gemelde weigering. Dat is van buiten het bewijs dat de
   scraper binnenkomt, ook na het herstel van een verkeerd token.
+
+De tokens gelden alleen op `/q/metrics`. De beheerportaal-API op dezelfde poort heeft een eigen token
+([beheerportaal-api.md](../beheerportaal-api.md)), en op elk ander pad geldt er geen.
 
 De regel staat in `fbs-common` (`BeheerpoortToegang`), de bedrading per dienst
 (`BeheerpoortBeveiliging`). De meetwaarden bevatten geen persoonsgegevens, maar wel de

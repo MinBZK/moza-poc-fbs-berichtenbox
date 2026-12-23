@@ -59,13 +59,13 @@ class BeheerpoortTokenTest {
             .body(containsString("# TYPE jvm_memory_used_bytes gauge"))
     }
 
-    // Een 401 in plaats van een 404: ook een pad dat later op de beheerpoort bijkomt, valt achter het token.
+    // Een 401 in plaats van een 404: een pad dat later op de beheerpoort bijkomt, is dicht tot het een token krijgt.
     @Test
-    fun `ook een onbekend pad op de beheerpoort vraagt het token`() {
+    fun `op een onbekend pad van de beheerpoort geldt geen enkel token`() {
         given().`when`().get(meetgegevens.toURI().resolve("bestaat-niet").toURL()).then().statusCode(401)
 
         given().header("Authorization", "Bearer $TOKEN")
-            .`when`().get(meetgegevens.toURI().resolve("bestaat-niet").toURL()).then().statusCode(404)
+            .`when`().get(meetgegevens.toURI().resolve("bestaat-niet").toURL()).then().statusCode(401)
     }
 
     @Test

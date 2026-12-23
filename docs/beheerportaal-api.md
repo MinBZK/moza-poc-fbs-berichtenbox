@@ -71,8 +71,7 @@ Overwogen en afgewezen:
      meetgegevens deelt elk component in de deployment; dat kan zolang die tokens hier niet gelden.
    - **De meetgegevens-tokens gelden er niet.** `METRICS_AUTH_TOKEN` en `BEHEERPOORT_EXTRA_TOKEN`
      liggen bij Prometheus en de scraper van het platform; die mogen meetwaarden lezen, geen
-     beheerhandeling doen. Nu laat `BeheerpoortBeveiliging` elk ingesteld token op de hele beheerpoort
-     toe. `BeheerpoortToegang` krijgt een toewijzing van token naar pad die standaard weigert: de
+     beheerhandeling doen. `BeheerpoortToegang` wijst elk token aan een pad toe en weigert standaard: de
      meetgegevens-tokens alleen op een vaste lijst (`/q/metrics`, `/q/metrics/*`), het
      beheerportaal-token alleen onder `/q/beheerportaal/`, en elk ander pad zonder geldend token dicht.
    - **Beslissen op het genormaliseerde pad** (`RoutingContext.normalizedPath()`), niet op het ruwe.
@@ -153,9 +152,8 @@ Daarom:
   de validatie in de handler dat samen.
 - **Wat JAX-RS op de applicatiepoort vanzelf doet, doet hier één gedeelde Vert.x-handler per
   dienst:** de security-headers met de strikte API-policy (`default-src 'none'`), niet de soepelere
-  policy die `SecurityHeaders.voorPad` aan alles onder `/q` geeft. `CSP_STRIKT` is nu `private`;
-  `SecurityHeaders` krijgt daarvoor een functie `voorApi()`, met een test die op
-  `/q/beheerportaal/v1/*` `default-src 'none'` verwacht. `Filters` en `SecurityHeadersRegistratie`
+  policy die `SecurityHeaders.voorPad` aan alles onder `/q` geeft. `SecurityHeaders.voorApi()` geeft
+  die policy, met een test die op `/q/beheerportaal/v1/*` `default-src 'none'` verwacht. `Filters` en `SecurityHeadersRegistratie`
   bereiken de beheerpoort niet. Verder: `API-Version` uit een eigen versieconstante van de
   beheerportaal-spec (de bestaande `ApiInfo` komt alleen uit de publieke spec), fouten als `application/problem+json` met de
   bestaande foutcodes, een vangnet dat een 5xx maskeert met correlation-id, en **validatie van de
@@ -171,6 +169,8 @@ Daarom:
   gegevens van ondernemers: het logboekfilter (`LogboekContextDefaultFilter`) draait op de beheerpoort
   niet. Een route die toch persoonsgegevens raakt, zoals het opvragen van verwerkingen (#1494), krijgt
   eerst een eigen vastlegging in het logboek, en wacht op rollen (#1798), zie hoofdstuk 1, punt 4.
+- **Geen HAL-links.** De enige afnemer is het portaal, dat zelf bladert met `page` en `totalPages`. Een
+  lijst heeft hier dus geen `_links`.
 - **Verder dezelfde afspraken** als de publieke API: `/v1` in het pad, camelCase JSON, `GET` leest
   toestand, en een beheerhandeling is een `POST` op een eigen pad (`.../_<handeling>`, zoals
   `_verlengen` bij de sessies), idempotent waar dat kan. De spec gaat door de ADR-lint
@@ -225,12 +225,27 @@ Net als bij Prometheus is de variabele een filter en geen afscherming: Grafana i
 rijksaccount binnen als kijker, en wie `var-magazijn` aanpast, ziet een ander magazijn. Dat hangt aan
 dezelfde vragen, #1472 en #1473.
 
+## Wat er staat
+
+| Dienst | Route | Toont |
+|---|---|---|
+| Magazijn | `GET /q/beheerportaal/v1/aanmeldingen` | De wachtende en definitief mislukte aanmeldingen (#1803) |
+
+Bij het bouwen zijn drie dingen anders gekozen dan hierboven:
+
+- **Geen vrije fouttekst, ook niet voor een beheerder.** `laatste_fout` kan een stuk van het antwoord van
+  de bestemming bevatten, en dus een persoonsgegeven. De API geeft een vaste oorzaak met de HTTP-status,
+  en het nummer van de rij in de outbox om in de database mee verder te zoeken. Geen bericht-id.
+- **De invoer toetst de handler zelf**, niet `OpenApiInteractionValidator`. Die staat alleen op het
+  test-classpath, en de route kent drie eenvoudige parameters. De contracttest gebruikt hem wel.
+- **De eis aan het transport geldt pas als er een `BEHEERPORTAAL_TOKEN` is.** Zonder token gaat er geen
+  geheim over het netwerk, en een bestaande opstelling blijft zonder nieuwe instelling starten.
+
 ## Wat dit nog niet regelt
 
-- **De eerste route.** Er is nog geen scherm met gegevens van een dienst. De eerste route komt met
-  dat scherm, de aansluitstatus (#1802) of de publicatie-wachtrij (#1803), en brengt mee: het token per
-  pad in `BeheerpoortToegang` met de padtest uit hoofdstuk 1, de gedeelde Vert.x-handler, de
-  startcontrole op transport, en de netwerkregel.
+- **De netwerkregel op ZAD.** De eerste route, de publicatie-wachtrij van het magazijn (#1803), staat er,
+  met het token per pad, de padtest uit hoofdstuk 1 en de startcontrole op transport. Op ZAD is de API
+  nog niet ingericht: zonder `BEHEERPORTAAL_TOKEN` weigert hij daar elk verzoek.
 - **TLS op de beheerpoort.** Tot die er is, draait de beheerportaal-API op ZAD en Fundament met de
   klep `podnetwerk` open, en logt elke start `BEHEERPOORT_ONVERSLEUTELD`.
 - **Fundament.** `charts/fbs-dienst` kent de beheerpoort nog niet: geen `containerPort`, geen

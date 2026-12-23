@@ -135,8 +135,10 @@ per status en bestemming, en de leeftijd van de oudste aanmelding die al had mog
      `Pollronde overgeslagen na … opeenvolgende fouten` (WARN).
   3. De poller draait niet (geen pod, een hangende scheduler). Daar hoort geen logregel bij.
 * **`status = MISLUKT`** (`fbs_publicatie_achterstand{status="mislukt"}`): definitief mislukt, na
-  `max-pogingen` retries of door een niet-herstelbare fout zoals een 4xx. `laatste_fout` en
-  `pogingen` tonen de laatste poging.
+  `max-pogingen` retries of door een niet-herstelbare fout zoals een 4xx. `laatste_fout`,
+  `laatste_oorzaak`, `laatste_http_status` en `pogingen` tonen de laatste poging. Tijdens een uitrol
+  vanaf een versie zonder `laatste_oorzaak` kan een oude pod een poging doen zonder die kolom bij te
+  werken; `laatste_fout` is dan leidend.
   Forensisch onderzoek vereist behoud: de opschoner verwijdert deze rijen niet. Ze verdwijnen pas
   met het bericht zelf, als de retentie dat definitief wist (de FK cascadeert).
 * **`status = GEPUBLICEERD` ouder dan retentie-interval**: `PublicatieDeliveriesOpschoner`
@@ -257,11 +259,27 @@ Op de beheerpoort (28090, de applicatiepoort met een `2` ervoor) staat `/q/metri
 Prometheus-formaat, niet via het publieke adres. Wat erin zit, en de eigen meetwaarde
 `fbs_publicatie_aflevering_seconds_*` per downstream: [operations/meetgegevens.md](operations/meetgegevens.md).
 
-De poort eist het bearer-token uit `METRICS_AUTH_TOKEN` of uit `BEHEERPOORT_EXTRA_TOKEN` (een eigen Prometheus); zonder dat token weigert hij buiten
-dev/test elk verzoek en logt de dienst bij de start `BEHEERPOORT_ZONDER_TOKEN`, en een verzoek met
+De poort eist het bearer-token uit `METRICS_AUTH_TOKEN` of uit `BEHEERPOORT_EXTRA_TOKEN` (een eigen Prometheus); zonder dat token geeft hij buiten
+dev/test geen meetgegevens en logt de dienst bij de start `BEHEERPOORT_ZONDER_TOKEN`, en een verzoek met
 een ontbrekend of verkeerd token logt `BEHEERPOORT_GEWEIGERD`. Wat te doen: het token controleren
 dat het platform levert (op ZAD de dienst `metrics-scraper`), zie
 [operations/meetgegevens.md](operations/meetgegevens.md#wie-mag-lezen).
+
+## Beheerportaal-API
+
+Op dezelfde poort staat onder `/q/beheerportaal/v1/` de API voor het magazijnportaal. Hij is alleen om te
+lezen, en toont de wachtende en definitief mislukte aanmeldingen zonder gegevens van ontvangers
+([beheerportaal-api.md](beheerportaal-api.md)).
+
+* `BEHEERPORTAAL_TOKEN`: het token van dit magazijn, minstens 32 tekens (`openssl rand -base64 32`). Zonder
+  token weigert de API buiten dev/test elk verzoek; de start logt dan `BEHEERPORTAAL_ZONDER_TOKEN`. Dit
+  token opent de meetgegevens niet, en andersom.
+* `BEHEERPORTAAL_TOKEN_VOLGEND`: om zonder onderbreking te wisselen. Zet het nieuwe token eerst hier, dan
+  in het portaal, en daarna als `BEHEERPORTAAL_TOKEN`.
+* `FBS_BEHEERPOORT_TLS`: verplicht zodra er een token is; zonder geldige waarde start het magazijn niet.
+  `app` als de beheerpoort zelf TLS heeft (`quarkus.management.ssl.certificate.*` of
+  `quarkus.management.tls-configuration-name`), `podnetwerk` als u bewust op het netwerk tussen de pods
+  vertrouwt. Dat laatste logt bij elke start `BEHEERPOORT_ONVERSLEUTELD`.
 
 ## Meldingen
 

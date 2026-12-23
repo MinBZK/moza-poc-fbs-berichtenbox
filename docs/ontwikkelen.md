@@ -149,8 +149,8 @@ hem met een lockfile, en Dependabot biedt nieuwe versies aan:
 
 ```bash
 npm ci --prefix tools/adr-lint                 # eenmalig, en na elke bump
-npm run lint --prefix tools/adr-lint           # alle drie de specs
-npm run lint:stelselregister --prefix tools/adr-lint   # of één: lint:berichtenmagazijn, lint:berichtenuitvraag
+npm run lint --prefix tools/adr-lint           # alle specs
+npm run lint:stelselregister --prefix tools/adr-lint   # of één; de namen staan in tools/adr-lint/package.json
 ```
 
 Alleen een error faalt de run. De warning `nlgov:servers-use-https` op elke spec is een bewuste

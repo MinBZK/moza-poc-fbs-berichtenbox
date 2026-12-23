@@ -4,11 +4,12 @@
   "description": "Toetst de OpenAPI-specs van de stelsel-diensten aan de API Design Rules met de DON Checker",
   "license": "EUPL-1.2",
   "scripts": {
-    "lint": "npm run lint:berichtenmagazijn; a=$?; npm run lint:berichtenuitvraag; b=$?; npm run lint:stelselregister; c=$?; npm run lint:beheerconsole; d=$?; exit $((a | b | c | d))",
+    "lint": "npm run lint:berichtenmagazijn; a=$?; npm run lint:berichtenuitvraag; b=$?; npm run lint:stelselregister; c=$?; npm run lint:beheerconsole; d=$?; npm run lint:berichtenmagazijn-beheerportaal; e=$?; exit $((a | b | c | d | e))",
     "lint:berichtenmagazijn": "don-checker validate --standard adr --input ../../services/berichtenmagazijn/src/main/resources/openapi/berichtenmagazijn-api.yaml",
     "lint:berichtenuitvraag": "don-checker validate --standard adr --input ../../services/berichtenuitvraag/src/main/resources/openapi/berichtenuitvraag-api.yaml",
     "lint:stelselregister": "don-checker validate --standard adr --input ../../services/stelselregister/src/main/resources/openapi/stelselregister-api.yaml",
-    "lint:beheerconsole": "don-checker validate --standard adr --input ../../services/beheerconsole/src/main/resources/openapi/beheerconsole-api.yaml"
+    "lint:beheerconsole": "don-checker validate --standard adr --input ../../services/beheerconsole/src/main/resources/openapi/beheerconsole-api.yaml",
+    "lint:berichtenmagazijn-beheerportaal": "don-checker validate --standard adr --input ../../services/berichtenmagazijn/src/main/resources/beheerportaal/berichtenmagazijn-beheerportaal-api.yaml"
   },
   "devDependencies": {
     "@developer-overheid-nl/don-checker": "1.5.1"

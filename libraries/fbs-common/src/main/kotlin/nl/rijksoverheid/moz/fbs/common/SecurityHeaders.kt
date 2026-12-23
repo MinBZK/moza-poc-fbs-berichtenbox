@@ -136,6 +136,12 @@ object SecurityHeaders {
     }
 
     /**
+     * De strenge set, ongeacht het pad. Voor een API die onder het beheerpad staat maar geen
+     * HTML-pagina is: [voorPad] zou daar de soepele policy van Swagger UI geven.
+     */
+    fun voorApi(): Map<String, String> = voorPad("/", "")
+
+    /**
      * Als [voorPad], voor een dienst die naast zijn API een webapp serveert. De paden in
      * [apiPaden] en het beheerpad houden hun eigen policy; elk ander pad is een scherm van de
      * app (de router serveert `index.html` op elk app-pad) en krijgt [CSP_WEBAPP].

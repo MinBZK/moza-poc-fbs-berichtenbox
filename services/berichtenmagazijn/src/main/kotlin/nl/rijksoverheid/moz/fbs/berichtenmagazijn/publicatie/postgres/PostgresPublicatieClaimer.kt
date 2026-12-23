@@ -73,13 +73,19 @@ internal class PostgresPublicatieClaimer(
     }
 
     @Transactional(Transactional.TxType.MANDATORY)
-    override fun markeerMislukt(claimId: Long, fout: String, oorzaak: Mislukoorzaak, volgendePoging: Instant?) {
+    override fun markeerMislukt(
+        claimId: Long,
+        fout: String,
+        oorzaak: Mislukoorzaak,
+        volgendePoging: Instant?,
+        httpStatus: Int?,
+    ) {
         val entity = entityManager.find(PublicatieDeliveryEntity::class.java, claimId)
             ?: throw IllegalStateException(
                 "markeerMislukt: delivery claimId=$claimId niet gevonden ondanks claim-lock; " +
                     "transactie- of MANDATORY-contract gebroken",
             )
-        entity.markeerMislukt(fout, volgendePoging)
+        entity.markeerMislukt(fout, oorzaak, volgendePoging, httpStatus)
 
         val doel = entity.doel
 

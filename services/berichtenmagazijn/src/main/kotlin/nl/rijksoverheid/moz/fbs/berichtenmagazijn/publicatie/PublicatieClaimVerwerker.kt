@@ -201,6 +201,7 @@ class PublicatieClaimVerwerker(
                 "Bericht niet gevonden",
                 Mislukoorzaak.BERICHT_ONTBREEKT,
                 volgendePoging = null,
+                httpStatus = null,
             )
             // Als attribuut, niet als status-description: de wrapper zet daarna
             // setStatus(status) zonder description en gooit die tekst dus weg.
@@ -319,7 +320,9 @@ class PublicatieClaimVerwerker(
         }
         val gesaneerdeReden = FoutBeschrijving.saneer(resultaat.reden)
 
-        claimer.markeerMislukt(claim.claimId, gesaneerdeReden, Mislukoorzaak.van(resultaat), volgendePoging)
+        val httpStatus = (resultaat as? DownstreamResultaat.HttpFout)?.statusCode
+
+        claimer.markeerMislukt(claim.claimId, gesaneerdeReden, Mislukoorzaak.van(resultaat), volgendePoging, httpStatus)
 
         if (volgendePoging == null) {
             log.errorf(
