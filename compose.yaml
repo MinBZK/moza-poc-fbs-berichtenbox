@@ -308,6 +308,8 @@ services:
       QUARKUS_PROFILE: dev
       QUARKUS_HTTP_HOST: 0.0.0.0
       MAGAZIJN_OIN: "00000000000000100000"
+      # De beheerpoort van het eigen magazijn, voor de wachtrij; onder dev zonder token.
+      MAGAZIJN_BEHEERPOORT_URL: http://berichtenmagazijn-a:28090
       # Inloggen bij de Keycloak hierboven; het profiel dev neemt ook een bearer-token aan.
       QUARKUS_OIDC_AUTH_SERVER_URL: http://keycloak:8080/realms/fbs-demo
       QUARKUS_OIDC_CLIENT_ID: beheerportaal
@@ -333,6 +335,7 @@ services:
       QUARKUS_PROFILE: dev
       QUARKUS_HTTP_HOST: 0.0.0.0
       MAGAZIJN_OIN: "00000001823288444000"
+      MAGAZIJN_BEHEERPOORT_URL: http://berichtenmagazijn-b:28090
       # Inloggen bij de Keycloak hierboven; het profiel dev neemt ook een bearer-token aan.
       QUARKUS_OIDC_AUTH_SERVER_URL: http://keycloak:8080/realms/fbs-demo
       QUARKUS_OIDC_CLIENT_ID: beheerportaal

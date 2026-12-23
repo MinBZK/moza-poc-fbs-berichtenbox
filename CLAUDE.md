@@ -249,6 +249,7 @@ Wat je hoe dan ook moet weten:
 | `BEHEERPORTAAL_TOKEN`, `BEHEERPORTAAL_TOKEN_VOLGEND` | leeg | Bearer-token van de beheerportaal-API op de beheerpoort van het magazijn (`/q/beheerportaal/v1`), en het volgende om zonder onderbreking te wisselen. Gelden niet op `/q/metrics`, en de tokens hierboven niet op deze API. Minstens 32 tekens. Leeg = open in `dev`/`test`, elders dicht (`BEHEERPORTAAL_ZONDER_TOKEN`) |
 | `FBS_BEHEERPOORT_TLS` | leeg | Verplicht buiten dev/test zodra er een `BEHEERPORTAAL_TOKEN` is: `app` (TLS op de beheerpoort) of `podnetwerk` (bewust zonder; logt `BEHEERPOORT_ONVERSLEUTELD`) |
 | `MAGAZIJN_OIN` | leeg | De OIN van het magazijn naast welk een magazijnportaal draait; de rollen in Keycloak heten `magazijn-<OIN>-<rol>`. Het magazijnportaal start niet zonder geldige OIN, het stelselportaal leest hem niet |
+| `MAGAZIJN_BEHEERPOORT_URL` | per profiel | Beheerpoort van het eigen magazijn, waar het magazijnportaal de publicatie-wachtrij leest, met hetzelfde `BEHEERPORTAAL_TOKEN` en `FBS_BEHEERPOORT_TLS` als het magazijn. Leeg = het scherm zegt dat het niet is ingericht (`WACHTRIJ_NIET_INGERICHT` bij de start) |
 | `FBS_MEETGEGEVENS_OMGEVING` | `DEPLOYMENT_NAME`, anders `onbekend` (`lokaal` in dev/test) | Het label `omgeving` op elke reeks; de alertregels in `beheer/` tellen per omgeving en sluiten `pr-*` uit. Zet hem buiten ZAD per omgeving |
 
 ## Plannen

@@ -1,0 +1,29 @@
+meta {
+  name: 2. Mislukte aanmeldingen
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrlBeheerconsole}}/api/v1/aanmeldingen?status=MISLUKT&page=0&pageSize=20
+  body: none
+  auth: bearer
+}
+
+params:query {
+  status: MISLUKT
+  page: 0
+  pageSize: 20
+}
+
+auth:bearer {
+  token: {{toegangstoken}}
+}
+
+headers {
+  Accept: application/json
+}
+
+docs {
+  Alleen in het magazijnportaal (omgeving `magazijnportaal-a`); het stelselportaal geeft een 404.
+}

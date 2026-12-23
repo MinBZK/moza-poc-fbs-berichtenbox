@@ -14,6 +14,10 @@ export function MagazijnStartPagina() {
           magazijn en toont alleen gegevens van deze organisatie.
         </p>
         <p>
+          Onder Wachtrij staan de berichten die het magazijn nog moet aanmelden bij zijn bestemmingen,
+          en de aanmeldingen die definitief mislukt zijn.
+        </p>
+        <p>
           Verkeer en fouten in de tijd staan in de dashboards van de monitoring. De meldingen die
           daaruit voortkomen, komen hier binnen, onder Meldingen.
         </p>

@@ -37,7 +37,8 @@ info:
     |---|---|---|
     | `urn:fbs:fout:niet-gevonden` | 404 | Het opgevraagde pad onder `/api/v1` bestaat niet |
     | `urn:fbs:fout:geen-toegang` | 403 | De ingelogde gebruiker heeft de rol niet die dit pad vraagt |
-    | `urn:fbs:fout:ongeldig-verzoek` | 405, 406 | Een methode die het pad niet kent, of een `Accept` die `application/json` uitsluit |
+    | `urn:fbs:fout:ongeldig-verzoek` | 400, 405, 406 | Een parameter die ontbreekt of ongeldig is, een methode die het pad niet kent, of een `Accept` die `application/json` uitsluit |
+    | `urn:fbs:fout:keten-fout` | 502 | De dienst achter het scherm gaf geen bruikbaar antwoord; later opnieuw proberen |
     | `urn:fbs:fout:interne-fout` | 500 | Onverwachte fout; `instance` draagt de correlatie-id |
   contact:
     name: MijnOverheid Zakelijk
@@ -73,6 +74,18 @@ tags:
 
       Gaf het stelselregister geen document, dan volgt `502` met type `urn:fbs:fout:keten-fout`.
     x-beheerportaal: stelsel
+  - name: Aanmeldingen
+    description: |
+      De publicatie-wachtrij van het eigen magazijn. Alleen in het magazijnportaal.
+
+      Na het opslaan meldt het magazijn elk bericht aan bij zijn bestemmingen. `GET /aanmeldingen`
+      leest bij het magazijn welke aanmeldingen wachten en welke definitief mislukt zijn. Alleen
+      lezen, en zonder gegevens van de ontvanger of van de inhoud van een bericht.
+
+      Gaf het magazijn geen lijst, dan volgt `502`: met type `urn:fbs:fout:keten-fout` als het niet
+      antwoordde of een fout gaf, en met `urn:fbs:fout:configuratie-mismatch` als het portaal niet
+      op het magazijn is ingericht of het magazijn het token weigert. Opnieuw proberen helpt dan niet.
+    x-beheerportaal: magazijn
   - name: Ik
     description: Wie er ingelogd is, en met welke rollen
   - name: Meldingen
@@ -99,6 +112,64 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Stelseloverzicht'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '406':
+          $ref: '#/components/responses/NotAcceptable'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+        '502':
+          $ref: '#/components/responses/BadGateway'
+
+  /aanmeldingen:
+    get:
+      tags: [Aanmeldingen]
+      operationId: getAanmeldingen
+      summary: Wachtende of definitief mislukte aanmeldingen
+      description: |
+        `WACHTEND` geeft de aanmeldingen die gepubliceerd mogen worden en dat nog niet zijn, de
+        oudste eerst. `MISLUKT` geeft de aanmeldingen die het magazijn niet opnieuw probeert, de
+        nieuwste eerst.
+      parameters:
+        - name: status
+          in: query
+          required: true
+          description: Welke aanmeldingen
+          schema:
+            type: string
+            enum: [WACHTEND, MISLUKT]
+            # De generator maakt van een enum in een parameter een kale String; het patroon dwingt hem af.
+            pattern: '^(WACHTEND|MISLUKT)$'
+        - name: page
+          in: query
+          required: false
+          description: Paginanummer (0-based)
+          schema:
+            type: integer
+            minimum: 0
+            maximum: 100000
+            default: 0
+        - name: pageSize
+          in: query
+          required: false
+          description: Aantal resultaten per pagina
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        '200':
+          description: Eén pagina van de wachtrij
+          headers:
+            API-Version:
+              $ref: '#/components/headers/API-Version'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Aanmeldingenlijst'
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '403':
           $ref: '#/components/responses/Forbidden'
         '406':
@@ -286,6 +357,76 @@ components:
           type: string
           description: Het adres van het magazijn; in een geldig document een https-URL
 
+    Aanmeldingenlijst:
+      x-beheerportaal: magazijn
+      type: object
+      required: [aanmeldingen, page, pageSize, totalElements, totalPages, _links]
+      properties:
+        aanmeldingen:
+          type: array
+          items:
+            $ref: '#/components/schemas/Aanmelding'
+        page:
+          type: integer
+        pageSize:
+          type: integer
+        totalElements:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int64
+        _links:
+          $ref: '#/components/schemas/Links'
+
+    Aanmelding:
+      x-beheerportaal: magazijn
+      type: object
+      required: [id, doel, wachtSinds, pogingen, volgendePoging]
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Nummer van de aanmelding in de wachtrij van dit magazijn; geen bericht-id
+        doel:
+          type: string
+          description: De bestemming zoals het magazijn hem kent
+          example: notificatie
+        wachtSinds:
+          type: string
+          format: date-time
+          description: Vanaf wanneer de aanmelding gepubliceerd mocht worden
+        pogingen:
+          type: integer
+          minimum: 0
+          description: Aantal mislukte pogingen
+        volgendePoging:
+          type: string
+          format: date-time
+          description: |
+            Wanneer het magazijn het opnieuw probeert. Bij een definitief mislukte aanmelding het
+            moment waarop de laatste poging gepland stond.
+        oorzaak:
+          type: string
+          description: |
+            Waarom de laatste poging mislukte. Ontbreekt zonder mislukte poging, en als het magazijn
+            de oorzaak niet vastlegde. `ONBEKEND`: het magazijn noemt een oorzaak die dit portaal
+            niet kent, omdat het nieuwer is.
+          enum:
+            - HTTP_FOUT
+            - TIMEOUT
+            - NETWERKFOUT
+            - TLS_FOUT
+            - CONFIGURATIEFOUT
+            - SERIALISATIEFOUT
+            - OPBOUWFOUT
+            - BERICHT_ONTBREEKT
+            - ONBEKEND
+        httpStatus:
+          type: integer
+          description: De HTTP-status van het laatste antwoord; alleen bij `HTTP_FOUT`
+          example: 503
+
     Links:
       type: object
       required: [self]
@@ -463,6 +604,16 @@ components:
           format: uri-reference
 
   responses:
+    BadRequest:
+      x-beheerportaal: magazijn
+      description: Een parameter ontbreekt of is ongeldig
+      headers:
+        API-Version:
+          $ref: '#/components/headers/API-Version'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
     Forbidden:
       description: De ingelogde gebruiker heeft de rol niet die dit pad vraagt
       headers:
@@ -491,8 +642,7 @@ components:
           schema:
             $ref: '#/components/schemas/Problem'
     BadGateway:
-      x-beheerportaal: stelsel
-      description: Het stelselregister gaf geen document (onbereikbaar, time-out of foutantwoord)
+      description: De dienst achter dit pad gaf geen bruikbaar antwoord (onbereikbaar, time-out of foutantwoord)
       headers:
         API-Version:
           $ref: '#/components/headers/API-Version'

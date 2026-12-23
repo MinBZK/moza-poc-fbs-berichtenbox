@@ -403,8 +403,13 @@ minuut binnen, en blijft hij tien minuten uit, dan meldt het portaal dat de moni
 melding binnen (§9b). Na een herstart van het portaal zijn de meldingen weg tot Alertmanager ze bij
 zijn volgende herhaling opnieuw stuurt (elke 5 minuten).
 
-**De magazijnportalen** hebben alleen de startpagina en de meldingen ("Beheer van het
-berichtenmagazijn"). Er stuurt geen Alertmanager meldingen naartoe, net als op ZAD. Er komt dus ook
+**De magazijnportalen** hebben de startpagina ("Beheer van het berichtenmagazijn"), de wachtrij en de
+meldingen. *Wachtrij* leest de publicatie-wachtrij van het eigen magazijn: zet in het bedieningspaneel
+de notificatiedienst of de aanmelding uit, lever een bericht aan, en de aanmelding staat er binnen een
+halve minuut bij, met de oorzaak; zet hem weer aan en hij verdwijnt. Dat werkt hier wel en op ZAD nog
+niet, want daar is de verbinding met het magazijn nog niet ingericht.
+
+Er stuurt geen Alertmanager meldingen naartoe, net als op ZAD. Er komt dus ook
 geen hartslag: na ongeveer een kwartier toont *Meldingen* daar in rood dat de monitoring zwijgt. Dat
 is verwacht, ook op ZAD, en zegt niets over de meldketen van het stelselportaal. Een melding
 plaats je zelf op de beheerpoort, in het webhook-formaat van Alertmanager; onder het profiel `dev`
