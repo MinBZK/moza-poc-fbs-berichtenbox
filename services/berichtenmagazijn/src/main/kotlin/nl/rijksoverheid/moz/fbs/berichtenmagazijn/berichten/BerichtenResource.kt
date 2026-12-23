@@ -9,14 +9,17 @@ import nl.mijnoverheidzakelijk.ldv.logboekdataverwerking.Logboek
 import nl.mijnoverheidzakelijk.ldv.logboekdataverwerking.LogboekContext
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.HalBasis
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.ProcessingActivities
+import nl.rijksoverheid.moz.fbs.berichtenmagazijn.aanlever.AanleverResource
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.api.BerichtenApi
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.api.model.Bericht
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.api.model.BerichtenLijst
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.beheer.BerichtBeheerService
+import nl.rijksoverheid.moz.fbs.berichtenmagazijn.ldv.LogboekMeting
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.ophaal.BIJLAGE_MIME_TYPE_PROPERTY
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.ophaal.BIJLAGE_NAAM_PROPERTY
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.ophaal.BerichtDtoMapper
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.ophaal.BerichtOphaalService
+import nl.rijksoverheid.moz.fbs.berichtenmagazijn.opslag.Commituitkomst
 import nl.rijksoverheid.moz.fbs.kern.bijlage.BijlageMediaType
 import nl.rijksoverheid.moz.fbs.kern.identificatie.Identificatienummer
 import java.util.UUID
@@ -127,14 +130,17 @@ class BerichtenResource(
     ): Bericht {
         val ontvanger = Identificatienummer.fromHeader(xOntvanger)
         registreerLdvSubject(ontvanger)
-        val bericht = beheerService.wijzigStatus(
-            berichtId = berichtId,
-            ontvanger = ontvanger,
-            patch = BerichtStatusPatchDomain(
-                gelezen = berichtStatusPatch.gelezen,
-                map = berichtStatusPatch.map,
-            ),
-        )
+
+        val bericht = meldOnzekereCommit(berichtId) {
+            beheerService.wijzigStatus(
+                berichtId = berichtId,
+                ontvanger = ontvanger,
+                patch = BerichtStatusPatchDomain(
+                    gelezen = berichtStatusPatch.gelezen,
+                    map = berichtStatusPatch.map,
+                ),
+            )
+        }
 
         return BerichtDtoMapper.toBericht(bericht, halBasis.builder())
     }
@@ -146,8 +152,30 @@ class BerichtenResource(
     override fun verwijderBericht(berichtId: UUID, xOntvanger: String) {
         val ontvanger = Identificatienummer.fromHeader(xOntvanger)
         registreerLdvSubject(ontvanger)
-        beheerService.verwijder(berichtId, ontvanger)
+        meldOnzekereCommit(berichtId) { beheerService.verwijder(berichtId, ontvanger) }
     }
+
+    /** Het logboek krijgt van `@Logboek` een mislukte verwerking, ook als de database de wijziging toch vastlegde. */
+    // Elke fout gaat ongewijzigd door; hier telt alleen of de commit onzeker is.
+    @Suppress("TooGenericExceptionCaught")
+    private fun <T> meldOnzekereCommit(berichtId: UUID, wijziging: () -> T): T =
+        try {
+            wijziging()
+        } catch (ex: Exception) {
+            if (Commituitkomst.onzeker(ex)) {
+                log.warnf(
+                    "%s: uitkomst van de wijziging onzeker na %s (SQLState %s); " +
+                        "het logboek toont haar als mislukt, als het schrijven daarvan lukte (berichtId=%s)",
+                    AanleverResource.OPSLAG_ONZEKER_ALERT_TOKEN,
+                    ex.javaClass.name,
+                    Commituitkomst.sqlStates(ex).ifEmpty { listOf("onbekend") }.joinToString(),
+                    berichtId,
+                )
+                LogboekMeting.waarschuwing(LogboekMeting.Waarschuwing.OPSLAG_ONZEKER)
+            }
+
+            throw ex
+        }
 
     private fun registreerLdvSubject(ontvanger: Identificatienummer) {
         // Zet dataSubjectId nadat fromHeader is geslaagd — bij een 400 (ongeldige
