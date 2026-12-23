@@ -2,6 +2,7 @@ package nl.rijksoverheid.moz.fbs.berichtenmagazijn.publicatie
 
 import io.quarkus.scheduler.Scheduled
 import jakarta.enterprise.context.ApplicationScoped
+import nl.rijksoverheid.moz.fbs.kern.exception.Foutspoor
 import org.jboss.logging.Logger
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -65,7 +66,7 @@ class PublicatieStream(
                 // niet door-gooien (dat deactiveert de scheduler-baan in sommige Quarkus-versies).
                 val nieuw = opeenvolgendeFouten.incrementAndGet()
                 log.errorf(
-                    ex,
+                    Foutspoor.van(ex),
                     "Onverwachte fout in pollronde (opeenvolgendeFouten=%d, verwerkt=%d); ronde afgebroken",
                     nieuw, verwerkt,
                 )

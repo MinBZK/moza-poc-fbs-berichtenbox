@@ -123,7 +123,7 @@ groups:
           severity: warning
         annotations:
           summary: "Een aanmelding voor {{ $labels.doel }} is bij magazijn {{ $labels.magazijn }} definitief mislukt"
-          description: "Alle pogingen zijn op, of de fout krijgt geen retry; het magazijn probeert deze aanmelding niet opnieuw. Bij notificatie krijgt de ontvanger geen melding; bij aanmeld ziet hij het bericht pas bij zijn volgende ophaalronde. Wat te doen: zoek 'Bericht-publicatie definitief mislukt' in de log (berichtId, doel, reden) en herstel de bestemming; de rij blijft staan voor onderzoek (outbox-monitoring)."
+          description: "Alle pogingen zijn op, of de fout krijgt geen retry; het magazijn probeert deze aanmelding niet opnieuw. Bij notificatie krijgt de ontvanger geen melding; bij aanmeld ziet hij het bericht pas bij zijn volgende ophaalronde. Wat te doen: zoek 'Bericht-publicatie definitief mislukt' in de log (berichtId, doel, reden) en herstel de bestemming; wat die antwoordde, staat alleen in laatste_fout in de database; de rij blijft staan voor onderzoek (outbox-monitoring)."
           runbook_url: https://github.com/MinBZK/moza-poc-fbs-berichtenbox/blob/main/docs/operator-handleiding.md#meldingen
 
       # Naast MagazijnPublicatieMislukt, die ook afgaat: hier is de oorzaak bekend, en elke volgende

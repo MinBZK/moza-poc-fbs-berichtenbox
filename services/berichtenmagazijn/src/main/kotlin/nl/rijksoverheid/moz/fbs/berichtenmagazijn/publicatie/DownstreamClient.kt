@@ -14,6 +14,7 @@ import jakarta.enterprise.event.Observes
 import jakarta.enterprise.inject.Instance
 import nl.rijksoverheid.moz.fbs.common.FoutBeschrijving
 import nl.rijksoverheid.moz.fbs.common.fsc.FscOutwayHeaders
+import nl.rijksoverheid.moz.fbs.kern.exception.Foutspoor
 import org.eclipse.microprofile.config.inject.ConfigProperty
 import org.jboss.logging.Logger
 import java.io.IOException
@@ -184,24 +185,36 @@ class DownstreamClient(
             is Voorbereiding.Klaar -> voorbereiding
         }
 
-        return try {
-            val response = http.send(request, BodyHandlers.ofString())
-            when (val status = response.statusCode()) {
-                in 200..299 -> DownstreamResultaat.Geslaagd
-                else -> DownstreamResultaat.HttpFout(
-                    statusCode = status,
-                    retryAfter = leesRetryAfter(response.headers().firstValue("Retry-After").orElse(null)),
-                    reden = faalreden(status, doel, transactionId, response.body()),
-                )
-            }
+        val response = try {
+            http.send(request, BodyHandlers.ofString())
         } catch (ex: IOException) {
-            mapDeliveryException(ex, doel)
+            return mapDeliveryException(ex, doel, transactionId)
         } catch (ex: InterruptedException) {
             // Herstel interrupt-flag zodat bovenliggende code (scheduler-thread)
             // het signaal niet verliest.
             Thread.currentThread().interrupt()
             log.warnf(ex, "Interrupted bij downstream-aflevering: doel=%s", doel)
-            DownstreamResultaat.NetwerkFout.onderweg("Interrupted naar $doel")
+            val reden = "Interrupted naar $doel"
+
+            return DownstreamResultaat.NetwerkFout.onderweg(reden, logreden = reden, transactionId)
+        } catch (ex: RuntimeException) {
+            // De JDK-client gooit een RuntimeException op een antwoord met een onleesbare header
+            // (`Content-Length: x`). Zonder resultaat rolt de claim-transactie terug, en houdt dezelfde
+            // claim elke pollronde de wachtrij tegen.
+            log.errorf(Foutspoor.van(ex), "Onverwachte fout in de HTTP-client: doel=%s", doel)
+
+            return netwerkFoutOnderweg(ex, doel, transactionId)
+        }
+
+        return when (val status = response.statusCode()) {
+            in 200..299 -> DownstreamResultaat.Geslaagd
+            else -> DownstreamResultaat.HttpFout(
+                statusCode = status,
+                retryAfter = leesRetryAfter(response.headers().firstValue("Retry-After").orElse(null)),
+                reden = faalreden(status, doel, response.body()),
+                logreden = faalreden(status, doel, body = null),
+                transactionId = transactionId,
+            )
         }
     }
 
@@ -234,7 +247,7 @@ class DownstreamClient(
         val payload = try {
             objectMapper.writeValueAsBytes(event)
         } catch (ex: JsonProcessingException) {
-            log.errorf(ex, "Serialisatie van CloudEvent mislukt: doel=%s eventType=%s", doel, event.type)
+            log.errorf(Foutspoor.van(ex), "Serialisatie van CloudEvent mislukt: doel=%s eventType=%s", doel, event.type)
             return Voorbereiding.Afgekeurd(
                 DownstreamResultaat.SerialisatieFout.voorVerzending(
                     "Serialisatie mislukt voor doel=$doel: ${ex.javaClass.simpleName}",
@@ -263,8 +276,8 @@ class DownstreamClient(
             fscHeaders.forEach { (naam, waarde) -> requestBuilder.header(naam, waarde) }
 
             // Een geslaagde aflevering hoeft alleen terugvindbaar te zijn, vandaar DEBUG. Bij een
-            // mislukking gaat dezelfde id via [faalreden] mee in het resultaat, dat op ERROR/WARN
-            // gelogd én in de outbox bewaard wordt. Alleen het doel loggen, nooit de URL: die kan
+            // mislukking gaat dezelfde id mee in het resultaat, dat op ERROR/WARN gelogd én in de
+            // outbox bewaard wordt. Alleen het doel loggen, nooit de URL: die kan
             // een pad met persoonsgegevens dragen.
             log.debugf(
                 "FSC-outway-aflevering naar %s: Fsc-Transaction-Id=%s",
@@ -302,18 +315,17 @@ class DownstreamClient(
      * configuratiefout niet onderscheiden van een fout van de bestemming, terwijl beide terminal
      * zijn en het bericht dus definitief niet aankomt. Dat onderscheid staat juist in de body
      * (`UNKNOWN_GRANT_HASH_IN_HEADER`, "service not found"), en op het outway-pad kan een 502 van
-     * de outway, de router óf de inway komen — vandaar ook de transaction-id, want die is de enige
-     * sleutel naar de rij in de txlogs van outway en inway, die 'm ongewijzigd doorgeven.
+     * de outway, de router óf de inway komen: zie [DownstreamResultaat.Mislukt.transactionId].
      *
-     * Het fragment is kort en gesaneerd: `reden` wordt in de outbox bewaard en gelogd, en een
-     * antwoordbody is untrusted invoer.
+     * Het fragment is kort en gesaneerd, want een antwoordbody is untrusted invoer. Het gaat alleen
+     * de outbox in: saneren haalt een naam of e-mailadres niet weg, dus de log krijgt de reden
+     * zonder [body].
      */
-    private fun faalreden(status: Int, doel: Publicatiedoel, transactionId: String?, body: String?): String {
+    private fun faalreden(status: Int, doel: Publicatiedoel, body: String?): String {
         val basis = "HTTP $status van ${doel.key}"
-        val transactie = transactionId?.let { " (Fsc-Transaction-Id=$it)" } ?: ""
         val fragment = FoutBeschrijving.saneer(body?.trim(), maxLengte = MAX_FAALREDEN_BODY).trim()
 
-        return if (fragment.isEmpty()) basis + transactie else "$basis$transactie: $fragment"
+        return if (fragment.isEmpty()) basis else "$basis: $fragment"
     }
 
     /**
@@ -326,7 +338,11 @@ class DownstreamClient(
      * (non-herstelbaar, behalve een verbroken connection) vóór [SSLException] (mogelijk transient), beide vóór
      * de generieke [IOException]-tak. Verkeerde volgorde → zinloze retries op cert-faal.
      */
-    internal fun mapDeliveryException(ex: IOException, doel: Publicatiedoel): DownstreamResultaat = when (ex) {
+    internal fun mapDeliveryException(
+        ex: IOException,
+        doel: Publicatiedoel,
+        transactionId: String? = null,
+    ): DownstreamResultaat = when (ex) {
         is HttpConnectTimeoutException -> {
             log.warnf(ex, "Connect-timeout bij downstream-aflevering: doel=%s", doel)
             DownstreamResultaat.Timeout.bijVerbinden(
@@ -337,6 +353,7 @@ class DownstreamClient(
             log.warnf(ex, "Read-timeout bij downstream-aflevering: doel=%s", doel)
             DownstreamResultaat.Timeout.bijLezen(
                 FoutBeschrijving.saneer("Read-timeout naar $doel: ${ex.message}"),
+                transactionId,
             )
         }
         is SSLHandshakeException -> if (connectionVerbroken(ex)) {
@@ -359,9 +376,9 @@ class DownstreamClient(
             // NetwerkFout (herstelbaar), maar log als TLS-fout zodat ops het niet voor
             // een TCP-hick aanziet.
             log.warnf(ex, "TLS-laag fout (mogelijk transient) bij downstream-aflevering: doel=%s", doel)
-            DownstreamResultaat.NetwerkFout.onderweg(
-                FoutBeschrijving.saneer("TLS-fout naar $doel: ${ex.javaClass.simpleName}"),
-            )
+            val reden = "TLS-fout naar $doel: ${ex.javaClass.simpleName}"
+
+            DownstreamResultaat.NetwerkFout.onderweg(reden, logreden = reden, transactionId)
         }
         // De JDK-client meldt elke fout in de connect-fase (geweigerd, onbekende host, geen
         // route) als ConnectException; de oorzaak staat in de keten, niet in het type.
@@ -372,11 +389,24 @@ class DownstreamClient(
             )
         }
         else -> {
-            log.warnf(ex, "Netwerkfout bij downstream-aflevering: doel=%s", doel)
-            DownstreamResultaat.NetwerkFout.onderweg(
-                FoutBeschrijving.saneer("${ex.javaClass.simpleName} naar $doel: ${ex.message}"),
-            )
+            log.warnf(Foutspoor.van(ex), "Netwerkfout bij downstream-aflevering: doel=%s", doel)
+            netwerkFoutOnderweg(ex, doel, transactionId)
         }
+    }
+
+    /** De melding van [ex] kan een stuk van het antwoord citeren en gaat daarom alleen de outbox in. */
+    private fun netwerkFoutOnderweg(
+        ex: Exception,
+        doel: Publicatiedoel,
+        transactionId: String?,
+    ): DownstreamResultaat.NetwerkFout {
+        val soort = "${ex.javaClass.simpleName} naar $doel"
+
+        return DownstreamResultaat.NetwerkFout.onderweg(
+            reden = FoutBeschrijving.saneer("$soort: ${ex.message}"),
+            logreden = soort,
+            transactionId = transactionId,
+        )
     }
 
     /**
@@ -469,6 +499,10 @@ class DownstreamClient(
         val host = parsed.host?.lowercase()
             ?: return DownstreamResultaat.ConfiguratieFout.voorVerzending("URL mist host-component")
 
+        if (!poortBestaat(parsed)) {
+            return DownstreamResultaat.ConfiguratieFout.voorVerzending("Poort in de URL valt buiten 1-$MAX_POORT")
+        }
+
         // In dev mag http naar niet-loopback hosts en vervalt de SSRF-blocklist. Beide zijn nodig
         // en niet inwisselbaar: de demo-stack levert af op container-DNS (`http://toxiproxy:18086`),
         // dat op een bridge-netwerk naar een RFC1918-adres resolveert. Alleen de TLS-eis versoepelen
@@ -500,6 +534,10 @@ class DownstreamClient(
         }
         return null
     }
+
+    // De HTTP-client keurt een poort die niet bestaat pas bij het verzenden af, en dan leest het als
+    // een netwerkfout.
+    private fun poortBestaat(url: URI): Boolean = url.port == GEEN_POORT || url.port in 1..MAX_POORT
 
     /**
      * Toetst of [host] de eigen outway is, en daarmee of deze downstream de SSRF-blocklist mag
@@ -609,6 +647,10 @@ class DownstreamClient(
 
         private const val GEEN_STATUS = "geen"
 
+        /** Wat [URI.getPort] geeft als de URL geen poort noemt. */
+        private const val GEEN_POORT = -1
+        private const val MAX_POORT = 65_535
+
         /** Begint met een `_`, dus nooit gelijk aan een geldige [Publicatiedoel]-key. */
         const val ONBEKEND_DOEL = "_onbekend"
 
@@ -693,7 +735,22 @@ sealed interface DownstreamResultaat {
     data object Geslaagd : DownstreamResultaat
 
     sealed interface Mislukt : DownstreamResultaat {
+        /** Voor de outbox. Kan tekst van de bestemming bevatten, dus niet loggen: zie [logreden]. */
         val reden: String
+
+        /**
+         * De reden zonder tekst van de bestemming, voor de applicatielog. Geen standaardwaarde: elk
+         * subtype kiest zelf, zodat een nieuw subtype niet stil zijn [reden] logt.
+         */
+        val logreden: String
+
+        /**
+         * De sleutel naar de rij in de txlogs van outway en inway, die hem ongewijzigd doorgeven;
+         * `null` als het verzoek niet door de outway ging of niet vertrok. Een eigen veld, omdat het
+         * saneren van [reden] een lange cijferreeks in de id zou weghalen.
+         */
+        val transactionId: String?
+            get() = null
 
         /** `true` als opnieuw proberen kans van slagen biedt (5xx, timeout, netwerk). */
         val herstelbaar: Boolean
@@ -715,6 +772,9 @@ sealed interface DownstreamResultaat {
         val statusCode: Int,
         override val retryAfter: Duration?,
         override val reden: String,
+        // Zonder opgave alleen de status: dan kan een vergeten argument geen antwoordtekst loggen.
+        override val logreden: String = "HTTP $statusCode",
+        override val transactionId: String? = null,
     ) : Mislukt {
         // 5xx = server-side, retryen. 408/429 = throttling/timeout, retryen.
         // Overige 4xx = client-fout (contract, payload, autorisatie), retry zinloos.
@@ -732,7 +792,9 @@ sealed interface DownstreamResultaat {
     data class Timeout private constructor(
         override val reden: String,
         override val zekerNietVerzonden: Boolean,
+        override val transactionId: String? = null,
     ) : Mislukt {
+        override val logreden: String get() = reden
         override val herstelbaar: Boolean = true
 
         companion object {
@@ -740,14 +802,17 @@ sealed interface DownstreamResultaat {
             fun bijVerbinden(reden: String): Timeout = Timeout(reden, zekerNietVerzonden = true)
 
             /** Het antwoord bleef uit: de afnemer kan het bericht hebben. */
-            fun bijLezen(reden: String): Timeout = Timeout(reden, zekerNietVerzonden = false)
+            fun bijLezen(reden: String, transactionId: String? = null): Timeout =
+                Timeout(reden, zekerNietVerzonden = false, transactionId)
         }
     }
 
     @ConsistentCopyVisibility
     data class NetwerkFout private constructor(
         override val reden: String,
+        override val logreden: String,
         override val zekerNietVerzonden: Boolean,
+        override val transactionId: String? = null,
     ) : Mislukt {
         override val herstelbaar: Boolean = true
 
@@ -756,10 +821,18 @@ sealed interface DownstreamResultaat {
              * De connection werd geweigerd, de host was onvindbaar, of de connection viel weg tijdens
              * de TLS-handshake: de afnemer heeft het verzoek niet verwerkt.
              */
-            fun geenVerbinding(reden: String): NetwerkFout = NetwerkFout(reden, zekerNietVerzonden = true)
+            fun geenVerbinding(reden: String): NetwerkFout =
+                NetwerkFout(reden, logreden = reden, zekerNietVerzonden = true)
 
-            /** De fout viel na het opzetten van de verbinding: de afnemer kan het bericht hebben. */
-            fun onderweg(reden: String): NetwerkFout = NetwerkFout(reden, zekerNietVerzonden = false)
+            /**
+             * De fout viel na het opzetten van de verbinding: de afnemer kan het bericht hebben. Zonder
+             * [logreden] blijft de log algemeen, want [reden] kan een stuk van het antwoord bevatten.
+             */
+            fun onderweg(
+                reden: String,
+                logreden: String = "Netwerkfout",
+                transactionId: String? = null,
+            ): NetwerkFout = NetwerkFout(reden, logreden, zekerNietVerzonden = false, transactionId)
         }
     }
 
@@ -767,6 +840,7 @@ sealed interface DownstreamResultaat {
     // verzonden is, zodat een fout ná verzending dit type niet per ongeluk krijgt.
     @ConsistentCopyVisibility
     data class SerialisatieFout private constructor(override val reden: String) : Mislukt {
+        override val logreden: String get() = reden
         override val herstelbaar: Boolean = false
         override val zekerNietVerzonden: Boolean = true
 
@@ -784,6 +858,7 @@ sealed interface DownstreamResultaat {
      */
     @ConsistentCopyVisibility
     data class OpbouwFout private constructor(override val reden: String) : Mislukt {
+        override val logreden: String get() = reden
         override val herstelbaar: Boolean = true
         override val zekerNietVerzonden: Boolean = true
 
@@ -795,6 +870,7 @@ sealed interface DownstreamResultaat {
 
     @ConsistentCopyVisibility
     data class ConfiguratieFout private constructor(override val reden: String) : Mislukt {
+        override val logreden: String get() = reden
         override val herstelbaar: Boolean = false
         override val zekerNietVerzonden: Boolean = true
 
@@ -810,6 +886,7 @@ sealed interface DownstreamResultaat {
      */
     @ConsistentCopyVisibility
     data class TlsFout private constructor(override val reden: String) : Mislukt {
+        override val logreden: String get() = reden
         override val herstelbaar: Boolean = false
         override val zekerNietVerzonden: Boolean = true
 
