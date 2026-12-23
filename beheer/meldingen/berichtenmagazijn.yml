@@ -56,6 +56,42 @@ groups:
           description: "Een open circuit breaker (503) telt mee. Wat te doen: kijk of MagazijnLogboekWeigert ook afgaat (dan is het logboek de oorzaak), anders de log op errorId's en de database."
           runbook_url: https://github.com/MinBZK/moza-poc-fbs-berichtenbox/blob/main/docs/operator-handleiding.md#meldingen
 
+      # Een magazijn heeft één aanleverende organisatie, dus een piek wijst op haar systeem. Een aandeel én
+      # een aantal: een paar afkeuringen in een rustige nacht is geen piek, en 20 op de duizend ook niet.
+      - alert: MagazijnKeurtVeelAf
+        expr: sum by (omgeving, magazijn) (increase(fbs_aanlevering_total{dienst="berichtenmagazijn", omgeving!~"pr-.*", uitkomst=~"technische_controle|geen_toestemming|ongeldige_invoer|te_groot"}[30m])) > 20 and sum by (omgeving, magazijn) (increase(fbs_aanlevering_total{dienst="berichtenmagazijn", omgeving!~"pr-.*", uitkomst=~"technische_controle|geen_toestemming|ongeldige_invoer|te_groot"}[30m])) / sum by (omgeving, magazijn) (increase(fbs_aanlevering_total{dienst="berichtenmagazijn", omgeving!~"pr-.*"}[30m])) > 0.5
+        for: 0m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Magazijn {{ $labels.magazijn }} keurt meer dan de helft van de aanleveringen af"
+          description: "In een halfuur zijn meer dan twintig aanleveringen afgekeurd, en meer dan de helft van het totaal. Wat te doen: kijk in het dashboard (rij Aanleveren) welke reden stijgt, en neem contact op met de aanleverende organisatie; zij kreeg bij elke afkeuring de reden terug."
+          runbook_url: https://github.com/MinBZK/moza-poc-fbs-berichtenbox/blob/main/docs/operator-handleiding.md#meldingen
+
+      # Een 4xx van de Profiel-service opent het circuit niet en is geen 5xx: zonder deze regel blijft het
+      # stil terwijl elke aanlevering aan een burger of bedrijf mislukt. Een aandeel van de controles, want
+      # een aanlevering aan een organisatie heeft er geen.
+      - alert: MagazijnToestemmingOnbekend
+        expr: sum by (omgeving, magazijn) (increase(fbs_aanlevering_toestemmingscontrole_seconds_count{dienst="berichtenmagazijn", omgeving!~"pr-.*", uitkomst="mislukt"}[15m])) > 5 and sum by (omgeving, magazijn) (increase(fbs_aanlevering_toestemmingscontrole_seconds_count{dienst="berichtenmagazijn", omgeving!~"pr-.*", uitkomst="mislukt"}[15m])) / sum by (omgeving, magazijn) (increase(fbs_aanlevering_toestemmingscontrole_seconds_count{dienst="berichtenmagazijn", omgeving!~"pr-.*"}[15m])) > 0.5
+        for: 0m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Magazijn {{ $labels.magazijn }} kan toestemming niet controleren en neemt berichten niet aan"
+          description: "Meer dan de helft van de toestemmingscontroles bij de Profiel-service mislukt. Aanleveringen aan burgers en bedrijven komen er dan niet door; de organisatie moet ze opnieuw aanbieden. Wat te doen: zoek in de log 'Client error 401' of 403 met type=ClientWebApplicationException (toegang van het magazijn: credential, grant), 'Profiel-service 404 die geen' (adres of koppeling), 'Server error' met datzelfde type of 'ProcessingException' (storing of netwerk)."
+          runbook_url: https://github.com/MinBZK/moza-poc-fbs-berichtenbox/blob/main/docs/operator-handleiding.md#meldingen
+
+      # Elke weigering telt: het circuit gaat pas open als minstens de helft van twintig aanleveringen faalt.
+      - alert: MagazijnWeigertAanleveringen
+        expr: sum by (omgeving, magazijn) (increase(fbs_aanlevering_total{dienst="berichtenmagazijn", omgeving!~"pr-.*", uitkomst="tijdelijk_geweigerd"}[5m])) > 0
+        for: 0m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Magazijn {{ $labels.magazijn }} weigert tijdelijk aanleveringen"
+          description: "De database of de Profiel-service faalde zo vaak dat het magazijn aanleveringen direct weigert (503); de organisatie moet ze opnieuw aanbieden. Wat te doen: zoek 'Circuit breaker open' in de log; bij valideerAanlevering is het de Profiel-service, bij slaBerichtOp de database."
+          runbook_url: https://github.com/MinBZK/moza-poc-fbs-berichtenbox/blob/main/docs/operator-handleiding.md#meldingen
+
       # In gewoon gebruik komt een weigering nauwelijks voor. Een aantal en geen aandeel: bij veel gewoon
       # verkeer zou een aandeel een reeks weigeringen verbergen. Een onbekend bericht-id geeft een 404 en
       # telt niet mee.

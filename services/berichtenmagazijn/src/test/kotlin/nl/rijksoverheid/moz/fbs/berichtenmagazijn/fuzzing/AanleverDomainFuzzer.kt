@@ -2,6 +2,7 @@ package nl.rijksoverheid.moz.fbs.berichtenmagazijn.fuzzing
 
 import com.code_intelligence.jazzer.api.FuzzedDataProvider
 import io.mockk.mockk
+import nl.rijksoverheid.moz.fbs.berichtenmagazijn.aanlever.AanleverMeting
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.aanlever.BijlageInvoer
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.opslag.Bericht
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.opslag.Bijlage
@@ -32,7 +33,10 @@ object AanleverDomainFuzzer {
 
     // ProfielServiceClient is een externe REST-buur; relaxed-mock omdat het
     // MIME-allowlist-pad een OIN-ontvanger gebruikt en de profiel-call dus nooit raakt.
-    private val validatieService = BerichtValidatieService(mockk<ProfielServiceClient>(relaxed = true))
+    private val validatieService = BerichtValidatieService(
+        mockk<ProfielServiceClient>(relaxed = true),
+        mockk<AanleverMeting>(relaxed = true),
+    )
 
     // Hot-path-zuinigheid (fuzzers draaien miljoenen iteraties): hoist de type-array
     // i.p.v. per iteratie `entries.toTypedArray()` te alloceren, en gebruik een vaste

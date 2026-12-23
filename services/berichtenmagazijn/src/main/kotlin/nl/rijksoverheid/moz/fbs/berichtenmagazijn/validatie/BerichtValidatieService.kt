@@ -2,6 +2,7 @@ package nl.rijksoverheid.moz.fbs.berichtenmagazijn.validatie
 
 import jakarta.enterprise.context.ApplicationScoped
 import jakarta.ws.rs.WebApplicationException
+import nl.rijksoverheid.moz.fbs.berichtenmagazijn.aanlever.AanleverMeting
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.aanlever.BijlageInvoer
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.opslag.Bericht
 import nl.rijksoverheid.moz.fbs.kern.exception.DomainValidationException
@@ -39,6 +40,7 @@ import org.jboss.logging.Logger
 @ApplicationScoped
 class BerichtValidatieService(
     @RestClient private val profielServiceClient: ProfielServiceClient,
+    private val meting: AanleverMeting,
 ) {
 
     private val log = Logger.getLogger(BerichtValidatieService::class.java)
@@ -46,19 +48,21 @@ class BerichtValidatieService(
     fun valideer(bericht: Bericht, bijlagen: List<BijlageInvoer>) {
         bijlagen.forEach { bijlage ->
             if (bijlage.mimeType != PDF_MIME_TYPE) {
+                meting.markeer(AanleverMeting.Uitkomst.TECHNISCHE_CONTROLE)
+
                 throw DomainValidationException(
                     "Bijlage mimeType moet $PDF_MIME_TYPE zijn (was: ${bijlage.mimeType})",
                 )
             }
         }
 
-        controleerAbonnement(bericht)
-    }
-
-    private fun controleerAbonnement(bericht: Bericht) {
         // Organisatie-naar-organisatie valt buiten het profiel-service-model.
         if (bericht.ontvanger.type == IdentificatienummerType.OIN) return
 
+        meting.toestemmingscontrole { controleerAbonnement(bericht) }
+    }
+
+    private fun controleerAbonnement(bericht: Bericht) {
         val aanvraag = PartijRequest.van(bericht.ontvanger)
         val ontvangerType = aanvraag.identificatieType
 
