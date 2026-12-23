@@ -39,7 +39,7 @@
              meelevert. Controleer dat bij ELKE quarkus.platform.version-bump: de pin wint ook
              neerwaarts, dus hij trekt een nieuwere jackson uit een latere Quarkus-BOM stil terug
              — de build blijft daarbij groen, dus niets anders signaleert het. -->
-        <jackson-bom.version>2.23.0</jackson-bom.version>
+        <jackson-bom.version>2.23.1</jackson-bom.version>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <maven.compiler.release>21</maven.compiler.release>
         <kotlin.version>2.4.21</kotlin.version>
@@ -73,7 +73,7 @@
              niet uiteenlopen (drift). -->
         <jandex-maven-plugin.version>3.6.1</jandex-maven-plugin.version>
         <jacoco-maven-plugin.version>0.8.16</jacoco-maven-plugin.version>
-        <logboekdataverwerking-wrapper.version>2.2.3</logboekdataverwerking-wrapper.version>
+        <logboekdataverwerking-wrapper.version>2.2.4</logboekdataverwerking-wrapper.version>
         <mockk.version>1.14.13</mockk.version>
         <jazzer-api.version>0.30.0</jazzer-api.version>
         <wiremock.version>3.13.2</wiremock.version>
@@ -89,7 +89,7 @@
              upstream-migratie naar networknt 3.x is gereleased — volg:
              https://github.com/atlassian/openapi-request-validator/pull/24 -->
         <json-schema-validator.version>2.0.8</json-schema-validator.version>
-        <awaitility.version>4.4.0</awaitility.version>
+        <awaitility.version>4.4.1</awaitility.version>
     </properties>
 
     <dependencyManagement>
