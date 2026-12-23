@@ -4,6 +4,8 @@ import com.atlassian.oai.validator.OpenApiInteractionValidator
 import com.atlassian.oai.validator.report.LevelResolver
 import com.atlassian.oai.validator.report.ValidationReport
 import com.atlassian.oai.validator.restassured.OpenApiValidationFilter
+import com.fasterxml.jackson.databind.ObjectMapper
+import com.fasterxml.jackson.databind.node.ObjectNode
 import com.github.tomakehurst.wiremock.client.ResponseDefinitionBuilder
 import com.github.tomakehurst.wiremock.client.WireMock.aResponse
 import com.github.tomakehurst.wiremock.client.WireMock.equalTo
@@ -156,6 +158,13 @@ class WachtrijResourceTest {
             "?status=WACHTEND&page=100001",
             "?status=WACHTEND&pageSize=0",
             "?status=WACHTEND&pageSize=101",
+            "?status=WACHTEND&page=x",
+            "?status=WACHTEND&pageSize=x",
+            "?status=WACHTEND&page=99999999999",
+            "?status=WACHTEND&page=",
+            "?status=WACHTEND&pageSize=",
+            "?status=WACHTEND&status=MISLUKT",
+            "?status=WACHTEND&page=1&page=2",
         ],
     )
     fun `een ongeldige parameter geeft een 400 en bereikt het magazijn niet`(vraag: String) {
@@ -200,11 +209,36 @@ class WachtrijResourceTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = ["", "null", "geen json", "[]", """{"aanmeldingen":null}""", """{"aanmeldingen":[{"id":1}],"page":0,"pageSize":20,"totalElements":1,"totalPages":1}"""])
+    @ValueSource(strings = ["", "null", "geen json", "[]", """{"aanmeldingen":[]}""", """{"aanmeldingen":null}""", """{"aanmeldingen":[null],"page":0,"pageSize":20,"totalElements":1,"totalPages":1}""", """{"aanmeldingen":[{"id":1}],"page":0,"pageSize":20,"totalElements":1,"totalPages":1}"""])
     fun `een onleesbaar antwoord wordt een 502`(body: String) {
         magazijnGeeft(okJson(body))
 
         given().filter(spec).`when`().get(WACHTEND).then().statusCode(502).body("type", is_("urn:fbs:fout:keten-fout"))
+    }
+
+    // Een ontbrekend getal mag niet als 0 gelden: dan zegt het scherm dat er niets wacht.
+    @ParameterizedTest
+    @ValueSource(strings = ["page", "pageSize", "totalElements", "totalPages", "id", "doel", "wachtSinds", "pogingen", "volgendePoging"])
+    fun `een antwoord zonder verplicht veld wordt een 502`(veld: String) {
+        val volledig = ObjectMapper().readTree(Magazijnantwoorden.EEN) as ObjectNode
+        val weg = listOf(volledig, volledig["aanmeldingen"][0] as ObjectNode).mapNotNull { it.remove(veld) }
+
+        assertEquals(1, weg.size, "$veld staat niet precies één keer in het antwoord")
+        magazijnGeeft(okJson(volledig.toString()))
+
+        given().filter(spec).`when`().get(WACHTEND).then().statusCode(502).body("type", is_("urn:fbs:fout:keten-fout"))
+    }
+
+    @Test
+    fun `een onleesbaar antwoord heet in de log niet een foutstatus`() {
+        magazijnGeeft(okJson("geen json"))
+
+        val log = Logvanger().use { logvanger ->
+            given().`when`().get(WACHTEND).then().statusCode(502)
+            logvanger.tekst()
+        }
+
+        assertTrue("onleesbaar antwoord" in log, log)
     }
 
     @Test
@@ -267,9 +301,12 @@ class WachtrijResourceTest {
 
         val bronnen = Logvanger(open = ALLES).use { logvanger ->
             given().queryParams(mapOf("status" to "WACHTEND") + (parameter to waarde)).`when`().get("/api/v1/aanmeldingen")
-                .then().body(not(containsString(waarde)))
+                .then().statusCode(400).body(not(containsString(waarde)))
             logvanger.bronnenVan(herkenbareDelen(waarde))
         }
+
+        // Een getal gaat door de omzetting die de invoer citeert; zonder treffer meet deze test niets meer.
+        if (parameter != "status") assertFalse(bronnen.isEmpty(), "geen enkele categorie citeert de invoer")
 
         assertTrue(QUARKUS_REST_MET_INVOER.containsAll(bronnen), "ongeklemde categorieën citeren de invoer: ${bronnen - QUARKUS_REST_MET_INVOER.toSet()}")
     }

@@ -1,7 +1,10 @@
 package nl.rijksoverheid.moz.fbs.beheerconsole.wachtrij
 
+import io.mockk.every
+import io.mockk.mockk
 import io.quarkus.runtime.StartupEvent
 import nl.rijksoverheid.moz.fbs.testhulp.Logvanger
+import org.eclipse.microprofile.config.Config
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
@@ -16,8 +19,19 @@ import java.util.Optional
 
 class MagazijnverbindingTest {
 
-    private fun verbinding(url: String?, token: String? = null, tls: String? = null, profiel: String = "prod") =
-        Magazijnverbinding(Optional.ofNullable(url), Optional.ofNullable(token), Optional.ofNullable(tls), profiel)
+    private fun verbinding(
+        url: String?,
+        token: String? = null,
+        tls: String? = null,
+        profiel: String = "prod",
+        ingesteld: Map<String, String> = emptyMap(),
+    ): Magazijnverbinding {
+        val config = mockk<Config> {
+            every { getOptionalValue(any(), String::class.java) } answers { Optional.ofNullable(ingesteld[firstArg()]) }
+        }
+
+        return Magazijnverbinding(Optional.ofNullable(url), Optional.ofNullable(token), Optional.ofNullable(tls), profiel, config)
+    }
 
     private fun startlog(verbinding: Magazijnverbinding): String = Logvanger().use { logvanger ->
         verbinding.controleer(StartupEvent())
@@ -64,6 +78,52 @@ class MagazijnverbindingTest {
     @Test
     fun `https met een token start zonder melding`() {
         assertEquals("", startlog(verbinding(HTTPS, TOKEN)))
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+        strings = [
+            "quarkus.tls.trust-all=true",
+            "quarkus.tls.hostname-verification-algorithm=NONE",
+            "quarkus.tls.beheer.trust-all=true",
+            "quarkus.tls.\"beheer\".trust-all=true",
+            "quarkus.tls.beheer.hostname-verification-algorithm=none",
+            "quarkus.rest-client.verify-host=false",
+            "quarkus.rest-client.magazijn-beheerpoort.verify-host=false",
+        ],
+    )
+    fun `https zonder controle van het certificaat start niet`(instelling: String) {
+        val (sleutel, waarde) = instelling.split("=")
+
+        for (naam in listOf("quarkus.rest-client.tls-configuration-name", "quarkus.rest-client.magazijn-beheerpoort.tls-configuration-name")) {
+            val fout = assertThrows<IllegalArgumentException> {
+                verbinding(HTTPS, TOKEN, ingesteld = mapOf(naam to "beheer", sleutel to waarde)).controleer(StartupEvent())
+            }
+
+            assertTrue(sleutel in fout.message.orEmpty(), fout.message)
+        }
+    }
+
+    @Test
+    fun `een eigen uitgever, of een onveilige TLS-configuratie van een andere client, staat https niet in de weg`() {
+        val ingesteld = mapOf(
+            "quarkus.rest-client.magazijn-beheerpoort.tls-configuration-name" to "beheer",
+            "quarkus.tls.beheer.trust-all" to "false",
+            "quarkus.tls.beheer.hostname-verification-algorithm" to "HTTPS",
+            "quarkus.tls.anders.trust-all" to "true",
+        )
+
+        assertEquals("", startlog(verbinding(HTTPS, TOKEN, ingesteld = ingesteld)))
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["test-magazijna:28090", "magazijn", "ftp://magazijn", "https://", "http:///pad", " http://magazijn:28090", "http://magazijn:28090\n"])
+    fun `een onbruikbaar adres houdt de start tegen, ook in dev`(url: String) {
+        for (profiel in listOf("dev", "prod")) {
+            val fout = assertThrows<IllegalArgumentException> { verbinding(url, TOKEN, "podnetwerk", profiel).controleer(StartupEvent()) }
+
+            assertTrue("geen volledige URL" in fout.message.orEmpty(), fout.message)
+        }
     }
 
     @ParameterizedTest

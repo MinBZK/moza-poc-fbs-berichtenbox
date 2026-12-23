@@ -1,5 +1,6 @@
 package nl.rijksoverheid.moz.fbs.beheerconsole.portaal
 
+import com.atlassian.oai.validator.restassured.OpenApiValidationFilter
 import io.quarkus.runtime.StartupEvent
 import io.quarkus.test.junit.QuarkusTest
 import io.quarkus.test.junit.QuarkusTestProfile
@@ -71,7 +72,8 @@ class MagazijnportaalTest {
 
     @Test
     fun `zonder adres van het magazijn zegt de wachtrij dat het portaal niet is ingericht`() {
-        given().`when`().get("/api/v1/aanmeldingen?status=WACHTEND").then()
+        given().filter(OpenApiValidationFilter("openapi/beheerconsole-api.yaml"))
+            .`when`().get("/api/v1/aanmeldingen?status=WACHTEND").then()
             .statusCode(502)
             .contentType("application/problem+json")
             .body("type", equalTo("urn:fbs:fout:configuratie-mismatch"))

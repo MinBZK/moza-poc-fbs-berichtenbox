@@ -2,9 +2,12 @@ package nl.rijksoverheid.moz.fbs.beheerconsole.wachtrij
 
 import io.quarkus.arc.properties.IfBuildProperty
 import jakarta.annotation.security.RolesAllowed
+import jakarta.ws.rs.BadRequestException
 import jakarta.ws.rs.ProcessingException
 import jakarta.ws.rs.WebApplicationException
+import jakarta.ws.rs.core.Context
 import jakarta.ws.rs.core.Response
+import jakarta.ws.rs.core.UriInfo
 import nl.rijksoverheid.moz.fbs.beheerconsole.Portaal
 import nl.rijksoverheid.moz.fbs.beheerconsole.api.AanmeldingenApi
 import nl.rijksoverheid.moz.fbs.beheerconsole.api.model.Aanmelding
@@ -23,13 +26,16 @@ import org.jboss.logging.Logger
 class WachtrijResource(
     @param:RestClient private val magazijn: MagazijnClient,
     private val verbinding: Magazijnverbinding,
+    @param:Context private val adres: UriInfo,
 ) : AanmeldingenApi {
 
     private val log = Logger.getLogger(WachtrijResource::class.java)
 
-    // `Int?`, al vult de spec een standaardwaarde in: met `Int` maakt Kotlin een brugmethode voor de
+    // `Int?`, al vult de spec een standaardwaarde in: met `Int` maakt Kotlin een bridge method voor de
     // `Integer` van de interface, zonder @RolesAllowed, en dan weigert Quarkus elk verzoek.
     override fun getAanmeldingen(status: String, page: Int?, pageSize: Int?): Aanmeldingenlijst {
+        weigerDubbelOfLeeg()
+
         if (!verbinding.ingericht) throw configuratiefout("is niet ingesteld (MAGAZIJN_BEHEERPOORT_URL)")
 
         val pagina = page ?: 0
@@ -44,19 +50,29 @@ class WachtrijResource(
         } ?: throw ketenfout("gaf een leeg antwoord")
 
         return Aanmeldingenlijst(
-            lijst.aanmeldingen.map(::aanmelding),
-            lijst.page,
-            lijst.pageSize,
-            lijst.totalElements,
-            lijst.totalPages,
+            lijst.aanmeldingen.verplicht().map { aanmelding(it.verplicht()) },
+            lijst.page.verplicht(),
+            lijst.pageSize.verplicht(),
+            lijst.totalElements.verplicht(),
+            lijst.totalPages.verplicht(),
             Links(Link("/api/v1/aanmeldingen?status=$status&page=$pagina&pageSize=$paginagrootte")),
         )
     }
 
+    // JAX-RS neemt van een dubbele parameter de eerste en leest een lege als afwezig; het magazijn weigert
+    // beide. Hetzelfde verzoek hoort hier niet iets anders te betekenen.
+    private fun weigerDubbelOfLeeg() {
+        val fout = adres.queryParameters.filterKeys { it in PARAMETERS }.values.any { it.size != 1 || it.single().isBlank() }
+
+        if (fout) throw BadRequestException("Elke parameter hoort hooguit één keer in het verzoek, met een waarde")
+    }
+
     private fun aanmelding(a: Magazijnaanmelding) =
-        Aanmelding(a.id, a.doel, a.wachtSinds, a.pogingen, a.volgendePoging)
+        Aanmelding(a.id.verplicht(), a.doel.verplicht(), a.wachtSinds.verplicht(), a.pogingen.verplicht(), a.volgendePoging.verplicht())
             .oorzaak(a.oorzaak?.let(::oorzaak))
             .httpStatus(a.httpStatus)
+
+    private fun <T : Any> T?.verplicht(): T = this ?: throw ketenfout("gaf een onvolledig antwoord")
 
     private fun oorzaak(naam: String): Aanmelding.OorzaakEnum =
         Aanmelding.OorzaakEnum.entries.firstOrNull { it.name == naam } ?: Aanmelding.OorzaakEnum.ONBEKEND
@@ -82,6 +98,7 @@ class WachtrijResource(
 
     private companion object {
         const val STANDAARD_PAGINAGROOTTE = 20
+        val PARAMETERS = setOf("status", "page", "pageSize")
         const val UNAUTHORIZED = 401
         const val FORBIDDEN = 403
         val GESLAAGD = 200..299

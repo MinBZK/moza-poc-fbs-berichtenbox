@@ -33,7 +33,7 @@ export async function haalAanmeldingen(status: Wachtrijstatus, pagina: number): 
     throw new Error(
       probleem.type === CONFIGURATIE
         ? "het portaal heeft geen toegang tot het magazijn; de instellingen kloppen niet, dus opnieuw proberen helpt niet"
-        : "het magazijn gaf geen antwoord",
+        : "het magazijn gaf geen bruikbaar antwoord",
     );
   }
 
@@ -44,5 +44,7 @@ export async function haalAanmeldingen(status: Wachtrijstatus, pagina: number): 
     throw new Error("het antwoord was geen wachtrij; log mogelijk opnieuw in");
   }
 
-  return antwoord.json();
+  return antwoord.json().catch(() => {
+    throw new Error("het antwoord van het portaal was niet te lezen");
+  });
 }

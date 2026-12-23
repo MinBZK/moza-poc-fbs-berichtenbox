@@ -40,6 +40,17 @@ class MagazijncontractTest {
         assertEquals(oorzaken(magazijn) + "ONBEKEND", oorzaken(portaal))
     }
 
+    // Zonder eigen tekst toont het scherm bij een nieuwe oorzaak dat het hem niet kent, terwijl de spec hem noemt.
+    @Test
+    fun `het scherm heeft voor elke oorzaak een eigen tekst`() {
+        val blok = Files.readString(SCHERM).substringAfter("const OORZAKEN").substringBefore("};")
+        val teksten = Regex("""^ {2}([A-Z_]+): "(.+)",$""", RegexOption.MULTILINE).findAll(blok)
+            .associate { it.groupValues[1] to it.groupValues[2] }
+
+        assertEquals(oorzaken(portaal).toSet(), teksten.keys)
+        assertEquals(teksten.size, teksten.values.toSet().size, "twee oorzaken met dezelfde tekst")
+    }
+
     @Test
     fun `de parameters hebben dezelfde grenzen als bij het magazijn`() {
         assertEquals(grenzen(magazijn), grenzen(portaal))
@@ -59,6 +70,8 @@ class MagazijncontractTest {
         }.also { check(it.isNotEmpty()) { "geen parameters gevonden" } }
 
     private companion object {
+        val SCHERM: Path = Path.of("src/main/webui/src/onderdelen/wachtrij/WachtrijPagina.tsx")
+
         val SPEC_MAGAZIJN: Path =
             Path.of("../berichtenmagazijn/src/main/resources/beheerportaal/berichtenmagazijn-beheerportaal-api.yaml")
     }

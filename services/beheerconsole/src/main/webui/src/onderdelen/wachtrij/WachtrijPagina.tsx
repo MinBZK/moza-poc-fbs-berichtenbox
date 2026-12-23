@@ -7,7 +7,7 @@ import "@nldd/design-system/rich-text";
 import "@nldd/design-system/segmented-control";
 import "@nldd/design-system/pagination";
 import "@nldd/design-system/spacer";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { haalAanmeldingen, type Aanmelding, type Aanmeldingenlijst, type Wachtrijstatus } from "./api";
 
 const VERVERSEN_MS = 30_000;
@@ -63,6 +63,8 @@ const fouttekst = (a: Aanmelding) => {
 
 interface Stand {
   lijst: Aanmeldingenlijst;
+  /** De gevraagde pagina, waar de rijen bij horen. */
+  pagina: number;
   opgehaaldOm: Date;
 }
 
@@ -71,8 +73,14 @@ export function WachtrijPagina() {
   const [laatste, setLaatste] = useState<Stand>();
   const [fout, setFout] = useState<string>();
   const { status, pagina } = keuze;
-  // Lukt een andere pagina niet, dan hoort de vorige niet onder het nieuwe paginanummer te staan.
-  const stand = fout && laatste?.lijst.page !== pagina ? undefined : laatste;
+  // De rijen van de vorige pagina horen niet onder het nieuwe paginanummer te staan, ook niet tijdens het laden.
+  const stand = laatste?.pagina === pagina ? laatste : undefined;
+
+  const ga = (nieuw: number) => {
+    // De fout hoorde bij de vorige pagina.
+    setFout(undefined);
+    setKeuze({ status, pagina: nieuw });
+  };
 
   useEffect(() => {
     // Een antwoord op een vorige keuze mag de nieuwe niet overschrijven.
@@ -85,12 +93,12 @@ export function WachtrijPagina() {
 
           // De wachtrij kan intussen korter zijn dan de pagina die openstaat.
           if (pagina > 0 && pagina >= lijst.totalPages) {
-            setKeuze({ status, pagina: Math.max(0, lijst.totalPages - 1) });
+            ga(Math.max(0, lijst.totalPages - 1));
 
             return;
           }
 
-          setLaatste({ lijst, opgehaaldOm: new Date() });
+          setLaatste({ lijst, pagina, opgehaaldOm: new Date() });
           setFout(undefined);
         },
         (e: Error) => {
@@ -117,7 +125,9 @@ export function WachtrijPagina() {
     setKeuze({ status: nieuw, pagina: 0 });
   };
 
-  const totaal = stand?.lijst.totalElements;
+  // Aantallen en bladerknoppen blijven staan tijdens het laden en na een fout, zodat er een weg terug is.
+  const totaal = laatste?.lijst.totalElements;
+  const paginas = laatste?.lijst.totalPages ?? 0;
 
   return (
     <nldd-simple-section>
@@ -141,21 +151,41 @@ export function WachtrijPagina() {
           supporting-text={stand ? `${fout}. Hieronder de stand van ${tijd(stand.opgehaaldOm)}.` : fout}
         />
       )}
-      {!fout && !stand && <p>De wachtrij wordt opgehaald.</p>}
       {!fout && totaal !== undefined && <Samenvatting status={status} totaal={totaal} />}
+      <Voortgang laadt={!fout && !stand} klaar={fout ? "" : `Pagina ${pagina + 1} van ${Math.max(1, paginas)} is opgehaald.`} />
       {stand && stand.lijst.aanmeldingen.length > 0 && (
         <>
           <nldd-spacer size="16" />
           <Tabel status={status} stand={stand} />
         </>
       )}
-      {stand && stand.lijst.totalPages > 1 && (
+      {paginas > 1 && (
         <>
           <nldd-spacer size="16" />
-          <Bladeren pagina={pagina} totaal={stand.lijst.totalPages} ga={(p) => setKeuze({ status, pagina: p })} />
+          <Bladeren pagina={pagina} totaal={paginas} ga={ga} />
         </>
       )}
     </nldd-simple-section>
+  );
+}
+
+const ALLEEN_VOORGELEZEN: CSSProperties = {
+  position: "absolute",
+  width: 1,
+  height: 1,
+  margin: -1,
+  overflow: "hidden",
+  clipPath: "inset(50%)",
+  whiteSpace: "nowrap",
+};
+
+// Staat er altijd: een schermlezer meldt een wijziging in dit element, maar niet elke meldt er een die gevuld
+// binnenkomt. Bij verversen blijft de tekst gelijk, en is er niets te horen.
+function Voortgang({ laadt, klaar }: { laadt: boolean; klaar: string }) {
+  return (
+    <p role="status" style={laadt ? undefined : ALLEEN_VOORGELEZEN}>
+      {laadt ? "De wachtrij wordt opgehaald." : klaar}
+    </p>
   );
 }
 
@@ -224,6 +254,8 @@ function Tabel({ status, stand }: { status: Wachtrijstatus; stand: Stand }) {
   return (
     <nldd-table
       columns="minmax(180px,1fr) 190px 110px minmax(240px,2fr) 170px"
+      // Smaller, zodat op een telefoon te zien is dat de tabel verder loopt.
+      sm-columns="156px 118px 90px 200px 130px"
       accessible-label={wachtend ? "Wachtende aanmeldingen" : "Definitief mislukte aanmeldingen"}
     >
       <nldd-table-row slot="header">
@@ -231,7 +263,7 @@ function Tabel({ status, stand }: { status: Wachtrijstatus; stand: Stand }) {
         <nldd-text-cell text={wachtend ? "Wacht sinds" : "Aangeboden op"} />
         <nldd-text-cell text="Mislukte pogingen" />
         <nldd-text-cell text="Laatste fout" />
-        <nldd-text-cell text={wachtend ? "Volgende poging" : "Laatste poging"} />
+        <nldd-text-cell text={wachtend ? "Volgende poging" : "Laatste poging gepland"} />
       </nldd-table-row>
       {stand.lijst.aanmeldingen.map((a) => (
         <nldd-table-row key={a.id}>

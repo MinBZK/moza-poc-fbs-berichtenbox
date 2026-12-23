@@ -39,6 +39,7 @@ info:
     | `urn:fbs:fout:geen-toegang` | 403 | De ingelogde gebruiker heeft de rol niet die dit pad vraagt |
     | `urn:fbs:fout:ongeldig-verzoek` | 400, 405, 406 | Een parameter die ontbreekt of ongeldig is, een methode die het pad niet kent, of een `Accept` die `application/json` uitsluit |
     | `urn:fbs:fout:keten-fout` | 502 | De dienst achter het scherm gaf geen bruikbaar antwoord; later opnieuw proberen |
+    | `urn:fbs:fout:configuratie-mismatch` | 502 | Het portaal is niet op de dienst achter het scherm ingericht, of die weigert het token; opnieuw proberen helpt niet |
     | `urn:fbs:fout:interne-fout` | 500 | Onverwachte fout; `instance` draagt de correlatie-id |
   contact:
     name: MijnOverheid Zakelijk
@@ -642,7 +643,9 @@ components:
           schema:
             $ref: '#/components/schemas/Problem'
     BadGateway:
-      description: De dienst achter dit pad gaf geen bruikbaar antwoord (onbereikbaar, time-out of foutantwoord)
+      description: |
+        De dienst achter dit pad gaf geen bruikbaar antwoord (onbereikbaar, time-out of
+        foutantwoord), of het portaal is er niet op ingericht; `type` onderscheidt de twee
       headers:
         API-Version:
           $ref: '#/components/headers/API-Version'

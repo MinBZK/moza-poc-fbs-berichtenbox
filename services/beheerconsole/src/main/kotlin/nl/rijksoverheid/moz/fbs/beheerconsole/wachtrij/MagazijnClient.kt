@@ -35,22 +35,25 @@ interface MagazijnClient {
     }
 }
 
-/** Het antwoord van het magazijn. */
+/**
+ * Elk veld is nullable, ook wat de spec verplicht stelt: van een ontbrekend getal maakt Jackson anders
+ * stil een 0, en dan leest een onvolledig antwoord als "er wacht niets". [WachtrijResource] weigert het.
+ */
 data class Magazijnlijst(
-    val aanmeldingen: List<Magazijnaanmelding>,
-    val page: Int,
-    val pageSize: Int,
-    val totalElements: Long,
-    val totalPages: Long,
+    val aanmeldingen: List<Magazijnaanmelding?>?,
+    val page: Int?,
+    val pageSize: Int?,
+    val totalElements: Long?,
+    val totalPages: Long?,
 )
 
 /** [oorzaak] als tekst: een nieuwer magazijn kan een oorzaak noemen die dit portaal niet kent. */
 data class Magazijnaanmelding(
-    val id: Long,
-    val doel: String,
-    val wachtSinds: Instant,
-    val pogingen: Int,
-    val volgendePoging: Instant,
+    val id: Long?,
+    val doel: String?,
+    val wachtSinds: Instant?,
+    val pogingen: Int?,
+    val volgendePoging: Instant?,
     val oorzaak: String?,
     val httpStatus: Int?,
 )
