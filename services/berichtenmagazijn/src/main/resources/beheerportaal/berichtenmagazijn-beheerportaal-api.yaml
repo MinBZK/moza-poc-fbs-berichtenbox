@@ -206,6 +206,7 @@ components:
             - SERIALISATIEFOUT
             - OPBOUWFOUT
             - BERICHT_ONTBREEKT
+            - ONLEESBAAR
         httpStatus:
           type: integer
           description: De HTTP-status van het laatste antwoord; alleen bij `HTTP_FOUT`

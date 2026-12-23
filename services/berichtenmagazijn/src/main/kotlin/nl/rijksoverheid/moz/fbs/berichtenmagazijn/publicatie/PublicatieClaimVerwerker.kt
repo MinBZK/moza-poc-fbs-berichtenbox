@@ -12,6 +12,7 @@ import nl.mijnoverheidzakelijk.ldv.logboekdataverwerking.ProcessingHandler
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.ldv.MislukteUitkomst
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.opslag.Bericht
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.opslag.BerichtRepository
+import nl.rijksoverheid.moz.fbs.berichtenmagazijn.opslag.OnleesbareRijException
 import nl.rijksoverheid.moz.fbs.common.FoutBeschrijving
 import nl.rijksoverheid.moz.fbs.kern.exception.Foutspoor
 import org.jboss.logging.Logger
@@ -76,12 +77,15 @@ class PublicatieClaimVerwerker(
         val claim = claimer.claimNuVerwerkbaar(maxBatch = 1).firstOrNull() ?: return false
 
         try {
-            verwerkClaim(claim)
+            when (claim) {
+                is PublicatieClaim -> verwerkClaim(claim)
+                is OnleesbareClaim -> verwerkZonderVerstrekking(claim, DownstreamClient.ONBEKEND_DOEL, NietTePubliceren.ONLEESBAAR)
+            }
         } catch (ex: RuntimeException) {
             // De poller logt de fout zelf, zonder melding; zonder deze regel is de rij niet te vinden.
             log.errorf(
                 "Claim niet verwerkt, wordt teruggedraaid: claimId=%d berichtId=%s doel=%s",
-                claim.claimId, claim.berichtId, claim.doel,
+                claim.claimId, claim.berichtId, (claim as? PublicatieClaim)?.doel ?: DownstreamClient.ONBEKEND_DOEL,
             )
             throw ex
         }
@@ -102,10 +106,17 @@ class PublicatieClaimVerwerker(
      * levering niet: liever een verstrekking te veel in het logboek dan een te weinig.
      */
     private fun verwerkClaim(claim: PublicatieClaim) {
-        val bericht = berichten.findByBerichtId(claim.berichtId)
+        val bericht = try {
+            berichten.findByBerichtId(claim.berichtId)
+        } catch (_: OnleesbareRijException) {
+            // De hydratatie heeft de oorzaak al gelogd. Doorgooien zou de claim terugdraaien, en dan
+            // houdt deze rij elke ronde alles achter zich tegen.
+            verwerkZonderVerstrekking(claim, claim.doel.key, NietTePubliceren.ONLEESBAAR)
+            return
+        }
 
         if (bericht == null) {
-            verwerkOntbrekendBericht(claim)
+            verwerkZonderVerstrekking(claim, claim.doel.key, NietTePubliceren.ONTBREEKT)
             return
         }
 
@@ -179,22 +190,29 @@ class PublicatieClaimVerwerker(
         }
     }
 
+    /** Waarom er niets te publiceren valt: de tekst voor `laatste_fout` en het attribuut in het logboek. */
+    private enum class NietTePubliceren(val oorzaak: Mislukoorzaak, val fout: String, val kenmerk: String) {
+        ONTBREEKT(Mislukoorzaak.BERICHT_ONTBREEKT, "Bericht niet gevonden", "bericht-niet-gevonden"),
+        ONLEESBAAR(Mislukoorzaak.ONLEESBAAR, "Opgeslagen gegevens voldoen niet aan de eisen", "gegevens-onleesbaar"),
+    }
+
     /**
-     * Bericht weg tussen plan en verwerking. Een hard-delete neemt via CASCADE op
+     * Er valt niets te verstrekken: het bericht is weg tussen plan en verwerking, of de opgeslagen
+     * gegevens zijn onleesbaar. Over het eerste geval: een hard-delete neemt via CASCADE op
      * bericht_db_id ook de delivery-rij mee, dus die orphan-claim is onbereikbaar. Het
      * live pad hierheen is soft-delete: findByBerichtId filtert verwijderdOp IS NULL,
-     * terwijl de delivery-rij blijft bestaan. dataSubject = berichtId (ontvanger
-     * ontbreekt) zodat het LDV-record auditbaar blijft zonder lege subject-velden.
+     * terwijl de delivery-rij blijft bestaan. dataSubject = berichtId (de ontvanger
+     * ontbreekt of is niet te vertrouwen) zodat het LDV-record auditbaar blijft zonder lege subject-velden.
      *
      * Hier wordt niets verstrekt, dus de logregel gaat ná de statusmutatie de deur uit;
      * fail-closed kan hier zonder risico op een dubbele levering.
      */
-    private fun verwerkOntbrekendBericht(claim: PublicatieClaim) {
+    private fun verwerkZonderVerstrekking(claim: GeclaimdeRij, doel: String, reden: NietTePubliceren) {
         // Zelfde reden als in legVerstrekkingVast: recorder is thread-gebonden.
         LogboekWriteFailureRecorder.clear()
 
         var pendingFailure: Throwable? = null
-        val span = processingHandler.startSpan("publicatie-${claim.doel}", Context.current())
+        val span = processingHandler.startSpan("publicatie-$doel", Context.current())
 
         try {
             val ldvContext = LogboekContext().apply {
@@ -204,20 +222,17 @@ class PublicatieClaimVerwerker(
                 status = StatusCode.ERROR
             }
 
-            log.warnf(
-                "Bericht ontbreekt voor claim claimId=%d berichtId=%s; markeer MISLUKT",
-                claim.claimId, claim.berichtId,
-            )
+            meldNietTePubliceren(claim, doel, reden)
             claimer.markeerMislukt(
                 claim.claimId,
-                "Bericht niet gevonden",
-                Mislukoorzaak.BERICHT_ONTBREEKT,
+                reden.fout,
+                reden.oorzaak,
                 volgendePoging = null,
                 httpStatus = null,
             )
             // Als attribuut, niet als status-description: de wrapper zet daarna
             // setStatus(status) zonder description en gooit die tekst dus weg.
-            span.setAttribute("publicatie.fout", "bericht-niet-gevonden")
+            span.setAttribute("publicatie.fout", reden.kenmerk)
             processingHandler.addLogboekContextToSpan(span, ldvContext)
         } catch (ex: Throwable) {
             pendingFailure = ex
@@ -225,6 +240,19 @@ class PublicatieClaimVerwerker(
         } finally {
             eindigSpanEnBevestig(span, pendingFailure)
         }
+    }
+
+    private fun meldNietTePubliceren(claim: GeclaimdeRij, doel: String, reden: NietTePubliceren) = when (reden) {
+        NietTePubliceren.ONTBREEKT -> log.warnf(
+            "Bericht ontbreekt voor claim claimId=%d berichtId=%s; markeer MISLUKT",
+            claim.claimId, claim.berichtId,
+        )
+
+        // Dezelfde woorden als elke andere definitieve mislukking: daar verwijst de melding naar.
+        NietTePubliceren.ONLEESBAAR -> log.errorf(
+            "Bericht-publicatie definitief mislukt: berichtId=%s doel=%s claimId=%d categorie=Onleesbaar reden=%s",
+            claim.berichtId, doel, claim.claimId, reden.fout,
+        )
     }
 
     /**

@@ -5,6 +5,10 @@ import nl.rijksoverheid.moz.fbs.kern.exception.DomainValidationException
 import org.jboss.logging.Logger
 import java.util.UUID
 
+/** Een rij die niet aan de domein-invarianten voldoet. Opnieuw lezen helpt niet: de rij zelf moet hersteld worden. */
+class OnleesbareRijException(berichtId: UUID, oorzaak: DomainValidationException) :
+    InternalServerErrorException("DB-rij berichtId=$berichtId voldoet niet aan domein-invarianten", oorzaak)
+
 private val log = Logger.getLogger("nl.rijksoverheid.moz.fbs.berichtenmagazijn.opslag.DbRijHydratatie")
 
 /**
@@ -27,8 +31,5 @@ internal fun <T> uitDbRij(berichtId: UUID, diagnose: () -> String, bouw: () -> T
     } catch (ex: DomainValidationException) {
         log.errorf(ex, "DB-rij corrupt of niet-conform: berichtId=%s %s", berichtId, diagnose())
 
-        throw InternalServerErrorException(
-            "DB-rij berichtId=$berichtId voldoet niet aan domein-invarianten",
-            ex,
-        )
+        throw OnleesbareRijException(berichtId, ex)
     }

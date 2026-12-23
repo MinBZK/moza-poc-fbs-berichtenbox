@@ -493,6 +493,7 @@ components:
             - SERIALISATIEFOUT
             - OPBOUWFOUT
             - BERICHT_ONTBREEKT
+            - ONLEESBAAR
             - ONBEKEND
         httpStatus:
           type: integer

@@ -192,6 +192,7 @@ test.each([
 
 test.each([
   [{ oorzaak: "TLS_FOUT", pogingen: 1 }, "De beveiligde verbinding met de bestemming lukte niet", null],
+  [{ oorzaak: "ONLEESBAAR", pogingen: 1 }, "De opgeslagen gegevens van de aanmelding of het bericht kloppen niet", null],
   [{ oorzaak: "NIEUW", pogingen: 1 }, "Een oorzaak die dit portaal niet kent", null],
   [{ oorzaak: "HTTP_FOUT", pogingen: 1, httpStatus: 503 }, "De bestemming gaf een foutantwoord", "HTTP-status 503"],
   [{ pogingen: 0 }, "Nog geen mislukte poging", null],

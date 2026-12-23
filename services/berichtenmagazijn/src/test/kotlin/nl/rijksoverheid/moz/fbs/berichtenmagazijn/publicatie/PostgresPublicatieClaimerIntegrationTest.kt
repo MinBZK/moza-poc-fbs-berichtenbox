@@ -192,7 +192,9 @@ class PostgresPublicatieClaimerIntegrationTest {
     private fun <T> gecommit(actie: () -> T): T = QuarkusTransaction.requiringNew().call(actie)
 
     private fun markeer(berichtId: UUID, oorzaak: Mislukoorzaak, volgendePoging: Instant?) {
-        val claim = claimer.claimNuVerwerkbaar(maxBatch = 100).first { it.berichtId == berichtId && it.doel.key == AANMELD }
+        val claim = claimer.claimNuVerwerkbaar(maxBatch = 100)
+            .filterIsInstance<PublicatieClaim>()
+            .first { it.berichtId == berichtId && it.doel.key == AANMELD }
 
         claimer.markeerMislukt(claim.claimId, "test", oorzaak, volgendePoging, null)
     }
@@ -259,7 +261,10 @@ class PostgresPublicatieClaimerIntegrationTest {
         val nu = Instant.now()
         val ids = List(4) { maakBericht(nu.minusSeconds(60)) }
         maakBericht(nu.plusSeconds(86_400))
-        val claims = claimer.claimNuVerwerkbaar(maxBatch = 100).filter { it.doel.key == AANMELD }.associateBy { it.berichtId }
+        val claims = claimer.claimNuVerwerkbaar(maxBatch = 100)
+            .filterIsInstance<PublicatieClaim>()
+            .filter { it.doel.key == AANMELD }
+            .associateBy { it.berichtId }
 
         claimer.markeerGeslaagd(claims.getValue(ids[0]).claimId, nu)
         claimer.markeerMislukt(claims.getValue(ids[1]).claimId, "test", Mislukoorzaak.HTTP_FOUT, volgendePoging = null, httpStatus = null)

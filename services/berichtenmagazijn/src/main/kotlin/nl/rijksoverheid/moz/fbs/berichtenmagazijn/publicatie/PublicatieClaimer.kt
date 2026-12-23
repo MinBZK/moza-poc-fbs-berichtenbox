@@ -30,7 +30,7 @@ interface PublicatieClaimer {
      * een toekomstige in-memory adapter mag een andere strategie kiezen
      * zolang fairness gewaarborgd blijft.
      */
-    fun claimNuVerwerkbaar(maxBatch: Int): List<PublicatieClaim>
+    fun claimNuVerwerkbaar(maxBatch: Int): List<GeclaimdeRij>
 
     /**
      * Markeer een geclaimde rij als afgeleverd. Status wordt `GEPUBLICEERD`

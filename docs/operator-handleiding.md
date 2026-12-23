@@ -147,6 +147,12 @@ per status en bestemming, en de leeftijd van de oudste aanmelding die al had mog
   van het antwoord van de bestemming bevatten. Tijdens een uitrol vanaf een versie zonder
   `laatste_oorzaak` kan een oude pod een poging doen zonder die kolom bij te werken; `laatste_fout` is
   dan leidend.
+  Bij `laatste_oorzaak = ONLEESBAAR` voldoet de outbox-rij of het bericht zelf niet aan de eisen,
+  bijvoorbeeld na een handmatige wijziging in de database. Het magazijn heeft dan niets verstuurd en
+  gaat door met de rest van de wachtrij. De log noemt vlak ervoor welke rij het is (`Outbox-rij
+  niet-conform` of `DB-rij corrupt of niet-conform`), zonder de waarden. Na herstel van de rij gaat
+  de aanmelding opnieuw met `UPDATE publicatie_deliveries SET status = 'TE_PUBLICEREN',
+  volgende_poging = now() WHERE id = <nummer>`.
   Forensisch onderzoek vereist behoud: de opschoner verwijdert deze rijen niet. Ze verdwijnen pas
   met het bericht zelf, als de retentie dat definitief wist (de FK cascadeert).
 * **`status = GEPUBLICEERD` ouder dan retentie-interval**: `PublicatieDeliveriesOpschoner`
