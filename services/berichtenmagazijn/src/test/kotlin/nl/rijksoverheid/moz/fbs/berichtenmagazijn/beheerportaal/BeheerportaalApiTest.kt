@@ -266,7 +266,7 @@ class BeheerportaalApiTest {
             "anders=1", "status=", "status=wachtend", "status=GEPUBLICEERD", "status=WACHTEND&status=MISLUKT",
             "status=MISLUKT&page=-1", "status=MISLUKT&page=100001", "status=MISLUKT&page=x", "status=MISLUKT&page=",
             "status=MISLUKT&page=99999999999", "status=MISLUKT&pageSize=0", "status=MISLUKT&pageSize=101",
-            "status=MISLUKT&pageSize=1&pageSize=2", "status=$BSN",
+            "status=MISLUKT&pageSize=1&pageSize=2", "status=$BSN", "status=MISLUKT&page=$BSN", "status=MISLUKT&pageSize=$BSN",
         ],
     )
     fun `ongeldige invoer geeft een 400 zonder de invoer te herhalen`(query: String) {
