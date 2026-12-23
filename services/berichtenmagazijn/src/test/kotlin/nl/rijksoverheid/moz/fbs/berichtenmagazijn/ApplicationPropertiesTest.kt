@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.CsvSource
+import org.postgresql.Driver
 import java.io.File
 import java.util.Properties
 
@@ -29,6 +30,28 @@ class ApplicationPropertiesTest {
             "\${PROFIEL_SERVICE_GRANT_HASH:}",
             properties.getProperty(ProfielFscOutwayHeadersFilter.CONFIG_KEY),
         )
+    }
+
+    // Dev-mode leest `driverconfig.properties` niet en heeft de waarden daarom zelf; ze horen gelijk te blijven.
+    @Test
+    fun `dev-mode heeft dezelfde databasegrenzen als de gebouwde app`() {
+        val properties = laad("application.properties")
+        val driver = laad("org/postgresql/driverconfig.properties")
+        val url = properties.getProperty("%dev.logboekdataverwerking.postgresql.url")
+            .replace("\${quarkus.datasource.jdbc.url}", "jdbc:postgresql://localhost:5432/x")
+
+        val logboek = Driver.parseURL(url, null)
+
+        assertTrue(driver.isNotEmpty())
+        assertEquals(driver.toMap(), driver.keys.associateWith { logboek?.getProperty(it.toString()) })
+        assertEquals(
+            driver.getProperty("options"),
+            properties.getProperty("%dev.quarkus.datasource.jdbc.additional-jdbc-properties.options"),
+        )
+    }
+
+    private fun laad(bestand: String) = Properties().apply {
+        File("src/main/resources/$bestand").inputStream().use { load(it) }
     }
 
     /**
