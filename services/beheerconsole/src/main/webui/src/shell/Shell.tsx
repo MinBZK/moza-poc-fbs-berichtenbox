@@ -1,3 +1,4 @@
+import "@nldd/design-system/shell";
 import "@nldd/design-system/page";
 import "@nldd/design-system/page-footer";
 import "@nldd/design-system/top-navigation-bar";
@@ -37,29 +38,33 @@ export function Shell({ titel, ondertitel, onderdelen, ik, children }: ShellProp
   };
 
   return (
-    <nldd-page sticky-header>
-      <nldd-skip-link slot="header" href="#inhoud" />
-      <nldd-top-navigation-bar slot="header" logo-title={titel} logo-subtitle={ondertitel} website-title={titel}>
-        <nldd-menu-bar slot="global" accessible-label="Hoofdmenu">
-          {schermen.map((scherm) => (
-            <nldd-menu-bar-item
-              key={scherm.pad}
-              text={scherm.menutekst}
-              icon={scherm.icoon}
-              href={import.meta.env.BASE_URL + scherm.pad.replace(/^\//, "")}
-              current={locatie.pathname === scherm.pad || undefined}
-              onClick={volgLink(scherm.pad)}
-            />
-          ))}
-        </nldd-menu-bar>
-        {/* In de balk voor het account, los van de schermen; een gewone link, want uitloggen verlaat de
-            app en gaat langs Keycloak. */}
-        <nldd-menu-bar slot="utility" accessible-label="Account">
-          <nldd-menu-bar-item text={`Uitloggen (${ik.naam})`} href={import.meta.env.BASE_URL + "uitloggen"} />
-        </nldd-menu-bar>
-      </nldd-top-navigation-bar>
-      <main id="inhoud">{children}</main>
-      <nldd-page-footer slot="footer" />
-    </nldd-page>
+    // Zonder nldd-shell krijgt nldd-page een eigen scrollvak dat bij ons nooit hoeft te scrollen, maar in
+    // recente browsers het muiswiel wel tegenhoudt. Met de shell scrolt het document.
+    <nldd-shell>
+      <nldd-page sticky-header>
+        <nldd-skip-link slot="header" href="#inhoud" />
+        <nldd-top-navigation-bar slot="header" logo-title={titel} logo-subtitle={ondertitel} website-title={titel}>
+          <nldd-menu-bar slot="global" accessible-label="Hoofdmenu">
+            {schermen.map((scherm) => (
+              <nldd-menu-bar-item
+                key={scherm.pad}
+                text={scherm.menutekst}
+                icon={scherm.icoon}
+                href={import.meta.env.BASE_URL + scherm.pad.replace(/^\//, "")}
+                current={locatie.pathname === scherm.pad || undefined}
+                onClick={volgLink(scherm.pad)}
+              />
+            ))}
+          </nldd-menu-bar>
+          {/* In de balk voor het account, los van de schermen; een gewone link, want uitloggen verlaat de
+              app en gaat langs Keycloak. */}
+          <nldd-menu-bar slot="utility" accessible-label="Account">
+            <nldd-menu-bar-item text={`Uitloggen (${ik.naam})`} href={import.meta.env.BASE_URL + "uitloggen"} />
+          </nldd-menu-bar>
+        </nldd-top-navigation-bar>
+        <main id="inhoud">{children}</main>
+        <nldd-page-footer slot="footer" />
+      </nldd-page>
+    </nldd-shell>
   );
 }
