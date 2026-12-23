@@ -14,6 +14,7 @@ import jakarta.enterprise.event.Observes
 import jakarta.enterprise.inject.Instance
 import nl.rijksoverheid.moz.fbs.common.FoutBeschrijving
 import nl.rijksoverheid.moz.fbs.common.fsc.FscOutwayHeaders
+import nl.rijksoverheid.moz.fbs.kern.exception.Foutspoor
 import org.eclipse.microprofile.config.inject.ConfigProperty
 import org.jboss.logging.Logger
 import java.io.IOException
@@ -192,6 +193,7 @@ class DownstreamClient(
                     statusCode = status,
                     retryAfter = leesRetryAfter(response.headers().firstValue("Retry-After").orElse(null)),
                     reden = faalreden(status, doel, transactionId, response.body()),
+                    logreden = faalreden(status, doel, transactionId, body = null),
                 )
             }
         } catch (ex: IOException) {
@@ -202,6 +204,10 @@ class DownstreamClient(
             Thread.currentThread().interrupt()
             log.warnf(ex, "Interrupted bij downstream-aflevering: doel=%s", doel)
             DownstreamResultaat.NetwerkFout.onderweg("Interrupted naar $doel")
+        } catch (ex: RuntimeException) {
+            // De JDK-client gooit dit op een antwoord met een onleesbare header (`Content-Length: x`).
+            // Zonder resultaat rolt de claim terug en houdt hij elke pollronde de wachtrij tegen.
+            netwerkFoutOnderweg(ex, doel)
         }
     }
 
@@ -234,7 +240,7 @@ class DownstreamClient(
         val payload = try {
             objectMapper.writeValueAsBytes(event)
         } catch (ex: JsonProcessingException) {
-            log.errorf(ex, "Serialisatie van CloudEvent mislukt: doel=%s eventType=%s", doel, event.type)
+            log.errorf(Foutspoor.van(ex), "Serialisatie van CloudEvent mislukt: doel=%s eventType=%s", doel, event.type)
             return Voorbereiding.Afgekeurd(
                 DownstreamResultaat.SerialisatieFout.voorVerzending(
                     "Serialisatie mislukt voor doel=$doel: ${ex.javaClass.simpleName}",
@@ -305,8 +311,9 @@ class DownstreamClient(
      * de outway, de router óf de inway komen — vandaar ook de transaction-id, want die is de enige
      * sleutel naar de rij in de txlogs van outway en inway, die 'm ongewijzigd doorgeven.
      *
-     * Het fragment is kort en gesaneerd: `reden` wordt in de outbox bewaard en gelogd, en een
-     * antwoordbody is untrusted invoer.
+     * Het fragment is kort en gesaneerd, want een antwoordbody is untrusted invoer. Het gaat alleen
+     * de outbox in: saneren haalt een naam of e-mailadres niet weg, dus de log krijgt de reden
+     * zonder [body].
      */
     private fun faalreden(status: Int, doel: Publicatiedoel, transactionId: String?, body: String?): String {
         val basis = "HTTP $status van ${doel.key}"
@@ -371,12 +378,18 @@ class DownstreamClient(
                 FoutBeschrijving.saneer("${ex.javaClass.simpleName} naar $doel: ${ex.message}"),
             )
         }
-        else -> {
-            log.warnf(ex, "Netwerkfout bij downstream-aflevering: doel=%s", doel)
-            DownstreamResultaat.NetwerkFout.onderweg(
-                FoutBeschrijving.saneer("${ex.javaClass.simpleName} naar $doel: ${ex.message}"),
-            )
-        }
+        else -> netwerkFoutOnderweg(ex, doel)
+    }
+
+    /** De melding van [ex] kan een stuk van het antwoord citeren en gaat daarom alleen de outbox in. */
+    private fun netwerkFoutOnderweg(ex: Exception, doel: Publicatiedoel): DownstreamResultaat.NetwerkFout {
+        log.warnf(Foutspoor.van(ex), "Netwerkfout bij downstream-aflevering: doel=%s", doel)
+        val soort = "${ex.javaClass.simpleName} naar $doel"
+
+        return DownstreamResultaat.NetwerkFout.onderweg(
+            reden = FoutBeschrijving.saneer("$soort: ${ex.message}"),
+            logreden = soort,
+        )
     }
 
     /**
@@ -693,7 +706,12 @@ sealed interface DownstreamResultaat {
     data object Geslaagd : DownstreamResultaat
 
     sealed interface Mislukt : DownstreamResultaat {
+        /** Voor de outbox. Kan tekst van de bestemming bevatten, dus niet loggen: zie [logreden]. */
         val reden: String
+
+        /** De reden zonder tekst van de bestemming, voor de applicatielog. */
+        val logreden: String
+            get() = reden
 
         /** `true` als opnieuw proberen kans van slagen biedt (5xx, timeout, netwerk). */
         val herstelbaar: Boolean
@@ -715,6 +733,8 @@ sealed interface DownstreamResultaat {
         val statusCode: Int,
         override val retryAfter: Duration?,
         override val reden: String,
+        // Zonder opgave alleen de status: dan kan een vergeten argument geen antwoordtekst loggen.
+        override val logreden: String = "HTTP $statusCode",
     ) : Mislukt {
         // 5xx = server-side, retryen. 408/429 = throttling/timeout, retryen.
         // Overige 4xx = client-fout (contract, payload, autorisatie), retry zinloos.
@@ -747,6 +767,7 @@ sealed interface DownstreamResultaat {
     @ConsistentCopyVisibility
     data class NetwerkFout private constructor(
         override val reden: String,
+        override val logreden: String,
         override val zekerNietVerzonden: Boolean,
     ) : Mislukt {
         override val herstelbaar: Boolean = true
@@ -756,10 +777,12 @@ sealed interface DownstreamResultaat {
              * De connection werd geweigerd, de host was onvindbaar, of de connection viel weg tijdens
              * de TLS-handshake: de afnemer heeft het verzoek niet verwerkt.
              */
-            fun geenVerbinding(reden: String): NetwerkFout = NetwerkFout(reden, zekerNietVerzonden = true)
+            fun geenVerbinding(reden: String): NetwerkFout =
+                NetwerkFout(reden, logreden = reden, zekerNietVerzonden = true)
 
             /** De fout viel na het opzetten van de verbinding: de afnemer kan het bericht hebben. */
-            fun onderweg(reden: String): NetwerkFout = NetwerkFout(reden, zekerNietVerzonden = false)
+            fun onderweg(reden: String, logreden: String = reden): NetwerkFout =
+                NetwerkFout(reden, logreden, zekerNietVerzonden = false)
         }
     }
 

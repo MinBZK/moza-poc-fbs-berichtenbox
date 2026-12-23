@@ -3,7 +3,9 @@ package nl.rijksoverheid.moz.fbs.berichtenmagazijn.publicatie
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
+import nl.rijksoverheid.moz.fbs.testhulp.Logvanger
 import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
@@ -42,6 +44,20 @@ class PublicatieStreamPoisonPillTest {
         every { verwerker.verwerkEenClaim() } throws IllegalStateException("kapot")
         // Geen exception verwacht.
         stream.pollronde()
+    }
+
+    @Test
+    fun `een onverwachte fout staat met zijn type in de log, zonder zijn melding`() {
+        every { verwerker.verwerkEenClaim() } throws IllegalStateException("onderwerp voor Jan-de-Vries")
+
+        val log = Logvanger().use { vanger ->
+            stream.pollronde()
+            vanger.tekst()
+        }
+
+        assertTrue(log.contains("Onverwachte fout in pollronde (opeenvolgendeFouten=1"), log)
+        assertTrue(log.contains("IllegalStateException"), log)
+        assertFalse(log.contains("Jan-de-Vries"), log)
     }
 
     @Test

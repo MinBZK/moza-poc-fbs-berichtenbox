@@ -13,6 +13,7 @@ import nl.rijksoverheid.moz.fbs.berichtenmagazijn.ldv.MislukteUitkomst
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.opslag.Bericht
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.opslag.BerichtRepository
 import nl.rijksoverheid.moz.fbs.common.FoutBeschrijving
+import nl.rijksoverheid.moz.fbs.kern.exception.Foutspoor
 import org.jboss.logging.Logger
 import java.time.Clock
 import java.time.Instant
@@ -111,7 +112,7 @@ class PublicatieClaimVerwerker(
         val event = try {
             cloudEventBuilder.bouw(bericht, claim.doel, nu)
         } catch (ex: Exception) {
-            log.errorf(ex, "CloudEvent niet op te bouwen: berichtId=%s doel=%s", claim.berichtId, claim.doel)
+            log.errorf(Foutspoor.van(ex), "CloudEvent niet op te bouwen: berichtId=%s doel=%s", claim.berichtId, claim.doel)
             null
         } catch (ex: Error) {
             mislukteUitkomst.legZekereFoutVast(logregels, ex, kenmerken)
@@ -319,6 +320,7 @@ class PublicatieClaimVerwerker(
             )
         }
         val gesaneerdeReden = FoutBeschrijving.saneer(resultaat.reden)
+        val logreden = FoutBeschrijving.saneer(resultaat.logreden)
 
         val httpStatus = (resultaat as? DownstreamResultaat.HttpFout)?.statusCode
 
@@ -328,13 +330,13 @@ class PublicatieClaimVerwerker(
             log.errorf(
                 "Bericht-publicatie definitief mislukt: berichtId=%s doel=%s pogingen=%d categorie=%s reden=%s",
                 claim.berichtId, claim.doel, claim.pogingen + 1,
-                resultaat::class.simpleName, gesaneerdeReden,
+                resultaat::class.simpleName, logreden,
             )
         } else {
             log.warnf(
                 "Bericht-publicatie mislukt; retry gepland: berichtId=%s doel=%s pogingen=%d volgendePoging=%s categorie=%s reden=%s",
                 claim.berichtId, claim.doel, claim.pogingen + 1, volgendePoging,
-                resultaat::class.simpleName, gesaneerdeReden,
+                resultaat::class.simpleName, logreden,
             )
         }
     }

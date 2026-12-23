@@ -7,7 +7,7 @@ package nl.rijksoverheid.moz.fbs.berichtenmagazijn.publicatie
  * De wrapper zet de message als `exception.message` op een logregel die de betrokkene
  * draagt en bij een inzageverzoek naar buiten gaat. De reden bevat een exceptie-message met
  * host of adres van de afnemer, en bij een HTTP-fout een fragment van de response; die
- * horen daar niet. Het foutbeeld staat, gesaneerd, in de applicatielog en de claim-status.
+ * horen daar niet. Het volledige foutbeeld staat, gesaneerd, in de claim-status.
  *
  * Geen stacktrace: die wijst alleen naar deze factory, niet naar de fout zelf.
  */
