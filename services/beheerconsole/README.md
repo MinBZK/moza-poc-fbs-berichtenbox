@@ -115,7 +115,7 @@ stelselregister. Lokaal:
 De wachtrij (`/wachtrij`, alleen in het magazijnportaal) leest de publicatie-wachtrij bij het eigen
 magazijn, op de [beheerportaal-API](../../docs/beheerportaal-api.md) van zijn beheerpoort. Het scherm
 toont wat er wacht en wat definitief mislukt is, zonder gegevens van ontvangers, en ververst elke
-halve minuut:
+halve minuut, tot de gebruiker dat pauzeert:
 
 | Variabele | Standaard in dev | Betekenis |
 |---|---|---|
@@ -151,6 +151,22 @@ of start het stelselregister met een eigen keystore (`docs/operator-handleiding-
 | `src/main/webui/src/portalen/` | Per portaal de titel en de onderdelen. |
 | `src/main/webui/src/main.tsx` | Start het portaal waarvoor de build is gemaakt (`@portaal`). |
 | `src/main/kotlin/` | De backend: security-headers en de API van de schermen, per onderdeel een package (`stelsel/`, `meldingen/`). |
+
+## Tests van de schermen
+
+De schermen hebben eigen tests (`*.test.tsx` naast het bestand, met Vitest), met de echte componenten van
+het designsysteem en een nagebootste API. Ze draaien in elke Maven-build mee
+(`quarkus.quinoa.run-tests`), ook met `-DskipTests`; faalt er een, dan faalt de build. Los, na een build of `npm ci`:
+
+```bash
+npm test --prefix services/beheerconsole/src/main/webui
+```
+
+De browser is nagebootst (jsdom) en kent geen opmaak: scrollen, kolombreedtes en kleuren meet je er niet
+mee. Bekijk een nieuw scherm dus ook in een echte, recente browser.
+
+Een scherm dat zichzelf ververst, gebruikt `useVerversen` en `Verversknop` uit `shell/verversen.tsx`:
+de gebruiker moet het verversen kunnen pauzeren (WCAG 2.2.2).
 
 ## Afhankelijkheden
 

@@ -6,12 +6,10 @@ import "@nldd/design-system/text-cell";
 import "@nldd/design-system/cell";
 import "@nldd/design-system/badge";
 import "@nldd/design-system/link";
-import { useEffect, useState } from "react";
+import "@nldd/design-system/spacer";
+import { useState } from "react";
+import { useVerversen, Verversknop } from "../../shell/verversen";
 import { haalMeldingen, type Melding, type Meldingenoverzicht } from "./api";
-
-// Nieuwe en herstelde meldingen komen binnen een halve minuut van Alertmanager. Elke halve minuut
-// verversen houdt het scherm bij zonder het te laten knipperen.
-const VERVERSEN_MS = 30_000;
 
 // De hartslag van de monitoring komt elke minuut; tien minuten stilte is geen toeval meer.
 const HARTSLAG_MAX_MS = 10 * 60_000;
@@ -45,47 +43,49 @@ export function MeldingenPagina() {
   const [opgehaaldOm, setOpgehaaldOm] = useState<string>();
   const [fout, setFout] = useState<string>();
 
-  useEffect(() => {
-    const ververs = () =>
-      haalMeldingen().then(
-        (o) => {
-          setOverzicht(o);
-          setOpgehaaldOm(new Date().toISOString());
-          setFout(undefined);
-        },
-        (e: Error) => setFout(e.message),
-      );
+  const verversing = useVerversen((aanvaard) => {
+    haalMeldingen().then(
+      (o) => {
+        if (!aanvaard()) return;
 
-    ververs();
-
-    const timer = window.setInterval(ververs, VERVERSEN_MS);
-
-    return () => window.clearInterval(timer);
-  }, []);
+        setOverzicht(o);
+        setOpgehaaldOm(new Date().toISOString());
+        setFout(undefined);
+      },
+      (e: Error) => {
+        if (aanvaard()) setFout(e.message);
+      },
+    );
+  });
 
   const meldingen = overzicht?.meldingen;
   const lopend = meldingen?.filter((m) => m.status === "ACTIEF").length ?? 0;
+  // Afgezet tegen het moment van ophalen en niet tegen nu: na een lange pauze is de stand oud, en zou de
+  // monitoring ten onrechte zwijgen tot het verse antwoord er is.
+  const toen = opgehaaldOm ? new Date(opgehaaldOm).getTime() : 0;
   // Kort na een herstart van de console kan een lopende melding nog ontbreken.
-  const onvolledig = overzicht !== undefined && Date.now() < new Date(overzicht.volledigVanaf).getTime();
+  const onvolledig = overzicht !== undefined && toen < new Date(overzicht.volledigVanaf).getTime();
   const hartslag = overzicht?.laatsteHartslag;
-  const monitoringStil = hartslag !== undefined && Date.now() - new Date(hartslag).getTime() > HARTSLAG_MAX_MS;
+  const monitoringStil = hartslag !== undefined && toen - new Date(hartslag).getTime() > HARTSLAG_MAX_MS;
   // Nooit een hartslag sinds de start: na de herhaaltermijn en nog tien minuten is dat geen opstarten
   // meer maar een keten die zwijgt (een fout token, een ontbrekende netwerkregel).
   const nooitHartslag =
     overzicht !== undefined &&
     hartslag === undefined &&
-    Date.now() > new Date(overzicht.volledigVanaf).getTime() + HARTSLAG_MAX_MS;
+    toen > new Date(overzicht.volledigVanaf).getTime() + HARTSLAG_MAX_MS;
 
   return (
     <nldd-simple-section>
       <nldd-title size="display-2">
         <h1>Meldingen</h1>
       </nldd-title>
+      <Verversknop verversing={verversing} stand={datum(opgehaaldOm)} mislukt={fout !== undefined} />
+      <nldd-spacer size="16" />
       {fout && (
         <nldd-banner
           variant="critical"
           text="De meldingen zijn niet opgehaald"
-          supporting-text={opgehaaldOm ? `${fout}. Hieronder de stand van ${tijd(opgehaaldOm)}.` : fout}
+          supporting-text={opgehaaldOm ? `${fout}. Hieronder de stand van ${datum(opgehaaldOm)}.` : fout}
         />
       )}
       {!fout && !overzicht && <p>De meldingen worden opgehaald.</p>}

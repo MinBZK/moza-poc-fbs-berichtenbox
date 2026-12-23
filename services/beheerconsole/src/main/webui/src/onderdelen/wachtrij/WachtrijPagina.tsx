@@ -8,9 +8,8 @@ import "@nldd/design-system/segmented-control";
 import "@nldd/design-system/pagination";
 import "@nldd/design-system/spacer";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useVerversen, Verversknop } from "../../shell/verversen";
 import { haalAanmeldingen, type Aanmelding, type Aanmeldingenlijst, type Wachtrijstatus } from "./api";
-
-const VERVERSEN_MS = 30_000;
 
 const DOELEN: Record<string, string> = {
   aanmeld: "Berichtenuitvraag",
@@ -29,15 +28,14 @@ const OORZAKEN: Record<string, string> = {
   ONBEKEND: "Een oorzaak die dit portaal niet kent",
 };
 
+const datumVan = (d: Date) =>
+  new Intl.DateTimeFormat("nl-NL", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Amsterdam" }).format(d);
+
 const datum = (iso: string) => {
   const d = new Date(iso);
 
-  if (Number.isNaN(d.getTime())) return iso;
-
-  return new Intl.DateTimeFormat("nl-NL", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Amsterdam" }).format(d);
+  return Number.isNaN(d.getTime()) ? iso : datumVan(d);
 };
-
-const tijd = (d: Date) => new Intl.DateTimeFormat("nl-NL", { timeStyle: "short", timeZone: "Europe/Amsterdam" }).format(d);
 
 const aantal = (n: number, enkel: string, meer: string) => `${n} ${n === 1 ? enkel : meer}`;
 
@@ -82,39 +80,26 @@ export function WachtrijPagina() {
     setKeuze({ status, pagina: nieuw });
   };
 
-  useEffect(() => {
-    // Een antwoord op een vorige keuze mag de nieuwe niet overschrijven.
-    let actueel = true;
+  const verversing = useVerversen((aanvaard) => {
+    haalAanmeldingen(status, pagina).then(
+      (lijst) => {
+        if (!aanvaard()) return;
 
-    const ververs = () =>
-      haalAanmeldingen(status, pagina).then(
-        (lijst) => {
-          if (!actueel) return;
+        // De wachtrij kan intussen korter zijn dan de pagina die openstaat.
+        if (pagina > 0 && pagina >= lijst.totalPages) {
+          ga(Math.max(0, lijst.totalPages - 1));
 
-          // De wachtrij kan intussen korter zijn dan de pagina die openstaat.
-          if (pagina > 0 && pagina >= lijst.totalPages) {
-            ga(Math.max(0, lijst.totalPages - 1));
+          return;
+        }
 
-            return;
-          }
-
-          setLaatste({ lijst, pagina, opgehaaldOm: new Date() });
-          setFout(undefined);
-        },
-        (e: Error) => {
-          if (actueel) setFout(e.message);
-        },
-      );
-
-    ververs();
-
-    const timer = window.setInterval(ververs, VERVERSEN_MS);
-
-    return () => {
-      actueel = false;
-      window.clearInterval(timer);
-    };
-  }, [status, pagina]);
+        setLaatste({ lijst, pagina, opgehaaldOm: new Date() });
+        setFout(undefined);
+      },
+      (e: Error) => {
+        if (aanvaard()) setFout(e.message);
+      },
+    );
+  }, `${status}/${pagina}`);
 
   const kiesStatus = (nieuw: Wachtrijstatus) => {
     if (nieuw === status) return;
@@ -141,6 +126,7 @@ export function WachtrijPagina() {
           pogingen, of meteen bij een fout die niet vanzelf overgaat.
         </p>
       </nldd-rich-text>
+      <Verversknop verversing={verversing} stand={stand && datumVan(stand.opgehaaldOm)} mislukt={fout !== undefined} />
       <nldd-spacer size="24" />
       <Statuskeuze status={status} kies={kiesStatus} />
       <nldd-spacer size="16" />
@@ -148,7 +134,7 @@ export function WachtrijPagina() {
         <nldd-banner
           variant="critical"
           text="De wachtrij is niet opgehaald"
-          supporting-text={stand ? `${fout}. Hieronder de stand van ${tijd(stand.opgehaaldOm)}.` : fout}
+          supporting-text={stand ? `${fout}. Hieronder de stand van ${datumVan(stand.opgehaaldOm)}.` : fout}
         />
       )}
       {!fout && totaal !== undefined && <Samenvatting status={status} totaal={totaal} />}
