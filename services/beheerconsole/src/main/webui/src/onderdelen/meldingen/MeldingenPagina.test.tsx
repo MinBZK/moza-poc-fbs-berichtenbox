@@ -1,5 +1,5 @@
 import { beforeEach, expect, test, vi } from "vitest";
-import { bootsApiNa, json, klik, ruimOp, tekst, toon, wacht } from "../../test/scherm";
+import { bootsApiNa, json, klikIn, ruimOp, tekst, toon, uitgesteld, wacht } from "../../test/scherm";
 import { MeldingenPagina } from "./MeldingenPagina";
 
 const NU = new Date("2026-06-01T12:00:00Z");
@@ -16,13 +16,17 @@ const melding = (id: string, status = "ACTIEF") => ({
   laatstOntvangenOp: "2026-06-01T11:59:00Z",
 });
 
-const overzicht = (meldingen: object[], laatsteHartslag: string | undefined = "2026-06-01T11:59:30Z") => ({
+const overzicht = (meldingen: object[], extra: object = {}) => ({
   meldingen,
   volledigVanaf: "2026-06-01T10:00:00Z",
-  laatsteHartslag,
+  laatsteHartslag: "2026-06-01T11:59:30Z",
+  ...extra,
 });
 
-const verversknop = (scherm: Element) => scherm.querySelector("nldd-button");
+const klikVerversen = (scherm: Element) => klikIn(scherm.querySelector("nldd-button"), "button");
+const GROEN = "Er lopen geen meldingen";
+const banners = (scherm: Element) =>
+  [...scherm.querySelectorAll("nldd-banner")].map((b) => [b.variant, b.text]);
 
 beforeEach(() => {
   vi.useFakeTimers({ now: NU });
@@ -42,13 +46,66 @@ test.each([
   expect(scherm.querySelectorAll("nldd-text-cell[row-header]")).toHaveLength(meldingen.length);
 });
 
-test("zwijgt de monitoring, dan staat er niet dat er geen meldingen lopen", async () => {
-  bootsApiNa(() => json(overzicht([], "2026-06-01T11:49:00Z")));
+// Nu is 12:00 UTC, 14:00 in Nederland. Groen mag alleen als de monitoring leeft en de lijst volledig is.
+test.each([
+  ["hartslag precies tien minuten oud", { laatsteHartslag: "2026-06-01T11:50:00Z" }, "success", GROEN],
+  ["hartslag net te oud", { laatsteHartslag: "2026-06-01T11:49:59Z" }, "critical", "De monitoring zwijgt sinds 13:49"],
+  ["net gestart", { volledigVanaf: "2026-06-01T12:05:00Z" }, "neutral", "De lijst is mogelijk nog niet volledig"],
+  [
+    "nog geen hartslag, kort na de start",
+    { laatsteHartslag: undefined, volledigVanaf: "2026-06-01T11:50:00Z" },
+    "neutral",
+    "Nog geen hartslag van de monitoring",
+  ],
+  [
+    "nog geen hartslag, al lang na de start",
+    { laatsteHartslag: undefined, volledigVanaf: "2026-06-01T11:49:59Z" },
+    "critical",
+    "Nog geen hartslag van de monitoring",
+  ],
+])("zonder meldingen, %s", async (_, extra, variant, verwacht) => {
+  bootsApiNa(() => json(overzicht([], extra)));
 
   const scherm = await toon(<MeldingenPagina />);
 
-  expect(tekst(scherm)).toContain("De monitoring zwijgt sinds 13:49");
-  expect(tekst(scherm)).not.toContain("Er lopen geen meldingen");
+  expect(banners(scherm)).toEqual([[variant, verwacht]]);
+});
+
+test("een mislukte verversing toont de fout met de oude stand, tot het weer lukt", async () => {
+  let status = 200;
+  bootsApiNa(() => json(overzicht([melding("a")]), status));
+  const scherm = await toon(<MeldingenPagina />);
+
+  status = 500;
+  await wacht(HALVE_MINUUT);
+  expect(banners(scherm)).toEqual([["critical", "De meldingen zijn niet opgehaald"]]);
+  expect(tekst(scherm)).toContain("(500). Hieronder de stand van 1 jun 2026, 14:00.");
+  expect(tekst(scherm)).toContain("Melding a");
+
+  status = 200;
+  await wacht(HALVE_MINUUT);
+  expect(banners(scherm)).toEqual([["warning", "Er loopt een melding"]]);
+});
+
+test("een rij toont ernst, plaats, tijden en handleiding", async () => {
+  const kritiek = {
+    ...melding("a"),
+    ernst: "critical",
+    labels: { magazijn: "**x**", omgeving: "test", onbekend: "y" },
+    handleiding: "https://voorbeeld.nl/h",
+  };
+  const opgelost = { ...melding("b", "OPGELOST"), opgelostOp: "2026-06-01T11:30:00Z" };
+  bootsApiNa(() => json(overzicht([kritiek, melding("c"), opgelost])));
+
+  const scherm = await toon(<MeldingenPagina />);
+  const teksten = [...scherm.querySelectorAll("nldd-text-cell")].map((c) => c.getAttribute("text"));
+
+  expect([...scherm.querySelectorAll("nldd-badge")].map((b) => b.getAttribute("text"))).toEqual(["Kritiek", "Waarschuwing", "Opgelost"]);
+  // Zonder de onzichtbare scheiding maakt het designsysteem de tekst tussen de sterretjes vet.
+  expect(teksten).toContain("omgeving test, magazijn *\u200B*x*\u200B*");
+  expect(teksten).toContain("1 jun 2026, 13:00");
+  expect(tekst(scherm)).toContain("opgelost 1 jun 2026, 13:30");
+  expect([...scherm.querySelectorAll("nldd-link")].map((l) => l.getAttribute("href"))).toEqual(["https://voorbeeld.nl/h"]);
 });
 
 test("pauzeren houdt de lijst stil, hervatten haalt meteen een verse stand", async () => {
@@ -58,17 +115,78 @@ test("pauzeren houdt de lijst stil, hervatten haalt meteen een verse stand", asy
   await wacht(HALVE_MINUUT);
   expect(api).toHaveBeenCalledTimes(2);
 
-  await klik(verversknop(scherm));
+  await klikVerversen(scherm);
   meldingen = [melding("a"), melding("b")];
   await wacht(10 * HALVE_MINUUT);
   expect(api).toHaveBeenCalledTimes(2);
-  expect(tekst(scherm)).toContain("Het verversen staat stil. Dit is de stand van 14:00.");
+  expect(scherm.querySelector('p[role="status"]')?.textContent).toBe("Het verversen is gepauzeerd.");
+  expect(tekst(scherm)).toContain("Je ziet de stand van 1 jun 2026, 14:00;");
   expect(tekst(scherm)).toContain("Er loopt een melding");
 
-  await klik(verversknop(scherm));
+  await klikVerversen(scherm);
   await wacht(0);
   expect(tekst(scherm)).toContain("Er lopen 2 meldingen");
   expect(tekst(scherm)).toContain("Dit scherm ververst elke halve minuut.");
+});
+
+test.each([
+  [{}, ["success", GROEN]],
+  [{ laatsteHartslag: undefined, volledigVanaf: "2026-06-01T11:59:00Z" }, ["neutral", "Nog geen hartslag van de monitoring"]],
+])("hervatten na een lange pauze oordeelt over de monitoring van toen: %j", async (extra, verwacht) => {
+  const vers = uitgesteld();
+  let gepauzeerd = false;
+  bootsApiNa(() => (gepauzeerd ? vers.belofte : json(overzicht([], extra))));
+  const scherm = await toon(<MeldingenPagina />);
+  await klikVerversen(scherm);
+  gepauzeerd = true;
+  await wacht(60 * 60_000);
+
+  await klikVerversen(scherm);
+  expect(banners(scherm)).toEqual([verwacht]);
+
+  vers.geef(json(overzicht([melding("a")], { laatsteHartslag: "2026-06-01T12:59:30Z" })));
+  await wacht(0);
+  expect(banners(scherm)).toEqual([["warning", "Er loopt een melding"]]);
+});
+
+test.each([
+  ["een lege lijst", () => json(overzicht([]))],
+  ["een fout", () => json({}, 500)],
+])("komt %s van een ouder verzoek na een nieuwer antwoord, dan blijft het nieuwere staan", async (_, laat) => {
+  const oud = uitgesteld();
+  const antwoorden = [oud.belofte, json(overzicht([melding("a")]))];
+  bootsApiNa(() => antwoorden.shift()!);
+  const scherm = await toon(<MeldingenPagina />);
+  await wacht(HALVE_MINUUT);
+  expect(banners(scherm)).toEqual([["warning", "Er loopt een melding"]]);
+
+  oud.geef(laat());
+  await wacht(0);
+
+  expect(banners(scherm)).toEqual([["warning", "Er loopt een melding"]]);
+});
+
+test("een traag antwoord telt, ook als er al een nieuwer verzoek loopt", async () => {
+  const traag = uitgesteld();
+  const antwoorden = [traag.belofte, uitgesteld().belofte];
+  bootsApiNa(() => antwoorden.shift()!);
+  const scherm = await toon(<MeldingenPagina />);
+  await wacht(HALVE_MINUUT);
+
+  traag.geef(json(overzicht([melding("a")])));
+  await wacht(0);
+
+  expect(tekst(scherm)).toContain("Er loopt een melding");
+});
+
+test("na een fout tijdens de pauze staat er hoe je het opnieuw probeert", async () => {
+  bootsApiNa(() => json({}, 500));
+  const scherm = await toon(<MeldingenPagina />);
+  expect(tekst(scherm)).not.toContain("Hervat het verversen");
+
+  await klikVerversen(scherm);
+
+  expect(tekst(scherm)).toContain("Hervat het verversen om het opnieuw te proberen.");
 });
 
 test("een gesloten scherm haalt niets meer op", async () => {

@@ -17,14 +17,26 @@ export class NietBereikbaar extends Error {
   }
 }
 
+/** De console antwoordt niet; zonder deze fout toont een scherm ongemerkt zijn oude stand. */
+export class GeenAntwoord extends Error {
+  constructor() {
+    super("de console antwoordde niet op tijd");
+  }
+}
+
 const BINNEN_MS = 60_000;
+
+// Ruim boven de 5 seconden die de console zelf op een dienst wacht, en onder de halve minuut tot de
+// volgende verversing.
+const ANTWOORD_MS = 20_000;
 
 /**
  * Een verzoek aan de eigen API. Is de sessie verlopen, dan antwoordt de API met een redirect naar
  * Keycloak; een fetch kan die niet volgen (andere origin), dus de pagina laadt opnieuw en de
  * browser logt dan zelf opnieuw in. Hoogstens één keer per minuut: blijft de redirect na het herladen,
  * dan volgt [SessieVerlopen] in plaats van direct weer herladen. Een scherm dat zichzelf ververst,
- * probeert het daarna opnieuw, dus ook dan hoogstens één herlaad per minuut.
+ * probeert het daarna opnieuw zolang de gebruiker niet pauzeert, dus ook dan hoogstens één herlaad
+ * per minuut.
  */
 export async function vraag(pad: string): Promise<Response> {
   let antwoord: Response;
@@ -33,8 +45,11 @@ export async function vraag(pad: string): Promise<Response> {
     antwoord = await fetch(import.meta.env.BASE_URL + pad, {
       headers: { Accept: "application/json" },
       redirect: "manual",
+      signal: AbortSignal.timeout(ANTWOORD_MS),
     });
-  } catch {
+  } catch (e) {
+    if ((e as Error).name === "TimeoutError") throw new GeenAntwoord();
+
     // fetch wijst alleen af zonder antwoord; de tekst van de browser is Engels en per browser anders.
     throw new NietBereikbaar();
   }

@@ -115,7 +115,7 @@ stelselregister. Lokaal:
 De wachtrij (`/wachtrij`, alleen in het magazijnportaal) leest de publicatie-wachtrij bij het eigen
 magazijn, op de [beheerportaal-API](../../docs/beheerportaal-api.md) van zijn beheerpoort. Het scherm
 toont wat er wacht en wat definitief mislukt is, zonder gegevens van ontvangers, en ververst elke
-halve minuut:
+halve minuut, tot de gebruiker dat pauzeert:
 
 | Variabele | Standaard in dev | Betekenis |
 |---|---|---|
@@ -156,7 +156,7 @@ of start het stelselregister met een eigen keystore (`docs/operator-handleiding-
 
 De schermen hebben eigen tests (`*.test.tsx` naast het bestand, met Vitest), met de echte componenten van
 het designsysteem en een nagebootste API. Ze draaien in elke Maven-build mee
-(`quarkus.quinoa.run-tests`); faalt er een, dan faalt de build. Los, na een build of `npm ci`:
+(`quarkus.quinoa.run-tests`), ook met `-DskipTests`; faalt er een, dan faalt de build. Los, na een build of `npm ci`:
 
 ```bash
 npm test --prefix services/beheerconsole/src/main/webui

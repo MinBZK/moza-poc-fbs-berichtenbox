@@ -1,5 +1,5 @@
 import { beforeEach, expect, test, vi } from "vitest";
-import { bootsApiNa, json, klik, meld, tekst, toon, wacht } from "../../test/scherm";
+import { bootsApiNa, json, klik, klikIn, tekst, toon, uitgesteld, wacht } from "../../test/scherm";
 import { WachtrijPagina } from "./WachtrijPagina";
 
 const NU = new Date("2026-06-01T12:00:00Z");
@@ -28,10 +28,14 @@ const paginaUit = (pad: string) => Number(new URL(pad, "http://x").searchParams.
 const nummers = (scherm: Element) =>
   [...scherm.querySelectorAll("nldd-text-cell[row-header]")].map((c) => c.getAttribute("supporting-text"));
 const naarPagina = (scherm: Element, page: number) =>
-  meld(scherm.querySelector("nldd-pagination"), new CustomEvent("page-change", { detail: { page } }));
+  klikIn(scherm.querySelector("nldd-pagination"), `[aria-label="Ga naar pagina ${page}"]`);
 const kies = (scherm: Element, value: string) =>
-  meld(scherm.querySelector("nldd-segmented-control"), new CustomEvent("change", { detail: { value } }));
+  klik([...scherm.querySelectorAll("nldd-segmented-control-item")].find((i) => i.value === value) ?? null);
 const verversknop = (scherm: Element) => scherm.querySelector("nldd-button");
+const klikVerversen = (scherm: Element) => klikIn(verversknop(scherm), "button");
+// De eerste statusmelding is die van het verversen.
+const voortgang = (scherm: Element) => [...scherm.querySelectorAll('p[role="status"]')].at(-1)?.textContent;
+const vraagt = (pad: string) => new URL(pad, "http://x").search;
 
 beforeEach(() => {
   vi.useFakeTimers({ now: NU });
@@ -74,13 +78,13 @@ test("bladeren vraagt de volgende pagina, en toont tijdens het laden geen oude r
   await naarPagina(scherm, 2);
 
   expect(nummers(scherm)).toEqual([]);
-  expect(scherm.querySelector('p[role="status"]')?.textContent).toBe("De wachtrij wordt opgehaald.");
+  expect(voortgang(scherm)).toBe("De wachtrij wordt opgehaald.");
 
   geef(json(lijst(1, 21)));
   await wacht(0);
 
   expect(nummers(scherm)).toEqual(["nummer 21"]);
-  expect(scherm.querySelector('p[role="status"]')?.textContent).toBe("Pagina 2 van 2 is opgehaald.");
+  expect(voortgang(scherm)).toBe("Pagina 2 van 2 is opgehaald.");
 });
 
 test("na een fout bij het bladeren is er een weg terug", async () => {
@@ -108,8 +112,110 @@ test("is de wachtrij korter geworden, dan opent de laatste pagina die er nog is"
 
   totaal = 21;
   await wacht(HALVE_MINUUT);
-
   expect(nummers(scherm)).toEqual(["nummer 21"]);
+
+  totaal = 0;
+  await wacht(HALVE_MINUUT);
+  expect(voortgang(scherm)).toBe("Pagina 1 van 1 is opgehaald.");
+  expect(tekst(scherm)).toContain("Er wachten geen aanmeldingen");
+});
+
+test.each([1, 3])("een andere keuze vanaf pagina %i begint vooraan, zonder de oude rijen, en bladert binnen die keuze", async (vanaf) => {
+  const mislukt = uitgesteld();
+  const api = bootsApiNa((pad) => {
+    if (vraagt(pad) === "?status=MISLUKT&page=0") return mislukt.belofte;
+
+    return json(lijst(paginaUit(pad), 41));
+  });
+  const scherm = await toon(<WachtrijPagina />);
+  await naarPagina(scherm, vanaf);
+  await wacht(0);
+
+  await kies(scherm, "MISLUKT");
+  expect(vraagt(api.mock.lastCall![0])).toBe("?status=MISLUKT&page=0");
+  expect(nummers(scherm)).toEqual([]);
+
+  mislukt.geef(json(lijst(0, 41)));
+  await wacht(0);
+  await naarPagina(scherm, 2);
+
+  expect(vraagt(api.mock.lastCall![0])).toBe("?status=MISLUKT&page=1");
+
+  await kies(scherm, "WACHTEND");
+  expect(vraagt(api.mock.lastCall![0])).toBe("?status=WACHTEND&page=0");
+});
+
+test("een late fout van de vorige keuze staat niet bij de nieuwe", async () => {
+  const oud = uitgesteld();
+  bootsApiNa((pad) => (pad.includes("WACHTEND") ? oud.belofte : json(lijst(0, 2))));
+  const scherm = await toon(<WachtrijPagina />);
+  await kies(scherm, "MISLUKT");
+  await wacht(0);
+
+  oud.geef(json({}, 500));
+  await wacht(0);
+
+  expect(tekst(scherm)).not.toContain("De wachtrij is niet opgehaald");
+});
+
+test("een laat antwoord op een verversing van de vorige keuze telt niet meer", async () => {
+  const oud = uitgesteld();
+  let wachtend = 0;
+  bootsApiNa((pad) => {
+    if (pad.includes("MISLUKT")) return json(lijst(0, 2));
+
+    return ++wachtend === 1 ? json(lijst(0, 1)) : oud.belofte;
+  });
+  const scherm = await toon(<WachtrijPagina />);
+  await wacht(HALVE_MINUUT);
+  await kies(scherm, "MISLUKT");
+  await wacht(0);
+
+  oud.geef(json(lijst(0, 5)));
+  await wacht(0);
+
+  expect(nummers(scherm)).toHaveLength(2);
+});
+
+test.each([
+  [0, "Er zijn geen definitief mislukte aanmeldingen"],
+  [1, "1 aanmelding is definitief mislukt"],
+])("%i mislukte aanmeldingen: '%s'", async (totaal, samenvatting) => {
+  bootsApiNa(() => json(lijst(0, totaal)));
+  const scherm = await toon(<WachtrijPagina />);
+
+  await kies(scherm, "MISLUKT");
+  await wacht(0);
+
+  expect(tekst(scherm)).toContain(samenvatting);
+});
+
+test.each([
+  [{ oorzaak: "TLS_FOUT", pogingen: 1 }, "De beveiligde verbinding met de bestemming lukte niet", null],
+  [{ oorzaak: "NIEUW", pogingen: 1 }, "Een oorzaak die dit portaal niet kent", null],
+  [{ oorzaak: "HTTP_FOUT", pogingen: 1, httpStatus: 503 }, "De bestemming gaf een foutantwoord", "HTTP-status 503"],
+  [{ pogingen: 0 }, "Nog geen mislukte poging", null],
+  [{ pogingen: 2 }, "Niet vastgelegd", null],
+])("een rij met %j toont '%s'", async (extra, fout, status) => {
+  bootsApiNa(() => json(lijst(0, 1, extra)));
+
+  const scherm = await toon(<WachtrijPagina />);
+  const cel = scherm.querySelectorAll("nldd-table-row:not([slot]) nldd-text-cell")[3];
+
+  expect(cel.getAttribute("text")).toBe(fout);
+  expect(cel.getAttribute("supporting-text")).toBe(status);
+});
+
+test.each([
+  ["aanmeld", "Berichtenuitvraag"],
+  ["notificatie", "Notificatieservice"],
+  ["nieuw-doel", "nieuw-doel"],
+])("de bestemming %s heet '%s'", async (doel, naam) => {
+  bootsApiNa(() => json(lijst(0, 1, { doel })));
+
+  const scherm = await toon(<WachtrijPagina />);
+
+  expect(scherm.querySelector("nldd-text-cell[row-header]")?.getAttribute("text")).toBe(naam);
 });
 
 test("een laat antwoord op de vorige keuze overschrijft de nieuwe niet", async () => {
@@ -134,7 +240,7 @@ test("mislukt het verversen, dan blijft de laatste stand staan met zijn tijd", a
   werkt = false;
   await wacht(HALVE_MINUUT);
 
-  expect(tekst(scherm)).toContain("Hieronder de stand van 14:00.");
+  expect(tekst(scherm)).toContain("Hieronder de stand van 1 jun 2026, 14:00.");
   expect(nummers(scherm)).toHaveLength(1);
 });
 
@@ -143,14 +249,16 @@ test("elke halve minuut ververst het scherm, tot de gebruiker pauzeert", async (
   const scherm = await toon(<WachtrijPagina />);
   expect(api).toHaveBeenCalledTimes(1);
 
-  await wacht(HALVE_MINUUT);
+  await wacht(HALVE_MINUUT - 1);
+  expect(api).toHaveBeenCalledTimes(1);
+  await wacht(1);
   expect(api).toHaveBeenCalledTimes(2);
 
-  await klik(verversknop(scherm));
+  await klikVerversen(scherm);
   await wacht(10 * HALVE_MINUUT);
 
   expect(api).toHaveBeenCalledTimes(2);
-  expect(tekst(scherm)).toContain("Het verversen staat stil. Dit is de stand van 14:00.");
+  expect(tekst(scherm)).toContain("Je ziet de stand van 1 jun 2026, 14:00;");
   expect(verversknop(scherm)?.getAttribute("text")).toBe("Verversen hervatten");
 });
 
@@ -158,11 +266,11 @@ test("hervatten haalt meteen een verse stand en ververst daarna weer", async () 
   let totaal = 1;
   const api = bootsApiNa(() => json(lijst(0, totaal)));
   const scherm = await toon(<WachtrijPagina />);
-  await klik(verversknop(scherm));
+  await klikVerversen(scherm);
   await wacht(HALVE_MINUUT);
 
   totaal = 2;
-  await klik(verversknop(scherm));
+  await klikVerversen(scherm);
   await wacht(0);
   expect(nummers(scherm)).toHaveLength(2);
   expect(api).toHaveBeenCalledTimes(2);
@@ -174,7 +282,7 @@ test("hervatten haalt meteen een verse stand en ververst daarna weer", async () 
 test("ook met het verversen op pauze werkt bladeren, zonder het weer aan te zetten", async () => {
   const api = bootsApiNa((pad) => json(lijst(paginaUit(pad), 21)));
   const scherm = await toon(<WachtrijPagina />);
-  await klik(verversknop(scherm));
+  await klikVerversen(scherm);
 
   await naarPagina(scherm, 2);
   await wacht(10 * HALVE_MINUUT);

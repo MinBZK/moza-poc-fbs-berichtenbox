@@ -31,5 +31,8 @@ export async function haalMeldingen(): Promise<Meldingenoverzicht> {
     throw new Error("het antwoord was geen lijst met meldingen; log mogelijk opnieuw in");
   }
 
-  return antwoord.json();
+  // De melding van de JSON-lezer is Engels en zegt een beheerder niets.
+  return antwoord.json().catch(() => {
+    throw new Error("het antwoord van de console was niet te lezen");
+  });
 }
