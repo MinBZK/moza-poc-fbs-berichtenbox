@@ -6,8 +6,11 @@ import com.atlassian.oai.validator.report.ValidationReport
 import com.atlassian.oai.validator.restassured.OpenApiValidationFilter
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.fasterxml.jackson.dataformat.yaml.YAMLFactory
+import io.mockk.every
+import io.mockk.mockk
 import io.quarkus.narayana.jta.QuarkusTransaction
 import io.quarkus.test.common.http.TestHTTPResource
+import io.quarkus.test.junit.QuarkusMock
 import io.quarkus.test.junit.QuarkusTest
 import io.quarkus.test.junit.QuarkusTestProfile
 import io.quarkus.test.junit.TestProfile
@@ -53,6 +56,9 @@ class BeheerportaalApiTest {
 
     @TestHTTPResource(value = "/beheerportaal/v1/openapi.json", management = true)
     lateinit var spec: URL
+
+    @TestHTTPResource(value = "/beheerportaal/v1/instellingen", management = true)
+    lateinit var instellingen: URL
 
     @Inject
     lateinit var berichten: BerichtRepository
@@ -313,6 +319,34 @@ class BeheerportaalApiTest {
         lees("status" to "WACHTEND", "page" to 0, "pageSize" to 1).statusCode(200)
     }
 
+    // --- instellingen ---------------------------------------------------------------------------------
+
+    private fun instellingen(vararg meldingen: Instellingmelding): ValidatableResponse {
+        val controle = mockk<Instellingencontrole>()
+        every { controle.actief() } returns meldingen.toList()
+        QuarkusMock.installMockForType(controle, Instellingencontrole::class.java)
+
+        return given().filter(contract).header("Authorization", "Bearer $PORTAAL").`when`().get(instellingen).then().statusCode(200)
+    }
+
+    @Test
+    fun `zonder meldingen is de lijst leeg en aanwezig`() {
+        instellingen().body("meldingen", hasSize<Any>(0))
+    }
+
+    @Test
+    fun `elke melding heeft zijn code, soort en instelling`() {
+        instellingen(*Instellingmelding.entries.toTypedArray())
+            .body("meldingen.code", equalTo(Instellingmelding.entries.map { it.code }))
+            .body("meldingen.soort", equalTo(Instellingmelding.entries.map { it.soort.name }))
+            .body("meldingen.instelling", equalTo(Instellingmelding.entries.map { it.instelling }))
+    }
+
+    @Test
+    fun `ook de instellingen vragen het token van het portaal`() {
+        for (token in listOf(PLATFORM, EXTRA)) assertEquals(401, ruw("/q/beheerportaal/v1/instellingen", token), token)
+    }
+
     // --- foutgevallen --------------------------------------------------------------------------------
 
     @ParameterizedTest
@@ -376,7 +410,7 @@ class BeheerportaalApiTest {
             .`when`().get(aanmeldingen.toURI().resolve("bestaat-niet")).then()
             .statusCode(404)
             .contentType("application/problem+json")
-            .header("API-Version", equalTo("0.1.0"))
+            .header("API-Version", equalTo("0.2.0"))
     }
 
     // Een kolomwaarde die de code niet kent, laat de query slagen en de omzetting falen.
@@ -403,7 +437,7 @@ class BeheerportaalApiTest {
             .header("Content-Security-Policy", startsWith("default-src 'none'"))
             .header("X-Content-Type-Options", equalTo("nosniff"))
             .header("Cache-Control", equalTo("no-store"))
-            .header("API-Version", equalTo("0.1.0"))
+            .header("API-Version", equalTo("0.2.0"))
     }
 
     @Test

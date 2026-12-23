@@ -230,10 +230,12 @@ dezelfde vragen, #1472 en #1473.
 | Dienst | Route | Toont |
 |---|---|---|
 | Magazijn | `GET /q/beheerportaal/v1/aanmeldingen` | De wachtende en definitief mislukte aanmeldingen (#1803) |
+| Magazijn | `GET /q/beheerportaal/v1/instellingen` | De beveiligingen die uit staan en de instellingen die ontbreken, zonder waarden (#1802) |
 
-Het magazijnportaal toont deze route onder *Wachtrij*. Zijn backend leest hem met hetzelfde token en
-geeft de schermen een eigen `GET /api/v1/aanmeldingen`, met de rol meekijker; `MagazijncontractTest` in
-de beheerconsole houdt het portaal aan de spec van het magazijn.
+Het magazijnportaal toont de eerste route onder *Wachtrij* en de tweede onder *Aansluiting*. Zijn backend
+leest ze met hetzelfde token en geeft de schermen een eigen `GET /api/v1/aanmeldingen` en
+`GET /api/v1/instellingen`, met de rol meekijker; `MagazijncontractTest` in de beheerconsole houdt het
+portaal aan de spec van het magazijn.
 
 Bij het bouwen zijn drie dingen anders gekozen dan hierboven:
 

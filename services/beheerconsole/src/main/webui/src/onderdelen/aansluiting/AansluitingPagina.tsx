@@ -8,6 +8,7 @@ import "@nldd/design-system/spacer";
 import { useEffect, useState } from "react";
 import { langeDatum } from "../../shell/datum";
 import { haalAansluiting, type Aansluiting } from "./api";
+import { Instellingen } from "./Instellingen";
 
 export function AansluitingPagina() {
   const [aansluiting, setAansluiting] = useState<Aansluiting>();
@@ -22,6 +23,10 @@ export function AansluitingPagina() {
       <nldd-title size="display-2">
         <h1>Aansluiting</h1>
       </nldd-title>
+      <nldd-spacer size="24" />
+      <nldd-title size="display-4">
+        <h2>Stelseldocument</h2>
+      </nldd-title>
       <nldd-rich-text>
         <p>
           Het stelseldocument is de ondertekende lijst van aangesloten magazijnen. De stelselbeheerder
@@ -32,6 +37,15 @@ export function AansluitingPagina() {
       {fout && <nldd-banner variant="critical" text="De aansluiting is niet opgehaald" supporting-text={fout.message} />}
       {!fout && !aansluiting && <p>Het stelseldocument wordt opgehaald.</p>}
       {aansluiting && <Stand aansluiting={aansluiting} />}
+      <nldd-spacer size="32" />
+      <nldd-title size="display-4">
+        <h2>Instellingen</h2>
+      </nldd-title>
+      <nldd-rich-text>
+        <p>Sommige beveiligingen van het magazijn zijn uit te zetten. Hier staat welke nu uit staan.</p>
+      </nldd-rich-text>
+      <nldd-spacer size="16" />
+      <Instellingen />
     </nldd-simple-section>
   );
 }

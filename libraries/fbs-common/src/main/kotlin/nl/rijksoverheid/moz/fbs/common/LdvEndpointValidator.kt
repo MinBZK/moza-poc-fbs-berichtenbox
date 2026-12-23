@@ -34,8 +34,14 @@ class LdvEndpointValidator(
     private val unsafeAllowPlaintext: Boolean,
 ) {
 
+    @Volatile
+    private var onversleuteld = false
+
+    /** Gaat het logboek met een bewuste uitzondering zonder TLS over het netwerk? Bekend na de start. */
+    fun gaatOnversleuteld(): Boolean = onversleuteld
+
     fun onStartup(@Observes event: StartupEvent) {
-        validate(
+        onversleuteld = validate(
             profile,
             dbms,
             clickhouseEndpoint.orElse(""),
@@ -70,7 +76,7 @@ class LdvEndpointValidator(
 
         abstract fun endpointUit(clickhouseEndpoint: String, postgresqlUrl: String): String
 
-        abstract fun valideer(profile: String, endpoint: String, unsafeAllowPlaintext: Boolean)
+        abstract fun valideer(profile: String, endpoint: String, unsafeAllowPlaintext: Boolean): Boolean
 
         companion object {
             /** Aliassen en hoofdlettervormen volgen die van de wrapper (`ConfigurationLoader`). */
@@ -94,6 +100,8 @@ class LdvEndpointValidator(
          * Beide endpoint-waarden gaan mee: de ongebruikte backend heeft een lege default en
          * mag de uitkomst niet beïnvloeden. Zo controleert deze functie precies wat
          * `onStartup` doet, inclusief de keuze wélk endpoint beoordeeld wordt.
+         *
+         * @return `true` als het endpoint onversleuteld is en dat bewust mag.
          */
         fun validate(
             profile: String,
@@ -101,10 +109,10 @@ class LdvEndpointValidator(
             clickhouseEndpoint: String = "",
             postgresqlUrl: String = "",
             unsafeAllowPlaintext: Boolean = false,
-        ) {
+        ): Boolean {
             val backend = Backend.van(dbms)
 
-            backend.valideer(
+            return backend.valideer(
                 profile,
                 backend.endpointUit(clickhouseEndpoint, postgresqlUrl),
                 unsafeAllowPlaintext,

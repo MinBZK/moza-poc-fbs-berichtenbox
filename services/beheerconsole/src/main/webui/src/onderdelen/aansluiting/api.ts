@@ -8,6 +8,21 @@ export interface Aansluiting {
   document?: { uitgever: string; omgeving: string; versie: string; uitgegevenOp: string; geldigTot: string };
 }
 
+// De typen volgen het schema Instellingenlijst. Een nieuwer magazijn kan een code sturen die hier niet staat.
+export interface Instelling {
+  code: string;
+  soort: "ONVEILIG" | "ONVOLLEDIG";
+  instelling: string;
+}
+
+export const haalInstellingen = () =>
+  haalVanBron<{ meldingen: Instelling[] }>("api/v1/instellingen", {
+    configuratie: "het portaal is niet ingesteld op het magazijn, of het magazijn weigert het token; opnieuw proberen helpt niet",
+    bron: "het magazijn gaf geen bruikbaar antwoord",
+    portaal: "het portaal kon de instellingen niet ophalen",
+    vorm: "het antwoord was geen lijst met instellingen; log mogelijk opnieuw in",
+  }).then((lijst) => lijst.meldingen);
+
 export const haalAansluiting = () =>
   haalVanBron<Aansluiting>("api/v1/aansluiting", {
     configuratie: "het portaal is niet ingesteld op het stelselregister, dus opnieuw proberen helpt niet",

@@ -28,11 +28,29 @@ class MagazijncontractTest {
 
     @ParameterizedTest
     @ValueSource(strings = [Magazijnantwoorden.LEEG, Magazijnantwoorden.EEN, Magazijnantwoorden.MEER])
-    fun `de nagebootste antwoorden volgen de spec van het magazijn`(antwoord: String) {
+    fun `de nagebootste aanmeldingen volgen de spec van het magazijn`(antwoord: String) = volgtSpec(NagebootstMagazijn.PAD, antwoord)
+
+    @ParameterizedTest
+    @ValueSource(strings = [Magazijnantwoorden.GEEN_MELDINGEN, Magazijnantwoorden.MELDINGEN])
+    fun `de nagebootste instellingen volgen de spec van het magazijn`(antwoord: String) =
+        volgtSpec(NagebootstMagazijn.INSTELLINGEN, antwoord)
+
+    private fun volgtSpec(pad: String, antwoord: String) {
         val rapport = OpenApiInteractionValidator.createForInlineApiSpecification(Files.readString(SPEC_MAGAZIJN)).build()
-            .validateResponse("/q/beheerportaal/v1/aanmeldingen", Request.Method.GET, respons(antwoord))
+            .validateResponse(pad, Request.Method.GET, respons(antwoord))
 
         assertFalse(rapport.hasErrors(), rapport.messages.toString())
+    }
+
+    @Test
+    fun `het portaal kent elke soort instelling, en het scherm heeft voor elke code een tekst`() {
+        val soort = "/components/schemas/Instelling/properties/soort/enum"
+        val codes = magazijn.at("/components/schemas/Instelling/properties/code/enum").map(JsonNode::textValue)
+        val blok = Files.readString(SCHERM_INSTELLINGEN).substringAfter("const MELDINGEN").substringBefore("\n};")
+        val teksten = Regex("""^ {2}([A-Z_]+): \[""", RegexOption.MULTILINE).findAll(blok).map { it.groupValues[1] }.toList()
+
+        assertEquals(magazijn.at(soort), portaal.at(soort))
+        assertEquals(codes.sorted(), teksten.sorted())
     }
 
     @Test
@@ -57,7 +75,7 @@ class MagazijncontractTest {
     }
 
     private fun respons(body: String) =
-        SimpleResponse.Builder.ok().withContentType("application/json").withHeader("API-Version", "0.1.0").withBody(body).build()
+        SimpleResponse.Builder.ok().withContentType("application/json").withHeader("API-Version", "0.2.0").withBody(body).build()
 
     private fun oorzaken(spec: JsonNode): List<String> =
         spec.at("/components/schemas/Aanmelding/properties/oorzaak/enum").map(JsonNode::textValue)
@@ -70,6 +88,8 @@ class MagazijncontractTest {
         }.also { check(it.isNotEmpty()) { "geen parameters gevonden" } }
 
     private companion object {
+        val SCHERM_INSTELLINGEN: Path = Path.of("src/main/webui/src/onderdelen/aansluiting/Instellingen.tsx")
+
         val SCHERM: Path = Path.of("src/main/webui/src/onderdelen/wachtrij/WachtrijPagina.tsx")
 
         val SPEC_MAGAZIJN: Path =

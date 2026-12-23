@@ -21,6 +21,8 @@ class NagebootstMagazijn : QuarkusTestResourceLifecycleManager {
         val server = WireMockServer(options().dynamicPort())
 
         const val PAD = "/q/beheerportaal/v1/aanmeldingen"
+
+        const val INSTELLINGEN = "/q/beheerportaal/v1/instellingen"
     }
 }
 
@@ -40,6 +42,13 @@ class WachtrijProfiel : QuarkusTestProfile {
 
 /** Antwoorden van het magazijn; `MagazijncontractTest` houdt ze aan de spec van het magazijn. */
 object Magazijnantwoorden {
+
+    const val GEEN_MELDINGEN = """{"meldingen":[]}"""
+
+    const val MELDINGEN = """{"meldingen":[
+        {"code":"OUTBOUND_TLS_DISABLED","soort":"ONVEILIG","instelling":"FBS_LDV_UNSAFE_ALLOW_PLAINTEXT_ENDPOINT"},
+        {"code":"BEHEERPOORT_TOKEN_TE_KORT","soort":"ONVOLLEDIG","instelling":"BEHEERPOORT_EXTRA_TOKEN"}
+      ]}"""
 
     const val LEEG = """{"aanmeldingen":[],"page":0,"pageSize":20,"totalElements":0,"totalPages":0}"""
 

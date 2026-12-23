@@ -39,6 +39,7 @@ object OutboundTlsValidator {
      * waarschuwing weg en blijft een onbedoeld onversleuteld endpoint onopgemerkt.
      * Default false (fail-closed) zodat het nooit per ongeluk aan staat.
      *
+     * @return `true` als die waarschuwing er staat: het endpoint is onversleuteld en dat is toegestaan.
      * @throws IllegalArgumentException als het profiel TLS vereist, het endpoint geen
      *   `https://` is, en de onveilige override niet expliciet aan staat.
      */
@@ -47,8 +48,8 @@ object OutboundTlsValidator {
         endpoint: String,
         configKey: String,
         unsafeAllowPlaintext: Boolean = false,
-    ) {
-        if (profile in PROFIELEN_ZONDER_TLS_EIS) return
+    ): Boolean {
+        if (profile in PROFIELEN_ZONDER_TLS_EIS) return false
 
         val isHttps = endpoint.startsWith("https://")
 
@@ -64,6 +65,8 @@ object OutboundTlsValidator {
             "$configKey MOET https:// gebruiken in profiel '$profile' " +
                 "(BIO 13.2.1: persoonsgegevens versleuteld over netwerk). Huidige waarde: '$endpoint'"
         }
+
+        return !isHttps
     }
 
     /** `sslmode`-waarden die versleuteling garanderen; `prefer` valt stil terug op plaintext. */
@@ -75,7 +78,7 @@ object OutboundTlsValidator {
      * `ssl=true` of een `sslmode` uit [SSLMODES_MET_GARANTIE].
      *
      * Verder identiek aan [requireHttps]: zelfde profielvrijstelling, zelfde
-     * bewust-onveilige override met dezelfde alert-token-waarschuwing.
+     * bewust-onveilige override met dezelfde alert-token-waarschuwing en hetzelfde antwoord.
      *
      * @throws IllegalArgumentException als het profiel TLS vereist, de URL geen
      *   versleuteling garandeert, en de onveilige override niet expliciet aan staat.
@@ -85,8 +88,8 @@ object OutboundTlsValidator {
         url: String,
         configKey: String,
         unsafeAllowPlaintext: Boolean = false,
-    ) {
-        if (profile in PROFIELEN_ZONDER_TLS_EIS) return
+    ): Boolean {
+        if (profile in PROFIELEN_ZONDER_TLS_EIS) return false
 
         // pgJDBC zet de querystring sequentieel in een Properties-object: bij een dubbele
         // sleutel wint het laatste voorkomen. `associate` volgt dezelfde last-wins-regel
@@ -124,5 +127,7 @@ object OutboundTlsValidator {
                 "gebruik ssl=true of sslmode=require/verify-ca/verify-full " +
                 "(BIO 13.2.1: persoonsgegevens versleuteld over netwerk)."
         }
+
+        return !isVersleuteld
     }
 }

@@ -56,6 +56,9 @@ class DownstreamClient(
 
     private val log = Logger.getLogger(DownstreamClient::class.java)
 
+    /** Vervallen in dit profiel de controles op het adres van een bestemming (TLS en interne adressen)? */
+    fun controleertGeenBestemmingen(): Boolean = profiel in PROFIELEN_ZONDER_TLS_EIS
+
     /**
      * Laat bij boot een spoor na van elke actieve uitzondering op de URL-controles. Een
      * `StartupEvent`-observer en niet een `init`-blok: deze bean is lui `@ApplicationScoped`, dus
@@ -68,7 +71,7 @@ class DownstreamClient(
         // laat hij een spoor achter, zoals OutboundTlsValidator dat voor de kleinere TLS-only
         // override doet. Draait een instantie ooit onbedoeld onder dev (de demo-compose zet dat
         // profiel op vier plaatsen met hetzelfde image), dan is dat zonder deze regel onzichtbaar.
-        if (profiel in PROFIELEN_ZONDER_TLS_EIS) {
+        if (controleertGeenBestemmingen()) {
             log.warnf(
                 "%s: profiel '%s' — downstream-URL-validatie laat plain http naar niet-loopback toe " +
                     "en slaat de SSRF-blocklist over. Uitsluitend bedoeld voor de lokale demo-stack.",
@@ -509,7 +512,7 @@ class DownstreamClient(
         // laat de publicatieketen dus alsnog stuklopen op de blocklist, met een foutmelding die naar
         // TLS wijst. Buiten dev gelden TLS-buiten-loopback (BIO 13.2.1) en de blocklist (OWASP)
         // onverkort. Een actieve bypass logt bij boot een WARNING met [VALIDATIE_UIT_ALERT_TOKEN].
-        if (profiel in PROFIELEN_ZONDER_TLS_EIS) return null
+        if (controleertGeenBestemmingen()) return null
 
         // Exact-loopback-whitelist: geen wildcard-subdomeinen of overige 127.x.x.x
         // (DNS-trucs kunnen die naar willekeurige hosts wijzen). IPv6 met brackets

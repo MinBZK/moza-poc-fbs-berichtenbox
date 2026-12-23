@@ -38,8 +38,14 @@ class OutwayTlsValidator(
     private val unsafeAllowUnverified: Boolean,
 ) {
 
+    @Volatile
+    private var ongeverifieerd = false
+
+    /** Accepteert de client met een bewuste uitzondering elk certificaat van de outway? Bekend na de start. */
+    fun accepteertElkCertificaat(): Boolean = ongeverifieerd
+
     fun onStartup(@Observes event: StartupEvent) {
-        valideer(profile, ConfigProvider.getConfig(), unsafeAllowUnverified)
+        ongeverifieerd = valideer(profile, ConfigProvider.getConfig(), unsafeAllowUnverified)
     }
 
     companion object {
@@ -69,16 +75,17 @@ class OutwayTlsValidator(
          * bij gebruik wordt bij elke boot een WARNING gelogd met [ONGEVERIFIEERD_ALERT_TOKEN].
          * Default false (fail-closed) zodat het nooit per ongeluk aan staat.
          *
+         * @return `true` als die waarschuwing er staat: het anchor verifieert niet en dat is toegestaan.
          * @throws IllegalStateException als het profiel verificatie vereist, het anchor die
          *   opheft, en de onveilige override niet expliciet aan staat.
          */
-        fun valideer(profile: String, config: Config, unsafeAllowUnverified: Boolean) {
+        fun valideer(profile: String, config: Config, unsafeAllowUnverified: Boolean): Boolean {
             val buckets = bucketNamen(config)
 
             if (OutwayTls.CONFIG_NAAM !in buckets) {
                 meldGeenAnker(buckets)
 
-                return
+                return false
             }
 
             val gebreken = gebrekenIn(config)
@@ -89,7 +96,7 @@ class OutwayTlsValidator(
                         "'${OutwayTls.CONFIG_NAAM}' als trust anchor.",
                 )
 
-                return
+                return false
             }
 
             val melding = "de TLS-configuratie '${OutwayTls.CONFIG_NAAM}' verifieert het " +
@@ -98,7 +105,7 @@ class OutwayTlsValidator(
             if (profile in PROFIELEN_ZONDER_TLS_EIS) {
                 log.info("Outway-TLS: $melding (toegestaan in profiel '$profile')")
 
-                return
+                return false
             }
 
             if (unsafeAllowUnverified) {
@@ -108,7 +115,7 @@ class OutwayTlsValidator(
                         "geaccepteerd; alleen verantwoord zonder echte persoonsgegevens.",
                 )
 
-                return
+                return true
             }
 
             error(

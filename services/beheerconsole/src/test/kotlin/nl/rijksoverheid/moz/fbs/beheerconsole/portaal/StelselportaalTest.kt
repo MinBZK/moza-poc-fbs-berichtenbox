@@ -58,6 +58,7 @@ class StelselportaalTest {
     @Test
     fun `de aansluiting van een magazijn ontbreekt`() {
         given().`when`().get("/api/v1/aansluiting").then().statusCode(404)
+        given().`when`().get("/api/v1/instellingen").then().statusCode(404)
     }
 
     @Test
@@ -81,6 +82,7 @@ class StelselportaalTest {
         assertFalse("Beheer berichtenmagazijn" in app, "het magazijnportaal zit in de bundel")
         assertFalse("api/v1/aanmeldingen" in app, "de bundel leest de wachtrij van een magazijn")
         assertFalse("api/v1/aansluiting" in app, "de bundel leest de aansluiting van een magazijn")
+        assertFalse("api/v1/instellingen" in app, "de bundel leest de instellingen van een magazijn")
         assertTrue("api/v1/stelsel" in app, "de bundel roept de API van het stelsel niet aan")
     }
 
