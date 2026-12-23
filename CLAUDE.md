@@ -132,7 +132,7 @@ docker compose up -d                                             # Redis, WireMo
 ./mvnw clean test -pl services/berichtenuitvraag -am             # Tests berichtenuitvraag (Docker vereist)
 ./mvnw clean test -pl services/berichtenmagazijn -am             # Tests berichtenmagazijn (Docker vereist)
 ./mvnw clean test -pl services/stelselregister -am               # Tests stelselregister (geen Docker; testsleutels via keytool)
-./mvnw clean test -pl services/beheerconsole -am                 # Tests beheerconsole (geen Docker; Quinoa installeert Node en bouwt de app)
+./mvnw clean test -pl services/beheerconsole -am                 # Tests beheerconsole (geen Docker; Quinoa installeert Node, bouwt de app en draait haar tests)
 ./mvnw clean verify -pl services/berichtenmagazijn -am           # Volledige suite + JaCoCo + detekt
 ./mvnw clean verify -pl services/berichtenuitvraag,demo/demo-console -am -T 1C   # Modules parallel
 ./mvnw clean test -pl services/berichtenuitvraag -am -Dtest='Klasse' \

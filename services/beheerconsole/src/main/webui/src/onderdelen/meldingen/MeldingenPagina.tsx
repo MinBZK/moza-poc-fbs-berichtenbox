@@ -6,12 +6,10 @@ import "@nldd/design-system/text-cell";
 import "@nldd/design-system/cell";
 import "@nldd/design-system/badge";
 import "@nldd/design-system/link";
-import { useEffect, useState } from "react";
+import "@nldd/design-system/spacer";
+import { useState } from "react";
+import { useVerversen, Verversknop } from "../../shell/verversen";
 import { haalMeldingen, type Melding, type Meldingenoverzicht } from "./api";
-
-// Nieuwe en herstelde meldingen komen binnen een halve minuut van Alertmanager. Elke halve minuut
-// verversen houdt het scherm bij zonder het te laten knipperen.
-const VERVERSEN_MS = 30_000;
 
 // De hartslag van de monitoring komt elke minuut; tien minuten stilte is geen toeval meer.
 const HARTSLAG_MAX_MS = 10 * 60_000;
@@ -45,23 +43,20 @@ export function MeldingenPagina() {
   const [opgehaaldOm, setOpgehaaldOm] = useState<string>();
   const [fout, setFout] = useState<string>();
 
-  useEffect(() => {
-    const ververs = () =>
-      haalMeldingen().then(
-        (o) => {
-          setOverzicht(o);
-          setOpgehaaldOm(new Date().toISOString());
-          setFout(undefined);
-        },
-        (e: Error) => setFout(e.message),
-      );
+  const verversing = useVerversen((actueel) => {
+    haalMeldingen().then(
+      (o) => {
+        if (!actueel()) return;
 
-    ververs();
-
-    const timer = window.setInterval(ververs, VERVERSEN_MS);
-
-    return () => window.clearInterval(timer);
-  }, []);
+        setOverzicht(o);
+        setOpgehaaldOm(new Date().toISOString());
+        setFout(undefined);
+      },
+      (e: Error) => {
+        if (actueel()) setFout(e.message);
+      },
+    );
+  });
 
   const meldingen = overzicht?.meldingen;
   const lopend = meldingen?.filter((m) => m.status === "ACTIEF").length ?? 0;
@@ -81,6 +76,8 @@ export function MeldingenPagina() {
       <nldd-title size="display-2">
         <h1>Meldingen</h1>
       </nldd-title>
+      <Verversknop verversing={verversing} stand={opgehaaldOm && tijd(opgehaaldOm)} />
+      <nldd-spacer size="16" />
       {fout && (
         <nldd-banner
           variant="critical"

@@ -8,9 +8,8 @@ import "@nldd/design-system/segmented-control";
 import "@nldd/design-system/pagination";
 import "@nldd/design-system/spacer";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useVerversen, Verversknop } from "../../shell/verversen";
 import { haalAanmeldingen, type Aanmelding, type Aanmeldingenlijst, type Wachtrijstatus } from "./api";
-
-const VERVERSEN_MS = 30_000;
 
 const DOELEN: Record<string, string> = {
   aanmeld: "Berichtenuitvraag",
@@ -82,39 +81,26 @@ export function WachtrijPagina() {
     setKeuze({ status, pagina: nieuw });
   };
 
-  useEffect(() => {
-    // Een antwoord op een vorige keuze mag de nieuwe niet overschrijven.
-    let actueel = true;
+  const verversing = useVerversen((actueel) => {
+    haalAanmeldingen(status, pagina).then(
+      (lijst) => {
+        if (!actueel()) return;
 
-    const ververs = () =>
-      haalAanmeldingen(status, pagina).then(
-        (lijst) => {
-          if (!actueel) return;
+        // De wachtrij kan intussen korter zijn dan de pagina die openstaat.
+        if (pagina > 0 && pagina >= lijst.totalPages) {
+          ga(Math.max(0, lijst.totalPages - 1));
 
-          // De wachtrij kan intussen korter zijn dan de pagina die openstaat.
-          if (pagina > 0 && pagina >= lijst.totalPages) {
-            ga(Math.max(0, lijst.totalPages - 1));
+          return;
+        }
 
-            return;
-          }
-
-          setLaatste({ lijst, pagina, opgehaaldOm: new Date() });
-          setFout(undefined);
-        },
-        (e: Error) => {
-          if (actueel) setFout(e.message);
-        },
-      );
-
-    ververs();
-
-    const timer = window.setInterval(ververs, VERVERSEN_MS);
-
-    return () => {
-      actueel = false;
-      window.clearInterval(timer);
-    };
-  }, [status, pagina]);
+        setLaatste({ lijst, pagina, opgehaaldOm: new Date() });
+        setFout(undefined);
+      },
+      (e: Error) => {
+        if (actueel()) setFout(e.message);
+      },
+    );
+  }, `${status}/${pagina}`);
 
   const kiesStatus = (nieuw: Wachtrijstatus) => {
     if (nieuw === status) return;
@@ -141,6 +127,7 @@ export function WachtrijPagina() {
           pogingen, of meteen bij een fout die niet vanzelf overgaat.
         </p>
       </nldd-rich-text>
+      <Verversknop verversing={verversing} stand={stand && tijd(stand.opgehaaldOm)} />
       <nldd-spacer size="24" />
       <Statuskeuze status={status} kies={kiesStatus} />
       <nldd-spacer size="16" />
