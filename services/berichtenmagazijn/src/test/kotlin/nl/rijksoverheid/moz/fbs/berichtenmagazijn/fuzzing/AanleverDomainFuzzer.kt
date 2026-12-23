@@ -1,7 +1,10 @@
 package nl.rijksoverheid.moz.fbs.berichtenmagazijn.fuzzing
 
 import com.code_intelligence.jazzer.api.FuzzedDataProvider
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry
 import io.mockk.mockk
+import io.quarkus.vertx.http.runtime.CurrentVertxRequest
+import nl.rijksoverheid.moz.fbs.berichtenmagazijn.aanlever.AanleverMeting
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.aanlever.BijlageInvoer
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.opslag.Bericht
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.opslag.Bijlage
@@ -32,7 +35,12 @@ object AanleverDomainFuzzer {
 
     // ProfielServiceClient is een externe REST-buur; relaxed-mock omdat het
     // MIME-allowlist-pad een OIN-ontvanger gebruikt en de profiel-call dus nooit raakt.
-    private val validatieService = BerichtValidatieService(mockk<ProfielServiceClient>(relaxed = true))
+    // De meting is echt: die wordt wél elke iteratie aangeroepen, en een mock loopt onder de
+    // instrumentatie van Jazzer uit op een stack overflow.
+    private val validatieService = BerichtValidatieService(
+        mockk<ProfielServiceClient>(relaxed = true),
+        AanleverMeting(SimpleMeterRegistry(), CurrentVertxRequest()),
+    )
 
     // Hot-path-zuinigheid (fuzzers draaien miljoenen iteraties): hoist de type-array
     // i.p.v. per iteratie `entries.toTypedArray()` te alloceren, en gebruik een vaste

@@ -27,6 +27,7 @@ import java.net.http.HttpRequest
 import java.net.http.HttpRequest.BodyPublishers
 import java.net.http.HttpResponse.BodyHandlers
 import java.net.http.HttpTimeoutException
+import java.security.GeneralSecurityException
 import java.time.Duration
 import javax.net.ssl.SSLContext
 import javax.net.ssl.SSLException
@@ -319,11 +320,11 @@ class DownstreamClient(
      * Mapt een [IOException] uit [HttpClient.send] naar het juiste [DownstreamResultaat].
      * Geëxtraheerd uit [lever] zodat de SSL-takken zonder netwerk-trigger testbaar zijn.
      *
-     * **Volgorde-invariant** (gepind door [DownstreamClientExceptionMappingTest]): de
+     * **Volgorde-invariant** (gepind door `DownstreamClientTest`): de
      * `when`-`is`-branches matchen op subklasse-volgorde, eerste match wint —
      * [HttpConnectTimeoutException] vóór [HttpTimeoutException], [SSLHandshakeException]
-     * (cert-config, non-herstelbaar) vóór [SSLException] (mogelijk transient), beide vóór
-     * de generieke [IOException]-tak. Verkeerde volgorde → eindeloze retry op cert-faal.
+     * (non-herstelbaar, behalve een verbroken connection) vóór [SSLException] (mogelijk transient), beide vóór
+     * de generieke [IOException]-tak. Verkeerde volgorde → zinloze retries op cert-faal.
      */
     internal fun mapDeliveryException(ex: IOException, doel: Publicatiedoel): DownstreamResultaat = when (ex) {
         is HttpConnectTimeoutException -> {
@@ -338,12 +339,18 @@ class DownstreamClient(
                 FoutBeschrijving.saneer("Read-timeout naar $doel: ${ex.message}"),
             )
         }
-        is SSLHandshakeException -> {
+        is SSLHandshakeException -> if (connectionVerbroken(ex)) {
+            // Een herstartende bestemming of load balancer, geen fout in het certificaat.
+            log.warnf(ex, "Verbinding verbroken tijdens de TLS-handshake: doel=%s", doel)
+            DownstreamResultaat.NetwerkFout.geenVerbinding(
+                FoutBeschrijving.saneer("Verbinding met $doel verbroken tijdens de TLS-handshake"),
+            )
+        } else {
             // Cert/CA-mismatch, expired cert, SNI/downgrade: herstel vereist cert-rotatie,
-            // niet een nieuwe poging. ConfiguratieFout (non-herstelbaar) → direct MISLUKT
+            // niet een nieuwe poging. TlsFout (non-herstelbaar) → direct MISLUKT
             // i.p.v. retry tot maxPogingen.
             log.errorf(ex, "TLS-handshake faalt bij downstream-aflevering: doel=%s", doel)
-            DownstreamResultaat.ConfiguratieFout.voorVerzending(
+            DownstreamResultaat.TlsFout.bijHandshake(
                 FoutBeschrijving.saneer("TLS-handshake naar $doel: ${ex.javaClass.simpleName}"),
             )
         }
@@ -370,6 +377,18 @@ class DownstreamClient(
                 FoutBeschrijving.saneer("${ex.javaClass.simpleName} naar $doel: ${ex.message}"),
             )
         }
+    }
+
+    /**
+     * De JDK heeft voor een connection die voor of tijdens de handshake wegvalt geen eigen type, alleen
+     * twee meldingen. Verandert zo'n tekst, dan geldt de fout weer als TLS-fout. Met een beveiligingsfout in
+     * de keten (zoals een lege trust-store) ligt de oorzaak wel bij TLS.
+     */
+    private fun connectionVerbroken(ex: SSLHandshakeException): Boolean {
+        val keten = generateSequence<Throwable>(ex) { it.cause }.take(MAX_OORZAKEN).toList()
+
+        return keten.none { it is GeneralSecurityException } &&
+            keten.any { fout -> HANDSHAKE_AFGEBROKEN.any { it in fout.message.orEmpty() } }
     }
 
     /**
@@ -593,15 +612,9 @@ class DownstreamClient(
         /** Begint met een `_`, dus nooit gelijk aan een geldige [Publicatiedoel]-key. */
         const val ONBEKEND_DOEL = "_onbekend"
 
-        // Geen else: een nieuw resultaat-subtype moet hier een eigen, begrensde waarde krijgen.
         internal fun uitkomstLabel(resultaat: DownstreamResultaat): String = when (resultaat) {
             DownstreamResultaat.Geslaagd -> "geslaagd"
-            is DownstreamResultaat.HttpFout -> "http_fout"
-            is DownstreamResultaat.Timeout -> "timeout"
-            is DownstreamResultaat.NetwerkFout -> "netwerkfout"
-            is DownstreamResultaat.SerialisatieFout -> "serialisatiefout"
-            is DownstreamResultaat.OpbouwFout -> "opbouwfout"
-            is DownstreamResultaat.ConfiguratieFout -> "configuratiefout"
+            is DownstreamResultaat.Mislukt -> Mislukoorzaak.van(resultaat).label
         }
 
         /** De statusklasse (`2xx`, `5xx`) en niet de code: dat houdt de reeksen per doel klein. */
@@ -640,6 +653,12 @@ class DownstreamClient(
          * van een tussenliggende proxy niet in de outbox te laten belanden.
          */
         private const val MAX_FAALREDEN_BODY = 200
+
+        private val HANDSHAKE_AFGEBROKEN =
+            setOf("Remote host terminated the handshake", "Remote host closed the channel")
+
+        /** Begrenst het doorlopen van de oorzaken; een keten kan in zichzelf teruglopen. */
+        private const val MAX_OORZAKEN = 10
 
         /**
          * Laat alleen W3C `traceparent` door; `tracestate` (vendor-routing/sampling)
@@ -733,7 +752,10 @@ sealed interface DownstreamResultaat {
         override val herstelbaar: Boolean = true
 
         companion object {
-            /** De verbinding werd geweigerd of de host was onvindbaar: er is niets verzonden. */
+            /**
+             * De connection werd geweigerd, de host was onvindbaar, of de connection viel weg tijdens
+             * de TLS-handshake: de afnemer heeft het verzoek niet verwerkt.
+             */
             fun geenVerbinding(reden: String): NetwerkFout = NetwerkFout(reden, zekerNietVerzonden = true)
 
             /** De fout viel na het opzetten van de verbinding: de afnemer kan het bericht hebben. */
@@ -777,11 +799,23 @@ sealed interface DownstreamResultaat {
         override val zekerNietVerzonden: Boolean = true
 
         companion object {
-            /**
-             * De afnemer heeft het verzoek niet verwerkt: de fout viel vóór verzending, of in
-             * een TLS-handshake die niet slaagde.
-             */
+            /** De afnemer heeft het verzoek niet verwerkt: de fout viel vóór verzending. */
             fun voorVerzending(reden: String): ConfiguratieFout = ConfiguratieFout(reden)
+        }
+    }
+
+    /**
+     * De TLS-handshake faalde, meestal op een certificaat. Een eigen type naast [ConfiguratieFout],
+     * zodat een verlopen certificaat als zodanig te meten en te melden is.
+     */
+    @ConsistentCopyVisibility
+    data class TlsFout private constructor(override val reden: String) : Mislukt {
+        override val herstelbaar: Boolean = false
+        override val zekerNietVerzonden: Boolean = true
+
+        companion object {
+            /** De handshake slaagde niet, dus de afnemer heeft het verzoek niet verwerkt. */
+            fun bijHandshake(reden: String): TlsFout = TlsFout(reden)
         }
     }
 }

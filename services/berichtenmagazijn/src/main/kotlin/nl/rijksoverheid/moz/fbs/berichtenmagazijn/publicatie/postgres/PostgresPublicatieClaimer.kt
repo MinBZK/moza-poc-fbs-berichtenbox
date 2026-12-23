@@ -2,8 +2,12 @@ package nl.rijksoverheid.moz.fbs.berichtenmagazijn.publicatie.postgres
 
 import jakarta.enterprise.context.ApplicationScoped
 import jakarta.persistence.EntityManager
+import jakarta.transaction.Status
+import jakarta.transaction.Synchronization
+import jakarta.transaction.TransactionSynchronizationRegistry
 import jakarta.transaction.Transactional
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.publicatie.DeliveryStatus
+import nl.rijksoverheid.moz.fbs.berichtenmagazijn.publicatie.Mislukoorzaak
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.publicatie.PublicatieAchterstand
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.publicatie.PublicatieClaim
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.publicatie.PublicatieClaimer
@@ -28,6 +32,7 @@ internal class PostgresPublicatieClaimer(
     private val entityManager: EntityManager,
     private val clock: Clock,
     private val achterstand: PublicatieAchterstand,
+    private val transactie: TransactionSynchronizationRegistry,
 ) : PublicatieClaimer {
 
     @Transactional(Transactional.TxType.MANDATORY)
@@ -68,7 +73,7 @@ internal class PostgresPublicatieClaimer(
     }
 
     @Transactional(Transactional.TxType.MANDATORY)
-    override fun markeerMislukt(claimId: Long, fout: String, volgendePoging: Instant?) {
+    override fun markeerMislukt(claimId: Long, fout: String, oorzaak: Mislukoorzaak, volgendePoging: Instant?) {
         val entity = entityManager.find(PublicatieDeliveryEntity::class.java, claimId)
             ?: throw IllegalStateException(
                 "markeerMislukt: delivery claimId=$claimId niet gevonden ondanks claim-lock; " +
@@ -76,7 +81,28 @@ internal class PostgresPublicatieClaimer(
             )
         entity.markeerMislukt(fout, volgendePoging)
 
-        // Hier en niet bij elke aanroeper: elke definitieve mislukking komt langs deze ene plek.
-        if (volgendePoging == null) achterstand.definitiefMislukt(entity.doel)
+        val doel = entity.doel
+
+        naCommit {
+            if (volgendePoging == null) {
+                achterstand.definitiefMislukt(doel, oorzaak)
+            } else {
+                achterstand.opnieuwGepland(doel, oorzaak)
+            }
+        }
     }
+
+    /**
+     * Een teruggedraaide claim komt de volgende ronde terug en zou dan opnieuw tellen: bij een mislukte
+     * commit, of bij een ontbrekend bericht als het logboek de regel weigert.
+     */
+    private fun naCommit(tel: () -> Unit) = transactie.registerInterposedSynchronization(
+        object : Synchronization {
+            override fun beforeCompletion() = Unit
+
+            override fun afterCompletion(status: Int) {
+                if (status == Status.STATUS_COMMITTED) tel()
+            }
+        },
+    )
 }

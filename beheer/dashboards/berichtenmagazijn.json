@@ -310,6 +310,383 @@
     },
     {
       "type": "row",
+      "title": "Aanleveren",
+      "id": 35,
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 17
+      },
+      "panels": []
+    },
+    {
+      "type": "timeseries",
+      "title": "Aanleveringen per uitkomst",
+      "description": "Aanleveringen per seconde. Tijdelijk geweigerd: een circuit staat open na herhaalde storingen. Toestemming onbekend: de Profiel-service gaf geen bruikbaar antwoord. Afgebroken: de aanleveraar haakte af vóór het antwoord; het bericht kan toch opgeslagen zijn.",
+      "id": 36,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 18
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (uitkomst) (rate(fbs_aanlevering_total{dienst=\"berichtenmagazijn\", omgeving=~\"$omgeving\", magazijn=~\"$magazijn\"}[$__rate_interval]))",
+          "legendFormat": "{{uitkomst}}"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Afgekeurd, per reden",
+      "description": "Aantal per interval. Technische controle: een bijlage met een ander type dan PDF. Te groot: het hele verzoek is groter dan 40 MB; een te lange inhoud telt als ongeldige invoer.",
+      "id": 37,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 18
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 80
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (uitkomst) (increase(fbs_aanlevering_total{dienst=\"berichtenmagazijn\", omgeving=~\"$omgeving\", magazijn=~\"$magazijn\", uitkomst=~\"technische_controle|geen_toestemming|ongeldige_invoer|te_groot\"}[$__rate_interval]))",
+          "legendFormat": "{{uitkomst}}"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Duur van een aanlevering",
+      "description": "Gemiddelde duur over het venster, en het maximum over de laatste paar minuten; met de toestemmingscontrole erin.",
+      "id": 38,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 26
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum(rate(http_server_requests_seconds_sum{dienst=\"berichtenmagazijn\", omgeving=~\"$omgeving\", magazijn=~\"$magazijn\", method=~\"POST\", uri=~\"/aanleveringen\"}[$__rate_interval])) / sum(rate(http_server_requests_seconds_count{dienst=\"berichtenmagazijn\", omgeving=~\"$omgeving\", magazijn=~\"$magazijn\", method=~\"POST\", uri=~\"/aanleveringen\"}[$__rate_interval]))",
+          "legendFormat": "gemiddeld"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "max(http_server_requests_seconds_max{dienst=\"berichtenmagazijn\", omgeving=~\"$omgeving\", magazijn=~\"$magazijn\", method=~\"POST\", uri=~\"/aanleveringen\"})",
+          "legendFormat": "maximum"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Duur van de toestemmingscontrole",
+      "description": "Bevraging van de Profiel-service, met alle pogingen. Per uitkomst van de controle.",
+      "id": 39,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 26
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (uitkomst) (rate(fbs_aanlevering_toestemmingscontrole_seconds_sum{dienst=\"berichtenmagazijn\", omgeving=~\"$omgeving\", magazijn=~\"$magazijn\"}[$__rate_interval])) / sum by (uitkomst) (rate(fbs_aanlevering_toestemmingscontrole_seconds_count{dienst=\"berichtenmagazijn\", omgeving=~\"$omgeving\", magazijn=~\"$magazijn\"}[$__rate_interval]))",
+          "legendFormat": "gemiddeld {{uitkomst}}"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "max(fbs_aanlevering_toestemmingscontrole_seconds_max{dienst=\"berichtenmagazijn\", omgeving=~\"$omgeving\", magazijn=~\"$magazijn\"})",
+          "legendFormat": "maximum"
+        }
+      ]
+    },
+    {
+      "type": "row",
+      "title": "Ophalen en beheren",
+      "id": 30,
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 34
+      },
+      "panels": []
+    },
+    {
+      "type": "timeseries",
+      "title": "Opvragingen en statuswijzigingen",
+      "description": "Verzoeken per seconde. GET op /berichten is de lijst, met een id het bericht, met bijlagen de bijlage; PATCH wijzigt de status (gelezen, map) en DELETE verwijdert.",
+      "id": 31,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 35
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (method, uri) (rate(http_server_requests_seconds_count{dienst=\"berichtenmagazijn\", omgeving=~\"$omgeving\", magazijn=~\"$magazijn\", uri=~\"/berichten.*\"}[$__rate_interval]))",
+          "legendFormat": "{{method}} {{uri}}"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Uitkomst van ophalen en beheren",
+      "description": "Verzoeken per seconde, per methode en status. 403 is een geweigerde ontvanger; 404 een onbekend bericht of een onbekende bijlage, of bij GET een verwijderd bericht; 410 een statuswijziging op een verwijderd bericht.",
+      "id": 32,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 35
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (method, status) (rate(http_server_requests_seconds_count{dienst=\"berichtenmagazijn\", omgeving=~\"$omgeving\", magazijn=~\"$magazijn\", uri=~\"/berichten.*\"}[$__rate_interval]))",
+          "legendFormat": "{{method}} {{status}}"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Duur van ophalen en beheren",
+      "description": "Gemiddelde duur over het venster, en het maximum over de laatste paar minuten.",
+      "id": 33,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 43
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (method, uri) (rate(http_server_requests_seconds_sum{dienst=\"berichtenmagazijn\", omgeving=~\"$omgeving\", magazijn=~\"$magazijn\", uri=~\"/berichten.*\"}[$__rate_interval])) / sum by (method, uri) (rate(http_server_requests_seconds_count{dienst=\"berichtenmagazijn\", omgeving=~\"$omgeving\", magazijn=~\"$magazijn\", uri=~\"/berichten.*\"}[$__rate_interval]))",
+          "legendFormat": "gemiddeld {{method}} {{uri}}"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "max by (method, uri) (http_server_requests_seconds_max{dienst=\"berichtenmagazijn\", omgeving=~\"$omgeving\", magazijn=~\"$magazijn\", uri=~\"/berichten.*\"})",
+          "legendFormat": "maximum {{method}} {{uri}}"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Geweigerde toegang",
+      "description": "Verzoeken om een bericht te openen, te wijzigen of te verwijderen die het magazijn weigerde omdat de vrager niet de ontvanger is. In gewoon gebruik komt dat nauwelijks voor.",
+      "id": 34,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 43
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (magazijn) (increase(fbs_autorisatie_besluit_total{dienst=\"berichtenmagazijn\", omgeving=~\"$omgeving\", magazijn=~\"$magazijn\", uitkomst=\"geweigerd\"}[$__rate_interval]))",
+          "legendFormat": "{{magazijn}}"
+        }
+      ]
+    },
+    {
+      "type": "row",
       "title": "Publicatie (outbox)",
       "id": 7,
       "collapsed": false,
@@ -317,7 +694,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 17
+        "y": 51
       },
       "panels": []
     },
@@ -334,7 +711,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 18
+        "y": 52
       },
       "fieldConfig": {
         "defaults": {
@@ -374,7 +751,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 18
+        "y": 52
       },
       "fieldConfig": {
         "defaults": {
@@ -404,7 +781,7 @@
     {
       "type": "timeseries",
       "title": "Definitief mislukt",
-      "description": "Aanmeldingen waarvoor alle pogingen op zijn of waarvan de fout geen retry krijgt, per magazijn en bestemming.",
+      "description": "Aanmeldingen waarvoor alle pogingen op zijn of waarvan de fout geen retry krijgt, per magazijn, bestemming en oorzaak van de laatste poging.",
       "id": 10,
       "datasource": {
         "type": "prometheus",
@@ -414,7 +791,7 @@
         "h": 8,
         "w": 8,
         "x": 0,
-        "y": 26
+        "y": 60
       },
       "fieldConfig": {
         "defaults": {
@@ -436,15 +813,15 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum by (magazijn, doel) (increase(fbs_publicatie_mislukt_total{dienst=\"berichtenmagazijn\", omgeving=~\"$omgeving\", magazijn=~\"$magazijn\"}[$__rate_interval]))",
-          "legendFormat": "{{magazijn}} {{doel}}"
+          "expr": "sum by (magazijn, doel, oorzaak) (increase(fbs_publicatie_mislukt_total{dienst=\"berichtenmagazijn\", omgeving=~\"$omgeving\", magazijn=~\"$magazijn\"}[$__rate_interval]))",
+          "legendFormat": "{{magazijn}} {{doel}} {{oorzaak}}"
         }
       ]
     },
     {
       "type": "timeseries",
       "title": "Afleverpogingen per uitkomst",
-      "description": "Elke poging om een CloudEvent af te leveren, per bestemming en uitkomst.",
+      "description": "Elke poging om een CloudEvent af te leveren, per bestemming, uitkomst en statusklasse. Alleen netwerkfout, timeout of tls_fout, en geen geslaagd: het magazijn krijgt geen werkende verbinding met die bestemming. Bij http_fout kwam er wel antwoord: 5xx wijst op een storing daar, 4xx op een geweigerd verzoek. Geen lijn, of alles op 0: er zijn geen pogingen, en dan zegt dit paneel niets over de bestemming.",
       "id": 11,
       "datasource": {
         "type": "prometheus",
@@ -454,7 +831,7 @@
         "h": 8,
         "w": 8,
         "x": 8,
-        "y": 26
+        "y": 60
       },
       "fieldConfig": {
         "defaults": {
@@ -476,8 +853,8 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum by (doel, uitkomst) (rate(fbs_publicatie_aflevering_seconds_count{dienst=\"berichtenmagazijn\", omgeving=~\"$omgeving\", magazijn=~\"$magazijn\"}[$__rate_interval]))",
-          "legendFormat": "{{doel}} {{uitkomst}}"
+          "expr": "sum by (doel, uitkomst, status) (rate(fbs_publicatie_aflevering_seconds_count{dienst=\"berichtenmagazijn\", omgeving=~\"$omgeving\", magazijn=~\"$magazijn\"}[$__rate_interval]))",
+          "legendFormat": "{{doel}} {{uitkomst}} {{status}}"
         }
       ]
     },
@@ -494,7 +871,7 @@
         "h": 8,
         "w": 8,
         "x": 16,
-        "y": 26
+        "y": 60
       },
       "fieldConfig": {
         "defaults": {
@@ -522,6 +899,140 @@
       ]
     },
     {
+      "type": "timeseries",
+      "title": "Opnieuw gepland",
+      "description": "Mislukte pogingen waarna het magazijn de aanmelding opnieuw aanbiedt, per magazijn, bestemming en oorzaak.",
+      "id": 28,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 0,
+        "y": 68
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (magazijn, doel, oorzaak) (increase(fbs_publicatie_opnieuw_gepland_total{dienst=\"berichtenmagazijn\", omgeving=~\"$omgeving\", magazijn=~\"$magazijn\"}[$__rate_interval]))",
+          "legendFormat": "{{magazijn}} {{doel}} {{oorzaak}}"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Mislukt opschonen van de outbox",
+      "description": "Rondes die gepubliceerde aanmeldingen van meer dan 30 dagen oud niet konden verwijderen, per uur. Zolang dat mislukt, groeit de outbox.",
+      "id": 29,
+      "interval": "1h",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 8,
+        "y": 68
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 80
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (magazijn) (increase(fbs_publicatie_opschonen_fouten_total{dienst=\"berichtenmagazijn\", omgeving=~\"$omgeving\", magazijn=~\"$magazijn\"}[$__rate_interval]))",
+          "legendFormat": "{{magazijn}}"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Laatste ronde van het opschonen",
+      "description": "Hoe lang de laatste geslaagde ronde en de laatste ronde überhaupt geleden zijn, per magazijn. Loopt alleen 'geslaagd' op, dan mislukken de rondes; lopen ze samen door boven een dag, dan draait er geen. Staat er alleen een lijn 'laatste', dan slaagde er sinds de start nog geen. Geen lijn betekent nog geen ronde sinds de start.",
+      "id": 45,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 16,
+        "y": 68
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "time() - max by (magazijn) (fbs_publicatie_opschonen_laatste_geslaagde_ronde_seconds{dienst=\"berichtenmagazijn\", omgeving=~\"$omgeving\", magazijn=~\"$magazijn\"} > 0)",
+          "legendFormat": "geslaagd {{magazijn}}"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "time() - max by (magazijn) (fbs_publicatie_opschonen_laatste_ronde_seconds{dienst=\"berichtenmagazijn\", omgeving=~\"$omgeving\", magazijn=~\"$magazijn\"} > 0)",
+          "legendFormat": "laatste {{magazijn}}"
+        }
+      ]
+    },
+    {
       "type": "row",
       "title": "Definitief wissen (retentie)",
       "id": 13,
@@ -530,7 +1041,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 34
+        "y": 76
       },
       "panels": []
     },
@@ -547,7 +1058,7 @@
         "h": 8,
         "w": 8,
         "x": 0,
-        "y": 35
+        "y": 77
       },
       "fieldConfig": {
         "defaults": {
@@ -587,7 +1098,7 @@
         "h": 8,
         "w": 8,
         "x": 8,
-        "y": 35
+        "y": 77
       },
       "fieldConfig": {
         "defaults": {
@@ -627,7 +1138,7 @@
         "h": 8,
         "w": 8,
         "x": 16,
-        "y": 35
+        "y": 77
       },
       "fieldConfig": {
         "defaults": {
@@ -677,7 +1188,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 43
+        "y": 85
       },
       "fieldConfig": {
         "defaults": {
@@ -726,7 +1237,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 51
+        "y": 93
       },
       "panels": []
     },
@@ -743,7 +1254,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 52
+        "y": 94
       },
       "fieldConfig": {
         "defaults": {
@@ -783,7 +1294,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 52
+        "y": 94
       },
       "fieldConfig": {
         "defaults": {
@@ -819,13 +1330,13 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 60
+        "y": 102
       },
       "panels": []
     },
     {
       "type": "timeseries",
-      "title": "Databaseverbindingen",
+      "title": "Verbindingen in de pool, per pod",
       "description": "In gebruik en wachtend; een wachtrij betekent dat de pool te klein is of queries te lang duren.",
       "id": 22,
       "datasource": {
@@ -836,7 +1347,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 61
+        "y": 103
       },
       "fieldConfig": {
         "defaults": {
@@ -869,6 +1380,15 @@
           },
           "expr": "sum by (instance) (agroal_awaiting_count{dienst=\"berichtenmagazijn\", omgeving=~\"$omgeving\", magazijn=~\"$magazijn\"})",
           "legendFormat": "wachtend {{instance}}"
+        },
+        {
+          "refId": "C",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "max(fbs_database_pool_maximum{dienst=\"berichtenmagazijn\", omgeving=~\"$omgeving\", magazijn=~\"$magazijn\"})",
+          "legendFormat": "maximum per pod"
         }
       ]
     },
@@ -885,7 +1405,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 61
+        "y": 103
       },
       "fieldConfig": {
         "defaults": {
@@ -913,6 +1433,224 @@
       ]
     },
     {
+      "type": "timeseries",
+      "title": "Verbindingen op de database",
+      "description": "Verbindingen die de database zelf telt, naast het maximum. Rol: alles wat met dezelfde databaserol inlogt. Server: alle rollen samen.",
+      "id": 40,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 111
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "max by (magazijn, grens) (fbs_database_connections{dienst=\"berichtenmagazijn\", omgeving=~\"$omgeving\", magazijn=~\"$magazijn\"})",
+          "legendFormat": "{{magazijn}} {{grens}}"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "max by (magazijn, grens) (fbs_database_connections_maximum{dienst=\"berichtenmagazijn\", omgeving=~\"$omgeving\", magazijn=~\"$magazijn\"})",
+          "legendFormat": "{{magazijn}} {{grens}} maximum"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Duur van databasebewerkingen",
+      "description": "Hoe lang een bewerking een verbinding vasthield, van de eerste query tot en met de commit. Bij achtergrond telt ook het wachten op de bestemming van een publicatie mee.",
+      "id": 41,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 111
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (herkomst) (rate(fbs_database_bewerking_seconds_sum{dienst=\"berichtenmagazijn\", omgeving=~\"$omgeving\", magazijn=~\"$magazijn\"}[$__rate_interval])) / sum by (herkomst) (rate(fbs_database_bewerking_seconds_count{dienst=\"berichtenmagazijn\", omgeving=~\"$omgeving\", magazijn=~\"$magazijn\"}[$__rate_interval]))",
+          "legendFormat": "gemiddeld {{herkomst}}"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "max by (herkomst) (fbs_database_bewerking_seconds_max{dienst=\"berichtenmagazijn\", omgeving=~\"$omgeving\", magazijn=~\"$magazijn\"})",
+          "legendFormat": "maximum {{herkomst}}"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Berichten en bijlagen",
+      "description": "Aantal rijen, geschat door PostgreSQL; verwijderde berichten tellen mee tot ze definitief gewist zijn.",
+      "id": 42,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 119
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "max by (magazijn, tabel) (fbs_database_rijen{dienst=\"berichtenmagazijn\", omgeving=~\"$omgeving\", magazijn=~\"$magazijn\"})",
+          "legendFormat": "{{magazijn}} {{tabel}}"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Omvang van de opslag",
+      "description": "Schijfruimte per tabel, met indexen en grote velden. Na het wissen van berichten daalt hij niet vanzelf: PostgreSQL hergebruikt de ruimte.",
+      "id": 43,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 119
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "max by (magazijn, tabel) (fbs_database_omvang_bytes{dienst=\"berichtenmagazijn\", omgeving=~\"$omgeving\", magazijn=~\"$magazijn\"})",
+          "legendFormat": "{{magazijn}} {{tabel}}"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Database bereikbaar",
+      "description": "1 = elke pod bereikte de database bij zijn laatste meting; 0 = minstens één pod kreeg geen verbinding. Staat de meting zelf stil, dan zegt dit paneel niets; daarvoor is er een melding.",
+      "id": 44,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 127
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "min by (magazijn) (fbs_database_bereikbaar{dienst=\"berichtenmagazijn\", omgeving=~\"$omgeving\", magazijn=~\"$magazijn\"})",
+          "legendFormat": "{{magazijn}}"
+        }
+      ]
+    },
+    {
       "type": "row",
       "title": "Proces",
       "id": 24,
@@ -921,7 +1659,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 69
+        "y": 135
       },
       "panels": []
     },
@@ -938,7 +1676,7 @@
         "h": 8,
         "w": 8,
         "x": 0,
-        "y": 70
+        "y": 136
       },
       "fieldConfig": {
         "defaults": {
@@ -978,7 +1716,7 @@
         "h": 8,
         "w": 8,
         "x": 8,
-        "y": 70
+        "y": 136
       },
       "fieldConfig": {
         "defaults": {
@@ -1018,7 +1756,7 @@
         "h": 8,
         "w": 8,
         "x": 16,
-        "y": 70
+        "y": 136
       },
       "fieldConfig": {
         "defaults": {

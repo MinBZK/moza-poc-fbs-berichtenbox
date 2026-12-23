@@ -1,11 +1,12 @@
 package nl.rijksoverheid.moz.fbs.berichtenmagazijn.publicatie
 
+import io.quarkus.narayana.jta.QuarkusTransaction
+import io.quarkus.narayana.jta.QuarkusTransactionException
 import io.quarkus.scheduler.Scheduled
 import jakarta.enterprise.context.ApplicationScoped
 import jakarta.persistence.EntityManager
 import jakarta.persistence.PersistenceException
-import jakarta.transaction.Transactional
-import jakarta.transaction.TransactionalException
+import nl.rijksoverheid.moz.fbs.kern.exception.Foutspoor
 import org.jboss.logging.Logger
 
 /**
@@ -33,6 +34,7 @@ import org.jboss.logging.Logger
 @ApplicationScoped
 class PublicatieDeliveriesOpschoner(
     private val entityManager: EntityManager,
+    private val meting: OpschonenMeting,
 ) {
 
     private val log = Logger.getLogger(PublicatieDeliveriesOpschoner::class.java)
@@ -43,52 +45,71 @@ class PublicatieDeliveriesOpschoner(
         delayUnit = java.util.concurrent.TimeUnit.MINUTES,
         concurrentExecution = Scheduled.ConcurrentExecution.SKIP,
     )
-    @Transactional
-    fun verwijderTerminaleRijen() {
-        // Wrap rond `executeUpdate` zodat DB-uitval/lock-timeout/schema-drift een
-        // greppable ERROR geeft; de volgende ronde retried (DELETE is idempotent).
-        // Smal vangen op persistence/transactie/EM-lifecycle; programmeerfouten vliegen
-        // door naar SimpleScheduler (die logt zelf ERROR + stack-trace).
+    fun verwijderTerminaleRijen() = verwijderTerminaleRijen { QuarkusTransaction.requiringNew().call { verwijder() } }
+
+    private fun verwijder(): Int =
+        entityManager.createNativeQuery(
+            "DELETE FROM publicatie_deliveries WHERE id IN (SELECT id FROM publicatie_deliveries_oud)",
+        ).executeUpdate()
+
+    /**
+     * De transactie ligt binnen [verwijderen], zodat ook een mislukte commit hier langskomt. De volgende
+     * ronde probeert het opnieuw (de DELETE is idempotent); de meting en de logregel maken het zichtbaar.
+     */
+    internal fun verwijderTerminaleRijen(verwijderen: () -> Int) {
         try {
-            val verwijderd = entityManager.createNativeQuery(
-                "DELETE FROM publicatie_deliveries WHERE id IN (SELECT id FROM publicatie_deliveries_oud)",
-            ).executeUpdate()
+            val verwijderd = verwijderen()
+
+            meting.geslaagd()
+
             if (verwijderd > 0) {
                 log.infof("Outbox-opschoning verwijderde %d GEPUBLICEERD-rijen ouder dan retentie-grens", verwijderd)
             }
         } catch (ex: PersistenceException) {
+            meting.mislukt()
             log.errorf(
-                ex,
+                Foutspoor.van(ex),
                 "Outbox-opschoning faalde (persistence) — outbox kan groeien tot volgende ronde slaagt; categorie=%s",
                 ex.javaClass.simpleName,
             )
-        } catch (ex: TransactionalException) {
+        } catch (ex: QuarkusTransactionException) {
+            meting.mislukt()
             log.errorf(
-                ex,
+                Foutspoor.van(ex),
                 "Outbox-opschoning faalde (transactie) — outbox kan groeien tot volgende ronde slaagt; categorie=%s",
                 ex.javaClass.simpleName,
             )
         } catch (ex: IllegalStateException) {
-            // Bij graceful shutdown kan de EM al gesloten zijn terwijl de trigger nog
-            // vuurt — normaal lifecycle-gedrag, geen incident. `isOpen` kan zelf ISE
-            // gooien op een disposed EM; alleen die specifiek vangen (niet OOM/SOF).
-            val emOpen = try {
-                entityManager.isOpen
-            } catch (_: IllegalStateException) {
-                false
-            }
-            if (emOpen) {
-                // EM nog open → geen shutdown en geen DB-uitval (anders PersistenceException):
-                // wijst op een echte lifecycle-/programmeerbug. ERROR zodat ops het ziet.
-                log.errorf(
-                    ex,
-                    "Outbox-opschoning ISE buiten shutdown-window: onverwachte transactie-/sessie-state " +
-                        "(geen DB-uitval — anders zou PersistenceException gevangen zijn); categorie=%s",
-                    ex.javaClass.simpleName,
-                )
-            } else {
-                log.infof("Outbox-opschoning overgeslagen: EntityManager gesloten (shutdown in progress)")
-            }
+            meldIllegalState(ex)
+        } catch (ex: RuntimeException) {
+            // Een programmeerfout: tellen en doorgooien, de scheduler logt hem zelf.
+            meting.mislukt()
+            throw ex
+        }
+    }
+
+    private fun meldIllegalState(ex: IllegalStateException) {
+        // Bij graceful shutdown kan de EM al gesloten zijn terwijl de trigger nog
+        // vuurt — normaal lifecycle-gedrag, geen incident. `isOpen` kan zelf ISE
+        // gooien op een disposed EM; alleen die specifiek vangen (niet OOM/SOF).
+        val emOpen = try {
+            entityManager.isOpen
+        } catch (_: IllegalStateException) {
+            false
+        }
+
+        if (emOpen) {
+            // EM nog open → geen shutdown en geen DB-uitval (anders PersistenceException):
+            // wijst op een echte lifecycle-/programmeerbug. ERROR zodat ops het ziet.
+            meting.mislukt()
+            log.errorf(
+                Foutspoor.van(ex),
+                "Outbox-opschoning ISE buiten shutdown-window: onverwachte transactie-/sessie-state " +
+                    "(geen DB-uitval — anders zou PersistenceException gevangen zijn); categorie=%s",
+                ex.javaClass.simpleName,
+            )
+        } else {
+            log.infof("Outbox-opschoning overgeslagen: EntityManager gesloten (shutdown in progress)")
         }
     }
 }

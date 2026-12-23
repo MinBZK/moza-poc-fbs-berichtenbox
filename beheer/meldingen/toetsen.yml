@@ -203,7 +203,7 @@ tests:
       # Een andere status telt niet.
       - series: 'fbs_publicatie_achterstand_oudste_seconds{dienst="berichtenmagazijn", omgeving="test", magazijn="B", status="mislukt", doel="aanmeld"}'
         values: '99999x20'
-      - series: 'fbs_publicatie_mislukt_total{dienst="berichtenmagazijn", omgeving="test", magazijn="B", doel="notificatie"}'
+      - series: 'fbs_publicatie_mislukt_total{dienst="berichtenmagazijn", omgeving="test", magazijn="B", doel="notificatie", oorzaak="http_fout"}'
         values: '0 0 0 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1'
     alert_rule_test:
       - eval_time: 3m
@@ -221,6 +221,351 @@ tests:
       - eval_time: 20m
         alertname: MagazijnPublicatieMislukt
         exp_alerts: []
+
+  # A: veel en een groot deel. B: even veel, maar een klein deel. C: alles afgekeurd, maar weinig. D: precies
+  # twintig. E: 21 van 41, over twee redenen. F: precies de helft, want een storing is geen afkeuring.
+  # G, H en I: ook wat niet lukte, is geen afkeuring. De reeksen beginnen op 0, want daar rekent increase()
+  # niets door.
+  - name: een piek in afkeuringen, per magazijn
+    interval: 1m
+    input_series:
+      - series: 'fbs_aanlevering_total{dienst="berichtenmagazijn", omgeving="test", magazijn="A", uitkomst="geen_toestemming"}'
+        values: '0+1x60'
+      - series: 'fbs_aanlevering_total{dienst="berichtenmagazijn", omgeving="test", magazijn="A", uitkomst="te_groot"}'
+        values: '0+1x60'
+      - series: 'fbs_aanlevering_total{dienst="berichtenmagazijn", omgeving="test", magazijn="A", uitkomst="opgeslagen"}'
+        values: '0+1x60'
+      - series: 'fbs_aanlevering_total{dienst="berichtenmagazijn", omgeving="test", magazijn="B", uitkomst="ongeldige_invoer"}'
+        values: '0+2x60'
+      - series: 'fbs_aanlevering_total{dienst="berichtenmagazijn", omgeving="test", magazijn="B", uitkomst="opgeslagen"}'
+        values: '0+3x60'
+      - series: 'fbs_aanlevering_total{dienst="berichtenmagazijn", omgeving="test", magazijn="C", uitkomst="technische_controle"}'
+        values: '0x20 5 10 15 15x40'
+      - series: 'fbs_aanlevering_total{dienst="berichtenmagazijn", omgeving="test", magazijn="C", uitkomst="opgeslagen"}'
+        values: '0x60'
+      - series: 'fbs_aanlevering_total{dienst="berichtenmagazijn", omgeving="test", magazijn="D", uitkomst="ongeldige_invoer"}'
+        values: '0x20 20x40'
+      - series: 'fbs_aanlevering_total{dienst="berichtenmagazijn", omgeving="test", magazijn="D", uitkomst="opgeslagen"}'
+        values: '0x61'
+      - series: 'fbs_aanlevering_total{dienst="berichtenmagazijn", omgeving="test", magazijn="E", uitkomst="ongeldige_invoer"}'
+        values: '0x20 11x40'
+      - series: 'fbs_aanlevering_total{dienst="berichtenmagazijn", omgeving="test", magazijn="E", uitkomst="technische_controle"}'
+        values: '0x20 10x40'
+      - series: 'fbs_aanlevering_total{dienst="berichtenmagazijn", omgeving="test", magazijn="E", uitkomst="opgeslagen"}'
+        values: '0x20 20x40'
+      - series: 'fbs_aanlevering_total{dienst="berichtenmagazijn", omgeving="test", magazijn="F", uitkomst="technische_controle"}'
+        values: '0x20 30x40'
+      - series: 'fbs_aanlevering_total{dienst="berichtenmagazijn", omgeving="test", magazijn="F", uitkomst="interne_fout"}'
+        values: '0x20 30x40'
+      - series: 'fbs_aanlevering_total{dienst="berichtenmagazijn", omgeving="test", magazijn="G", uitkomst="toestemming_onbekend"}'
+        values: '0x20 30x40'
+      - series: 'fbs_aanlevering_total{dienst="berichtenmagazijn", omgeving="test", magazijn="H", uitkomst="tijdelijk_geweigerd"}'
+        values: '0x20 30x40'
+      - series: 'fbs_aanlevering_total{dienst="berichtenmagazijn", omgeving="test", magazijn="I", uitkomst="afgebroken"}'
+        values: '0x20 30x40'
+      - series: 'fbs_aanlevering_total{dienst="berichtenmagazijn", omgeving="pr-512", magazijn="A", uitkomst="te_groot"}'
+        values: '0x20 100x40'
+    alert_rule_test:
+      - eval_time: 40m
+        alertname: MagazijnKeurtVeelAf
+        exp_alerts:
+          - exp_labels: {severity: warning, omgeving: test, magazijn: A}
+          - exp_labels: {severity: warning, omgeving: test, magazijn: E}
+      # Een halfuur na de laatste afkeuring dooft E.
+      - eval_time: 52m
+        alertname: MagazijnKeurtVeelAf
+        exp_alerts:
+          - exp_labels: {severity: warning, omgeving: test, magazijn: A}
+
+  # A: zes van elf. B: precies vijf, alles mislukt. C: precies de helft; een weigering van de ontvanger is
+  # een geslaagde controle. D: tien van honderd.
+  - name: een Profiel-service die het magazijn weigert
+    interval: 1m
+    input_series:
+      - series: 'fbs_aanlevering_toestemmingscontrole_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="A", uitkomst="mislukt"}'
+        values: '0x5 6x40'
+      - series: 'fbs_aanlevering_toestemmingscontrole_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="A", uitkomst="toegestaan"}'
+        values: '0x5 5x40'
+      - series: 'fbs_aanlevering_toestemmingscontrole_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="B", uitkomst="mislukt"}'
+        values: '0x5 5x40'
+      - series: 'fbs_aanlevering_toestemmingscontrole_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="C", uitkomst="mislukt"}'
+        values: '0x5 10x40'
+      - series: 'fbs_aanlevering_toestemmingscontrole_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="C", uitkomst="geweigerd"}'
+        values: '0x5 10x40'
+      - series: 'fbs_aanlevering_toestemmingscontrole_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="D", uitkomst="mislukt"}'
+        values: '0x5 10x40'
+      - series: 'fbs_aanlevering_toestemmingscontrole_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="D", uitkomst="toegestaan"}'
+        values: '0x5 90x40'
+      - series: 'fbs_aanlevering_toestemmingscontrole_seconds_count{dienst="berichtenmagazijn", omgeving="pr-512", magazijn="A", uitkomst="mislukt"}'
+        values: '0x5 50x40'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: MagazijnToestemmingOnbekend
+        exp_alerts: []
+      - eval_time: 6m
+        alertname: MagazijnToestemmingOnbekend
+        exp_alerts:
+          - exp_labels: {severity: critical, omgeving: test, magazijn: A}
+      - eval_time: 24m
+        alertname: MagazijnToestemmingOnbekend
+        exp_alerts: []
+
+  # Een storing (B) is geen weigering; A weigert één keer en lost daarna op.
+  - name: een magazijn dat aanleveringen tijdelijk weigert
+    interval: 1m
+    input_series:
+      - series: 'fbs_aanlevering_total{dienst="berichtenmagazijn", omgeving="test", magazijn="A", uitkomst="tijdelijk_geweigerd"}'
+        values: '0x5 1x20'
+      - series: 'fbs_aanlevering_total{dienst="berichtenmagazijn", omgeving="test", magazijn="B", uitkomst="tijdelijk_geweigerd"}'
+        values: '0x25'
+      - series: 'fbs_aanlevering_total{dienst="berichtenmagazijn", omgeving="test", magazijn="B", uitkomst="interne_fout"}'
+        values: '0+5x25'
+      - series: 'fbs_aanlevering_total{dienst="berichtenmagazijn", omgeving="test", magazijn="B", uitkomst="toestemming_onbekend"}'
+        values: '0+5x25'
+      - series: 'fbs_aanlevering_total{dienst="berichtenmagazijn", omgeving="pr-512", magazijn="A", uitkomst="tijdelijk_geweigerd"}'
+        values: '0x5 1x20'
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: MagazijnWeigertAanleveringen
+        exp_alerts: []
+      - eval_time: 7m
+        alertname: MagazijnWeigertAanleveringen
+        exp_alerts:
+          - exp_labels: {severity: critical, omgeving: test, magazijn: A}
+      - eval_time: 12m
+        alertname: MagazijnWeigertAanleveringen
+        exp_alerts: []
+
+  # A telt door tot elf; B blijft op precies tien, en veel toegestane verzoeken tellen niet. De reeksen
+  # beginnen op 0, want daar rekent increase() niets door.
+  - name: een piek in geweigerde toegang, per magazijn
+    interval: 1m
+    input_series:
+      - series: 'fbs_autorisatie_besluit_total{dienst="berichtenmagazijn", omgeving="test", magazijn="A", uitkomst="geweigerd"}'
+        values: '0x5 4 8 11 11x40'
+      - series: 'fbs_autorisatie_besluit_total{dienst="berichtenmagazijn", omgeving="pr-512", magazijn="A", uitkomst="geweigerd"}'
+        values: '0x5 4 8 12 12x40'
+      - series: 'fbs_autorisatie_besluit_total{dienst="berichtenmagazijn", omgeving="test", magazijn="B", uitkomst="geweigerd"}'
+        values: '0x5 3 6 10 10x40'
+      - series: 'fbs_autorisatie_besluit_total{dienst="berichtenmagazijn", omgeving="test", magazijn="B", uitkomst="toegestaan"}'
+        values: '0+100x50'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: MagazijnToegangGeweigerd
+        exp_alerts: []
+      - eval_time: 15m
+        alertname: MagazijnToegangGeweigerd
+        exp_alerts:
+          - exp_labels: {severity: warning, omgeving: test, magazijn: A}
+      - eval_time: 24m
+        alertname: MagazijnToegangGeweigerd
+        exp_alerts: []
+
+  # De reeks bestaat vanaf de start op 0; de andere oorzaken bij B zijn geen certificaatfout, en een
+  # verwijderd bericht bij C is helemaal geen melding.
+  - name: een certificaatfout meldt per bestemming, naast de definitieve mislukking
+    interval: 1m
+    input_series:
+      - series: 'fbs_publicatie_mislukt_total{dienst="berichtenmagazijn", omgeving="test", magazijn="A", doel="aanmeld", oorzaak="tls_fout"}'
+        values: '0 0 0 1 1 1x20'
+      - series: 'fbs_publicatie_mislukt_total{dienst="berichtenmagazijn", omgeving="test", magazijn="B", doel="aanmeld", oorzaak="http_fout"}'
+        values: '0 0 0 1 1 1x20'
+      - series: 'fbs_publicatie_mislukt_total{dienst="berichtenmagazijn", omgeving="test", magazijn="B", doel="notificatie", oorzaak="netwerkfout"}'
+        values: '0 0 0 1 1 1x20'
+      - series: 'fbs_publicatie_mislukt_total{dienst="berichtenmagazijn", omgeving="test", magazijn="C", doel="aanmeld", oorzaak="bericht_ontbreekt"}'
+        values: '0 0 0 1 1 1x20'
+      - series: 'fbs_publicatie_mislukt_total{dienst="berichtenmagazijn", omgeving="pr-512", magazijn="A", doel="aanmeld", oorzaak="tls_fout"}'
+        values: '0 0 0 1 1 1x20'
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: MagazijnPublicatieTlsFout
+        exp_alerts: []
+      - eval_time: 5m
+        alertname: MagazijnPublicatieTlsFout
+        exp_alerts:
+          - exp_labels: {severity: critical, omgeving: test, magazijn: A, doel: aanmeld}
+      - eval_time: 5m
+        alertname: MagazijnPublicatieMislukt
+        exp_alerts:
+          - exp_labels: {severity: warning, omgeving: test, magazijn: A, doel: aanmeld}
+          - exp_labels: {severity: warning, omgeving: test, magazijn: B, doel: aanmeld}
+          - exp_labels: {severity: warning, omgeving: test, magazijn: B, doel: notificatie}
+      - eval_time: 15m
+        alertname: MagazijnPublicatieTlsFout
+        exp_alerts:
+          - exp_labels: {severity: critical, omgeving: test, magazijn: A, doel: aanmeld}
+      - eval_time: 20m
+        alertname: MagazijnPublicatieTlsFout
+        exp_alerts: []
+
+  - name: het opschonen van de outbox mislukt bij het ene magazijn
+    interval: 1m
+    input_series:
+      # A: de ronde van t=5m mislukt, die van t=30m slaagt.
+      - series: 'fbs_publicatie_opschonen_laatste_ronde_seconds{dienst="berichtenmagazijn", omgeving="test", magazijn="A"}'
+        values: '0x4 300x24 1800x30'
+      - series: 'fbs_publicatie_opschonen_laatste_geslaagde_ronde_seconds{dienst="berichtenmagazijn", omgeving="test", magazijn="A"}'
+        values: '0x29 1800x30'
+      - series: 'fbs_publicatie_opschonen_laatste_ronde_seconds{dienst="berichtenmagazijn", omgeving="pr-512", magazijn="A"}'
+        values: '0x4 300x55'
+      - series: 'fbs_publicatie_opschonen_laatste_geslaagde_ronde_seconds{dienst="berichtenmagazijn", omgeving="pr-512", magazijn="A"}'
+        values: '0x60'
+      # B: elke ronde slaagt.
+      - series: 'fbs_publicatie_opschonen_laatste_ronde_seconds{dienst="berichtenmagazijn", omgeving="test", magazijn="B"}'
+        values: '0x4 300x55'
+      - series: 'fbs_publicatie_opschonen_laatste_geslaagde_ronde_seconds{dienst="berichtenmagazijn", omgeving="test", magazijn="B"}'
+        values: '0x4 300x55'
+      # C: een ronde slaagt op t=5m en mislukt op t=20m; op t=40m herstart de pod en staat alles weer op 0.
+      - series: 'fbs_publicatie_opschonen_laatste_ronde_seconds{dienst="berichtenmagazijn", omgeving="test", magazijn="C"}'
+        values: '0x4 300x14 1200x19 0x20'
+      - series: 'fbs_publicatie_opschonen_laatste_geslaagde_ronde_seconds{dienst="berichtenmagazijn", omgeving="test", magazijn="C"}'
+        values: '0x4 300x34 0x20'
+      # D: pod d1 mislukt op t=5m, pod d2 slaagt op t=10m.
+      - series: 'fbs_publicatie_opschonen_laatste_ronde_seconds{dienst="berichtenmagazijn", omgeving="test", magazijn="D", instance="d1"}'
+        values: '0x4 300x55'
+      - series: 'fbs_publicatie_opschonen_laatste_geslaagde_ronde_seconds{dienst="berichtenmagazijn", omgeving="test", magazijn="D", instance="d1"}'
+        values: '0x60'
+      - series: 'fbs_publicatie_opschonen_laatste_ronde_seconds{dienst="berichtenmagazijn", omgeving="test", magazijn="D", instance="d2"}'
+        values: '0x9 600x50'
+      - series: 'fbs_publicatie_opschonen_laatste_geslaagde_ronde_seconds{dienst="berichtenmagazijn", omgeving="test", magazijn="D", instance="d2"}'
+        values: '0x9 600x50'
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: MagazijnOpschonenFaalt
+        exp_alerts: []
+      - eval_time: 8m
+        alertname: MagazijnOpschonenFaalt
+        exp_alerts:
+          - exp_labels: {severity: warning, omgeving: test, magazijn: A}
+          - exp_labels: {severity: warning, omgeving: test, magazijn: D}
+      - eval_time: 25m
+        alertname: MagazijnOpschonenFaalt
+        exp_alerts:
+          - exp_labels: {severity: warning, omgeving: test, magazijn: A}
+          - exp_labels: {severity: warning, omgeving: test, magazijn: C}
+      - eval_time: 35m
+        alertname: MagazijnOpschonenFaalt
+        exp_alerts:
+          - exp_labels: {severity: warning, omgeving: test, magazijn: C}
+      - eval_time: 50m
+        alertname: MagazijnOpschonenFaalt
+        exp_alerts:
+          - exp_labels: {severity: warning, omgeving: test, magazijn: C}
+
+  - name: een mislukte opschoonronde na een herstart of zonder magazijn
+    interval: 5m
+    input_series:
+      # A slaagde op t=1h, B mislukte op t=1h; beide herstarten op t=2h en draaien daarna geen ronde.
+      - series: 'fbs_publicatie_opschonen_laatste_ronde_seconds{dienst="berichtenmagazijn", omgeving="test", magazijn="A"}'
+        values: '0x11 3600x11 0x400'
+      - series: 'fbs_publicatie_opschonen_laatste_geslaagde_ronde_seconds{dienst="berichtenmagazijn", omgeving="test", magazijn="A"}'
+        values: '0x11 3600x11 0x400'
+      - series: 'fbs_publicatie_opschonen_laatste_ronde_seconds{dienst="berichtenmagazijn", omgeving="test", magazijn="B"}'
+        values: '0x11 3600x11 0x400'
+      - series: 'fbs_publicatie_opschonen_laatste_geslaagde_ronde_seconds{dienst="berichtenmagazijn", omgeving="test", magazijn="B"}'
+        values: '0x424'
+      # C mislukte op t=1h en verdween op t=2h.
+      - series: 'fbs_publicatie_opschonen_laatste_ronde_seconds{dienst="berichtenmagazijn", omgeving="test", magazijn="C"}'
+        values: '0x11 3600x11 stale'
+      - series: 'fbs_publicatie_opschonen_laatste_geslaagde_ronde_seconds{dienst="berichtenmagazijn", omgeving="test", magazijn="C"}'
+        values: '0x23 stale'
+    alert_rule_test:
+      - eval_time: 1h30m
+        alertname: MagazijnOpschonenFaalt
+        exp_alerts:
+          - exp_labels: {severity: warning, omgeving: test, magazijn: B}
+          - exp_labels: {severity: warning, omgeving: test, magazijn: C}
+      - eval_time: 3h
+        alertname: MagazijnOpschonenFaalt
+        exp_alerts:
+          - exp_labels: {severity: warning, omgeving: test, magazijn: B}
+      - eval_time: 30h
+        alertname: MagazijnOpschonenFaalt
+        exp_alerts:
+          - exp_labels: {severity: warning, omgeving: test, magazijn: B}
+
+  - name: het opschonen van de outbox blijft uit, ook als de pods steeds herstarten
+    interval: 5m
+    input_series:
+      # A draaide een ronde op t=1h en daarna nooit meer; de pod herstart elke twaalf uur.
+      - series: 'fbs_publicatie_opschonen_laatste_ronde_seconds{dienst="berichtenmagazijn", omgeving="test", magazijn="A"}'
+        values: '0x11 3600x132 0x600'
+      - series: 'process_uptime_seconds{dienst="berichtenmagazijn", omgeving="test", magazijn="A"}'
+        values: '0+300x143 0+300x143 0+300x143 0+300x143 0+300x143'
+      # B draait elke dag een ronde.
+      - series: 'fbs_publicatie_opschonen_laatste_ronde_seconds{dienst="berichtenmagazijn", omgeving="test", magazijn="B"}'
+        values: '0x11 3600x287 90000x287 176400x200'
+      - series: 'process_uptime_seconds{dienst="berichtenmagazijn", omgeving="test", magazijn="B"}'
+        values: '0+300x800'
+      # C bestaat pas sinds t=20h en had nog geen ronde: pas 36 uur na zijn start krijgt hij een oordeel.
+      - series: 'fbs_publicatie_opschonen_laatste_ronde_seconds{dienst="berichtenmagazijn", omgeving="test", magazijn="C"}'
+        values: '_x240 0x500'
+      - series: 'process_uptime_seconds{dienst="berichtenmagazijn", omgeving="test", magazijn="C"}'
+        values: '_x240 0+300x500'
+      # D verdween op t=10h: dat meldt MagazijnVerdwenen.
+      - series: 'fbs_publicatie_opschonen_laatste_ronde_seconds{dienst="berichtenmagazijn", omgeving="test", magazijn="D"}'
+        values: '0x11 3600x107 stale'
+      - series: 'process_uptime_seconds{dienst="berichtenmagazijn", omgeving="test", magazijn="D"}'
+        values: '0+300x119 stale'
+      # E draaide van begin af aan nooit een ronde.
+      - series: 'fbs_publicatie_opschonen_laatste_ronde_seconds{dienst="berichtenmagazijn", omgeving="test", magazijn="E"}'
+        values: '0x800'
+      - series: 'process_uptime_seconds{dienst="berichtenmagazijn", omgeving="test", magazijn="E"}'
+        values: '0+300x800'
+      # F: pod f1 draait elke dag een ronde, pod f2 komt er op t=30h bij en had er nog geen.
+      - series: 'fbs_publicatie_opschonen_laatste_ronde_seconds{dienst="berichtenmagazijn", omgeving="test", magazijn="F", instance="f1"}'
+        values: '0x11 3600x287 90000x287 176400x200'
+      - series: 'process_uptime_seconds{dienst="berichtenmagazijn", omgeving="test", magazijn="F", instance="f1"}'
+        values: '0+300x800'
+      - series: 'fbs_publicatie_opschonen_laatste_ronde_seconds{dienst="berichtenmagazijn", omgeving="test", magazijn="F", instance="f2"}'
+        values: '_x360 0x400'
+      - series: 'process_uptime_seconds{dienst="berichtenmagazijn", omgeving="test", magazijn="F", instance="f2"}'
+        values: '_x360 0+300x400'
+      # G: de nieuwe versie viel op t=40h na een kwartier om; de oude, zonder deze meetwaarde, draait door.
+      - series: 'fbs_publicatie_opschonen_laatste_ronde_seconds{dienst="berichtenmagazijn", omgeving="test", magazijn="G", instance="g2"}'
+        values: '_x480 0x3 stale'
+      - series: 'process_uptime_seconds{dienst="berichtenmagazijn", omgeving="test", magazijn="G", instance="g1"}'
+        values: '0+300x800'
+      # H: draaide nooit een ronde, en de metingen ontbreken van t=10h tot t=12h.
+      - series: 'fbs_publicatie_opschonen_laatste_ronde_seconds{dienst="berichtenmagazijn", omgeving="test", magazijn="H"}'
+        values: '0x119 _x24 0x650'
+      - series: 'process_uptime_seconds{dienst="berichtenmagazijn", omgeving="test", magazijn="H"}'
+        values: '0+300x119 _x24 43200+300x650'
+    alert_rule_test:
+      - eval_time: 34h
+        alertname: MagazijnOpschonenBlijftUit
+        exp_alerts: []
+      # A is over de drempel, maar nog binnen de for; E is er lang genoeg.
+      - eval_time: 37h10m
+        alertname: MagazijnOpschonenBlijftUit
+        exp_alerts:
+          - exp_labels: {severity: warning, omgeving: test, magazijn: E}
+          - exp_labels: {severity: warning, omgeving: test, magazijn: H}
+      - eval_time: 40h
+        alertname: MagazijnOpschonenBlijftUit
+        exp_alerts:
+          - exp_labels: {severity: warning, omgeving: test, magazijn: A}
+          - exp_labels: {severity: warning, omgeving: test, magazijn: E}
+          - exp_labels: {severity: warning, omgeving: test, magazijn: H}
+      - eval_time: 47h30m
+        alertname: MagazijnOpschonenBlijftUit
+        exp_alerts:
+          - exp_labels: {severity: warning, omgeving: test, magazijn: A}
+          - exp_labels: {severity: warning, omgeving: test, magazijn: E}
+          - exp_labels: {severity: warning, omgeving: test, magazijn: H}
+      - eval_time: 50h
+        alertname: MagazijnOpschonenBlijftUit
+        exp_alerts:
+          - exp_labels: {severity: warning, omgeving: test, magazijn: A}
+          - exp_labels: {severity: warning, omgeving: test, magazijn: E}
+          - exp_labels: {severity: warning, omgeving: test, magazijn: H}
+      - eval_time: 58h
+        alertname: MagazijnOpschonenBlijftUit
+        exp_alerts:
+          - exp_labels: {severity: warning, omgeving: test, magazijn: A}
+          - exp_labels: {severity: warning, omgeving: test, magazijn: C}
+          - exp_labels: {severity: warning, omgeving: test, magazijn: E}
+          - exp_labels: {severity: warning, omgeving: test, magazijn: H}
 
   - name: de telling van de achterstand staat stil bij het ene magazijn
     interval: 1m
@@ -716,3 +1061,133 @@ tests:
         alertname: StelselregisterFoutpercentageHoog
         exp_alerts:
           - exp_labels: {severity: critical, omgeving: a}
+
+  # A: één van twee pods zonder database. B: één gemiste meting, die herstelt.
+  - name: een magazijn dat zijn database niet bereikt
+    interval: 1m
+    input_series:
+      - series: 'fbs_database_bereikbaar{dienst="berichtenmagazijn", omgeving="test", magazijn="A", instance="1"}'
+        values: '1x20'
+      - series: 'fbs_database_bereikbaar{dienst="berichtenmagazijn", omgeving="test", magazijn="A", instance="2"}'
+        values: '1x4 0x15'
+      - series: 'fbs_database_bereikbaar{dienst="berichtenmagazijn", omgeving="test", magazijn="B"}'
+        values: '1x4 0 1x14'
+    alert_rule_test:
+      - eval_time: 6m
+        alertname: MagazijnDatabaseOnbereikbaar
+        exp_alerts: []
+      - eval_time: 7m
+        alertname: MagazijnDatabaseOnbereikbaar
+        exp_alerts:
+          - exp_labels: {severity: critical, omgeving: test, magazijn: A}
+
+  # A: één van twee pods hangt sinds minuut 5. B staat precies op de grens, C er net boven.
+  - name: een databasemeting die stilstaat
+    interval: 1m
+    input_series:
+      - series: 'fbs_database_meting_leeftijd_seconds{dienst="berichtenmagazijn", omgeving="test", magazijn="A", instance="1"}'
+        values: '0x20'
+      - series: 'fbs_database_meting_leeftijd_seconds{dienst="berichtenmagazijn", omgeving="test", magazijn="A", instance="2"}'
+        values: '0x5 60+60x14'
+      - series: 'fbs_database_meting_leeftijd_seconds{dienst="berichtenmagazijn", omgeving="test", magazijn="B"}'
+        values: '180x20'
+      - series: 'fbs_database_meting_leeftijd_seconds{dienst="berichtenmagazijn", omgeving="test", magazijn="C"}'
+        values: '181x20'
+      - series: 'fbs_database_meting_leeftijd_seconds{dienst="berichtenmagazijn", omgeving="pr-512", magazijn="A"}'
+        values: '600x20'
+    alert_rule_test:
+      - eval_time: 8m
+        alertname: MagazijnDatabasemetingStaatStil
+        exp_alerts:
+          - exp_labels: {severity: critical, omgeving: test, magazijn: C}
+      - eval_time: 9m
+        alertname: MagazijnDatabasemetingStaatStil
+        exp_alerts:
+          - exp_labels: {severity: critical, omgeving: test, magazijn: A}
+          - exp_labels: {severity: critical, omgeving: test, magazijn: C}
+
+  # A: de rol is bijna vol, de server niet. B: precies op de grens. C: andersom dan A. D: twee pods lezen
+  # hetzelfde aantal, en dat telt niet op.
+  - name: de verbindingen van de database zijn bijna op, per grens
+    interval: 1m
+    input_series:
+      - series: 'fbs_database_connections{dienst="berichtenmagazijn", omgeving="test", magazijn="A", grens="rol"}'
+        values: '10x4 81x15'
+      - series: 'fbs_database_connections_maximum{dienst="berichtenmagazijn", omgeving="test", magazijn="A", grens="rol"}'
+        values: '100x20'
+      - series: 'fbs_database_connections{dienst="berichtenmagazijn", omgeving="test", magazijn="A", grens="server"}'
+        values: '300x20'
+      - series: 'fbs_database_connections_maximum{dienst="berichtenmagazijn", omgeving="test", magazijn="A", grens="server"}'
+        values: '500x20'
+      - series: 'fbs_database_connections{dienst="berichtenmagazijn", omgeving="test", magazijn="B", grens="rol"}'
+        values: '16x20'
+      - series: 'fbs_database_connections_maximum{dienst="berichtenmagazijn", omgeving="test", magazijn="B", grens="rol"}'
+        values: '20x20'
+      - series: 'fbs_database_connections{dienst="berichtenmagazijn", omgeving="test", magazijn="C", grens="rol"}'
+        values: '10x20'
+      - series: 'fbs_database_connections_maximum{dienst="berichtenmagazijn", omgeving="test", magazijn="C", grens="rol"}'
+        values: '100x20'
+      - series: 'fbs_database_connections{dienst="berichtenmagazijn", omgeving="test", magazijn="C", grens="server"}'
+        values: '10x4 450x15'
+      - series: 'fbs_database_connections_maximum{dienst="berichtenmagazijn", omgeving="test", magazijn="C", grens="server"}'
+        values: '500x20'
+      - series: 'fbs_database_connections{dienst="berichtenmagazijn", omgeving="test", magazijn="D", grens="rol", instance="1"}'
+        values: '45x20'
+      - series: 'fbs_database_connections_maximum{dienst="berichtenmagazijn", omgeving="test", magazijn="D", grens="rol", instance="1"}'
+        values: '100x20'
+      - series: 'fbs_database_connections{dienst="berichtenmagazijn", omgeving="test", magazijn="D", grens="rol", instance="2"}'
+        values: '45x20'
+      - series: 'fbs_database_connections_maximum{dienst="berichtenmagazijn", omgeving="test", magazijn="D", grens="rol", instance="2"}'
+        values: '100x20'
+    alert_rule_test:
+      - eval_time: 9m
+        alertname: MagazijnVerbindingenBijnaOp
+        exp_alerts: []
+      - eval_time: 10m
+        alertname: MagazijnVerbindingenBijnaOp
+        exp_alerts:
+          - exp_labels: {severity: warning, omgeving: test, magazijn: A, grens: rol}
+          - exp_labels: {severity: warning, omgeving: test, magazijn: C, grens: server}
+
+  # Per pod gedeeld: bij A zit één van twee pods vol. B heeft een korte piek. C staat precies op de grens,
+  # D er net boven, en bij E is geen van beide pods vol.
+  - name: de pool van een pod is bijna op
+    interval: 1m
+    input_series:
+      - series: 'agroal_active_count{dienst="berichtenmagazijn", omgeving="test", magazijn="A", instance="1", datasource="default"}'
+        values: '1x20'
+      - series: 'fbs_database_pool_maximum{dienst="berichtenmagazijn", omgeving="test", magazijn="A", instance="1", datasource="default"}'
+        values: '20x20'
+      - series: 'agroal_active_count{dienst="berichtenmagazijn", omgeving="test", magazijn="A", instance="2", datasource="default"}'
+        values: '19x20'
+      - series: 'fbs_database_pool_maximum{dienst="berichtenmagazijn", omgeving="test", magazijn="A", instance="2", datasource="default"}'
+        values: '20x20'
+      - series: 'agroal_active_count{dienst="berichtenmagazijn", omgeving="test", magazijn="B", instance="1", datasource="default"}'
+        values: '20x3 1x17'
+      - series: 'fbs_database_pool_maximum{dienst="berichtenmagazijn", omgeving="test", magazijn="B", instance="1", datasource="default"}'
+        values: '20x20'
+      - series: 'agroal_active_count{dienst="berichtenmagazijn", omgeving="test", magazijn="C", instance="1", datasource="default"}'
+        values: '16x20'
+      - series: 'fbs_database_pool_maximum{dienst="berichtenmagazijn", omgeving="test", magazijn="C", instance="1", datasource="default"}'
+        values: '20x20'
+      - series: 'agroal_active_count{dienst="berichtenmagazijn", omgeving="test", magazijn="D", instance="1", datasource="default"}'
+        values: '17x20'
+      - series: 'fbs_database_pool_maximum{dienst="berichtenmagazijn", omgeving="test", magazijn="D", instance="1", datasource="default"}'
+        values: '20x20'
+      - series: 'agroal_active_count{dienst="berichtenmagazijn", omgeving="test", magazijn="E", instance="1", datasource="default"}'
+        values: '9x20'
+      - series: 'fbs_database_pool_maximum{dienst="berichtenmagazijn", omgeving="test", magazijn="E", instance="1", datasource="default"}'
+        values: '20x20'
+      - series: 'agroal_active_count{dienst="berichtenmagazijn", omgeving="test", magazijn="E", instance="2", datasource="default"}'
+        values: '9x20'
+      - series: 'fbs_database_pool_maximum{dienst="berichtenmagazijn", omgeving="test", magazijn="E", instance="2", datasource="default"}'
+        values: '20x20'
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: MagazijnPoolBijnaOp
+        exp_alerts: []
+      - eval_time: 5m
+        alertname: MagazijnPoolBijnaOp
+        exp_alerts:
+          - exp_labels: {severity: warning, omgeving: test, magazijn: A}
+          - exp_labels: {severity: warning, omgeving: test, magazijn: D}

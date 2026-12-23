@@ -19,12 +19,19 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.Timeout
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.EnumSource
 import org.junit.jupiter.params.provider.NullSource
 import org.junit.jupiter.params.provider.ValueSource
+import java.net.InetAddress
+import java.net.ServerSocket
+import java.net.Socket
+import java.security.cert.CertificateException
 import java.time.Instant
 import java.util.Optional
 import java.util.UUID
 import java.util.concurrent.TimeUnit
+import javax.net.ssl.SSLHandshakeException
+import kotlin.concurrent.thread
 
 /**
  * Unit-tests voor [DownstreamClient]: succes-pad, foutpaden en URL-validatie.
@@ -50,11 +57,22 @@ class DownstreamClientTest {
         }
     }
 
+    enum class Afbreking(val breekAf: (Socket) -> Unit) {
+        SLUITEN({}),
+        RESET({ it.setSoLinger(true, 0) }),
+
+        // De alerts user_canceled en close_notify; de JDK meldt dan "Remote host closed the channel".
+        NETJES({ it.getOutputStream().write(byteArrayOf(21, 3, 3, 0, 2, 1, 90, 21, 3, 3, 0, 2, 1, 0)) }),
+    }
+
     private class SimuleerdeJsonFout(msg: String) : JsonProcessingException(msg)
 
     private companion object {
         /** Waar [DownstreamHttpServer] op bindt, en daarmee de outway-host in deze tests. */
         const val SERVER_HOST = "127.0.0.1"
+
+        /** Ruim boven een ClientHello: blijft er iets ongelezen, dan stuurt sluiten altijd een reset. */
+        const val CLIENT_HELLO_MAX = 65_536
     }
 
     private lateinit var server: DownstreamHttpServer
@@ -207,6 +225,7 @@ class DownstreamClientTest {
             DownstreamResultaat.SerialisatieFout.voorVerzending("x") to "serialisatiefout",
             DownstreamResultaat.OpbouwFout.voorVerzending("x") to "opbouwfout",
             DownstreamResultaat.ConfiguratieFout.voorVerzending("x") to "configuratiefout",
+            DownstreamResultaat.TlsFout.bijHandshake("x") to "tls_fout",
         )
 
         assertEquals(verwacht.values.toList(), verwacht.keys.map { DownstreamClient.uitkomstLabel(it) })
@@ -245,10 +264,10 @@ class DownstreamClientTest {
     }
 
     @Test
-    fun `mapDeliveryException SSLHandshakeException naar ConfiguratieFout (non-herstelbaar)`() {
+    fun `mapDeliveryException SSLHandshakeException naar TlsFout (non-herstelbaar)`() {
         // Round 8 H2 + Round 9 M2 invariant: SSLHandshakeException = cert-config-fout.
         // Retry binnen pollvenster zinloos — herstel vereist cert-rotatie. Mapping
-        // moet ConfiguratieFout (non-herstelbaar) zijn; eerdere flaky network-test
+        // moet TlsFout (non-herstelbaar) zijn; eerdere flaky network-test
         // (TCP-garbage server) is vervangen door deze deterministische unit-test
         // op de geëxtraheerde mapping-functie.
         every { config.downstreams() } returns emptyMap()
@@ -260,10 +279,10 @@ class DownstreamClientTest {
         )
 
         assertTrue(
-            resultaat is DownstreamResultaat.ConfiguratieFout,
-            "SSLHandshakeException moet ConfiguratieFout (non-herstelbaar) worden — gevonden: $resultaat",
+            resultaat is DownstreamResultaat.TlsFout,
+            "SSLHandshakeException moet TlsFout (non-herstelbaar) worden — gevonden: $resultaat",
         )
-        val reden = (resultaat as DownstreamResultaat.ConfiguratieFout).reden
+        val reden = (resultaat as DownstreamResultaat.TlsFout).reden
         assertTrue(
             reden.contains("TLS-handshake"),
             "reden moet TLS-handshake-categorie aangeven — gevonden: $reden",
@@ -276,10 +295,10 @@ class DownstreamClientTest {
 
     @Test
     fun `mapDeliveryException generieke SSLException naar NetwerkFout (herstelbaar)`() {
-        // Verschilt van SSLHandshakeException: SSLProtocolException, partial-handshake-RST,
+        // Verschilt van SSLHandshakeException: SSLProtocolException,
         // transient cert-rotatie-window — kunnen na pod-restart slagen. Daarom
-        // herstelbaar = NetwerkFout. Mag NIET als ConfiguratieFout (eindeloos
-        // retry-besluit) of als generieke IOException (mist TLS-context in log).
+        // herstelbaar = NetwerkFout. Mag NIET als TlsFout (die krijgt geen
+        // retry) of als generieke IOException (mist TLS-context in log).
         every { config.downstreams() } returns emptyMap()
         client = DownstreamClient(config, objectMapper, openTelemetry, "prod", registry)
 
@@ -304,7 +323,7 @@ class DownstreamClientTest {
         // Borgt de when-volgorde-invariant: SSLHandshakeException IS-A SSLException
         // (Java class-hierarchy). Een refactor die de when-branches herordent zou
         // SSLHandshakeException naar de generieke SSLException-tak laten vallen
-        // → NetwerkFout i.p.v. ConfiguratieFout → eindeloos retry op cert-faal.
+        // → NetwerkFout i.p.v. TlsFout → zinloze retries op cert-faal.
         // Deze test mist als de mapping `is SSLException` vóór `is SSLHandshakeException`
         // zou plaatsen.
         every { config.downstreams() } returns emptyMap()
@@ -316,12 +335,57 @@ class DownstreamClientTest {
 
         val resultaat = client.mapDeliveryException(handshake, Publicatiedoel("aanmeld"))
 
-        // Specifiekere subklasse moet eerst matchen → ConfiguratieFout, niet NetwerkFout
+        // Specifiekere subklasse moet eerst matchen → TlsFout, niet NetwerkFout
         assertEquals(
-            DownstreamResultaat.ConfiguratieFout::class,
+            DownstreamResultaat.TlsFout::class,
             resultaat::class,
-            "SSLHandshakeException moet specifiekere ConfiguratieFout-tak raken vóór generieke SSLException-tak",
+            "SSLHandshakeException moet specifiekere TlsFout-tak raken vóór generieke SSLException-tak",
         )
+    }
+
+    // Een echte verbinding, want de indeling hangt aan de meldingstekst van de JDK.
+    @ParameterizedTest(name = "{0}")
+    @EnumSource(Afbreking::class)
+    fun `een verbinding die tijdens de handshake wegvalt is een netwerkfout en krijgt dus een retry`(afbreking: Afbreking) {
+        ServerSocket(0, 50, InetAddress.getByName(SERVER_HOST)).use { serverSocket ->
+            thread(isDaemon = true) {
+                runCatching {
+                    while (true) {
+                        serverSocket.accept().use { connection ->
+                            connection.getInputStream().read(ByteArray(CLIENT_HELLO_MAX))
+
+                            afbreking.breekAf(connection)
+                        }
+                    }
+                }
+            }
+
+            every { config.downstreams() } returns mapOf(
+                "aanmeld" to DownstreamStub("https://$SERVER_HOST:${serverSocket.localPort}/events"),
+            )
+
+            val resultaat = client.lever(Publicatiedoel("aanmeld"), event)
+
+            assertTrue(resultaat is DownstreamResultaat.NetwerkFout, "kreeg $resultaat")
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["Remote host terminated the handshake", "Remote host closed the channel"])
+    fun `elke melding van de JDK voor een afgebroken handshake is een netwerkfout`(melding: String) {
+        val resultaat = client.mapDeliveryException(SSLHandshakeException(melding), Publicatiedoel("aanmeld"))
+
+        assertTrue(resultaat is DownstreamResultaat.NetwerkFout, "kreeg $resultaat")
+    }
+
+    @Test
+    fun `een afgebroken handshake met een certificaatfout als oorzaak blijft een TLS-fout`() {
+        val fout = SSLHandshakeException("Remote host terminated the handshake")
+        fout.initCause(CertificateException("verlopen"))
+
+        val resultaat = client.mapDeliveryException(fout, Publicatiedoel("aanmeld"))
+
+        assertTrue(resultaat is DownstreamResultaat.TlsFout, "kreeg $resultaat")
     }
 
     @Test

@@ -15,7 +15,6 @@ import nl.rijksoverheid.moz.fbs.common.profiel.PartijResponse
 import nl.rijksoverheid.moz.fbs.common.profiel.ProfielServiceClient
 import org.eclipse.microprofile.rest.client.inject.RestClient
 import org.hamcrest.Matchers.`is`
-import org.hamcrest.Matchers.containsString
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import java.util.Base64
@@ -102,8 +101,7 @@ class BerichtValidatieIntegrationTest {
             .contentType("application/problem+json")
             .body("status", `is`(400))
             .body("title", `is`("Bad Request"))
-            .body("detail", containsString("application/pdf"))
-            .body("detail", containsString("image/png"))
+            .body("detail", `is`("Bijlage mimeType moet application/pdf zijn"))
     }
 
     @Test

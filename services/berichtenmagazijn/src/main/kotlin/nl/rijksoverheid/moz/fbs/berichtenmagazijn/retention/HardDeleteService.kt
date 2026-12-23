@@ -4,6 +4,8 @@ import io.quarkus.runtime.StartupEvent
 import jakarta.enterprise.context.ApplicationScoped
 import jakarta.enterprise.event.Observes
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.ldv.LogboekMeting
+import nl.rijksoverheid.moz.fbs.berichtenmagazijn.opslag.Commituitkomst
+import nl.rijksoverheid.moz.fbs.kern.exception.Foutspoor
 import org.jboss.logging.Logger
 import java.time.Duration
 import java.time.Instant
@@ -18,6 +20,7 @@ import java.time.ZoneOffset
  * De loop stopt zodra:
  *  - een batch leeg is, of
  *  - een batch niet vol is (impliciet: minder kandidaten dan `batchGrootte` over), of
+ *  - een hele batch mislukt; de volgende claim levert dan dezelfde berichten op, of
  *  - het totaal-geteld `MAX_PER_RUN` bereikt (veiligheidsplafond tegen ongelimiteerde runs).
  *
  * Multi-pod-veiligheid: claim gebruikt `FOR UPDATE SKIP LOCKED`. Pods kunnen dus
@@ -43,67 +46,81 @@ class HardDeleteService(
 
     private enum class KandidaatUitkomst { VERWIJDERD, VERWIJDERD_LDV_FOUT, OVERGESLAGEN, FOUT }
 
+    /** De stand van één ronde; telt elke uitkomst meteen ook in de meting. */
+    private inner class Telling {
+        var totaal = 0
+            private set
+        var fouten = 0
+            private set
+        var ldvFouten = 0
+            private set
+
+        fun tel(uitkomst: KandidaatUitkomst) {
+            when (uitkomst) {
+                KandidaatUitkomst.VERWIJDERD -> {
+                    totaal++
+                    meting.verwijderd()
+                }
+
+                KandidaatUitkomst.VERWIJDERD_LDV_FOUT -> {
+                    totaal++
+                    ldvFouten++
+                    meting.verwijderd()
+                    meting.logboekfout()
+                }
+
+                KandidaatUitkomst.OVERGESLAGEN -> {}
+
+                KandidaatUitkomst.FOUT -> {
+                    fouten++
+                    meting.wisfout()
+                }
+            }
+        }
+    }
+
     fun run(): RunResultaat {
         val start = Instant.now()
         val receiptDeadline = subtract(start, config.minimaleLeeftijd())
         val softDeleteDeadline = subtract(start, config.minimaleSoftDeleteLeeftijd())
         val batchSize = config.batchGrootte()
 
-        var totaal = 0
-        var fouten = 0
-        var ldvFouten = 0
+        val telling = Telling()
 
-        loop@ while (totaal < MAX_PER_RUN) {
+        loop@ while (telling.totaal < MAX_PER_RUN) {
             val candidates = ops.claim(
                 receiptDeadline = receiptDeadline,
                 softDeleteDeadline = softDeleteDeadline,
-                batchSize = remainingBatchSize(totaal, batchSize),
+                batchSize = remainingBatchSize(telling.totaal, batchSize),
             )
 
             if (candidates.isEmpty()) break
 
+            val foutenVooraf = telling.fouten
+
             for (candidate in candidates) {
-                when (verwijderEnLog(candidate)) {
-                    KandidaatUitkomst.VERWIJDERD -> {
-                        totaal++
-                        meting.verwijderd()
-                    }
+                telling.tel(verwijderEnLog(candidate))
 
-                    KandidaatUitkomst.VERWIJDERD_LDV_FOUT -> {
-                        totaal++
-                        ldvFouten++
-                        meting.verwijderd()
-                        meting.logboekfout()
-                    }
-
-                    KandidaatUitkomst.OVERGESLAGEN -> {}
-
-                    KandidaatUitkomst.FOUT -> {
-                        fouten++
-                        meting.wisfout()
-                    }
-                }
-
-                if (totaal >= MAX_PER_RUN) {
+                if (telling.totaal >= MAX_PER_RUN) {
                     log.infof("hard-delete reached MAX_PER_RUN (%d) — restant in volgende cron-tick", MAX_PER_RUN)
                     break@loop
                 }
             }
 
-            if (candidates.size < batchSize) break
+            if (candidates.size < batchSize || telling.fouten - foutenVooraf == candidates.size) break
         }
 
         val einde = Instant.now()
         val durationMs = Duration.between(start, einde).toMillis()
-        val resultaat = RunResultaat(totaal, fouten, ldvFouten, durationMs)
+        val resultaat = RunResultaat(telling.totaal, telling.fouten, telling.ldvFouten, durationMs)
 
         meting.ronde(resultaat, einde)
         meetAchterstand(receiptDeadline, softDeleteDeadline)
         log.infof(
             "hard-delete run finished totaalVerwijderd=%d fouten=%d ldvFouten=%d durationMs=%d",
-            totaal,
-            fouten,
-            ldvFouten,
+            telling.totaal,
+            telling.fouten,
+            telling.ldvFouten,
             durationMs,
         )
 
@@ -144,7 +161,7 @@ class HardDeleteService(
     private fun meetOfNull(wat: String, meet: () -> Long): Long? = try {
         meet()
     } catch (ex: RuntimeException) {
-        log.warnf(ex, "%s voor het definitief wissen mislukt", wat)
+        log.warnf(Foutspoor.van(ex), "%s voor het definitief wissen mislukt", wat)
         null
     }
 
@@ -154,11 +171,16 @@ class HardDeleteService(
      * in de uitkomst zodat [run] ze in [RunResultaat] rapporteert.
      */
     private fun verwijderEnLog(candidate: HardDeleteKandidaat): KandidaatUitkomst {
-        val deletedRows = try {
-            ops.deleteOne(candidate)
+        var deletedRows = 0
+
+        try {
+            ops.deleteOne(candidate) { deletedRows = it }
         } catch (ex: Exception) {
+            // Zonder gewiste rij is er geen commit die het bericht alsnog weghaalt.
+            if (deletedRows > 0 && Commituitkomst.onzeker(ex)) return naOnzekereCommit(candidate, ex)
+
             log.errorf(
-                ex,
+                Foutspoor.van(ex),
                 "hard-delete failed berichtId=%s ontvangerType=%s",
                 candidate.berichtId,
                 candidate.ontvangerType,
@@ -176,12 +198,52 @@ class HardDeleteService(
             return KandidaatUitkomst.OVERGESLAGEN
         }
 
-        return try {
+        return legVast(candidate)
+    }
+
+    /**
+     * De database kan het bericht toch gewist hebben. De volgende ronde vindt het dan niet meer, dus een
+     * ontbrekende logregel komt alleen hier nog goed. Draait de database de commit terug en wist een andere
+     * pod het bericht direct daarna, dan leggen beide het vast: liever een logregel te veel dan een te weinig.
+     */
+    private fun naOnzekereCommit(candidate: HardDeleteKandidaat, commitfout: Exception): KandidaatUitkomst {
+        val gewist = try {
+            ops.isGewist(candidate)
+        } catch (ex: Exception) {
+            commitfout.addSuppressed(ex)
+            null
+        }
+
+        if (gewist == true) return legVast(candidate)
+
+        if (gewist == false) {
+            log.errorf(
+                Foutspoor.van(commitfout),
+                "hard-delete failed berichtId=%s ontvangerType=%s",
+                candidate.berichtId,
+                candidate.ontvangerType,
+            )
+        } else {
+            log.errorf(
+                Foutspoor.van(commitfout),
+                "%s: onbekend of het bericht gewist is, geen logregel; berichtId=%s ontvangerType=%s",
+                LDV_ALERT_TOKEN,
+                candidate.berichtId,
+                candidate.ontvangerType,
+            )
+            LogboekMeting.waarschuwing(LogboekMeting.Waarschuwing.WISSEN_ONTBREEKT)
+        }
+
+        return KandidaatUitkomst.FOUT
+    }
+
+    private fun legVast(candidate: HardDeleteKandidaat): KandidaatUitkomst =
+        try {
             ldv.logHardDelete(candidate)
             KandidaatUitkomst.VERWIJDERD
         } catch (ex: Exception) {
             log.errorf(
-                ex,
+                Foutspoor.van(ex),
                 "%s: LDV-write failed na hard-delete berichtId=%s ontvangerType=%s",
                 LDV_ALERT_TOKEN,
                 candidate.berichtId,
@@ -190,7 +252,6 @@ class HardDeleteService(
             LogboekMeting.waarschuwing(LogboekMeting.Waarschuwing.WISSEN_ONTBREEKT)
             KandidaatUitkomst.VERWIJDERD_LDV_FOUT
         }
-    }
 
     private fun remainingBatchSize(totaal: Int, batchSize: Int): Int =
         minOf(batchSize, MAX_PER_RUN - totaal)
@@ -207,7 +268,7 @@ class HardDeleteService(
         /** Veiligheidsplafond: nooit meer dan dit aantal verwijderingen per cron-run. */
         const val MAX_PER_RUN = 100_000
 
-        /** Het bericht is definitief weg, zonder logregel van het wissen. */
+        /** Het bericht is definitief weg, of kan dat zijn, zonder logregel van het wissen. */
         const val LDV_ALERT_TOKEN = "LDV_WISSEN_ONTBREEKT"
     }
 }

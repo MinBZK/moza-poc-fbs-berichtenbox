@@ -66,6 +66,13 @@ class DownstreamResultaatTest {
     }
 
     @Test
+    fun `TlsFout niet herstelbaar en voor het verzenden`() {
+        val r = DownstreamResultaat.TlsFout.bijHandshake("certificaat verlopen")
+        assertFalse(r.herstelbaar)
+        assertTrue(r.zekerNietVerzonden)
+    }
+
+    @Test
     fun `een ontvangen HTTP-antwoord telt nooit als zeker niet verzonden`() {
         // Ook een 4xx of 5xx: de afnemer heeft het verzoek met de gegevens ontvangen.
         listOf(400, 404, 500, 502, 503).forEach { status ->

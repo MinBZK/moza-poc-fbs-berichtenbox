@@ -1,5 +1,6 @@
 package nl.rijksoverheid.moz.fbs.berichtenmagazijn.publicatie
 
+import io.micrometer.core.instrument.MeterRegistry
 import io.quarkus.narayana.jta.QuarkusTransaction
 import io.quarkus.test.junit.QuarkusTest
 import io.quarkus.test.junit.TestProfile
@@ -10,7 +11,6 @@ import nl.rijksoverheid.moz.fbs.berichtenmagazijn.opslag.BerichtRepository
 import nl.rijksoverheid.moz.fbs.kern.identificatie.Bsn
 import nl.rijksoverheid.moz.fbs.kern.identificatie.Oin
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -44,12 +44,23 @@ class PublicatieDeliveriesOpschonerIntegrationTest {
     @Inject
     lateinit var entityManager: EntityManager
 
+    @Inject
+    lateinit var registry: MeterRegistry
+
     @BeforeEach
     fun clean() {
         QuarkusTransaction.requiringNew().run {
             deliveries.deleteAll()
             berichten.deleteAll()
         }
+    }
+
+    private fun fouten(): Double = registry.get("fbs.publicatie.opschonen.fouten").counter().count()
+
+    private fun tijdstip(naam: String): Double = registry.get("fbs.publicatie.opschonen.$naam").gauge().value()
+
+    private fun voerUit(vararg sql: String) = QuarkusTransaction.requiringNew().run {
+        sql.forEach { entityManager.createNativeQuery(it).executeUpdate() }
     }
 
     private fun maakBerichtMet(): Long {
@@ -120,12 +131,17 @@ class PublicatieDeliveriesOpschonerIntegrationTest {
         insertDelivery(berichtDbId, "nieuw-gepubliceerd", "GEPUBLICEERD", recent)
         insertDelivery(berichtDbId, "oud-mislukt", "MISLUKT", null)
 
+        val foutenVoor = fouten()
+
         opschoner.verwijderTerminaleRijen()
+
+        assertEquals(foutenVoor, fouten())
 
         val resterend = QuarkusTransaction.requiringNew().call {
             entityManager.createNativeQuery("SELECT doel FROM publicatie_deliveries")
                 .resultList.map { it.toString() }.toSet()
         }
+
         assertTrue("oud-gepubliceerd" !in resterend, "oude GEPUBLICEERD-rij moest weg zijn: $resterend")
         assertTrue("nieuw-gepubliceerd" in resterend, "recente rij moet blijven")
         assertTrue("oud-mislukt" in resterend, "MISLUKT moet altijd blijven (forensisch)")
@@ -133,8 +149,44 @@ class PublicatieDeliveriesOpschonerIntegrationTest {
 
     @Test
     fun `opschoner is no-op als view leeg is`() {
-        // Geen rijen → geen DELETE; methode moet rustig terugkeren.
+        // De opschoner vangt databasefouten zelf af; alleen de meting verraadt een mislukte ronde.
+        val foutenVoor = fouten()
+        val start = Instant.now().epochSecond
+
         opschoner.verwijderTerminaleRijen()
-        assertNotNull(opschoner)
+
+        assertEquals(foutenVoor, fouten())
+        assertTrue(tijdstip("laatste.geslaagde.ronde") >= start)
+        assertEquals(tijdstip("laatste.ronde"), tijdstip("laatste.geslaagde.ronde"))
+    }
+
+    // Een uitgestelde trigger faalt pas bij de commit, dus nadat de DELETE zelf slaagde.
+    @Test
+    fun `een commit die de database weigert telt als mislukte ronde`() {
+        insertDelivery(maakBerichtMet(), "oud", "GEPUBLICEERD", Instant.now().minus(31, ChronoUnit.DAYS))
+        val foutenVoor = fouten()
+        val geslaagdVoor = tijdstip("laatste.geslaagde.ronde")
+
+        // Het tijdstip telt hele seconden; binnen dezelfde seconde ziet de vergelijking onderaan niets.
+        while (Instant.now().epochSecond.toDouble() <= geslaagdVoor) Thread.sleep(20)
+
+        try {
+            voerUit(
+                "CREATE FUNCTION weiger_commit() RETURNS trigger LANGUAGE plpgsql " +
+                    "AS 'BEGIN RAISE EXCEPTION ''commit geweigerd''; END'",
+                "CREATE CONSTRAINT TRIGGER weiger_commit AFTER DELETE ON publicatie_deliveries " +
+                    "DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION weiger_commit()",
+            )
+
+            opschoner.verwijderTerminaleRijen()
+        } finally {
+            voerUit(
+                "DROP TRIGGER IF EXISTS weiger_commit ON publicatie_deliveries",
+                "DROP FUNCTION IF EXISTS weiger_commit()",
+            )
+        }
+
+        assertEquals(foutenVoor + 1, fouten())
+        assertEquals(geslaagdVoor, tijdstip("laatste.geslaagde.ronde"))
     }
 }

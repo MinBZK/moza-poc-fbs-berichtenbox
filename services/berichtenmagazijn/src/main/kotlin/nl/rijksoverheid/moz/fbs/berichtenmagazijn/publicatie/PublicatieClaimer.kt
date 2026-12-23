@@ -50,6 +50,8 @@ interface PublicatieClaimer {
      * - [volgendePoging] == null: status wordt terminal `MISLUKT`
      *   (max-pogingen bereikt, niet-herstelbare fout zoals 4xx of
      *   configuratie-/serialisatie-bug).
+     *
+     * Beide tellen in de meetwaarden, onder [oorzaak], zodra de transactie gecommit is.
      */
-    fun markeerMislukt(claimId: Long, fout: String, volgendePoging: Instant?)
+    fun markeerMislukt(claimId: Long, fout: String, oorzaak: Mislukoorzaak, volgendePoging: Instant?)
 }
