@@ -47,6 +47,7 @@ class PublicatieLogZonderAntwoordtekstTest {
         override fun url(): String = u
         override fun grantHash(): Optional<String> = Optional.ofNullable(hash)
         override fun maxPogingen(): Int = 3
+
         override fun backoff(): PublicatieConfig.Backoff = object : PublicatieConfig.Backoff {
             override fun basis(): Duration = Duration.ofSeconds(1)
             override fun plafond(): Duration = Duration.ofHours(1)
@@ -103,7 +104,7 @@ class PublicatieLogZonderAntwoordtekstTest {
     // De HTTP-client van de JDK citeert de onleesbare regel in de melding van zijn exceptie.
     @ParameterizedTest
     @ValueSource(strings = ["$NAAM $MAIL\r\n\r\n", "HTTP/1.1 abc $NAAM\r\n\r\n", "HTTP/1.1 200 OK\r\nContent-Length: $NAAM\r\n\r\n"])
-    fun `een antwoord dat geen HTTP is, staat niet in de log`(antwoord: String) {
+    fun `een antwoord dat de HTTP-client niet kan lezen, staat alleen in de outbox`(antwoord: String) {
         val uitkomst = ServerSocket(0, 1, InetAddress.getLoopbackAddress()).use { socket ->
             thread(isDaemon = true) {
                 socket.accept().use { connection ->
@@ -121,9 +122,10 @@ class PublicatieLogZonderAntwoordtekstTest {
         assertZonderPersoonsgegevens(uitkomst.log)
         assertTrue(uitkomst.log.contains("categorie=NetwerkFout"), uitkomst.log)
         assertTrue(uitkomst.log.contains("Exception naar aanmeld"), uitkomst.log)
+        assertTrue(uitkomst.laatsteFout.contains(NAAM), uitkomst.laatsteFout)
     }
 
-    // Een fout in de eigen instellingen bevat geen tekst van de bestemming en moet uit de log te halen zijn.
+    // Een fout in de eigen instellingen bevat geen tekst van de bestemming en moet in de log te vinden zijn.
     @Test
     fun `een configuratiefout staat met zijn reden in de log`() {
         val uitkomst = publiceer("http://magazijn.example/events")
@@ -170,21 +172,26 @@ class PublicatieLogZonderAntwoordtekstTest {
         every { cloudEventBuilder.bouw(bericht, doel, any()) } returns event
         every { config.downstreams() } returns mapOf(doel.key to Downstream(url, hash))
         every { config.verwerkingsregisterPubliceren() } returns "https://register.example.com/x"
+
         every { config.client() } returns mockk {
             every { connectTimeout() } returns Duration.ofSeconds(5)
             every { requestTimeout() } returns Duration.ofSeconds(10)
         }
+
         every { config.outway() } returns object : PublicatieConfig.Outway {
             override fun host(): Optional<String> = Optional.of("127.0.0.1")
         }
+
         stel()
 
         val berichten = mockk<BerichtRepository> { every { findByBerichtId(bericht.berichtId) } returns bericht }
+
         val handler = mockk<ProcessingHandler> {
             every { startSpan(any<String>(), any()) } returns mockk<Span>(relaxed = true)
             every { addLogboekContextToSpan(any(), any<LogboekContext>(), any()) } returns emptyList<Logregel>()
             justRun { enforceWriteAcknowledgement(any()) }
         }
+
         val openTelemetry = mockk<Instance<OpenTelemetry>> { every { isResolvable } returns false }
         val client = DownstreamClient(config, mapper, openTelemetry, "prod", SimpleMeterRegistry())
         val verwerker = PublicatieClaimVerwerker(

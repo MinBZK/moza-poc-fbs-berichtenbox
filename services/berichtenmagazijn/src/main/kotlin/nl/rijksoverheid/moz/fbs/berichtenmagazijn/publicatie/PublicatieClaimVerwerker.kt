@@ -74,7 +74,18 @@ class PublicatieClaimVerwerker(
     @Transactional(Transactional.TxType.REQUIRES_NEW)
     fun verwerkEenClaim(): Boolean {
         val claim = claimer.claimNuVerwerkbaar(maxBatch = 1).firstOrNull() ?: return false
-        verwerkClaim(claim)
+
+        try {
+            verwerkClaim(claim)
+        } catch (ex: RuntimeException) {
+            // De poller logt de fout zelf, zonder melding; zonder deze regel is de rij niet te vinden.
+            log.errorf(
+                "Claim niet verwerkt, wordt teruggedraaid: claimId=%d berichtId=%s doel=%s",
+                claim.claimId, claim.berichtId, claim.doel,
+            )
+            throw ex
+        }
+
         return true
     }
 
@@ -319,8 +330,9 @@ class PublicatieClaimVerwerker(
                 retryAfter = resultaat.retryAfter,
             )
         }
-        val gesaneerdeReden = FoutBeschrijving.saneer(resultaat.reden)
-        val logreden = FoutBeschrijving.saneer(resultaat.logreden)
+        val transactie = resultaat.transactionId?.let { " (Fsc-Transaction-Id=$it)" }.orEmpty()
+        val gesaneerdeReden = FoutBeschrijving.saneer(resultaat.reden) + transactie
+        val logreden = FoutBeschrijving.saneer(resultaat.logreden) + transactie
 
         val httpStatus = (resultaat as? DownstreamResultaat.HttpFout)?.statusCode
 
