@@ -9,6 +9,7 @@ import { useEffect, useState } from "react";
 import { langeDatum } from "../../shell/datum";
 import { haalAansluiting, type Aansluiting } from "./api";
 import { Certificaten } from "./Certificaten";
+import { Contracten } from "./Contracten";
 import { Instellingen } from "./Instellingen";
 
 export function AansluitingPagina() {
@@ -38,6 +39,18 @@ export function AansluitingPagina() {
       {fout && <nldd-banner variant="critical" text="De aansluiting is niet opgehaald" supporting-text={fout.message} />}
       {!fout && !aansluiting && <p>Het stelseldocument wordt opgehaald.</p>}
       {aansluiting && <Stand aansluiting={aansluiting} />}
+      <nldd-spacer size="32" />
+      <nldd-title size="display-4">
+        <h2>Contracten</h2>
+      </nldd-title>
+      <nldd-rich-text>
+        <p>
+          Met een FSC-contract spreken twee organisaties af dat de een een dienst van de ander mag gebruiken.
+          Zonder geldig contract komt er geen verkeer door.
+        </p>
+      </nldd-rich-text>
+      <nldd-spacer size="16" />
+      <Contracten />
       <nldd-spacer size="32" />
       <nldd-title size="display-4">
         <h2>Certificaten</h2>

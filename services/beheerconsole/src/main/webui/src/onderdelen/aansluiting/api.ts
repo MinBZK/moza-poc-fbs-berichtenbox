@@ -23,6 +23,30 @@ export const haalInstellingen = () =>
     vorm: "het antwoord was geen lijst met instellingen; log mogelijk opnieuw in",
   }).then((lijst) => lijst.meldingen);
 
+// De typen volgen het schema Contractenlijst.
+export interface Contract {
+  soort: "PUBLICATIE" | "AANGEBODEN" | "AFGENOMEN";
+  dienst: string;
+  partij: string;
+  partijNaam?: string;
+  status: "GELDIG" | "VERLOOPT_BINNENKORT" | "VOORGESTELD" | "VERLOPEN" | "AFGEWEZEN" | "INGETROKKEN" | "ONBEKEND";
+  geldigVanaf: string;
+  geldigTot: string;
+}
+
+export interface Contractenlijst {
+  ingericht: boolean;
+  contracten: Contract[];
+}
+
+export const haalContracten = () =>
+  haalVanBron<Contractenlijst>("api/v1/contracten", {
+    configuratie: "het doorgeefluik naar de FSC-manager weigert het token; opnieuw proberen helpt niet",
+    bron: "de FSC-manager gaf geen bruikbaar antwoord",
+    portaal: "het portaal kon de contracten niet ophalen",
+    vorm: "het antwoord was geen lijst met contracten; log mogelijk opnieuw in",
+  });
+
 // De typen volgen het schema Certificatenlijst.
 export interface Certificaat {
   naam: string;

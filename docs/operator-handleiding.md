@@ -315,6 +315,13 @@ waarmee het magazijn haar bij de start logt:
 | `BEHEERPOORT_ZONDER_TOKEN` | `METRICS_AUTH_TOKEN` | Niet onveilig: de meetgegevens blijven dicht |
 | `BEHEERPOORT_TOKEN_TE_KORT` | het genoemde token | Niet onveilig: het token geldt niet |
 
+Gebruikt het magazijn FSC, dan toont het scherm ook de contracten. Het portaal leest ze niet rechtstreeks
+bij de FSC-manager: die kent geen rol die alleen mag lezen, dus met een certificaat voor zijn interne API
+zou het portaal ook contracten kunnen tekenen en intrekken. Zet daarom het alleen-lezen doorgeefluik
+ertussen ([`beheer/contracten-doorgeefluik/`](../beheer/contracten-doorgeefluik/README.md)) en geef het
+portaal het adres daarvan in `MAGAZIJN_CONTRACTEN_URL`. Zonder dat adres zegt het scherm dat de contracten
+hier niet te zien zijn.
+
 Daar staat ook wanneer de certificaten van het magazijn verlopen. Het portaal leest dat van het adres in
 het stelseldocument, en van elk adres in `MAGAZIJN_CERTIFICATEN`, bijvoorbeeld
 `inway=inway.example:443,manager=manager.example:443`. Vanaf 28 dagen voor het einde waarschuwt het

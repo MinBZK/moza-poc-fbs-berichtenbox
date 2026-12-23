@@ -1,0 +1,242 @@
+{
+  "contracts": [
+    {
+      "content": {
+        "created_at": 1798041857,
+        "fsc_version": "2.0.0",
+        "grants": [
+          {
+            "hash": "$1$3$56QPgmAsWxxZC_iqvBmdnKrfPQFrRe25WUhdiSPSn3WH03NF0voJqlbiz79yM6Gd5TFDsdFC2798l_IGD4hVjg",
+            "outway": {
+              "identification": {
+                "public_key_thumbprint": "0dec2e96ce71879cc585fa34b4055f76e4141543e8d9e45320ba099777045f66",
+                "type": "OUTWAY_IDENTIFICATION_TYPE_PUBLIC_KEY_THUMBPRINT"
+              },
+              "peer_id": "00000000000000100000"
+            },
+            "service": {
+              "name": "oude-dienst",
+              "peer_id": "00000000000000000010",
+              "type": "SERVICE_TYPE_SERVICE"
+            },
+            "type": "GRANT_TYPE_SERVICE_CONNECTION"
+          }
+        ],
+        "group_id": "moza-fbs-test",
+        "hash_algorithm": "HASH_ALGORITHM_SHA3_512",
+        "iv": "0c801c7f-ede8-4ef9-b8d7-18ab4b045d22",
+        "validity": {
+          "not_after": 1806681916,
+          "not_before": 1798041797
+        }
+      },
+      "has_accepted": true,
+      "has_rejected": false,
+      "has_revoked": true,
+      "hash": "$1$1$-qV6OouPGupfAPF88xXOrcoDYG0zqJgxwl3udojc_Ar5o4Yy8l-TsZYxPCFIlg0WAoixckPoKEVxuPfeN7g8Og",
+      "peers": [
+        "00000000000000000010",
+        "00000000000000100000"
+      ],
+      "signatures": {
+        "accept": {
+          "00000000000000100000": {
+            "peer": {
+              "id": "00000000000000100000",
+              "manager_address": "",
+              "name": "magazijn-a",
+              "roles": null
+            },
+            "signed_at": 1798041917
+          }
+        },
+        "reject": {},
+        "revoke": {
+          "00000000000000100000": {
+            "peer": {
+              "id": "00000000000000100000",
+              "manager_address": "",
+              "name": "magazijn-a",
+              "roles": null
+            },
+            "signed_at": 1798041917
+          }
+        }
+      },
+      "state": "CONTRACT_STATE_REVOKED"
+    },
+    {
+      "content": {
+        "created_at": 1798041856,
+        "fsc_version": "2.0.0",
+        "grants": [
+          {
+            "hash": "$1$3$Y8QGf7ewYnO2c7-YEPuRs305-6A26SVMJAVEnUAddsFhq8OBtijvcVJUjJd9BGbHSUuZU3EVaoyaOOwLryrTOg",
+            "outway": {
+              "identification": {
+                "public_key_thumbprint": "dc0d6ef5405cc8e3968f2dbe1e88edfe771106f3c8caa1a195fe7603b5353a27",
+                "type": "OUTWAY_IDENTIFICATION_TYPE_PUBLIC_KEY_THUMBPRINT"
+              },
+              "peer_id": "00000000000000000010"
+            },
+            "service": {
+              "name": "berichtenmagazijn",
+              "peer_id": "00000000000000100000",
+              "type": "SERVICE_TYPE_SERVICE"
+            },
+            "type": "GRANT_TYPE_SERVICE_CONNECTION"
+          }
+        ],
+        "group_id": "moza-fbs-test",
+        "hash_algorithm": "HASH_ALGORITHM_SHA3_512",
+        "iv": "5d6d2501-4979-4eaf-865b-5d1b562bd537",
+        "validity": {
+          "not_after": 1823961916,
+          "not_before": 1798041796
+        }
+      },
+      "has_accepted": true,
+      "has_rejected": false,
+      "has_revoked": false,
+      "hash": "$1$1$EC6skfSQ4AYzWNtW6HpdeQIzpd4UVOWat3d5eDaKYtXh0bY2V6LlyeP0L-aECon_X7riIrE_fi3KjzNCV160-w",
+      "peers": [
+        "00000000000000000010",
+        "00000000000000100000"
+      ],
+      "signatures": {
+        "accept": {
+          "00000000000000100000": {
+            "peer": {
+              "id": "00000000000000100000",
+              "manager_address": "",
+              "name": "magazijn-a",
+              "roles": null
+            },
+            "signed_at": 1798041916
+          }
+        },
+        "reject": {},
+        "revoke": {}
+      },
+      "state": "CONTRACT_STATE_PROPOSED"
+    },
+    {
+      "content": {
+        "created_at": 1798041856,
+        "fsc_version": "2.0.0",
+        "grants": [
+          {
+            "hash": "$1$3$-V0N5s6hQQLFNAs-VEgLRGlfXbBpKEaaoi_pdH-Zj6MRa76i-B21kWLa1lRgIHo5PALC67xjumDc7IR24a_1uQ",
+            "outway": {
+              "identification": {
+                "public_key_thumbprint": "89c1c158a1efebdf065ae6cf66a2d1f40ae5440a68606811dc30afd2d7414d2e",
+                "type": "OUTWAY_IDENTIFICATION_TYPE_PUBLIC_KEY_THUMBPRINT"
+              },
+              "peer_id": "00000000000000100000"
+            },
+            "service": {
+              "name": "notificatie",
+              "peer_id": "00000000000000000010",
+              "type": "SERVICE_TYPE_SERVICE"
+            },
+            "type": "GRANT_TYPE_SERVICE_CONNECTION"
+          }
+        ],
+        "group_id": "moza-fbs-test",
+        "hash_algorithm": "HASH_ALGORITHM_SHA3_512",
+        "iv": "2ab9ca00-1fd9-4b4c-8e90-f55143cc9dd4",
+        "validity": {
+          "not_after": 1798041941,
+          "not_before": 1798041796
+        }
+      },
+      "has_accepted": true,
+      "has_rejected": false,
+      "has_revoked": false,
+      "hash": "$1$1$48ZVM8_PfsniOVu4ZrxMojJUMpzWcXngvCidIx-XMFmLzn30gznJrfNkfT1ACnGteGy_BeMGhwUEKBl2y0bZ5A",
+      "peers": [
+        "00000000000000000010",
+        "00000000000000100000"
+      ],
+      "signatures": {
+        "accept": {
+          "00000000000000100000": {
+            "peer": {
+              "id": "00000000000000100000",
+              "manager_address": "",
+              "name": "magazijn-a",
+              "roles": null
+            },
+            "signed_at": 1798041917
+          }
+        },
+        "reject": {},
+        "revoke": {}
+      },
+      "state": "CONTRACT_STATE_PROPOSED"
+    },
+    {
+      "content": {
+        "created_at": 1798041790,
+        "fsc_version": "2.0.0",
+        "grants": [
+          {
+            "directory": {
+              "peer_id": "00000000000000000010"
+            },
+            "hash": "$1$2$h3maKau8MuomgurysGBMtvHj-Bq27UCkodF5XsDjreDyAyhGhTSZDONd_q1hOrDaruUBDAsCHeleCgHpFp88Ug",
+            "service": {
+              "name": "berichtenmagazijn",
+              "peer_id": "00000000000000100000",
+              "protocol": "PROTOCOL_TCP_HTTP_1.1"
+            },
+            "type": "GRANT_TYPE_SERVICE_PUBLICATION"
+          }
+        ],
+        "group_id": "moza-fbs-test",
+        "hash_algorithm": "HASH_ALGORITHM_SHA3_512",
+        "iv": "baa72a6c-53a4-4110-821a-2e02253abb1b",
+        "validity": {
+          "not_after": 2113401790,
+          "not_before": 1798041730
+        }
+      },
+      "has_accepted": true,
+      "has_rejected": false,
+      "has_revoked": false,
+      "hash": "$1$1$jMWBLBCvWGKyKouoJcT6xa6AaI43Fgc_A1HePfBVjmOc8RecBC6vy-s8gOaV1iwyvIp8G2on7QqwtdfM30hl0Q",
+      "peers": [
+        "00000000000000000010",
+        "00000000000000100000"
+      ],
+      "signatures": {
+        "accept": {
+          "00000000000000000010": {
+            "peer": {
+              "id": "00000000000000000010",
+              "manager_address": "",
+              "name": "directory",
+              "roles": null
+            },
+            "signed_at": 1798041850
+          },
+          "00000000000000100000": {
+            "peer": {
+              "id": "00000000000000100000",
+              "manager_address": "",
+              "name": "magazijn-a",
+              "roles": null
+            },
+            "signed_at": 1798041850
+          }
+        },
+        "reject": {},
+        "revoke": {}
+      },
+      "state": "CONTRACT_STATE_VALID"
+    }
+  ],
+  "pagination": {
+    "next_cursor": "MTc5ODA0MTc5MCwkMSQxJGpNV0JMQkN2V0dLeUtvdW9KY1Q2eGE2QWFJNDNGZ2NfQTFIZVBmQlZqbU9jOFJlY0JDNnZ5LXM4Z09hVjFpd3l2SXA4RzJvbjdRcXd0ZGZNMzBobDBR"
+  }
+}

@@ -13,7 +13,7 @@ const document_ = {
 };
 const geldig = { oin: OIN, verificatie: { status: "GELDIG" }, inschrijving, document: document_ };
 
-// De instellingen en de certificaten hebben hun eigen test; hier blijven ze aan het laden.
+// De contracten, de certificaten en de instellingen hebben hun eigen test; hier blijven ze aan het laden.
 const bootsStelselNa = (antwoord: () => Response | Promise<Response>) =>
   bootsApiNa((pad) => (pad.endsWith("/aansluiting") ? antwoord() : new Promise<Response>(() => {})));
 
@@ -111,11 +111,20 @@ test("een fout toont de melding en geen oordeel", async () => {
 test("een storing bij één deel laat de andere delen staan", async () => {
   const antwoorden: Record<string, object> = {
     "/aansluiting": geldig,
+    "/contracten": {
+      ingericht: true,
+      contracten: [{ soort: "PUBLICATIE", dienst: "a", partij: "1", status: "GELDIG", geldigVanaf: "2026-01-01T00:00:00Z", geldigTot: "2027-06-01T10:00:00Z" }],
+    },
     "/certificaten": { certificaten: [{ naam: "inway", status: "GELDIG", geldigTot: "2027-06-01T10:00:00Z" }] },
     "/instellingen": { meldingen: [] },
   };
-  const goed = ["Je magazijn staat in het stelseldocument", "De gelezen certificaten zijn geldig", "Het magazijn meldt geen onveilige instellingen"];
-  const mis = ["De aansluiting is niet opgehaald", "De certificaten zijn niet opgehaald", "De instellingen zijn niet opgehaald"];
+  const goed = [
+    "Je magazijn staat in het stelseldocument",
+    "De contracten zijn geldig",
+    "De gelezen certificaten zijn geldig",
+    "Het magazijn meldt geen onveilige instellingen",
+  ];
+  const mis = ["De aansluiting is niet opgehaald", "De contracten zijn niet opgehaald", "De certificaten zijn niet opgehaald", "De instellingen zijn niet opgehaald"];
 
   for (const [i, kapot] of Object.keys(antwoorden).entries()) {
     bootsApiNa((pad) =>

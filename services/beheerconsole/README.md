@@ -107,6 +107,7 @@ toont alle aangesloten magazijnen (`/stelsel`), het magazijnportaal alleen het e
 instellingen van het magazijn die aandacht vragen, zoals een beveiliging die uit staat, en wanneer zijn
 certificaten verlopen. Die laatste leest het portaal zelf, door TLS op te zetten en het aangeboden
 certificaat te bekijken; het heeft er geen sleutel voor nodig en bouwt nooit een verbinding op.
+De FSC-contracten staan er ook, gelezen via een doorgeefluik dat alleen kan lezen.
 
 | Variabele | Standaard in dev | Betekenis |
 |---|---|---|
@@ -123,6 +124,7 @@ halve minuut, tot de gebruiker dat pauzeert:
 
 | Variabele | Standaard in dev | Betekenis |
 |---|---|---|
+| `MAGAZIJN_CONTRACTEN_URL` | leeg | Het doorgeefluik naar de FSC-manager van het magazijn ([`beheer/contracten-doorgeefluik`](../../beheer/contracten-doorgeefluik/README.md)), voor de FSC-contracten. Zelfde token en TLS-eis als de beheerpoort. Leeg: het scherm zegt dat de contracten hier niet te zien zijn |
 | `MAGAZIJN_CERTIFICATEN` | leeg | Adressen waarvan het magazijnportaal het certificaat leest, naast het adres in het stelseldocument: `<naam>=<host>:<poort>`, met komma's ertussen. Een regel die niet klopt, houdt de start tegen |
 | `MAGAZIJN_BEHEERPOORT_URL` | `http://localhost:28090` | De beheerpoort van het eigen magazijn. Leeg buiten dev: het portaal start, het scherm zegt dat de instellingen niet kloppen en de start logt `WACHTRIJ_NIET_INGERICHT` |
 | `BEHEERPORTAAL_TOKEN` | leeg | Hetzelfde token als bij het magazijn. Buiten dev en test verplicht zodra er een adres is |

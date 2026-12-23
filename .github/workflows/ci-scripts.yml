@@ -187,6 +187,7 @@ jobs:
             [.github/scripts/test-cross-domain-preview.sh]=67
             [.github/scripts/test-preview-klaarzetten.sh]=120
             [.github/scripts/test-beheer-meldingen.sh]=66
+            [.github/scripts/test-contracten-doorgeefluik.sh]=28
             [.github/scripts/test-meetgegevens-scraper.sh]=114
             [.github/scripts/test-zad-taak-lib.sh]=45
             [.github/scripts/test-zad-deployment-bestaat.sh]=29

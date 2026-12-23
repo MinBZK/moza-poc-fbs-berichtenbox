@@ -109,6 +109,15 @@ tags:
       nooit de waarde. Gaf het magazijn geen antwoord, dan volgt `502`, met dezelfde typen als bij de
       aanmeldingen.
     x-beheerportaal: magazijn
+  - name: Contracten
+    description: |
+      De FSC-contracten van het eigen magazijn. Alleen in het magazijnportaal.
+
+      `GET /contracten` leest ze bij de FSC-manager van het magazijn, via een doorgeefluik dat alleen kan
+      lezen. Per afspraak (dezelfde soort, dienst en andere partij) staat er één regel, met het contract
+      dat nu telt. Gaf de manager geen antwoord, dan volgt `502`, met dezelfde typen als bij de
+      aanmeldingen.
+    x-beheerportaal: magazijn
   - name: Certificaten
     description: |
       Wanneer de certificaten van het eigen magazijn verlopen. Alleen in het magazijnportaal.
@@ -196,6 +205,30 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Instellingenlijst'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '406':
+          $ref: '#/components/responses/NotAcceptable'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+        '502':
+          $ref: '#/components/responses/BadGateway'
+
+  /contracten:
+    get:
+      tags: [Contracten]
+      operationId: getContracten
+      summary: De FSC-contracten van het eigen magazijn
+      responses:
+        '200':
+          description: Per afspraak het contract dat nu telt
+          headers:
+            API-Version:
+              $ref: '#/components/headers/API-Version'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Contractenlijst'
         '403':
           $ref: '#/components/responses/Forbidden'
         '406':
@@ -493,6 +526,57 @@ components:
         magazijnUrl:
           type: string
           description: Het adres waarop een afnemer het magazijn zoekt; in een geldig document een https-URL
+
+    Contractenlijst:
+      x-beheerportaal: magazijn
+      type: object
+      required: [ingericht, contracten, _links]
+      properties:
+        ingericht:
+          type: boolean
+          description: Of het portaal bij de contracten kan; zo niet, dan is de lijst leeg
+        contracten:
+          type: array
+          items:
+            $ref: '#/components/schemas/Contract'
+        _links:
+          $ref: '#/components/schemas/Links'
+
+    Contract:
+      x-beheerportaal: magazijn
+      type: object
+      required: [soort, dienst, partij, status, geldigVanaf, geldigTot]
+      properties:
+        soort:
+          type: string
+          description: |
+            `PUBLICATIE`: een dienst van het magazijn staat in de directory. `AANGEBODEN`: een ander mag
+            een dienst van het magazijn gebruiken. `AFGENOMEN`: het magazijn mag een dienst van een ander
+            gebruiken.
+          enum: [PUBLICATIE, AANGEBODEN, AFGENOMEN]
+        dienst:
+          type: string
+          example: berichtenmagazijn
+        partij:
+          type: string
+          description: De OIN van de andere partij
+          example: "00000000000000000010"
+        partijNaam:
+          type: string
+          description: De naam van de andere partij; ontbreekt zolang die niet getekend heeft
+          example: Logius
+        status:
+          type: string
+          description: |
+            `VERLOOPT_BINNENKORT`: geldig, en binnen 28 dagen verlopen. `VOORGESTELD`: nog niet door
+            iedereen getekend. `ONBEKEND`: de manager gaf een staat die het portaal niet kent.
+          enum: [GELDIG, VERLOOPT_BINNENKORT, VOORGESTELD, VERLOPEN, AFGEWEZEN, INGETROKKEN, ONBEKEND]
+        geldigVanaf:
+          type: string
+          format: date-time
+        geldigTot:
+          type: string
+          format: date-time
 
     Certificatenlijst:
       x-beheerportaal: magazijn
