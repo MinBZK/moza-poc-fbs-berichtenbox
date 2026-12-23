@@ -36,7 +36,7 @@ class PublicatieDeliveryEntityTest {
     @Test
     fun `markeerGeslaagd vanuit MISLUKT faalt`() {
         val entity = nieuweEntity()
-        entity.markeerMislukt("definitief", volgendePoging = null)
+        entity.markeerMislukt("definitief", Mislukoorzaak.TIMEOUT, volgendePoging = null)
         assertThrows(IllegalStateException::class.java) {
             entity.markeerGeslaagd(nu)
         }
@@ -55,7 +55,7 @@ class PublicatieDeliveryEntityTest {
     fun `markeerMislukt met volgendePoging blijft TE_PUBLICEREN en hoogt pogingen`() {
         val entity = nieuweEntity()
         val later = nu.plusSeconds(30)
-        entity.markeerMislukt("retry-baar", volgendePoging = later)
+        entity.markeerMislukt("retry-baar", Mislukoorzaak.TIMEOUT, volgendePoging = later)
         assertEquals(DeliveryStatus.TE_PUBLICEREN, entity.status)
         assertEquals(1, entity.pogingen)
         assertEquals(later, entity.volgendePoging)
@@ -65,7 +65,7 @@ class PublicatieDeliveryEntityTest {
     @Test
     fun `markeerMislukt zonder volgendePoging zet MISLUKT`() {
         val entity = nieuweEntity()
-        entity.markeerMislukt("hopeloos", volgendePoging = null)
+        entity.markeerMislukt("hopeloos", Mislukoorzaak.TIMEOUT, volgendePoging = null)
         assertEquals(DeliveryStatus.MISLUKT, entity.status)
         assertEquals(1, entity.pogingen)
     }
@@ -75,7 +75,7 @@ class PublicatieDeliveryEntityTest {
         val entity = nieuweEntity()
         entity.markeerGeslaagd(nu)
         assertThrows(IllegalStateException::class.java) {
-            entity.markeerMislukt("late fout", volgendePoging = null)
+            entity.markeerMislukt("late fout", Mislukoorzaak.TIMEOUT, volgendePoging = null)
         }
     }
 
@@ -83,7 +83,7 @@ class PublicatieDeliveryEntityTest {
     fun `markeerMislukt knipt zeer lange fout-tekst af op 4 KiB`() {
         val entity = nieuweEntity()
         val lange = "x".repeat(10_000)
-        entity.markeerMislukt(lange, volgendePoging = nu.plusSeconds(1))
+        entity.markeerMislukt(lange, Mislukoorzaak.TIMEOUT, volgendePoging = nu.plusSeconds(1))
         assertNotNull(entity.laatsteFout)
         assertEquals(4_096, entity.laatsteFout!!.length)
     }
@@ -97,5 +97,22 @@ class PublicatieDeliveryEntityTest {
         assertEquals(berichtId, claim.berichtId)
         assertEquals(Publicatiedoel("aanmeld"), claim.doel)
         assertEquals(0, claim.pogingen)
+    }
+
+    // Een eerdere HTTP-fout mag niet blijven staan naast een latere time-out, en ook niet na succes.
+    @Test
+    fun `de oorzaak en de status horen altijd bij de laatste poging`() {
+        val entity = PublicatieDeliveryEntity()
+        val later = Instant.parse("2026-12-01T12:00:00Z")
+
+        entity.markeerMislukt("eerst", Mislukoorzaak.HTTP_FOUT, volgendePoging = later, httpStatus = 503)
+        entity.markeerMislukt("daarna", Mislukoorzaak.TIMEOUT, volgendePoging = later)
+
+        assertEquals(Mislukoorzaak.TIMEOUT, entity.laatsteOorzaak)
+        assertEquals(null, entity.laatsteHttpStatus)
+
+        entity.markeerGeslaagd(later)
+
+        assertEquals(null, entity.laatsteOorzaak)
     }
 }

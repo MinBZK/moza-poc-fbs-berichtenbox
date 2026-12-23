@@ -1,0 +1,20 @@
+meta {
+  name: wachtende-aanmeldingen
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrlBeheerportaal}}/aanmeldingen?status=WACHTEND
+  body: none
+  auth: none
+}
+
+params:query {
+  status: WACHTEND
+}
+
+docs {
+  Op de beheerpoort. In dev staat die zonder token open; met `BEHEERPORTAAL_TOKEN` gezet is een
+  header `Authorization: Bearer <token>` nodig.
+}

@@ -284,4 +284,13 @@ class SecurityHeadersTest {
             SecurityHeaders.voorWebapp("/api/v1/x", "/q", apiPaden, ontwikkelserver = true).getValue("Content-Security-Policy"),
         )
     }
+
+    // Onder het beheerpad geeft voorPad de soepele policy van Swagger UI; een API daar hoort die niet te krijgen.
+    @Test
+    fun `een API onder het beheerpad krijgt de strenge policy`() {
+        val headers = SecurityHeaders.voorApi()
+
+        assertEquals(SecurityHeaders.voorPad("/api/v1/berichten", "/q"), headers)
+        assertTrue(headers.getValue(SecurityHeaders.CONTENT_SECURITY_POLICY).startsWith("default-src 'none'"))
+    }
 }

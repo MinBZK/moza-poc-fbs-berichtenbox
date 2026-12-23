@@ -86,6 +86,7 @@ class PublicatieClaimVerwerkerMissingBerichtTest {
                 fout = any(),
                 oorzaak = any(),
                 volgendePoging = any(),
+                any(),
             )
         } answers {
             gevangenFout.set(arg<String>(1))
@@ -98,20 +99,20 @@ class PublicatieClaimVerwerkerMissingBerichtTest {
 
         assertEquals("Bericht niet gevonden", gevangenFout.get())
         assertNull(gevangenVolgendePoging.get(), "terminal MISLUKT vereist null volgendePoging")
-        verify { claimer.markeerMislukt(claim.claimId, any(), Mislukoorzaak.BERICHT_ONTBREEKT, null) }
+        verify { claimer.markeerMislukt(claim.claimId, any(), Mislukoorzaak.BERICHT_ONTBREEKT, null, any()) }
     }
 
     @Test
     fun `bericht weg = markeerMislukt vóór de logregel, dan span end, dan enforceWriteAcknowledgement`() {
         stubOntbrekendBericht()
-        justRun { claimer.markeerMislukt(any(), any(), any(), any()) }
+        justRun { claimer.markeerMislukt(any(), any(), any(), any(), any()) }
         every { processingHandler.addLogboekContextToSpan(any(), any<LogboekContext>(), any()) } returns logregels
         justRun { processingHandler.enforceWriteAcknowledgement(any()) }
 
         verwerker.verwerkEenClaim()
 
         verifyOrder {
-            claimer.markeerMislukt(claim.claimId, any(), any(), null)
+            claimer.markeerMislukt(claim.claimId, any(), any(), null, any())
             processingHandler.addLogboekContextToSpan(span, any<LogboekContext>(), any())
             span.end()
             processingHandler.enforceWriteAcknowledgement(true)
@@ -121,7 +122,7 @@ class PublicatieClaimVerwerkerMissingBerichtTest {
     @Test
     fun `bericht weg = LDV-context krijgt status ERROR`() {
         stubOntbrekendBericht()
-        justRun { claimer.markeerMislukt(any(), any(), any(), any()) }
+        justRun { claimer.markeerMislukt(any(), any(), any(), any(), any()) }
         justRun { processingHandler.enforceWriteAcknowledgement(any()) }
 
         val ldvContextSlot = slot<LogboekContext>()
@@ -138,7 +139,7 @@ class PublicatieClaimVerwerkerMissingBerichtTest {
         // op elke uitgang geconsumeerd worden, met throwOnFailure=false zodat de
         // propagerende fout niet gemaskeerd wordt.
         stubOntbrekendBericht()
-        justRun { claimer.markeerMislukt(any(), any(), any(), any()) }
+        justRun { claimer.markeerMislukt(any(), any(), any(), any(), any()) }
         every {
             processingHandler.addLogboekContextToSpan(any(), any<LogboekContext>(), any())
         } throws IllegalStateException("ldv stuk")
@@ -153,7 +154,7 @@ class PublicatieClaimVerwerkerMissingBerichtTest {
     @Test
     fun `bericht weg = ook een Error wordt niet door een schrijffout gemaskeerd`() {
         stubOntbrekendBericht()
-        every { claimer.markeerMislukt(any(), any(), any(), any()) } throws StackOverflowError()
+        every { claimer.markeerMislukt(any(), any(), any(), any(), any()) } throws StackOverflowError()
         justRun { processingHandler.enforceWriteAcknowledgement(false) }
         every { processingHandler.enforceWriteAcknowledgement(true) } throws
             LogboekWriteException("logregel niet opgeslagen")
@@ -166,7 +167,7 @@ class PublicatieClaimVerwerkerMissingBerichtTest {
     @Test
     fun `bericht weg = een LDV-schrijffout propageert`() {
         stubOntbrekendBericht()
-        justRun { claimer.markeerMislukt(any(), any(), any(), any()) }
+        justRun { claimer.markeerMislukt(any(), any(), any(), any(), any()) }
         every { processingHandler.addLogboekContextToSpan(any(), any<LogboekContext>(), any()) } returns logregels
         every {
             processingHandler.enforceWriteAcknowledgement(any())

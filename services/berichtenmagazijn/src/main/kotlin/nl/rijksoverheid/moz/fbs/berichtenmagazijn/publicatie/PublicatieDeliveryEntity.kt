@@ -73,6 +73,16 @@ internal class PublicatieDeliveryEntity {
     var laatsteFout: String? = null
         internal set
 
+    /** `null` zonder mislukte poging, en voor rijen die mislukten voordat deze kolom bestond. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "laatste_oorzaak", length = 32)
+    var laatsteOorzaak: Mislukoorzaak? = null
+        internal set
+
+    @Column(name = "laatste_http_status")
+    var laatsteHttpStatus: Int? = null
+        internal set
+
     @Column(name = "gepubliceerd_op")
     var gepubliceerdOp: Instant? = null
         internal set
@@ -101,6 +111,8 @@ internal class PublicatieDeliveryEntity {
         status = DeliveryStatus.GEPUBLICEERD
         gepubliceerdOp = tijdstip
         laatsteFout = null
+        laatsteOorzaak = null
+        laatsteHttpStatus = null
     }
 
     /**
@@ -110,12 +122,14 @@ internal class PublicatieDeliveryEntity {
      *   `laatsteFout` opgeslagen, nieuwe `volgendePoging` gezet.
      * - [volgendePoging] == null: status wordt terminal `MISLUKT`.
      */
-    internal fun markeerMislukt(fout: String, volgendePoging: Instant?) {
+    internal fun markeerMislukt(fout: String, oorzaak: Mislukoorzaak, volgendePoging: Instant?, httpStatus: Int? = null) {
         check(status == DeliveryStatus.TE_PUBLICEREN) {
             "markeerMislukt: ongeldige status-overgang vanuit $status (claimId=$id)"
         }
         pogingen += 1
         laatsteFout = fout.take(MAX_FOUT_LENGTE)
+        laatsteOorzaak = oorzaak
+        laatsteHttpStatus = httpStatus
         if (volgendePoging == null) {
             status = DeliveryStatus.MISLUKT
         } else {

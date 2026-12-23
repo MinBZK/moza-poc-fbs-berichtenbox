@@ -56,6 +56,9 @@ scrape na de start of na een weigering welk token het was, nooit de waarde. Zond
   eerste sinds de start, en het eerste na een gemelde weigering. Dat is van buiten het bewijs dat de
   scraper binnenkomt, ook na het herstel van een verkeerd token.
 
+De tokens gelden alleen op `/q/metrics`. De beheerportaal-API op dezelfde poort heeft een eigen token
+([beheerportaal-api.md](../beheerportaal-api.md)), en op elk ander pad geldt er geen.
+
 De regel staat in `fbs-common` (`BeheerpoortToegang`), de bedrading per dienst
 (`BeheerpoortBeveiliging`). De meetwaarden bevatten geen persoonsgegevens, maar wel de
 bedrijfsvoering: welke magazijnen er zijn, wat er wacht, waar het logboek faalt. Het pod-adres is

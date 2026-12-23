@@ -52,6 +52,7 @@ interface PublicatieClaimer {
      *   configuratie-/serialisatie-bug).
      *
      * Beide tellen in de meetwaarden, onder [oorzaak], zodra de transactie gecommit is.
+     * [httpStatus] is de status van het antwoord, of `null` als er geen antwoord was.
      */
-    fun markeerMislukt(claimId: Long, fout: String, oorzaak: Mislukoorzaak, volgendePoging: Instant?)
+    fun markeerMislukt(claimId: Long, fout: String, oorzaak: Mislukoorzaak, volgendePoging: Instant?, httpStatus: Int?)
 }

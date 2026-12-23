@@ -130,7 +130,7 @@ class PublicatieClaimVerwerkerCooldownTest {
         justRun { processingHandler.enforceWriteAcknowledgement(any()) }
         every { downstreamClient.lever(claim.doel, event) } returns
             DownstreamResultaat.ConfiguratieFout.voorVerzending("Downstream '${claim.doel.key}' niet geconfigureerd")
-        justRun { claimer.markeerMislukt(any(), any(), any(), any()) }
+        justRun { claimer.markeerMislukt(any(), any(), any(), any(), any()) }
     }
 
     private fun aantalOnbekendDoelWarns(): Int =

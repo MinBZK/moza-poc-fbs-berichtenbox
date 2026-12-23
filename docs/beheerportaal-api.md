@@ -225,12 +225,27 @@ Net als bij Prometheus is de variabele een filter en geen afscherming: Grafana i
 rijksaccount binnen als kijker, en wie `var-magazijn` aanpast, ziet een ander magazijn. Dat hangt aan
 dezelfde vragen, #1472 en #1473.
 
+## Wat er staat
+
+| Dienst | Route | Toont |
+|---|---|---|
+| Magazijn | `GET /q/beheerportaal/v1/aanmeldingen` | De wachtende en definitief mislukte aanmeldingen (#1803) |
+
+Bij het bouwen zijn drie dingen anders gekozen dan hierboven:
+
+- **Geen vrije fouttekst, ook niet voor een beheerder.** `laatste_fout` kan een stuk van het antwoord van
+  de bestemming bevatten, en dus een persoonsgegeven. De API geeft een vaste oorzaak met de HTTP-status,
+  en het nummer van de rij in de outbox om in de database mee verder te zoeken. Geen bericht-id.
+- **De invoer toetst de handler zelf**, niet `OpenApiInteractionValidator`. Die staat alleen op het
+  test-classpath, en de route kent drie eenvoudige parameters. De contracttest gebruikt hem wel.
+- **De eis aan het transport geldt pas als er een `BEHEERPORTAAL_TOKEN` is.** Zonder token gaat er geen
+  geheim over het netwerk, en een bestaande opstelling blijft zonder nieuwe instelling starten.
+
 ## Wat dit nog niet regelt
 
-- **De eerste route.** Er is nog geen scherm met gegevens van een dienst. De eerste route komt met
-  dat scherm, de aansluitstatus (#1802) of de publicatie-wachtrij (#1803), en brengt mee: het token per
-  pad in `BeheerpoortToegang` met de padtest uit hoofdstuk 1, de gedeelde Vert.x-handler, de
-  startcontrole op transport, en de netwerkregel.
+- **De netwerkregel op ZAD.** De eerste route, de publicatie-wachtrij van het magazijn (#1803), staat er,
+  met het token per pad, de padtest uit hoofdstuk 1 en de startcontrole op transport. Op ZAD is de API
+  nog niet ingericht: zonder `BEHEERPORTAAL_TOKEN` weigert hij daar elk verzoek.
 - **TLS op de beheerpoort.** Tot die er is, draait de beheerportaal-API op ZAD en Fundament met de
   klep `podnetwerk` open, en logt elke start `BEHEERPOORT_ONVERSLEUTELD`.
 - **Fundament.** `charts/fbs-dienst` kent de beheerpoort nog niet: geen `containerPort`, geen

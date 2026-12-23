@@ -3,8 +3,10 @@ package nl.rijksoverheid.moz.fbs.common
 import java.security.MessageDigest
 
 /**
- * Wie de beheerpoort (`/q/metrics`) mag lezen: alleen wie een van de ingestelde bearer-tokens
- * meestuurt. Het eerste geeft het platform de dienst als `METRICS_AUTH_TOKEN`; op ZAD is dat de
+ * Wie wat op de beheerpoort mag: alleen wie een bearer-token meestuurt dat voor dat [Onderdeel]
+ * geldt. Een token voor de meetgegevens opent de beheerportaal-API niet, en andersom.
+ *
+ * Voor de meetgegevens (`/q/metrics`) zijn er twee tokens. Het eerste geeft het platform de dienst als `METRICS_AUTH_TOKEN`; op ZAD is dat de
  * dienst `metrics-scraper`, die hetzelfde token aan de Prometheus van het cluster geeft. Dat token
  * is geheim, ook voor het project zelf; een eigen Prometheus krijgt daarom een tweede token.
  *
@@ -18,6 +20,30 @@ import java.security.MessageDigest
  * erven, ook die zonder HTTP-laag.
  */
 object BeheerpoortToegang {
+
+    /** Een deel van de beheerpoort met eigen tokens. */
+    enum class Onderdeel(private val pad: String) {
+        MEETGEGEVENS("/metrics"),
+        BEHEERPORTAAL("/beheerportaal"),
+        ;
+
+        internal fun omvat(padOnderRoot: String): Boolean = padOnderRoot == pad || padOnderRoot.startsWith("$pad/")
+    }
+
+    /**
+     * Bij welk onderdeel [genormaliseerdPad] hoort, of `null` als bij geen: dan geldt er geen enkel
+     * token. Verwacht het genormaliseerde pad (`RoutingContext.normalizedPath()`), want daarop kiest
+     * Vert.x de route: op het ruwe pad zou `/q/metrics/../beheerportaal/v1/x` als meetgegevens tellen.
+     */
+    fun onderdeel(genormaliseerdPad: String, root: String): Onderdeel? {
+        val voorvoegsel = root.trim('/').let { if (it.isEmpty()) "" else "/$it" }
+
+        if (!genormaliseerdPad.startsWith("$voorvoegsel/")) return null
+
+        val padOnderRoot = genormaliseerdPad.removePrefix(voorvoegsel)
+
+        return Onderdeel.entries.firstOrNull { it.omvat(padOnderRoot) }
+    }
 
     /**
      * De profielen waarin de beheerpoort zonder token open mag staan, zodat een lokale

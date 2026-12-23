@@ -1,0 +1,20 @@
+meta {
+  name: mislukte-aanmeldingen
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrlBeheerportaal}}/aanmeldingen?status=MISLUKT
+  body: none
+  auth: none
+}
+
+params:query {
+  status: MISLUKT
+}
+
+docs {
+  Op de beheerpoort. In dev staat die zonder token open; met `BEHEERPORTAAL_TOKEN` gezet is een
+  header `Authorization: Bearer <token>` nodig.
+}
