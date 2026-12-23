@@ -41,8 +41,8 @@ dev/test niet, en logt de start `BEHEERPOORT_TOKEN_TE_KORT`. De log noemt bij de
 scrape na de start of na een weigering welk token het was, nooit de waarde. Zonder geldig token antwoordt hij met een kale
 `401` en `WWW-Authenticate: Bearer`, op elk pad van de poort, ook op een pad dat er niet is.
 
-- **Zonder token geconfigureerd** is de poort alleen in de profielen `dev` en `test` open. In elk
-  ander profiel weigert hij dan alles, en logt de dienst bij de start `BEHEERPOORT_ZONDER_TOKEN`.
+- **Zonder token geconfigureerd** zijn de meetgegevens alleen in de profielen `dev` en `test` open. In elk
+  ander profiel zijn ze dan dicht, en logt de dienst bij de start `BEHEERPOORT_ZONDER_TOKEN`.
   Een vergeten geheim levert zo geen open endpoint op. Witruimte om het token telt niet mee (een
   geheim dat met `echo` zonder `-n` is gemaakt), en een token van alleen witruimte geldt als geen
   token.

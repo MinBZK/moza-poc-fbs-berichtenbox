@@ -6,6 +6,7 @@ import io.quarkus.vertx.http.ManagementInterface
 import io.vertx.core.http.HttpHeaders
 import io.vertx.core.http.HttpMethod
 import io.vertx.ext.web.RoutingContext
+import io.vertx.ext.web.handler.HttpException
 import jakarta.enterprise.context.ApplicationScoped
 import jakarta.enterprise.event.Observes
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.beheerportaal.model.Aanmelding
@@ -119,6 +120,10 @@ class BeheerportaalRoutes(
     private fun gemaskeerd(context: RoutingContext, verwerk: (RoutingContext) -> Unit) {
         try {
             verwerk(context)
+        } catch (@Suppress("SwallowedException") ex: HttpException) {
+            // Vert.x leest de query pas bij de eerste parameter, en gooit dit bij kapotte percent-codering.
+            // De exceptie gaat niet mee: een fout van de aanroeper is geen storing.
+            probleem(context, BAD_REQUEST, "Bad Request", "De query is niet te lezen")
         } catch (@Suppress("TooGenericExceptionCaught") ex: Exception) {
             // Het vangnet: zonder dit zou Vert.x een kale 500 geven, zonder id om op te zoeken.
             val errorId = UUID.randomUUID()

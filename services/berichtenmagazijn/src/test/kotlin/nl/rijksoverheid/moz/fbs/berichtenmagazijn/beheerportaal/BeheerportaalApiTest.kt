@@ -21,6 +21,7 @@ import nl.rijksoverheid.moz.fbs.berichtenmagazijn.publicatie.Mislukoorzaak
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.publicatie.PublicatieDeliveryRepository
 import nl.rijksoverheid.moz.fbs.kern.identificatie.Bsn
 import nl.rijksoverheid.moz.fbs.kern.identificatie.Oin
+import org.hamcrest.MatcherAssert.assertThat
 import org.hamcrest.Matchers.containsString
 import org.hamcrest.Matchers.equalTo
 import org.hamcrest.Matchers.hasSize
@@ -32,6 +33,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.EnumSource
 import org.junit.jupiter.params.provider.ValueSource
+import java.net.Socket
 import java.net.URI
 import java.net.URL
 import java.net.http.HttpClient
@@ -94,6 +96,7 @@ class BeheerportaalApiTest {
         pogingen: Int = 0,
         oorzaak: Mislukoorzaak? = null,
         httpStatus: Int? = null,
+        volgendePoging: Instant = nu,
     ) = QuarkusTransaction.requiringNew().run {
         entityManager.createNativeQuery(
             """
@@ -103,7 +106,7 @@ class BeheerportaalApiTest {
             """.trimIndent(),
         )
             .setParameter(1, bericht).setParameter(2, doel).setParameter(3, status).setParameter(4, pogingen)
-            .setParameter(5, nu).setParameter(6, FOUTTEKST).setParameter(7, aangemaaktOp)
+            .setParameter(5, volgendePoging).setParameter(6, FOUTTEKST).setParameter(7, aangemaaktOp)
             .setParameter(8, oorzaak?.name).setParameter(9, httpStatus?.toString())
             .executeUpdate()
     }
@@ -194,7 +197,39 @@ class BeheerportaalApiTest {
 
         lees("status" to "WACHTEND").statusCode(200)
             .body("aanmeldingen.doel", equalTo(listOf("lang", "kort")))
+            .body("aanmeldingen[0].wachtSinds", equalTo(nu.minusSeconds(600).toString()))
             .body("aanmeldingen[1].wachtSinds", equalTo(nu.minusSeconds(10).toString()))
+    }
+
+    @Test
+    fun `bij gelijke wachttijd staat elke aanmelding op precies één pagina, de eerst aangemaakte eerst`() {
+        val gelijk = nu.minusSeconds(60)
+
+        repeat(3) { aanmelding(doel = "doel-$it", aangemaaktOp = gelijk) }
+
+        val doelen = (0..2).map { pagina ->
+            lees("status" to "WACHTEND", "page" to pagina, "pageSize" to 1).statusCode(200)
+                .extract().path<String>("aanmeldingen[0].doel")
+        }
+
+        assertEquals(listOf("doel-0", "doel-1", "doel-2"), doelen)
+    }
+
+    // Twee aanmeldingen van één bericht: met het nummer van het bericht waren ze gelijk.
+    @Test
+    fun `het nummer is dat van de rij in de outbox, en de volgende poging staat los van de wachttijd`() {
+        val bericht = bericht()
+
+        aanmelding(bericht = bericht, doel = "aanmeld", volgendePoging = nu.plusSeconds(300))
+        aanmelding(bericht = bericht, doel = "notificatie", volgendePoging = nu.plusSeconds(600))
+
+        val rijen = QuarkusTransaction.requiringNew().call {
+            entityManager.createNativeQuery("SELECT id FROM publicatie_deliveries ORDER BY id").resultList.map { (it as Number).toInt() }
+        }
+
+        lees("status" to "WACHTEND").statusCode(200)
+            .body("aanmeldingen.id", equalTo(rijen))
+            .body("aanmeldingen.volgendePoging", equalTo(listOf(300L, 600L).map { nu.plusSeconds(it).toString() }))
     }
 
     @Test
@@ -209,6 +244,16 @@ class BeheerportaalApiTest {
             .body("aanmeldingen[0].httpStatus", equalTo(503))
             .body("aanmeldingen[1].oorzaak", equalTo("TLS_FOUT"))
             .body("aanmeldingen[1].containsKey('httpStatus')", equalTo(false))
+    }
+
+    // Een ver vooruit aangeleverd bericht heeft een laag nummer, maar kan als laatste mislukken.
+    @Test
+    fun `mislukt volgt het moment van mislukken, niet dat van aanleveren`() {
+        aanmelding(doel = "vroeg-aangeleverd", status = "MISLUKT", volgendePoging = nu)
+        aanmelding(doel = "laat-aangeleverd", status = "MISLUKT", volgendePoging = nu.minusSeconds(3_600))
+
+        lees("status" to "MISLUKT").statusCode(200)
+            .body("aanmeldingen.doel", equalTo(listOf("vroeg-aangeleverd", "laat-aangeleverd")))
     }
 
     // Een rij van vóór de kolom: het veld ontbreekt, en is niet null.
@@ -242,7 +287,8 @@ class BeheerportaalApiTest {
 
     @Test
     fun `een pagina bevat alleen zijn eigen deel`() {
-        repeat(5) { aanmelding(doel = "doel-$it", aangemaaktOp = nu.minusSeconds(600L - it)) }
+        // Niet in de volgorde van wachten aangemaakt, anders slaagt ook een sortering op nummer.
+        for (i in listOf(3, 0, 4, 1, 2)) aanmelding(doel = "doel-$i", aangemaaktOp = nu.minusSeconds(600L - i))
 
         lees("status" to "WACHTEND", "page" to 1, "pageSize" to 2).statusCode(200)
             .body("aanmeldingen.doel", equalTo(listOf("doel-2", "doel-3")))
@@ -250,6 +296,15 @@ class BeheerportaalApiTest {
             .body("totalElements", equalTo(5)).body("totalPages", equalTo(3))
 
         lees("status" to "WACHTEND", "page" to 3, "pageSize" to 2).statusCode(200).body("aanmeldingen", hasSize<Any>(0))
+    }
+
+    @Test
+    fun `zonder paginagrootte zijn het er twintig`() {
+        repeat(21) { aanmelding() }
+
+        lees("status" to "WACHTEND").statusCode(200)
+            .body("aanmeldingen", hasSize<Any>(20))
+            .body("pageSize", equalTo(20)).body("totalElements", equalTo(21)).body("totalPages", equalTo(2))
     }
 
     @Test
@@ -278,6 +333,34 @@ class BeheerportaalApiTest {
             .body(not(containsString(BSN)))
     }
 
+    // Over een kale socket: elke HTTP-client codeert of weigert zo'n query zelf al.
+    @ParameterizedTest
+    @ValueSource(strings = ["status=%zz", "status=MISLUKT&page=%", "status=MISLUKT&anders=%4"])
+    fun `een query met kapotte codering is een 400 en geen storing`(query: String) {
+        val antwoord = Socket(aanmeldingen.host, aanmeldingen.port).use { socket ->
+            socket.soTimeout = 10_000
+            socket.getOutputStream().write(
+                (
+                    "GET ${aanmeldingen.path}?$query HTTP/1.1\r\nHost: ${aanmeldingen.host}\r\n" +
+                        "Authorization: Bearer $PORTAAL\r\nConnection: close\r\n\r\n"
+                    ).toByteArray(),
+            )
+            socket.getInputStream().readAllBytes().decodeToString()
+        }
+
+        assertThat(antwoord, startsWith("HTTP/1.1 400 "))
+        assertThat(antwoord, containsString("urn:fbs:fout:ongeldig-verzoek"))
+    }
+
+    @Test
+    fun `zonder geldig token is het antwoord een kale 401 volgens de spec`() {
+        given().filter(alleenAntwoord).queryParam("status", "MISLUKT")
+            .`when`().get(aanmeldingen).then()
+            .statusCode(401)
+            .header("WWW-Authenticate", equalTo("Bearer"))
+            .body(equalTo(""))
+    }
+
     @ParameterizedTest
     @ValueSource(strings = ["POST", "PUT", "DELETE", "PATCH"])
     fun `elke andere methode is een 405 met Allow`(methode: String) {
@@ -300,6 +383,7 @@ class BeheerportaalApiTest {
     @Test
     fun `een onverwachte fout is gemaskeerd, met een id`() {
         aanmelding(status = "MISLUKT")
+
         QuarkusTransaction.requiringNew().run {
             entityManager.createNativeQuery("UPDATE publicatie_deliveries SET laatste_oorzaak = 'ONZIN'").executeUpdate()
         }

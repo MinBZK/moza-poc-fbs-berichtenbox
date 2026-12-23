@@ -37,6 +37,7 @@ class PublicatieDeliveryEntityTest {
     fun `markeerGeslaagd vanuit MISLUKT faalt`() {
         val entity = nieuweEntity()
         entity.markeerMislukt("definitief", Mislukoorzaak.TIMEOUT, volgendePoging = null)
+
         assertThrows(IllegalStateException::class.java) {
             entity.markeerGeslaagd(nu)
         }
@@ -111,8 +112,10 @@ class PublicatieDeliveryEntityTest {
         assertEquals(Mislukoorzaak.TIMEOUT, entity.laatsteOorzaak)
         assertEquals(null, entity.laatsteHttpStatus)
 
+        entity.markeerMislukt("weer", Mislukoorzaak.HTTP_FOUT, volgendePoging = later, httpStatus = 503)
         entity.markeerGeslaagd(later)
 
         assertEquals(null, entity.laatsteOorzaak)
+        assertEquals(null, entity.laatsteHttpStatus)
     }
 }

@@ -22,10 +22,16 @@ class BeheerpoortZonderTokenTest {
     @TestHTTPResource(value = "/metrics", management = true)
     lateinit var meetgegevens: URL
 
+    // Deze dienst heeft geen beheerportaal-API: een geldig token komt hier voorbij de controle op een 404 uit.
+    @TestHTTPResource(value = "/beheerportaal/v1/aanmeldingen", management = true)
+    lateinit var beheerportaal: URL
+
     @Test
     fun `zonder token weigert de beheerpoort ook een verzoek met een header`() {
-        given().`when`().get(meetgegevens).then().statusCode(401)
-        given().header("Authorization", "Bearer iets").`when`().get(meetgegevens).then().statusCode(401)
+        for (adres in listOf(meetgegevens, beheerportaal)) {
+            given().`when`().get(adres).then().statusCode(401)
+            given().header("Authorization", "Bearer iets").`when`().get(adres).then().statusCode(401)
+        }
     }
 
     @Test
@@ -45,6 +51,8 @@ class BeheerpoortZonderTokenTest {
             // om de verkeerde reden dicht houden (een token dat niet klopt).
             "fbs.beheerpoort.token" to "",
             "fbs.beheerpoort.extra-token" to "",
+            "fbs.beheerportaal.token" to "",
+            "fbs.beheerportaal.token-volgend" to "",
         )
     }
 }

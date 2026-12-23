@@ -4,6 +4,9 @@ package nl.rijksoverheid.moz.fbs.berichtenmagazijn.publicatie
  * Waarom een aanmelding niet afgeleverd is, als labelwaarde in de meetwaarden. Een vaste lijst, zodat
  * elke reeks vanaf de start op 0 kan staan: `increase()` ziet de eerste fout van een reeks die pas bij
  * die fout ontstaat niet.
+ *
+ * De naam staat ook in `publicatie_deliveries.laatste_oorzaak` en in de beheerportaal-API: hernoemen of
+ * verwijderen vraagt een migratie van bestaande rijen.
  */
 enum class Mislukoorzaak(val label: String) {
     HTTP_FOUT("http_fout"),

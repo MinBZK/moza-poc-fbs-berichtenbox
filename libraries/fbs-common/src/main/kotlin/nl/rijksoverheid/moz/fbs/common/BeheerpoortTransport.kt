@@ -33,6 +33,7 @@ object BeheerpoortTransport {
 
                 false
             }
+
             PODNETWERK -> true
             else -> error(
                 "BEHEERPORTAAL_TOKEN is gezet, dus fbs.beheerpoort.tls (FBS_BEHEERPOORT_TLS) moet '$APP' of '$PODNETWERK' " +

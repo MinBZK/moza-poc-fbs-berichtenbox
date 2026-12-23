@@ -3,7 +3,11 @@ package nl.rijksoverheid.moz.fbs.berichtenmagazijn.beheerportaal
 import io.mockk.every
 import io.mockk.mockk
 import io.quarkus.runtime.StartupEvent
+import nl.rijksoverheid.moz.fbs.testhulp.Logvanger
 import org.eclipse.microprofile.config.Config
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertDoesNotThrow
 import org.junit.jupiter.api.assertThrows
@@ -42,6 +46,26 @@ class BeheerportaalStartTest {
         assertThrows<IllegalStateException> { start(token = null, volgend = token) }
         assertDoesNotThrow { start(token, tls = "podnetwerk") }
         assertDoesNotThrow { start(token, profiel = "dev") }
+    }
+
+    private fun logVan(token: String?, tls: String? = null, ingesteld: Map<String, String> = emptyMap()): String = Logvanger().use { log ->
+        start(token, tls = tls, ingesteld = ingesteld)
+        log.tekst()
+    }
+
+    // Op deze namen hangt de alert-routing van de beheerder.
+    @Test
+    fun `de log noemt een open klep en een ontbrekend token, en anders niets`() {
+        val zonderTls = logVan(token, tls = "podnetwerk")
+
+        assertTrue(zonderTls.contains("BEHEERPOORT_ONVERSLEUTELD"), zonderTls)
+        assertFalse(zonderTls.contains(token), "de waarde van het token hoort niet in de log")
+
+        assertEquals("", logVan(token, tls = "app", ingesteld = mapOf("quarkus.management.tls-configuration-name" to "beheer")))
+
+        val zonderToken = logVan(token = null)
+
+        assertTrue(zonderToken.contains("BEHEERPORTAAL_ZONDER_TOKEN"), zonderToken)
     }
 
     @ParameterizedTest

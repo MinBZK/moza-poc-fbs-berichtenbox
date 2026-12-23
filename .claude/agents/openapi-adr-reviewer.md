@@ -11,7 +11,7 @@ Draai de linter eerst — die bevindingen hoef je niet met de hand na te lopen:
 
 ```bash
 npm ci --prefix tools/adr-lint
-npm run lint:<service> --prefix tools/adr-lint   # berichtenmagazijn, berichtenuitvraag of stelselregister
+npm run lint:<service> --prefix tools/adr-lint   # de namen staan in tools/adr-lint/package.json
 ```
 
 Beoordeel daarna de gewijzigde delen van de spec, plus de Kotlin-resource die het pad implementeert
