@@ -10,29 +10,60 @@ import { useState } from "react";
 import { datum, datumVan } from "../../shell/datum";
 import { useVerversen, Verversknop } from "../../shell/verversen";
 import { Voortgang } from "../../shell/Voortgang";
-import { haalWissen, type Wisoverzicht } from "./api";
+import { haalWissen, type Wisfout, type Wisoverzicht } from "./api";
 
-const FOUTEN: Record<string, string> = {
+const SOORTEN: Record<string, string> = {
   wissen: "bericht niet te wissen",
-  logboek: "gewist, maar niet vastgelegd in het logboek",
-  ronde: "ronde afgebroken",
+  logboek: "bericht gewist zonder registratie in het logboek",
+  ronde: "ronde voortijdig gestopt",
 };
 
-const OORDEEL: Record<NonNullable<Wisoverzicht["stand"]>, [variant: "success" | "warning" | "critical" | "neutral", text: string, toelichting?: string]> = {
-  LOOPT: ["success", "Het wissen loopt"],
-  FOUTEN: [
-    "warning",
-    "Bij het wissen ging iets mis",
-    "Een bericht dat niet te wissen was, komt de volgende ronde weer aan de beurt. Zoek in de log van het magazijn op hard-delete.",
-  ],
-  STAAT_STIL: [
-    "critical",
-    "Het wissen staat stil",
-    "Verwijderde berichten blijven langer staan dan de bewaartermijn. Zoek in de log van het magazijn op hard-delete.",
-  ],
-  NOG_GEEN_RONDE: ["neutral", "Er is nog geen ronde geweest", "Het magazijn wordt nog maar kort gemeten."],
-  GEEN_MEETGEGEVENS: ["warning", "Er zijn geen meetgegevens van je magazijn"],
-};
+const GEVOLGEN: [soort: string, gevolg: string][] = [
+  ["wissen", "Een bericht dat niet te wissen was, komt de volgende ronde weer aan de beurt."],
+  ["logboek", "Van een gewist bericht ontbreekt de registratie in het logboek; die komt niet vanzelf."],
+  ["ronde", "Een ronde stopte voortijdig; de volgende gaat verder waar deze bleef."],
+];
+
+const ZOEK = "Laat de technisch beheerder in de log van het magazijn zoeken op hard-delete";
+
+type Melding = [variant: "success" | "warning" | "critical" | "neutral", text: string, toelichting?: string];
+
+function oordeel({ ingericht, omgeving, stand, fouten = [] }: Wisoverzicht): Melding {
+  if (!ingericht) {
+    return [
+      "neutral",
+      "Het wissen is hier niet te zien",
+      "Dit portaal heeft geen verbinding met de monitoring. Stel BEHEERPORTAAL_PROMETHEUS_URL in.",
+    ];
+  }
+
+  switch (stand) {
+    case "LOOPT":
+      return ["success", "Het wissen loopt"];
+    case "FOUTEN": {
+      const gevolgen = GEVOLGEN.filter(([soort]) => fouten.some((f) => f.soort === soort)).map(([, gevolg]) => gevolg);
+      const uitleg = fouten.length === 0 ? ["De laatste ronde had fouten, langer dan een etmaal geleden."] : gevolgen;
+
+      return ["warning", "Bij het wissen ging iets mis", [...uitleg, `${ZOEK} en LDV_WISSEN_ONTBREEKT.`].join(" ")];
+    }
+    case "STAAT_STIL":
+      return [
+        "critical",
+        "Het wissen staat stil",
+        `Er kunnen berichten langer bewaard blijven dan de bewaartermijn. ${ZOEK}. Staat daar niets van de laatste nacht, dan is de ronde niet gestart.`,
+      ];
+    case "NOG_GEEN_RONDE":
+      return ["neutral", "Er is nog geen ronde gemeten", "Waarschijnlijk draait het magazijn nog maar kort."];
+    case "GEEN_MEETGEGEVENS":
+      return [
+        "warning",
+        "Er zijn geen meetgegevens van je magazijn",
+        `De monitoring meet nu niets in de omgeving ${omgeving}. Staat het magazijn aan, en leest de monitoring deze omgeving?`,
+      ];
+    default:
+      return ["warning", "Dit scherm kent de stand van het wissen niet", "Ververs de pagina; mogelijk is er een nieuwe versie."];
+  }
+}
 
 const aantal = (n: number, een: string, meer: string) => (n === 1 ? `1 ${een}` : `${n.toLocaleString("nl-NL")} ${meer}`);
 
@@ -46,30 +77,33 @@ const duur = (seconden: number) =>
       ? aantal(Math.floor(seconden / UUR), "uur", "uur")
       : aantal(Math.floor(seconden / DAG), "dag", "dagen");
 
-const wanneer = (op?: string) => (op ? datum(op) : "Niet in de laatste zeven dagen");
+const NIET_BEKEND = "Niet bekend";
 
 function rijen(w: Wisoverzicht): [vraag: string, antwoord: string, toelichting?: string][] {
-  const fouten = w.fouten ?? [];
+  const wanneer = (op?: string) =>
+    op ? datum(op) : w.stand === "NOG_GEEN_RONDE" ? "Nog niet gemeten" : "Niet in de laatste zeven dagen";
+  const berichten = (n?: number) => (n === undefined ? NIET_BEKEND : aantal(n, "bericht", "berichten"));
   const achterstand = w.achterstandSeconden ?? 0;
 
   return [
     ["Laatste ronde", wanneer(w.laatsteRondeOp)],
     ["Laatste ronde zonder fouten", wanneer(w.laatsteGeslaagdeRondeOp)],
-    ["Definitief gewist", aantal(w.aantalGewist ?? 0, "bericht", "berichten"), "In de laatste zeven dagen, bij benadering"],
+    ["Definitief gewist", berichten(w.aantalGewist), "In de laatste zeven dagen, bij benadering"],
     [
       "Wacht nog op wissen",
-      w.aantalWachtend === undefined ? "Nog niet geteld" : aantal(w.aantalWachtend, "bericht", "berichten"),
-      w.aantalWachtend === undefined
-        ? "Het magazijn telt dit bij een ronde, en maakte er sinds zijn laatste start nog geen af"
-        : achterstand > 0
-          ? `Het oudste had ${duur(achterstand)} eerder gewist moeten zijn`
-          : undefined,
+      berichten(w.aantalWachtend),
+      `${achterstand > 0 ? `Het oudste had ${duur(achterstand)} eerder gewist moeten zijn. ` : ""}Geteld na de laatste ronde of bij de laatste start`,
     ],
-    [
-      "Fouten in het laatste etmaal",
-      fouten.length === 0 ? "Geen" : fouten.map((f) => `${f.aantal} × ${FOUTEN[f.soort] ?? f.soort}`).join(", "),
-    ],
+    ["Fouten in het laatste etmaal", foutenlijst(w.fouten)],
   ];
+}
+
+function foutenlijst(fouten?: Wisfout[]): string {
+  if (!fouten) return NIET_BEKEND;
+
+  if (fouten.length === 0) return "Geen";
+
+  return fouten.map((f) => `${f.aantal} × ${SOORTEN[f.soort] ?? `andere fout (${f.soort})`}`).join("; ");
 }
 
 export function WissenPagina() {
@@ -92,6 +126,7 @@ export function WissenPagina() {
 
   const wissen = stand?.wissen;
   const heeftCijfers = wissen?.stand !== undefined && wissen.stand !== "GEEN_MEETGEGEVENS";
+  const [variant, tekst, toelichting] = wissen ? oordeel(wissen) : [];
 
   return (
     <nldd-simple-section>
@@ -100,8 +135,8 @@ export function WissenPagina() {
       </nldd-title>
       <nldd-rich-text>
         <p>
-          Een verwijderd bericht blijft nog een vaste termijn bewaard. Daarna wist het magazijn het definitief, in
-          een ronde die standaard elke nacht draait. Hier staat of dat op tijd gebeurt.
+          Een verwijderd bericht blijft bewaard tot de bewaartermijn van dit magazijn voorbij is. Daarna wist het
+          magazijn het definitief, in een ronde die standaard elke nacht draait. Hier staat of dat op tijd gebeurt.
         </p>
       </nldd-rich-text>
       <Verversknop verversing={verversing} stand={stand && datumVan(stand.opgehaaldOm)} mislukt={fout !== undefined} />
@@ -110,10 +145,11 @@ export function WissenPagina() {
         <nldd-banner
           variant="critical"
           text="De gegevens over het wissen zijn niet opgehaald"
-          supporting-text={stand && heeftCijfers ? `${fout}. Hieronder de stand van ${datumVan(stand.opgehaaldOm)}.` : fout}
+          supporting-text={stand && heeftCijfers ? `${fout}. Hieronder de stand van ${datumVan(stand.opgehaaldOm)}: ${tekst}.` : fout}
         />
       )}
-      {!fout && wissen && <Oordeel wissen={wissen} />}
+      {/* Met een key: een schermlezer meldt een ernstiger stand alleen zeker als de banner nieuw is. */}
+      {!fout && wissen && <nldd-banner key={variant} variant={variant} text={tekst} supporting-text={toelichting} />}
       <Voortgang laadt={!fout && !stand} bezig="De gegevens over het wissen worden opgehaald." klaar={fout ? "" : "De gegevens over het wissen zijn opgehaald."} />
       {wissen && heeftCijfers && (
         <>
@@ -140,31 +176,5 @@ export function WissenPagina() {
         </>
       )}
     </nldd-simple-section>
-  );
-}
-
-function Oordeel({ wissen: { stand, omgeving } }: { wissen: Wisoverzicht }) {
-  if (stand === undefined) {
-    return (
-      <nldd-banner
-        variant="neutral"
-        text="Het wissen is hier niet te zien"
-        supporting-text="Dit portaal heeft geen verbinding met de monitoring. Stel BEHEERPORTAAL_PROMETHEUS_URL in."
-      />
-    );
-  }
-
-  const [variant, tekst, toelichting] = OORDEEL[stand];
-
-  return (
-    <nldd-banner
-      variant={variant}
-      text={tekst}
-      supporting-text={
-        stand === "GEEN_MEETGEGEVENS"
-          ? `De monitoring meet nu niets in de omgeving ${omgeving}. Staat het magazijn aan, en leest de monitoring deze omgeving?`
-          : toelichting
-      }
-    />
   );
 }

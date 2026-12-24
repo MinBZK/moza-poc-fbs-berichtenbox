@@ -28,7 +28,6 @@ class WisstandTest {
         geslaagdUurGeleden: Double? = rondeUurGeleden,
         achterstand: String = "0",
         bestond: Boolean = true,
-        geteld: Boolean = true,
     ): List<Prometheusreeks> {
         fun sinds1970(urenGeleden: Double?) = urenGeleden?.let { (nu.epochSecond - it * 3600).toString() } ?: "0"
 
@@ -36,9 +35,10 @@ class WisstandTest {
             reeks("ronde", sinds1970(rondeUurGeleden)),
             reeks("geslaagd", sinds1970(geslaagdUurGeleden)),
             reeks("gemeten", "1"),
-            reeks("wachtend", "3").takeIf { geteld },
-            reeks("achterstand", achterstand).takeIf { geteld },
+            reeks("wachtend", "3"),
+            reeks("achterstand", achterstand),
             reeks("gewist", "41.6"),
+            reeks("fouten", "0", "wissen"),
             reeks("bestond", "5").takeIf { bestond },
         )
     }
@@ -57,6 +57,8 @@ class WisstandTest {
         "9, 33, 0, true, FOUTEN",
         "9, , 0, true, FOUTEN",
         "9, 33, 172801, true, STAAT_STIL",
+        "40, 60, 0, true, STAAT_STIL",
+        ", , 172801, false, STAAT_STIL",
         ", , 0, true, STAAT_STIL",
         ", , 0, false, NOG_GEEN_RONDE",
         "1, 1, 0, false, LOOPT",
@@ -85,19 +87,23 @@ class WisstandTest {
         assertNull(overzicht.laatsteGeslaagdeRondeOp)
     }
 
-    // Een magazijn meet na een start 0 wachtende berichten; dat is niet geteld, en dus geen 0.
     @Test
-    fun `zonder telling sinds de start ontbreekt wat er wacht, en blijft de stand die van de laatste ronde`() {
-        val overzicht = vul(reeksen(geteld = false))
+    fun `een afgebroken eerste ronde telt als fout, en gaat na een stilstand niet voor`() {
+        val fout = reeks("fouten", "1", "ronde")
 
-        assertEquals(StandEnum.LOOPT, overzicht.stand)
-        assertNull(overzicht.aantalWachtend)
-        assertNull(overzicht.achterstandSeconden)
+        assertEquals(StandEnum.FOUTEN, vul(reeksen(null, null, bestond = false) + fout).stand)
+        assertEquals(StandEnum.STAAT_STIL, vul(reeksen(null, null) + fout).stand)
+    }
+
+    // Het magazijn zet elke soort vanaf de start op 0, dus geen enkele reeks is niet hetzelfde als geen fouten.
+    @Test
+    fun `zonder een enkele foutenreeks volgt een fout`() {
+        assertThrows<FbsFoutException> { vul(reeksen().filterNot { it.metric?.get("meting") == "fouten" }) }
     }
 
     @Test
     fun `fouten staan per soort, op naam, en een halve telt als een hele`() {
-        val overzicht = vul(reeksen() + reeks("fouten", "2.1", "wissen") + reeks("fouten", "0", "ronde") + reeks("fouten", "0.4", "logboek"))
+        val overzicht = vul(reeksen().filterNot { it.metric?.get("meting") == "fouten" } + reeks("fouten", "2.1", "wissen") + reeks("fouten", "0", "ronde") + reeks("fouten", "0.4", "logboek"))
 
         assertEquals(StandEnum.FOUTEN, overzicht.stand)
         assertEquals(listOf("logboek" to 1, "wissen" to 2), overzicht.fouten.map { it.soort to it.aantal })

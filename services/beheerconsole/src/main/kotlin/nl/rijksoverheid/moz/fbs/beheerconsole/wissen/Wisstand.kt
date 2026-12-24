@@ -13,7 +13,8 @@ import kotlin.math.roundToLong
 /**
  * Maakt van de meetwaarden van het definitief wissen één stand, met dezelfde grenzen als de meldingen
  * `MagazijnWissenStaatStil` en `MagazijnWisrondeBlijftUit` in `beheer/`. Een stilstand gaat voor een fout: dan is
- * er meer mis dan één ronde.
+ * er meer mis dan één ronde. Stond het magazijn zelf langer dan 36 uur uit, dan zegt het scherm al dat het wissen
+ * stilstaat, terwijl de melding wacht tot het weer 36 uur draait.
  */
 internal class Wisstand(private val bron: Bronlezer, private val nu: Instant) {
 
@@ -21,24 +22,22 @@ internal class Wisstand(private val bron: Bronlezer, private val nu: Instant) {
         val reeksen = gelezen.map(bron::verplicht)
         val waarden = reeksen.groupBy { bron.verplicht(it.metric)[METING] }
 
-        // Alleen deze eist een verse meting; zonder is het magazijn nu niet te meten, en zeggen de andere cijfers
-        // alleen iets over vroeger.
+        // Zonder verse meting is het magazijn nu niet te meten, en zeggen de cijfers over de rondes alleen iets over
+        // vroeger.
         if (GEMETEN !in waarden) return overzicht.stand(StandEnum.GEEN_MEETGEGEVENS)
 
         fun waarde(meting: String): Double = bron.verplicht(waarden[meting]?.singleOrNull()?.getal())
 
         val ronde = tijdstip(waarde(RONDE))
         val geslaagd = tijdstip(waarde(GESLAAGD))
-        val geteld = WACHTEND in waarden || ACHTERSTAND in waarden
-        val wachtend = if (geteld) waarde(WACHTEND).roundToLong() else null
-        val achterstand = if (geteld) waarde(ACHTERSTAND).roundToLong() else null
-        val fouten = waarden[FOUTEN].orEmpty().mapNotNull(::fout).sortedBy(Wisfout::getSoort)
+        val achterstand = waarde(ACHTERSTAND).roundToLong()
+        val fouten = bron.verplicht(waarden[FOUTEN]).mapNotNull(::fout).sortedBy(Wisfout::getSoort)
 
         return overzicht
-            .stand(stand(ronde, achterstand ?: 0, BESTOND in waarden, fouten.isNotEmpty() || (ronde != null && ronde != geslaagd)))
+            .stand(stand(ronde, achterstand, BESTOND in waarden, fouten.isNotEmpty() || (ronde != null && ronde != geslaagd)))
             .laatsteRondeOp(ronde)
             .laatsteGeslaagdeRondeOp(geslaagd)
-            .aantalWachtend(wachtend)
+            .aantalWachtend(waarde(WACHTEND).roundToLong())
             .achterstandSeconden(achterstand)
             .aantalGewist(waarde(GEWIST).roundToLong())
             .fouten(fouten)

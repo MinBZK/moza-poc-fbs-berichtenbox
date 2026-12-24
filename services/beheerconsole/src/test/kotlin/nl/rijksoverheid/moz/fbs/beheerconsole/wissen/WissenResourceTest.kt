@@ -1,5 +1,8 @@
 package nl.rijksoverheid.moz.fbs.beheerconsole.wissen
 
+import com.atlassian.oai.validator.OpenApiInteractionValidator
+import com.atlassian.oai.validator.report.LevelResolver
+import com.atlassian.oai.validator.report.ValidationReport
 import com.atlassian.oai.validator.restassured.OpenApiValidationFilter
 import com.github.tomakehurst.wiremock.client.ResponseDefinitionBuilder
 import com.github.tomakehurst.wiremock.client.WireMock.aResponse
@@ -100,6 +103,17 @@ class WissenResourceTest {
     @Test
     fun `een halve set cijfers wordt een 502`() {
         lees(antwoord(""""meting":"gemeten"""" to "1")).statusCode(502).body("type", is_("urn:fbs:fout:keten-fout"))
+    }
+
+    @Test
+    fun `een verkeerd mediatype geeft een 406`() {
+        val alleenAntwoord = OpenApiValidationFilter(
+            OpenApiInteractionValidator.createForSpecificationUrl("openapi/beheerconsole-api.yaml")
+                .withLevelResolver(LevelResolver.create().withLevel("validation.request", ValidationReport.Level.IGNORE).build())
+                .build(),
+        )
+
+        given().filter(alleenAntwoord).accept("application/xml").`when`().get("/api/v1/wissen").then().statusCode(406)
     }
 
     @Test

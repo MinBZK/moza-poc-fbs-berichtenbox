@@ -42,7 +42,7 @@ test("een gezond magazijn toont een groene stand en zijn cijfers", async () => {
     ["Laatste ronde", "1 jun 2026, 03:00", null],
     ["Laatste ronde zonder fouten", "1 jun 2026, 03:00", null],
     ["Definitief gewist", "1.280 berichten", "In de laatste zeven dagen, bij benadering"],
-    ["Wacht nog op wissen", "0 berichten", null],
+    ["Wacht nog op wissen", "0 berichten", "Geteld na de laatste ronde of bij de laatste start"],
     ["Fouten in het laatste etmaal", "Geen", null],
   ]);
   expect(tekst(scherm)).toContain("Gemeten in de omgeving test.");
@@ -68,20 +68,49 @@ test("fouten en wachtende berichten staan er met uitleg, ook een soort die dit s
   expect(rijen(scherm).slice(1)).toEqual([
     ["Laatste ronde zonder fouten", "Niet in de laatste zeven dagen", null],
     ["Definitief gewist", "1 bericht", expect.anything()],
-    ["Wacht nog op wissen", "1 bericht", "Het oudste had 25 uur eerder gewist moeten zijn"],
+    ["Wacht nog op wissen", "1 bericht", "Het oudste had 25 uur eerder gewist moeten zijn. Geteld na de laatste ronde of bij de laatste start"],
     [
       "Fouten in het laatste etmaal",
-      "1 × gewist, maar niet vastgelegd in het logboek, 3 × nieuw, 1 × ronde afgebroken, 2 × bericht niet te wissen",
+      "1 × bericht gewist zonder registratie in het logboek; 3 × andere fout (nieuw); 1 × ronde voortijdig gestopt; 2 × bericht niet te wissen",
       null,
     ],
   ]);
 });
 
-test("wat er wacht is na een herstart nog niet geteld, en dat is geen 0", async () => {
-  const scherm = await toonMet({ aantalWachtend: undefined, achterstandSeconden: undefined });
+test("elke soort fout krijgt zijn eigen gevolg", async () => {
+  const toelichting = async (...soorten: string[]) =>
+    banners(await toonMet({ stand: "FOUTEN", fouten: soorten.map((soort) => ({ soort, aantal: 1 })) }))[0][2] as string;
 
-  expect(banners(scherm)).toEqual([["success", "Het wissen loopt", null]]);
-  expect(rijen(scherm)[3]).toEqual(["Wacht nog op wissen", "Nog niet geteld", expect.stringContaining("bij een ronde")]);
+  expect(await toelichting("wissen")).toMatch(/^Een bericht dat niet te wissen was.*beurt\. Laat.*LDV_WISSEN_ONTBREEKT\.$/);
+  expect(await toelichting("logboek")).toMatch(/^Van een gewist bericht.*niet vanzelf\. Laat/);
+  expect(await toelichting("logboek", "ronde")).toMatch(/^Van een gewist bericht.*Een ronde stopte.*Laat/);
+  expect(await toelichting()).toMatch(/^De laatste ronde had fouten, langer dan een etmaal geleden\. Laat/);
+  expect(await toelichting("nieuw")).toMatch(/^Laat/);
+});
+
+test("een cijfer dat ontbreekt leest niet als 0 of Geen", async () => {
+  const scherm = await toonMet({ aantalWachtend: undefined, achterstandSeconden: undefined, aantalGewist: undefined, fouten: undefined });
+
+  expect(rijen(scherm).slice(2).map(([, antwoord]) => antwoord)).toEqual(["Niet bekend", "Niet bekend", "Niet bekend"]);
+});
+
+test.each(["NIEUW", undefined])("stand %s kent dit scherm niet, en breekt het niet", async (stand) => {
+  expect(banners(await toonMet({ stand }))).toEqual([["warning", expect.stringContaining("kent de stand"), expect.any(String)]]);
+});
+
+test("een ernstiger stand is een nieuwe banner, zodat een schermlezer hem meldt", async () => {
+  let stand = "LOOPT";
+
+  bootsApiNa(() => json({ ...loopt, stand }));
+
+  const scherm = await toon(<WissenPagina />);
+  const eerst = scherm.querySelector("nldd-banner");
+
+  stand = "STAAT_STIL";
+  await wacht(HALVE_MINUUT);
+
+  expect(banners(scherm)).toEqual([["critical", "Het wissen staat stil", expect.stringContaining("niet gestart")]]);
+  expect(scherm.querySelector("nldd-banner")).not.toBe(eerst);
 });
 
 test.each([
@@ -93,12 +122,12 @@ test.each([
 ])("een achterstand van %i seconden leest als %s", async (achterstandSeconden, duur) => {
   const scherm = await toonMet({ stand: "STAAT_STIL", aantalWachtend: 4, achterstandSeconden });
 
-  expect(rijen(scherm)[3]).toEqual(["Wacht nog op wissen", "4 berichten", `Het oudste had ${duur} eerder gewist moeten zijn`]);
+  expect(rijen(scherm)[3]).toEqual(["Wacht nog op wissen", "4 berichten", expect.stringContaining(`Het oudste had ${duur} eerder gewist moeten zijn. `)]);
 });
 
 test.each([
   ["STAAT_STIL", "critical", "Het wissen staat stil"],
-  ["NOG_GEEN_RONDE", "neutral", "Er is nog geen ronde geweest"],
+  ["NOG_GEEN_RONDE", "neutral", "Er is nog geen ronde gemeten"],
 ])("de stand %s heeft een eigen melding, met de cijfers eronder", async (stand, variant, tekst) => {
   const scherm = await toonMet({ stand });
 
@@ -106,16 +135,25 @@ test.each([
   expect(rijen(scherm)).toHaveLength(5);
 });
 
+test("zonder ronde zegt de tabel bij een nieuw magazijn iets anders dan bij een stilstand", async () => {
+  const laatste = async (stand: string) =>
+    rijen(await toonMet({ stand, laatsteRondeOp: undefined, laatsteGeslaagdeRondeOp: undefined }))[0][1];
+
+  expect(await laatste("NOG_GEEN_RONDE")).toBe("Nog niet gemeten");
+  expect(await laatste("STAAT_STIL")).toBe("Niet in de laatste zeven dagen");
+});
+
 test.each([
   [{ ingericht: false }, "neutral", "Het wissen is hier niet te zien", "BEHEERPORTAAL_PROMETHEUS_URL"],
   [{ ingericht: true, stand: "GEEN_MEETGEGEVENS" }, "warning", "Er zijn geen meetgegevens van je magazijn", "omgeving test"],
 ])("zonder cijfers is er geen tabel: %o", async (antwoord, variant, text, toelichting) => {
-  bootsApiNa(() => json({ omgeving: "test", ...antwoord }));
+  bootsApiNa(() => json({ omgeving: "test", dashboardUrl: "https://grafana.example/d/x", ...antwoord }));
 
   const scherm = await toon(<WissenPagina />);
 
   expect(banners(scherm)).toEqual([[variant, text, expect.stringContaining(toelichting)]]);
   expect(scherm.querySelector("nldd-table")).toBeNull();
+  expect(scherm.querySelector("nldd-link")?.getAttribute("href")).toBe("https://grafana.example/d/x");
 });
 
 test("na een fout blijft de laatste stand staan, met zijn tijd", async () => {
@@ -130,9 +168,14 @@ test("na een fout blijft de laatste stand staan, met zijn tijd", async () => {
   await wacht(4 * HALVE_MINUUT);
 
   expect(banners(scherm)).toEqual([
-    ["critical", "De gegevens over het wissen zijn niet opgehaald", expect.stringContaining("Hieronder de stand van 1 jun 2026, 14:01.")],
+    ["critical", "De gegevens over het wissen zijn niet opgehaald", expect.stringContaining("Hieronder de stand van 1 jun 2026, 14:01: Het wissen loopt.")],
   ]);
   expect(rijen(scherm)).toHaveLength(5);
+
+  stuk = false;
+  await wacht(HALVE_MINUUT);
+
+  expect(banners(scherm)).toEqual([["success", "Het wissen loopt", null]]);
 });
 
 test("was er geen stand met cijfers, dan verwijst de fout er ook niet naar", async () => {

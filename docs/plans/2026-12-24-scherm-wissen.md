@@ -17,8 +17,8 @@ beheerder kon in het portaal nog niet zien of het loopt.
   dagen) en `MagazijnWisrondeBlijftUit` (36 uur). Ging de laatste ronde of het laatste etmaal iets mis, dan zegt
   het scherm dat; een stilstand gaat voor.
 - **Een herstart is geen stilstand en geen nul.** De meetwaarden staan in het geheugen van een pod. Het maximum
-  over zeven dagen houdt de laatste ronde vast. Wat er wacht, telt een pod pas bij zijn eerste ronde; tot dan
-  staat er *Nog niet geteld*.
+  over zeven dagen houdt de laatste ronde vast. Wat er wacht, telt een pod bij zijn start opnieuw, uit de
+  database.
 - **Oude cijfers van een weggevallen magazijn tellen niet:** zonder meting van de laatste twee minuten zegt het
   scherm dat er geen meetgegevens zijn.
 

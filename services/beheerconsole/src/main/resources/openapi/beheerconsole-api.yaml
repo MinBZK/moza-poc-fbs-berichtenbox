@@ -767,7 +767,7 @@ components:
       properties:
         ingericht:
           type: boolean
-          description: Of het portaal een Prometheus heeft om te lezen; zo niet, dan ontbreekt de rest
+          description: Of het portaal een Prometheus heeft om te lezen; zo niet, dan ontbreken de stand en de cijfers
         omgeving:
           type: string
           description: De omgeving waarvan de meetgegevens gevraagd zijn
@@ -776,15 +776,17 @@ components:
           type: string
           description: |
             `STAAT_STIL`: een bericht had al meer dan twee dagen gewist moeten zijn, of er was meer dan 36 uur geen
-            ronde. `FOUTEN`: in de laatste ronde of het laatste etmaal ging er iets mis. `NOG_GEEN_RONDE`: het
-            magazijn wordt korter dan 36 uur gemeten en er was nog geen ronde. `LOOPT`: geen van deze.
+            afgemaakte ronde. `FOUTEN`: in de laatste ronde of het laatste etmaal ging er iets mis. `NOG_GEEN_RONDE`:
+            er is geen afgemaakte ronde gemeten, en ook niet dat het magazijn 36 uur geleden al draaide. `LOOPT`: geen van deze.
             `GEEN_MEETGEGEVENS`: Prometheus meet het magazijn nu niet, en de cijfers ontbreken. Ontbreekt als
             `ingericht` onwaar is.
           enum: [LOOPT, FOUTEN, STAAT_STIL, NOG_GEEN_RONDE, GEEN_MEETGEGEVENS]
         laatsteRondeOp:
           type: string
           format: date-time
-          description: Einde van de laatste ronde, ook met fouten; ontbreekt als er de laatste zeven dagen geen was
+          description: |
+            Einde van de laatste afgemaakte ronde, ook met fouten; een afgebroken ronde staat alleen onder `fouten`.
+            Ontbreekt als er de laatste zeven dagen geen was.
           example: '2026-06-01T01:00:04Z'
         laatsteGeslaagdeRondeOp:
           type: string
@@ -796,8 +798,8 @@ components:
           format: int64
           minimum: 0
           description: |
-            Berichten die na de laatste ronde nog gewist moesten worden. Ontbreekt, net als `achterstandSeconden`,
-            als het magazijn sinds zijn laatste start nog geen ronde afmaakte: het telt pas bij een ronde.
+            Berichten die bij de laatste telling gewist hadden moeten zijn. Het magazijn telt bij zijn start en na
+            elke ronde; mislukte de telling bij de start, dan staat hier 0.
           example: 0
         achterstandSeconden:
           type: integer
