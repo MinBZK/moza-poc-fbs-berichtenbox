@@ -130,7 +130,8 @@ internal class ProfielMagazijnResolver(
                 }
             }
             .onFailure(ProcessingException::class.java).recoverWithUni { error ->
-                val ex = if (error.cause is JsonProcessingException) {
+                // Zonder oorzaak kwam er wel een antwoord, maar geen bruikbaar: leeg, of geen JSON.
+                val ex = if (error.cause == null || error.cause is JsonProcessingException) {
                     ProfielServiceFoutException.malformed(error)
                 } else {
                     ProfielServiceFoutException.netwerk(error)

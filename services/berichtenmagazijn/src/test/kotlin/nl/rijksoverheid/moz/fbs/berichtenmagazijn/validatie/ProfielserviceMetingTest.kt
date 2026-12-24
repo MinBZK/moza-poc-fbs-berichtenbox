@@ -92,10 +92,10 @@ class ProfielserviceMetingTest {
     fun `een afgekapt antwoord ligt aan de dienst`() {
         antwoord(aResponse().withStatus(200).withFault(Fault.MALFORMED_RESPONSE_CHUNK))
 
-        assertThrows(RuntimeException::class.java) { roepAan("dienst", "netwerkfout") }
+        assertThrows(ProcessingException::class.java) { roepAan("dienst", "netwerkfout") }
     }
 
-    // De client geeft dan `null` terug, ondanks zijn type; zonder controle telde dat als geslaagd.
+    // De client geeft dan `null` terug, ondanks zijn type; dat mag niet als geslaagd tellen.
     @ParameterizedTest
     @CsvSource("204, ", "200, ", "200, null")
     fun `een leeg antwoord ligt aan de dienst`(status: Int, body: String?) {

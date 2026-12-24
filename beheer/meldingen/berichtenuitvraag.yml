@@ -71,19 +71,23 @@ groups:
       # Een kwartier lang geen enkele geslaagde aanroep. Minstens drie mislukte, met een aan het begin en een
       # aan het eind: anders meldt een storing van enkele minuten nog een kwartier door als het verkeer
       # stilvalt. De drempel telt beide kanten samen; de kant met de meeste mislukkingen bepaalt de melding.
+      # Tien minuten nablijven: bij weinig verkeer of een bijna gelijke stand gaat de melding anders steeds aan
+      # en uit terwijl er niets hersteld is.
       - alert: UitvraagDienstOnbereikbaar
         expr: sum by (omgeving, afhankelijkheid) (increase(fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenuitvraag", omgeving!~"pr-.*", kant="dienst"}[15m])) > 0 and sum by (omgeving, afhankelijkheid) (increase(fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenuitvraag", omgeving!~"pr-.*", kant!="geen"}[15m])) >= 3 and sum by (omgeving, afhankelijkheid) (increase(fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenuitvraag", omgeving!~"pr-.*", kant!="geen"}[5m] offset 10m)) > 0 and sum by (omgeving, afhankelijkheid) (increase(fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenuitvraag", omgeving!~"pr-.*", kant!="geen"}[5m])) > 0 unless sum by (omgeving, afhankelijkheid) (increase(fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenuitvraag", omgeving!~"pr-.*", kant="koppeling"}[15m])) >= sum by (omgeving, afhankelijkheid) (increase(fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenuitvraag", omgeving!~"pr-.*", kant="dienst"}[15m])) unless sum by (omgeving, afhankelijkheid) (increase(fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenuitvraag", omgeving!~"pr-.*", kant="geen"}[15m])) > 0
         for: 0m
+        keep_firing_for: 10m
         labels:
           severity: critical
         annotations:
           summary: "De uitvraag bereikt {{ $labels.afhankelijkheid }} niet"
-          description: "Een kwartier lang lukte geen enkele aanroep, en de storing ligt bij die dienst. Ondernemers kunnen hun berichten niet ophalen. Wat te doen: meld het bij de beheerder van die dienst; het dashboard toont de oorzaak."
+          description: "Een kwartier lang lukte geen enkele aanroep, en de storing ligt waarschijnlijk bij die dienst. Ondernemers kunnen hun berichten niet ophalen. Wat te doen: het dashboard toont de oorzaak. Bij netwerkfout eerst of het ingestelde adres klopt; meld het anders bij de beheerder van die dienst."
           runbook_url: https://github.com/MinBZK/moza-poc-fbs-berichtenbox/blob/main/docs/operator-handleiding-uitvraag.md#meldingen
 
       - alert: UitvraagKoppelingStuk
         expr: sum by (omgeving, afhankelijkheid) (increase(fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenuitvraag", omgeving!~"pr-.*", kant="koppeling"}[15m])) > 0 and sum by (omgeving, afhankelijkheid) (increase(fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenuitvraag", omgeving!~"pr-.*", kant!="geen"}[15m])) >= 3 and sum by (omgeving, afhankelijkheid) (increase(fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenuitvraag", omgeving!~"pr-.*", kant!="geen"}[5m] offset 10m)) > 0 and sum by (omgeving, afhankelijkheid) (increase(fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenuitvraag", omgeving!~"pr-.*", kant!="geen"}[5m])) > 0 unless sum by (omgeving, afhankelijkheid) (increase(fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenuitvraag", omgeving!~"pr-.*", kant="dienst"}[15m])) > sum by (omgeving, afhankelijkheid) (increase(fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenuitvraag", omgeving!~"pr-.*", kant="koppeling"}[15m])) unless sum by (omgeving, afhankelijkheid) (increase(fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenuitvraag", omgeving!~"pr-.*", kant="geen"}[15m])) > 0
         for: 0m
+        keep_firing_for: 10m
         labels:
           severity: critical
         annotations:

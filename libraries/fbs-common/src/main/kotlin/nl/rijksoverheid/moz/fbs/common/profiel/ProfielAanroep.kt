@@ -27,8 +27,9 @@ import javax.net.ssl.SSLException
 
 /**
  * De aanroep van de Profiel-service met een meting eromheen. Antwoord en exceptie gaan ongewijzigd door: wat een
- * fout betekent voor een aanlevering of een ophaalactie, beslist de aanroeper. Alleen een leeg antwoord wordt hier
- * een fout: de client geeft dan `null` terug, ook al belooft zijn type dat niet.
+ * fout betekent voor een aanlevering of een ophaalactie, beslist de aanroeper. Twee uitzonderingen, zodat de
+ * aanroeper ze als storing van de dienst herkent: een leeg antwoord (de client geeft `null` terug, ook al belooft
+ * zijn type dat niet) en een afgebroken antwoord worden een [ProcessingException].
  */
 object ProfielAanroep {
 
@@ -44,6 +45,9 @@ object ProfielAanroep {
      * deze library ook zonder Vert.x moet laden.
      */
     private const val ANTWOORD_AFGEBROKEN = "io.vertx.core.http.HttpClosedException"
+
+    /** Een weigering na de handshake (TLS 1.3): de REST-client bewaart daarvan alleen de tekst. */
+    private const val TLS_FOUT_IN_TEKST = "javax.net.ssl.SSL"
 
     private const val NETWERK_ONBEREIKBAAR = "Network is unreachable"
 
@@ -61,7 +65,11 @@ object ProfielAanroep {
             val partij = client.getPartij(aanvraag)
 
             // Een 204 of de body `null`. Geen `== null`: volgens het type kan dat niet, en dan waarschuwt de compiler.
-            if (Objects.isNull(partij)) throw ProcessingException("Profiel-service gaf een leeg antwoord")
+            if (Objects.isNull(partij)) {
+                log.error("Profiel-service gaf een leeg antwoord")
+
+                throw ProcessingException("Profiel-service gaf een leeg antwoord")
+            }
 
             uitkomst = Aanroepuitkomst.GESLAAGD
 
@@ -69,7 +77,7 @@ object ProfielAanroep {
         } catch (ex: RuntimeException) {
             uitkomst = duidVeilig(ex)
 
-            throw ex
+            throw if (ex.javaClass.name == ANTWOORD_AFGEBROKEN) ProcessingException(ex) else ex
         } finally {
             val duur = Duration.ofNanos(System.nanoTime() - start)
 
@@ -123,7 +131,7 @@ object ProfielAanroep {
             // Zonder oorzaak kwam er wel een antwoord, maar geen bruikbaar: leeg, of HTML in plaats van JSON.
             keten.size == 1 || keten.any { it is JacksonException } -> Aanroepuitkomst.DIENST_ONLEESBAAR
             verbrokenTijdensHandshake(keten) -> Aanroepuitkomst.geenVerbinding(viaOutway)
-            keten.any { it is SSLException } -> Aanroepuitkomst.KOPPELING_TLS_FOUT
+            keten.any { it is SSLException || TLS_FOUT_IN_TEKST in it.message.orEmpty() } -> Aanroepuitkomst.KOPPELING_TLS_FOUT
             keten.any(::isGeenVerbinding) -> Aanroepuitkomst.geenVerbinding(viaOutway)
             keten.any { it is TimeoutException || it is SocketTimeoutException } -> Aanroepuitkomst.DIENST_TIMEOUT
             else -> Aanroepuitkomst.DIENST_NETWERKFOUT

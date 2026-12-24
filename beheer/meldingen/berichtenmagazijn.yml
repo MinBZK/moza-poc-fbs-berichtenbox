@@ -95,19 +95,23 @@ groups:
       # Een kwartier lang geen enkele geslaagde aanroep. Minstens drie mislukte, met een aan het begin en een
       # aan het eind: anders meldt een storing van enkele minuten nog een kwartier door als het verkeer
       # stilvalt. De drempel telt beide kanten samen; de kant met de meeste mislukkingen bepaalt de melding.
+      # Tien minuten nablijven: bij weinig verkeer of een bijna gelijke stand gaat de melding anders steeds aan
+      # en uit terwijl er niets hersteld is.
       - alert: MagazijnDienstOnbereikbaar
         expr: sum by (omgeving, magazijn, afhankelijkheid) (increase(fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving!~"pr-.*", kant="dienst"}[15m])) > 0 and sum by (omgeving, magazijn, afhankelijkheid) (increase(fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving!~"pr-.*", kant!="geen"}[15m])) >= 3 and sum by (omgeving, magazijn, afhankelijkheid) (increase(fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving!~"pr-.*", kant!="geen"}[5m] offset 10m)) > 0 and sum by (omgeving, magazijn, afhankelijkheid) (increase(fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving!~"pr-.*", kant!="geen"}[5m])) > 0 unless sum by (omgeving, magazijn, afhankelijkheid) (increase(fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving!~"pr-.*", kant="koppeling"}[15m])) >= sum by (omgeving, magazijn, afhankelijkheid) (increase(fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving!~"pr-.*", kant="dienst"}[15m])) unless sum by (omgeving, magazijn, afhankelijkheid) (increase(fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving!~"pr-.*", kant="geen"}[15m])) > 0
         for: 0m
+        keep_firing_for: 10m
         labels:
           severity: critical
         annotations:
           summary: "Magazijn {{ $labels.magazijn }} bereikt {{ $labels.afhankelijkheid }} niet"
-          description: "Een kwartier lang lukte geen enkele aanroep, en de storing ligt bij die dienst. Bij profielservice komen aanleveringen er niet door; bij de andere mislukt een aanmelding definitief zodra haar pogingen op zijn, standaard binnen enkele minuten, en die gaat na herstel niet vanzelf alsnog. Wat te doen: meld het bij de beheerder van die dienst; het dashboard toont de oorzaak."
+          description: "Een kwartier lang lukte geen enkele aanroep, en de storing ligt waarschijnlijk bij die dienst. Bij profielservice komen aanleveringen er niet door; bij de andere mislukt een aanmelding definitief, meteen (als de inway de dienst niet kent) of na enkele pogingen, en die gaat na herstel niet vanzelf alsnog. Wat te doen: het dashboard toont de oorzaak. Bij netwerkfout eerst of het ingestelde adres klopt; meld het anders bij de beheerder van die dienst."
           runbook_url: https://github.com/MinBZK/moza-poc-fbs-berichtenbox/blob/main/docs/operator-handleiding.md#meldingen
 
       - alert: MagazijnKoppelingStuk
         expr: sum by (omgeving, magazijn, afhankelijkheid) (increase(fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving!~"pr-.*", kant="koppeling"}[15m])) > 0 and sum by (omgeving, magazijn, afhankelijkheid) (increase(fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving!~"pr-.*", kant!="geen"}[15m])) >= 3 and sum by (omgeving, magazijn, afhankelijkheid) (increase(fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving!~"pr-.*", kant!="geen"}[5m] offset 10m)) > 0 and sum by (omgeving, magazijn, afhankelijkheid) (increase(fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving!~"pr-.*", kant!="geen"}[5m])) > 0 unless sum by (omgeving, magazijn, afhankelijkheid) (increase(fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving!~"pr-.*", kant="dienst"}[15m])) > sum by (omgeving, magazijn, afhankelijkheid) (increase(fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving!~"pr-.*", kant="koppeling"}[15m])) unless sum by (omgeving, magazijn, afhankelijkheid) (increase(fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving!~"pr-.*", kant="geen"}[15m])) > 0
         for: 0m
+        keep_firing_for: 10m
         labels:
           severity: critical
         annotations:

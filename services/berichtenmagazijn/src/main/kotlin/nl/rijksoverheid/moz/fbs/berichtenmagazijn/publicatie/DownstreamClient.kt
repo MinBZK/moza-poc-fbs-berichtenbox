@@ -344,8 +344,8 @@ class DownstreamClient(
     /**
      * De reden bij een niet-2xx-antwoord. Een kale "HTTP 404 van notificatie" laat een eigen
      * configuratiefout niet onderscheiden van een fout van de bestemming, terwijl beide terminal
-     * zijn en het bericht dus definitief niet aankomt. Dat onderscheid staat juist in de body
-     * (`UNKNOWN_GRANT_HASH_IN_HEADER`, "service not found"), en op het outway-pad kan een 502 van
+     * zijn en het bericht dus definitief niet aankomt. Dat onderscheid staat in de FSC-foutcode
+     * (`UNKNOWN_GRANT_HASH_IN_HEADER`) en in de body ("service not found"), en op het outway-pad kan een 502 van
      * de outway, de router óf de inway komen: zie [DownstreamResultaat.Mislukt.transactionId].
      *
      * Voor de outbox is [toelichting] de antwoordbody, kort en gesaneerd, want untrusted invoer. Voor de log

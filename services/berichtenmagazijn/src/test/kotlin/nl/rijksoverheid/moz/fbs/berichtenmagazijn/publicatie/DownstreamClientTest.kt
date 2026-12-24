@@ -8,6 +8,7 @@ import io.mockk.mockk
 import io.opentelemetry.api.OpenTelemetry
 import io.quarkus.runtime.StartupEvent
 import jakarta.enterprise.inject.Instance
+import nl.rijksoverheid.moz.fbs.common.afhankelijkheid.Aanroepuitkomst
 import nl.rijksoverheid.moz.fbs.common.afhankelijkheid.Afhankelijkheidmeting
 import nl.rijksoverheid.moz.fbs.common.fsc.FscOutwayHeaders
 import org.junit.jupiter.api.AfterEach
@@ -333,6 +334,13 @@ class DownstreamClientTest {
             .map { "${it.kant.label}/${it.oorzaak}" }
 
         assertEquals(verwacht.values.toList(), werkelijk)
+    }
+
+    @Test
+    fun `een connect-timeout zonder outway ligt aan de dienst`() {
+        val timeout = DownstreamResultaat.Timeout.bijVerbinden("x")
+
+        assertEquals(Aanroepuitkomst.DIENST_NETWERKFOUT, DownstreamClient.aanroepuitkomst(timeout, viaOutway = false))
     }
 
     // Een vervallen outbox-rij is geen dienst waar we van afhangen, en zijn key zou een eigen reeks geven.

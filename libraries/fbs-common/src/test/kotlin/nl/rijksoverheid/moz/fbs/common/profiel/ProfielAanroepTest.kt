@@ -168,6 +168,11 @@ class ProfielAanroepTest {
             Arguments.of(SSLHandshakeException("x"), false, Aanroepuitkomst.KOPPELING_TLS_FOUT),
             Arguments.of(handshake(CertificateException("x")), true, Aanroepuitkomst.KOPPELING_TLS_FOUT),
             Arguments.of(handshake(CertificateException(ClosedChannelException())), true, Aanroepuitkomst.KOPPELING_TLS_FOUT),
+            Arguments.of(
+                IOException("javax.net.ssl.SSLHandshakeException: Received fatal alert: bad_certificate"),
+                true,
+                Aanroepuitkomst.KOPPELING_TLS_FOUT,
+            ),
             Arguments.of(handshake(ClosedChannelException()), false, Aanroepuitkomst.DIENST_NETWERKFOUT),
             Arguments.of(handshake(ClosedChannelException()), true, Aanroepuitkomst.KOPPELING_NETWERKFOUT),
             Arguments.of(ClosedChannelException(), true, Aanroepuitkomst.DIENST_NETWERKFOUT),
