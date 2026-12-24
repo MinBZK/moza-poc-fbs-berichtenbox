@@ -101,6 +101,13 @@
             <artifactId>quarkus-core</artifactId>
             <scope>provided</scope>
         </dependency>
+        <!-- De idle-timeout van ProfielServiceClient (ProfielClientOpties). Provided: elke dienst met die client
+             heeft Vert.x al via de REST-client van Quarkus. -->
+        <dependency>
+            <groupId>io.vertx</groupId>
+            <artifactId>vertx-core</artifactId>
+            <scope>provided</scope>
+        </dependency>
         <!-- @UnlessBuildProperty op LogboekContextDefaultFilter, voor consumers zonder logboek. -->
         <dependency>
             <groupId>io.quarkus</groupId>

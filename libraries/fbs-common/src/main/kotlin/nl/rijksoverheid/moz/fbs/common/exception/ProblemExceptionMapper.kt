@@ -43,7 +43,10 @@ class ProblemExceptionMapper : ExceptionMapper<WebApplicationException> {
         val status = if (FrameworkfoutDetail.isOngeldigeParameter(exception)) {
             Response.Status.BAD_REQUEST.statusCode
         } else {
-            exception.response?.status ?: 500
+            // Een REST-client meldt een onleesbaar antwoord met diens eigen status, dus soms een 200 of een 302.
+            // Dat is hier een storing: anders krijgt de afnemer een 500 met de titel "OK" en het verwijt van een
+            // ongeldig verzoek, en ziet beheer alleen een clientfout.
+            exception.response?.status?.takeIf { it in FOUTSTATUS } ?: 500
         }
 
         val title = Response.Status.fromStatusCode(status)?.reasonPhrase ?: "Error"
@@ -160,6 +163,8 @@ private fun clientDetail(exception: WebApplicationException): String? {
 private fun isDoorgegevenClientFout(exception: WebApplicationException): Boolean =
     generateSequence<Class<*>>(exception.javaClass) { it.superclass }
         .any { klasse -> klasse.interfaces.any { it.name == CLIENT_FOUT_INTERFACE } }
+
+private val FOUTSTATUS = 400..599
 
 private const val CLIENT_FOUT_INTERFACE = "org.jboss.resteasy.reactive.ResteasyReactiveClientProblem"
 

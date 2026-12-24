@@ -494,6 +494,20 @@ class ProblemExceptionMapperTest {
         assertEquals(500, (respons.entity as Problem).status)
     }
 
+    /** Zo meldt de REST-client een antwoord dat hij niet kan lezen, of een redirect die hij niet volgt. */
+    @ParameterizedTest
+    @ValueSource(ints = [200, 204, 302, 399])
+    fun `een doorgegeven antwoord zonder foutstatus is een interne fout`(status: Int) {
+        val respons = mapper.toResponse(WebApplicationException("geheim", Response.status(status).build()))
+        val problem = respons.entity as Problem
+
+        assertEquals(500, respons.status)
+        assertEquals("Internal Server Error", problem.title)
+        assertEquals(Foutcode.INTERNE_FOUT.uri, problem.type)
+        assertEquals(Foutcode.INTERNE_FOUT.uitleg, problem.detail)
+        assertEquals(listOf<Level>(org.jboss.logmanager.Level.ERROR).map { it.intValue() }, records.map { it.level.intValue() })
+    }
+
     @Test
     fun `een 404 zonder eigen kenmerk claimt niets over een bericht`() {
         val problem = mapper.toResponse(NotFoundException("pad bestaat niet")).entity as Problem
