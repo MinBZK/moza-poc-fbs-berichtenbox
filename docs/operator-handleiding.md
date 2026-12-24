@@ -327,9 +327,9 @@ Zet de eerste twee samen; met één ervan start het magazijn niet. Zonder beide 
 `BEHEERDER_NIET_VAST_TE_STELLEN` en weigert het magazijn alles wat een beheerder vraagt. In de log van het
 magazijn zegt `Beheerder niet vastgesteld` waarom een token niet telde. Staat er
 `BEHEERHANDELING_NIET_AFGEROND`, dan bleef de uitkomst van een handeling in het spoor op "niet bekend"
-staan. De regel noemt het nummer, en de echte uitkomst of dat die niet zeker is: de database bevestigde de
-opslag dan niet. Zoek in dat geval in het magazijn of het bericht er staat voordat iemand het opnieuw
-aanlevert; `LDV_OPSLAG_ONZEKER` vlak ervoor noemt het `berichtId`.
+staan. De regel noemt het nummer van de handeling. Staat de echte uitkomst erbij, dan geldt die. Staat er
+"niet zeker", dan bevestigde de database de opslag niet: zoek in het magazijn of het bericht er staat voordat
+iemand het opnieuw aanlevert. Het `berichtId` staat in de regel `LDV_OPSLAG_ONZEKER` vlak ervoor.
 
 Onder *Aansluiting* toont het portaal de instellingen die aandacht vragen. Elke melding draagt het token
 waarmee het magazijn haar bij de start logt:

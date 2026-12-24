@@ -1,8 +1,10 @@
 import { act } from "react";
-import { expect, test, vi } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 import { bootsApiNa, json, meld, tekst, toon, uitgesteld } from "../../test/scherm";
 import { AanleverenPagina } from "./AanleverenPagina";
 import { aanleveren } from "./onderdeel";
+
+afterEach(() => vi.useRealTimers());
 
 const GELUKT = { berichtId: "bericht-7", publicatietijdstip: "2026-12-24T09:00:00Z" };
 const INGEVULD = { type: "BSN", waarde: " 999993653 ", onderwerp: "Onderwerp", inhoud: "Tekst" };
@@ -150,12 +152,13 @@ test.each<[string, () => Response | Promise<Response>]>([
   ["geen antwoord op tijd", () => Promise.reject(new DOMException("x", "TimeoutError"))],
   ["een verbroken verbinding", () => Promise.reject(new TypeError("x"))],
 ])("niet bekend of het lukte: %s", async (_, antwoord) => {
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-24T09:42:00Z") });
   bootsApiNa(antwoord);
 
   const scherm = await verstuur();
 
   expect(tekst(scherm)).toContain("Het is niet bekend of het bericht is aangeleverd");
-  expect(tekst(scherm)).toContain("kijk eerst bij Handelingen");
+  for (const deel of ["24 dec 2026", "10:42", "Open Handelingen in een nieuw tabblad", "Niet bekend of het gelukt is"]) expect(tekst(scherm)).toContain(deel);
 });
 
 test("een bestand dat niet te lezen is, wordt niet verstuurd", async () => {

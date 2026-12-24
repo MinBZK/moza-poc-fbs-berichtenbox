@@ -34,8 +34,9 @@ class WachtrijProfiel : QuarkusTestProfile {
     override fun getConfigOverrides(): Map<String, String> = mapOf(
         Portaal.SLEUTEL to Portaal.MAGAZIJN,
         "beheerconsole.magazijn.beheerportaal-token" to TOKEN,
-        "quarkus.rest-client.magazijn-beheerpoort.read-timeout" to "500",
-        "quarkus.rest-client.magazijn-aanlevering.read-timeout" to "500",
+        // Ruim genoeg voor het eerste, koude verzoek op een drukke machine.
+        "quarkus.rest-client.magazijn-beheerpoort.read-timeout" to "3000",
+        "quarkus.rest-client.magazijn-aanlevering.read-timeout" to "3000",
     )
 
     override fun testResources() = listOf(QuarkusTestProfile.TestResourceEntry(NagebootstMagazijn::class.java))

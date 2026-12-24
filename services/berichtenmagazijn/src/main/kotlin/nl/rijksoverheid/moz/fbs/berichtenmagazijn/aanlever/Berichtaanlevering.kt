@@ -51,9 +51,10 @@ class Ketenherkomst(val processor: String?)
  *
  * **Inbound W3C `traceparent` wordt als parent geadopteerd** ([OtelContext.current]):
  * de keten loopt door zodat een aanlever-request cross-organisatie traceerbaar
- * blijft (Logboek Dataverwerkingen). Authenticatie en TLS-terminatie zitten aan de
- * clusterrand (mTLS PKIoverheid / OAuth, edge-gateway), dus de upstream is vertrouwd
- * en de inzage-entry voor LDV ligt daar — niet in deze klasse.
+ * blijft (Logboek Dataverwerkingen). Bij de Aanlever API zitten authenticatie en
+ * TLS-terminatie aan de clusterrand (mTLS PKIoverheid / OAuth, edge-gateway), dus die
+ * upstream is vertrouwd en de inzage-entry voor LDV ligt daar. Een verzoek van het
+ * portaal is al getoetst op de beheerpoort.
  */
 @ApplicationScoped
 class Berichtaanlevering(

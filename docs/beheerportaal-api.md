@@ -224,14 +224,15 @@ dezelfde vragen, #1472 en #1473.
 
 ## Wat er staat
 
-| Dienst | Route | Toont |
+| Dienst | Route | Doet |
 |---|---|---|
 | Magazijn | `GET /q/beheerportaal/v1/aanmeldingen` | De wachtende en definitief mislukte aanmeldingen (#1803) |
 | Magazijn | `GET /q/beheerportaal/v1/instellingen` | De beveiligingen die uit staan en de instellingen die ontbreken, zonder waarden (#1802) |
 | Magazijn | `GET /q/beheerportaal/v1/handelingen` | Wie welke beheerhandeling deed (#1799); alleen met de rol beheerder of logboekinzage |
+| Magazijn | `POST /q/beheerportaal/v1/aanleveringen` | Levert met de hand een bericht aan (#1916); alleen met de rol beheerder |
 
-Het magazijnportaal toont de eerste route onder *Wachtrij* en de tweede onder *Aansluiting*. Zijn backend
-leest ze met hetzelfde token en geeft de schermen een eigen `GET /api/v1/aanmeldingen` en
+Het magazijnportaal toont de eerste route onder *Wachtrij* en de tweede onder *Aansluiting*; de andere
+twee horen bij *Handelingen* en *Bericht aanleveren*. Zijn backend leest de eerste twee met hetzelfde token en geeft de schermen een eigen `GET /api/v1/aanmeldingen` en
 `GET /api/v1/instellingen`, met de rol meekijker; `MagazijncontractTest` in de beheerconsole houdt het
 portaal aan de spec van het magazijn.
 

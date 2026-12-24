@@ -147,7 +147,7 @@ class AanleveringenResourceTest {
     }
 
     @Test
-    fun `de log zegt aan welke eis het verzoek niet voldeed, op een regel`() {
+    fun `de log zegt aan welke eis het verzoek niet voldeed`() {
         val log = Logvanger().use { logvanger ->
             leverAan(header = null)
             leverAan(origin = "https://ander.rijksapps.nl")
@@ -236,7 +236,7 @@ class AanleveringenResourceTest {
 
     @Test
     fun `antwoordt het magazijn niet op tijd, dan is het een 502`() {
-        magazijnGeeft(aangenomen().withFixedDelay(1500))
+        magazijnGeeft(aangenomen().withFixedDelay(5000))
 
         leverAan().statusCode(502).body("type", is_("urn:fbs:fout:keten-fout"))
     }

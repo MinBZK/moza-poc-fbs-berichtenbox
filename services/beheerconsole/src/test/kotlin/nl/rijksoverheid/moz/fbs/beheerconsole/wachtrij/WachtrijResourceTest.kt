@@ -203,7 +203,7 @@ class WachtrijResourceTest {
 
     @Test
     fun `een magazijn dat te lang wacht wordt een 502`() {
-        magazijnGeeft(okJson(Magazijnantwoorden.LEEG).withFixedDelay(1500))
+        magazijnGeeft(okJson(Magazijnantwoorden.LEEG).withFixedDelay(5000))
 
         given().filter(spec).`when`().get(WACHTEND).then().statusCode(502).body("type", is_("urn:fbs:fout:keten-fout"))
     }

@@ -79,7 +79,7 @@ object LogboekMeting {
 
     internal fun geweigerdTeller(registry: MeterRegistry): Counter =
         Counter.builder("fbs.logboek.geweigerd")
-            .description("Verzoeken met een 500 omdat het logboek de verwerking niet kon vastleggen")
+            .description("Verzoeken die geweigerd zijn omdat het logboek de verwerking niet kon vastleggen")
             .register(registry)
 }
 

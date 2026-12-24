@@ -134,8 +134,8 @@ tags:
 
       `POST /aanleveringen` geeft het verzoek door aan het magazijn, dat de rol en het bericht zelf
       controleert en vastlegt wie het aanleverde. De afzender is altijd de eigen organisatie. Weigert het
-      magazijn, dan staat zijn reden in `detail`. Na een `502` met `keten-fout` is niet zeker of het bericht
-      is aangeleverd; `GET /handelingen` geeft dan uitsluitsel.
+      magazijn het bericht (400, 409 of 413), dan staat zijn reden in `detail`. Na een `502` met `keten-fout`
+      is niet zeker of het bericht is aangeleverd; de route zegt wat je dan nakijkt.
     x-beheerportaal: magazijn
   - name: Handelingen
     description: |
@@ -346,7 +346,8 @@ paths:
       description: |
         Niet idempotent; hetzelfde verzoek nog eens geeft een tweede bericht. Na een 500, na een 502 met
         `keten-fout` of zonder antwoord is niet bekend of het bericht is aangeleverd. Lees dan eerst
-        `/handelingen`: bij `GESLAAGD` staat het bericht er, bij `MISLUKT` niet.
+        `/handelingen`: bij `GESLAAGD` staat het bericht er; bij `MISLUKT`, of als de handeling ontbreekt, niet.
+        Bij `BEGONNEN` weet het magazijn het zelf ook niet; vraag het dan na voordat je het opnieuw verstuurt.
       parameters:
         - name: X-Beheerportaal
           in: header

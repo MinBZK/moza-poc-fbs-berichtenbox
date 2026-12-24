@@ -170,8 +170,9 @@ class LdvUitkomstIntegrationTest {
         val bsn = gebruik(ONTVANGER_COMMIT_ONZEKER)
         weigerBijCommit("publicatie_deliveries", sqlState = SQLSTATE_VERBINDING_WEG)
 
-        assertThrows<Exception> { leverMetDeHandAan(bsn) }
+        val meldingen = vangMeldingen(Beheerhandelingen::class.java) { assertThrows<Exception> { leverMetDeHandAan(bsn) } }
 
+        assertTrue(meldingen.any { Beheerhandelingen.NIET_AFGEROND in it && "niet zeker" in it }, "was: $meldingen")
         assertEquals("BEGONNEN", uitkomstVanLaatsteHandeling())
     }
 

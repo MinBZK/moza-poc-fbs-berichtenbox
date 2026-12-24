@@ -36,7 +36,8 @@ class Beheerhandelingen(private val opslag: BeheerhandelingOpslag) {
 
         val resultaat = try {
             handeling()
-        } catch (@Suppress("TooGenericExceptionCaught") ex: Exception) {
+        } catch (@Suppress("TooGenericExceptionCaught") ex: Throwable) {
+            // Throwable: ook na een Error, zoals een tekort aan geheugen, hoort de uitkomst in het spoor.
             if (Commituitkomst.onzeker(ex)) {
                 // De handeling kan gelukt zijn. "Mislukt" zou de beheerder haar laten herhalen.
                 log.warnf("%s: niet zeker of handeling %d slaagde; hij blijft op BEGONNEN staan", NIET_AFGEROND, id)

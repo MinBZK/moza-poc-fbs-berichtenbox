@@ -1,6 +1,8 @@
 package nl.rijksoverheid.moz.fbs.berichtenmagazijn.beheerportaal
 
 import com.atlassian.oai.validator.OpenApiInteractionValidator
+import com.atlassian.oai.validator.model.Request
+import com.atlassian.oai.validator.model.SimpleResponse
 import com.atlassian.oai.validator.report.LevelResolver
 import com.atlassian.oai.validator.report.ValidationReport
 import com.atlassian.oai.validator.restassured.OpenApiValidationFilter
@@ -200,10 +202,11 @@ class MetDeHandAanleverenTest {
 
     @ParameterizedTest
     @MethodSource("storingen")
-    fun `is de toestemming niet te controleren, dan is het een 503`(storing: RuntimeException) {
+    fun `is de toestemming niet te controleren, dan is het een 503`(storing: RuntimeException, wachttijd: String?) {
         profiel.antwoordSupplier = { _, _ -> throw storing }
 
         leverAan(verzoek()).statusCode(503)
+            .header("Retry-After", equalTo(wachttijd))
             .body("type", equalTo("urn:fbs:fout:tijdelijk-niet-beschikbaar"))
             .body("detail", containsString("toestemmingscontrole"))
             .body(not(containsString("geheim")))
@@ -224,14 +227,37 @@ class MetDeHandAanleverenTest {
     // Alleen de headers: de server antwoordt op de aangekondigde grootte en leest de body niet.
     @Test
     fun `een verzoek boven 40 MiB is een 413`() {
-        val antwoord = stuurKop(adres, 40L * 1024 * 1024 + 1, "Authorization: Bearer $PORTAAL", "X-Beheerder-Token: ${rol("beheerder")}")
+        val antwoord = stuurAlleenHeaders(adres, 40L * 1024 * 1024 + 1, "Authorization: Bearer $PORTAAL", "X-Beheerder-Token: ${rol("beheerder")}")
 
-        for (deel in listOf(" 413 ", "urn:fbs:fout:ongeldig-verzoek", "API-Version")) assertTrue(antwoord.contains(deel, ignoreCase = true), antwoord)
+        val (kop, body) = antwoord.split("\r\n\r\n", limit = 2)
+        val respons = SimpleResponse.Builder(kop.substringAfter(' ').substringBefore(' ').toInt()).withBody(body)
+
+        for (regel in kop.lines().drop(1)) respons.withHeader(regel.substringBefore(':'), regel.substringAfter(':').trim())
+
+        val rapport = validator.validateResponse("/q/beheerportaal/v1/aanleveringen", Request.Method.POST, respons.build())
+
+        assertTrue(" 413 " in kop, antwoord)
+        assertFalse(rapport.hasErrors(), rapport.messages.toString())
+        assertTrue("urn:fbs:fout:ongeldig-verzoek" in body, antwoord)
+    }
+
+    // De server neemt het verzoek aan en wacht op de body; een antwoord zou een weigering zijn.
+    @Test
+    fun `een verzoek van precies 40 MiB wordt niet om zijn grootte geweigerd`() {
+        val antwoord = stuurAlleenHeaders(
+            adres,
+            40L * 1024 * 1024,
+            "Authorization: Bearer $PORTAAL",
+            "X-Beheerder-Token: ${rol("beheerder")}",
+            wachttijd = 1_500,
+        )
+
+        assertEquals("", antwoord)
     }
 
     @Test
     fun `zonder geldig token volgt de 401 voordat de body gelezen is`() {
-        val antwoord = stuurKop(adres, 39L * 1024 * 1024)
+        val antwoord = stuurAlleenHeaders(adres, 39L * 1024 * 1024)
 
         assertTrue(" 401 " in antwoord, antwoord)
     }
@@ -256,7 +282,7 @@ class MetDeHandAanleverenTest {
 
     @ParameterizedTest
     @CsvSource("Application/JSON; charset=utf-8, 201", "application/jsonx, 415", "application/json-patch+json, 415", "text/plain, 415")
-    fun `iets anders dan JSON is een 415`(mediatype: String, status: Int) {
+    fun `alleen application-json mag, ongeacht hoofdletters en parameters`(mediatype: String, status: Int) {
         given().filter(alleenAntwoord).config(ELK_MEDIATYPE).contentType(mediatype).header("Authorization", "Bearer $PORTAAL")
             .header("X-Beheerder-Token", rol("beheerder")).body(verzoek())
             .`when`().post(adres).then().statusCode(status)
@@ -285,7 +311,9 @@ class MetDeHandAanleverenTest {
         /** Te herkennen in een lek: het geldige, en wat de ongeldige verzoeken sturen. */
         private val NUMMERS = listOf(BSN, ONGELDIG_BSN, "99999365x")
 
-        private val contract = OpenApiValidationFilter(OpenApiInteractionValidator.createFor(SPEC).withBasePathOverride("/q/beheerportaal/v1").build())
+        private val validator = OpenApiInteractionValidator.createFor(SPEC).withBasePathOverride("/q/beheerportaal/v1").build()
+
+        private val contract = OpenApiValidationFilter(validator)
 
         /** Voor verzoeken die met opzet ongeldig zijn: alleen het antwoord hoeft te kloppen. */
         private val alleenAntwoord = OpenApiValidationFilter(
@@ -298,8 +326,8 @@ class MetDeHandAanleverenTest {
             """{"ontvanger": {"type": "$type", "waarde": "$waarde"}, "onderwerp": ${ObjectMapper().writeValueAsString(onderwerp)}, "inhoud": "Tekst"$extra}"""
 
         /** Stuurt alleen de headers van een POST, met een aangekondigde body die nooit komt, en leest het antwoord. */
-        private fun stuurKop(adres: URL, lengte: Long, vararg headers: String): String = Socket(adres.host, adres.port).use { socket ->
-            socket.soTimeout = 5_000
+        private fun stuurAlleenHeaders(adres: URL, lengte: Long, vararg headers: String, wachttijd: Int = 5_000): String = Socket(adres.host, adres.port).use { socket ->
+            socket.soTimeout = wachttijd
             val regels = listOf("POST ${adres.path} HTTP/1.1", "Host: ${adres.host}", "Content-Type: application/json", "Content-Length: $lengte", *headers)
 
             socket.getOutputStream().write((regels.joinToString("\r\n") + "\r\n\r\n").toByteArray())
@@ -345,6 +373,10 @@ class MetDeHandAanleverenTest {
         )
 
         @JvmStatic
-        fun storingen() = listOf(ProcessingException("geheim"), InternalServerErrorException("geheim"), NotFoundException("geheim"))
+        fun storingen() = listOf(
+            Arguments.of(ProcessingException("geheim"), null),
+            Arguments.of(InternalServerErrorException("geheim"), null),
+            Arguments.of(NotFoundException("geheim"), "30"),
+        )
     }
 }
