@@ -15,6 +15,7 @@ import nl.rijksoverheid.moz.fbs.common.profiel.PartijRequest
 import nl.rijksoverheid.moz.fbs.common.profiel.PartijResponse
 import nl.rijksoverheid.moz.fbs.common.profiel.Profiel404Duiding
 import nl.rijksoverheid.moz.fbs.common.profiel.ProfielNietGevonden
+import nl.rijksoverheid.moz.fbs.common.profiel.ProfielAanroep
 import nl.rijksoverheid.moz.fbs.common.profiel.ProfielServiceClient
 import nl.rijksoverheid.moz.fbs.common.profiel.ProfielServiceFoutException
 import nl.rijksoverheid.moz.fbs.common.profiel.ProfielVoorkeuren
@@ -95,7 +96,7 @@ internal class ProfielMagazijnResolver(
         // MOET groter zijn — startup-validatie in `valideerTimeouts()` borgt dit — anders
         // verliest de caller de juiste foutclassificatie (Mutiny-TimeoutException vs
         // j.u.c.TimeoutException).
-        return Uni.createFrom().item { profielClient.getPartij(aanvraag) }
+        return Uni.createFrom().item { ProfielAanroep.haalPartij(profielClient, aanvraag) }
             .runSubscriptionOn(Infrastructure.getDefaultWorkerPool())
             .ifNoItem().after(Duration.ofSeconds(innerTimeoutSeconds)).fail()
             .map { partij -> bepaalMagazijnen(partij) }

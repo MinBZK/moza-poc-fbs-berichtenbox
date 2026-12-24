@@ -38,6 +38,10 @@ class DownstreamHttpServer(
     @Volatile
     var antwoordBody: String? = null
 
+    /** Waarde van de header `Fsc-Error-Code`, zoals een outway of inway die op een eigen fout zet. */
+    @Volatile
+    var fscFoutcode: String? = null
+
     private val server: HttpServer = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
     private val ontvangenBodies = ConcurrentLinkedQueue<String>()
     private val ontvangenHeaders = ConcurrentLinkedQueue<Map<String, List<String>>>()
@@ -59,6 +63,8 @@ class DownstreamHttpServer(
             val poging = aanroepTeller.incrementAndGet()
             val status = statusVoorAanroep(poging)
             val antwoord = antwoordBody?.toByteArray(Charsets.UTF_8)
+
+            fscFoutcode?.let { exchange.responseHeaders.add("Fsc-Error-Code", it) }
 
             if (antwoord == null) {
                 exchange.sendResponseHeaders(status, -1)
@@ -82,6 +88,7 @@ class DownstreamHttpServer(
         ontvangenHeaders.clear()
         aanroepTeller.set(0)
         statusVoorAanroep = ALTIJD_GEACCEPTEERD
+        fscFoutcode = null
         antwoordBody = null
     }
 

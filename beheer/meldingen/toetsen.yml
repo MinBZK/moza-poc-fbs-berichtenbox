@@ -763,6 +763,120 @@ tests:
         exp_alerts:
           - exp_labels: {severity: warning, omgeving: test, address: magazijn-a}
 
+  # --- andere diensten -------------------------------------------------------------------------------------
+
+  - name: berichtenuitvraag, geen geslaagde aanroep door de dienst, en herstel
+    interval: 1m
+    input_series:
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenuitvraag", omgeving="test", afhankelijkheid="profielservice", kant="geen", oorzaak="geen"}'
+        values: '0+1x10 10+0x25 10+1x30'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenuitvraag", omgeving="test", afhankelijkheid="profielservice", kant="dienst", oorzaak="timeout"}'
+        values: '0+0x10 0+1x25 25+0x30'
+    alert_rule_test:
+      - eval_time: 12m
+        alertname: UitvraagDienstOnbereikbaar
+        exp_alerts: []
+      - eval_time: 35m
+        alertname: UitvraagDienstOnbereikbaar
+        exp_alerts:
+          - exp_labels: {severity: critical, omgeving: test, afhankelijkheid: profielservice}
+      - eval_time: 35m
+        alertname: UitvraagKoppelingStuk
+        exp_alerts: []
+      - eval_time: 45m
+        alertname: UitvraagDienstOnbereikbaar
+        exp_alerts: []
+
+  - name: berichtenuitvraag, geen geslaagde aanroep door de koppeling, en herstel
+    interval: 1m
+    input_series:
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenuitvraag", omgeving="test", afhankelijkheid="profielservice", kant="geen", oorzaak="geen"}'
+        values: '0+1x10 10+0x25 10+1x30'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenuitvraag", omgeving="test", afhankelijkheid="profielservice", kant="koppeling", oorzaak="fsc_fout"}'
+        values: '0+0x10 0+1x25 25+0x30'
+    alert_rule_test:
+      - eval_time: 12m
+        alertname: UitvraagKoppelingStuk
+        exp_alerts: []
+      - eval_time: 35m
+        alertname: UitvraagKoppelingStuk
+        exp_alerts:
+          - exp_labels: {severity: critical, omgeving: test, afhankelijkheid: profielservice}
+      - eval_time: 35m
+        alertname: UitvraagDienstOnbereikbaar
+        exp_alerts: []
+      - eval_time: 45m
+        alertname: UitvraagKoppelingStuk
+        exp_alerts: []
+
+  - name: berichtenmagazijn, geen geslaagde aanroep door de dienst, en herstel
+    interval: 1m
+    input_series:
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="A", afhankelijkheid="profielservice", kant="geen", oorzaak="geen"}'
+        values: '0+1x10 10+0x25 10+1x30'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="A", afhankelijkheid="profielservice", kant="dienst", oorzaak="timeout"}'
+        values: '0+0x10 0+1x25 25+0x30'
+    alert_rule_test:
+      - eval_time: 12m
+        alertname: MagazijnDienstOnbereikbaar
+        exp_alerts: []
+      - eval_time: 35m
+        alertname: MagazijnDienstOnbereikbaar
+        exp_alerts:
+          - exp_labels: {severity: critical, omgeving: test, magazijn: A, afhankelijkheid: profielservice}
+      - eval_time: 35m
+        alertname: MagazijnKoppelingStuk
+        exp_alerts: []
+      - eval_time: 45m
+        alertname: MagazijnDienstOnbereikbaar
+        exp_alerts: []
+
+  - name: berichtenmagazijn, geen geslaagde aanroep door de koppeling, en herstel
+    interval: 1m
+    input_series:
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="A", afhankelijkheid="profielservice", kant="geen", oorzaak="geen"}'
+        values: '0+1x10 10+0x25 10+1x30'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="A", afhankelijkheid="profielservice", kant="koppeling", oorzaak="fsc_fout"}'
+        values: '0+0x10 0+1x25 25+0x30'
+    alert_rule_test:
+      - eval_time: 12m
+        alertname: MagazijnKoppelingStuk
+        exp_alerts: []
+      - eval_time: 35m
+        alertname: MagazijnKoppelingStuk
+        exp_alerts:
+          - exp_labels: {severity: critical, omgeving: test, magazijn: A, afhankelijkheid: profielservice}
+      - eval_time: 35m
+        alertname: MagazijnDienstOnbereikbaar
+        exp_alerts: []
+      - eval_time: 45m
+        alertname: MagazijnKoppelingStuk
+        exp_alerts: []
+
+  - name: een dienst die af en toe antwoordt, een losse mislukking en een andere bestemming
+    interval: 1m
+    input_series:
+      # Eén op de tien lukt: traag of wankel, maar bereikbaar.
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="A", afhankelijkheid="profielservice", kant="geen", oorzaak="geen"}'
+        values: '0+1x60'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="A", afhankelijkheid="profielservice", kant="dienst", oorzaak="timeout"}'
+        values: '0+9x60'
+      # Twee mislukkingen zonder verder verkeer.
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="A", afhankelijkheid="aanmeld", kant="geen", oorzaak="geen"}'
+        values: '0x60'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="A", afhankelijkheid="aanmeld", kant="dienst", oorzaak="http_fout"}'
+        values: '0 0 1 2+0x57'
+      # Alleen deze valt uit; het verkeer naar de andere verbergt dat niet.
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="A", afhankelijkheid="notificatie", kant="geen", oorzaak="geen"}'
+        values: '0x60'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="A", afhankelijkheid="notificatie", kant="dienst", oorzaak="http_fout"}'
+        values: '0+1x60'
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: MagazijnDienstOnbereikbaar
+        exp_alerts:
+          - exp_labels: {severity: critical, omgeving: test, magazijn: A, afhankelijkheid: notificatie}
+
   # --- stelseldocument en sleutel ------------------------------------------------------------------------
 
   - name: het stelseldocument verloopt

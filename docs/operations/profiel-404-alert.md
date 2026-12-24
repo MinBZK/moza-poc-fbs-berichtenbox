@@ -22,6 +22,10 @@ cache niet met een lege lijst.
 Een structurele misconfiguratie uit zich daarmee als een foutmelding richting de gebruiker
 én als een ERROR in de log. De alert hieronder is gewone storingsdetectie op dat ERROR.
 
+Zo'n storing telt in `fbs_afhankelijkheid_aanroep_seconds_*` als `kant="koppeling"`,
+`oorzaak="http_fout"`; het dashboard toont haar, en `UitvraagKoppelingStuk` meldt haar als geen enkele
+aanroep meer lukt. Het signaal hieronder ziet ook een deel van de aanroepen.
+
 ## Log-signaal
 
 De resolver draait in-process in **berichtenuitvraag** (`quarkus.application.name`), niet

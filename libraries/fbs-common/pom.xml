@@ -78,6 +78,12 @@
             <artifactId>microprofile-rest-client-api</artifactId>
             <scope>provided</scope>
         </dependency>
+        <!-- Meting van de aanroepen van andere diensten; door de dienst zelf geleverd (quarkus-micrometer). -->
+        <dependency>
+            <groupId>io.micrometer</groupId>
+            <artifactId>micrometer-core</artifactId>
+            <scope>provided</scope>
+        </dependency>
         <!-- @Retry voor ProfielServiceClient transient-fault recovery. -->
         <dependency>
             <groupId>org.eclipse.microprofile.fault-tolerance</groupId>

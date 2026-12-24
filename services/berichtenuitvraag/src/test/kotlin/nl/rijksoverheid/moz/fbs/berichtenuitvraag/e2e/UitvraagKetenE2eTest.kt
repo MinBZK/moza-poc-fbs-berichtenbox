@@ -11,6 +11,7 @@ import com.github.tomakehurst.wiremock.client.WireMock.patch as wmPatch
 import com.github.tomakehurst.wiremock.client.WireMock.delete as wmDelete
 import com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo
 import com.github.tomakehurst.wiremock.client.WireMock.urlPathMatching
+import io.micrometer.core.instrument.MeterRegistry
 import io.mockk.every
 import io.mockk.mockk
 import io.opentelemetry.api.trace.Span
@@ -28,6 +29,7 @@ import nl.mijnoverheidzakelijk.ldv.logboekdataverwerking.ProcessingHandler
 import nl.rijksoverheid.moz.fbs.berichtensessiecache.Sessiecache
 import nl.rijksoverheid.moz.fbs.berichtenuitvraag.sessie.SessieLogboek
 import nl.rijksoverheid.moz.fbs.berichtenuitvraag.uitvraag.WireMockBackendsResource
+import nl.rijksoverheid.moz.fbs.common.afhankelijkheid.Afhankelijkheidmeting
 import org.hamcrest.CoreMatchers.containsString
 import org.hamcrest.CoreMatchers.equalTo
 import org.hamcrest.CoreMatchers.nullValue
@@ -78,6 +80,9 @@ class UitvraagKetenE2eTest {
 
     @Inject
     lateinit var redis: RedisDataSource
+
+    @Inject
+    lateinit var registry: MeterRegistry
 
     /** BSN → sessie-id van de sessies die deze test via de API startte. */
     private val sessies = mutableMapOf<String, String>()
@@ -871,6 +876,31 @@ class UitvraagKetenE2eTest {
             .statusCode(503)
             .header("Retry-After", "30")
     }
+
+    @Test
+    fun `een storing bij de Profiel-service telt aan haar kant en laat de uitvraag gereed`() {
+        val bsn = "999991401"
+        profiel.stubFor(
+            post(urlEqualTo("/api/profielservice/v1/partij")).willReturn(aResponse().withStatus(500)),
+        )
+        val vooraf = storingen()
+
+        given()
+            .header("X-Ontvanger", "BSN:$bsn")
+            .header("X-Sessie", sessie(bsn))
+            .`when`().get("/api/v1/berichten/_ophalen")
+            .then()
+            .statusCode(503)
+
+        assertEquals(vooraf + 1, storingen())
+        given().`when`().get("/q/health/ready").then().statusCode(200)
+    }
+
+    private fun storingen(): Long =
+        registry.get(Afhankelijkheidmeting.METER)
+            .tags("afhankelijkheid", Afhankelijkheidmeting.PROFIELSERVICE, "kant", "dienst", "oorzaak", "http_fout")
+            .timer()
+            .count()
 
     @Test
     fun `wie de next-links volgt met de grootste pagina, krijgt de volledige opgehaalde set`() {

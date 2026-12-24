@@ -10,6 +10,7 @@ import nl.rijksoverheid.moz.fbs.kern.identificatie.IdentificatienummerType
 import nl.rijksoverheid.moz.fbs.common.profiel.PartijRequest
 import nl.rijksoverheid.moz.fbs.common.profiel.Profiel404Duiding
 import nl.rijksoverheid.moz.fbs.common.profiel.ProfielNietGevonden
+import nl.rijksoverheid.moz.fbs.common.profiel.ProfielAanroep
 import nl.rijksoverheid.moz.fbs.common.profiel.ProfielServiceClient
 import nl.rijksoverheid.moz.fbs.common.profiel.ProfielServiceFoutException
 import nl.rijksoverheid.moz.fbs.common.profiel.ProfielVoorkeuren
@@ -65,7 +66,7 @@ class BerichtValidatieService(
         val ontvangerType = aanvraag.identificatieType
 
         val partij = try {
-            profielServiceClient.getPartij(aanvraag)
+            ProfielAanroep.haalPartij(profielServiceClient, aanvraag)
         } catch (ex: WebApplicationException) {
             // Quarkus REST Reactive werpt `ClientWebApplicationException` voor élke
             // 4xx — niet de typespecifieke `NotFoundException`. We filteren expliciet
