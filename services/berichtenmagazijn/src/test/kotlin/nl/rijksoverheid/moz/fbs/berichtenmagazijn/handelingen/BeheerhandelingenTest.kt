@@ -265,6 +265,7 @@ class BeheerhandelingenTest {
             "quarkus.scheduler.enabled" to "false",
             "fbs.beheerportaal.token" to PORTAAL,
             "magazijn.publicatie.organisatie.oin" to NagebootsteKeycloak.OIN,
+            "quarkus.management.limits.max-body-size" to "2M",
         )
 
         override fun testResources() = listOf(QuarkusTestProfile.TestResourceEntry(Keycloak::class.java))

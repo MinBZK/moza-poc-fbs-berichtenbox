@@ -1,0 +1,35 @@
+meta {
+  name: 1. Met de hand een bericht aanleveren
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrlBeheerconsole}}/api/v1/aanleveringen
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{toegangstoken}}
+}
+
+headers {
+  Accept: application/json
+  Origin: {{baseUrlBeheerconsole}}
+  X-Beheerportaal: scherm
+}
+
+body:json {
+  {
+    "ontvanger": { "type": "BSN", "waarde": "999993653" },
+    "onderwerp": "Met de hand aangeleverd",
+    "inhoud": "Dit bericht komt van een beheerder."
+  }
+}
+
+docs {
+  Alleen in het magazijnportaal (omgeving `magazijnportaal-a`), met de rol beheerder. `Origin` en
+  `X-Beheerportaal` stuurt normaal het scherm mee; zonder die twee is het antwoord 403. Elke keer
+  versturen geeft een nieuw bericht.
+}

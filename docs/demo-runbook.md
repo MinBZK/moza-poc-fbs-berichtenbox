@@ -411,8 +411,9 @@ niet, want daar is de verbinding met het magazijn nog niet ingericht. *Aansluiti
 stelseldocument als het stelselportaal, en toont alleen de inschrijving van het eigen magazijn;
 `demo/up.sh` wacht tot beide portalen die vinden. Eronder staan de instellingen van het magazijn: hier
 altijd de melding dat het met ontwikkelinstellingen draait. De demo gebruikt geen FSC en geen https, dus
-*Contracten* en *Certificaten* zeggen dat er niets te lezen is. *Handelingen* staat er alleen voor
-`alice` (beheerder en logboekinzage), en is leeg zolang het portaal geen handeling kent.
+*Contracten* en *Certificaten* zeggen dat er niets te lezen is. *Bericht aanleveren* en *Handelingen* staan
+er alleen voor `alice` (beheerder en logboekinzage). Lever er een bericht aan voor de persona die in de
+Berichtenbox openstaat: het verschijnt daar zoals elk ander bericht, en onder *Handelingen* staat wie het deed.
 
 Er stuurt geen Alertmanager meldingen naartoe, net als op ZAD. Er komt dus ook
 geen hartslag: na ongeveer een kwartier toont *Meldingen* daar in rood dat de monitoring zwijgt. Dat

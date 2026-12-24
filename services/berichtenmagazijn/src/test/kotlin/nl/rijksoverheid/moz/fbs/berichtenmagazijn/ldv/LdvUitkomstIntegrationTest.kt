@@ -5,6 +5,7 @@ import io.micrometer.core.instrument.simple.SimpleMeterRegistry
 import io.mockk.every
 import io.mockk.mockk
 import io.opentelemetry.api.OpenTelemetry
+import io.quarkus.arc.Arc
 import io.quarkus.test.junit.QuarkusMock
 import io.quarkus.test.junit.QuarkusTest
 import io.quarkus.test.junit.TestProfile
@@ -14,9 +15,12 @@ import jakarta.enterprise.inject.Instance
 import jakarta.inject.Inject
 import nl.mijnoverheidzakelijk.ldv.logboekdataverwerking.LogboekWriteException
 import nl.mijnoverheidzakelijk.ldv.logboekdataverwerking.ProcessingHandler
-import nl.rijksoverheid.moz.fbs.berichtenmagazijn.aanlever.AanleverResource
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.aanlever.BerichtOpslagService
+import nl.rijksoverheid.moz.fbs.berichtenmagazijn.aanlever.Berichtaanlevering
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.aanlever.BijlageInvoer
+import nl.rijksoverheid.moz.fbs.berichtenmagazijn.beheerportaal.MetDeHandAanleveren
+import nl.rijksoverheid.moz.fbs.berichtenmagazijn.handelingen.Beheerder
+import nl.rijksoverheid.moz.fbs.berichtenmagazijn.handelingen.Beheerrol
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.opslag.Bericht
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.publicatie.CloudEvent
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.publicatie.CloudEventBuilder
@@ -43,6 +47,7 @@ import java.util.concurrent.TimeUnit
 import java.util.logging.Handler
 import java.util.logging.LogRecord
 import java.util.logging.Logger
+import java.util.concurrent.CompletableFuture
 import javax.sql.DataSource
 
 /**
@@ -77,6 +82,9 @@ class LdvUitkomstIntegrationTest {
 
     @Inject
     lateinit var objectMapper: ObjectMapper
+
+    @Inject
+    lateinit var metDeHand: MetDeHandAanleveren
 
     private var ontvanger: String? = null
     private var afnemer: DownstreamHttpServer? = null
@@ -124,6 +132,31 @@ class LdvUitkomstIntegrationTest {
         assertGeenPersoonsgegevensBuitenBetrokkene(bsn, "uitkering", "Failing row")
     }
 
+    // Zoals op de beheerpoort: geen request context, en geen filter dat de standaardwaarden zet.
+    @Test
+    fun `met de hand aanleveren schrijft dezelfde logregel als de aanlever-API`() {
+        val viaApi = gebruik(ONTVANGER_AANLEVEREN)
+
+        leverAan(viaApi).then().statusCode(201)
+
+        val verwacht = logregels(viaApi, "aanleveren-bericht").single()
+        val alice = Beheerder("alice", setOf(Beheerrol.BEHEERDER))
+        val body = """{"ontvanger": {"type": "BSN", "waarde": "$viaApi"}, "onderwerp": "o", "inhoud": "i"}"""
+
+        // Een eigen thread: op die van de test staat al een request context open.
+        CompletableFuture.runAsync {
+            assertFalse(Arc.container().requestContext().isActive)
+            metDeHand.leverAan(alice, body.toByteArray())
+        }.get(10, TimeUnit.SECONDS)
+
+        val metDeHand = logregels(viaApi, "aanleveren-bericht").single { it.spanId != verwacht.spanId }
+
+        assertEquals(verwacht.activiteit, metDeHand.activiteit)
+        assertEquals(verwacht.subjectType, metDeHand.subjectType)
+        assertEquals("UNSET", metDeHand.status)
+        assertEquals(2, aantalBerichtenVoor(viaApi))
+    }
+
     @Test
     fun `een echte rollback bij de opslag staat als ERROR-child in het logboek, zonder bericht`() {
         // Zonder QuarkusMock: de transactie, circuit breaker en exception mappers lopen mee,
@@ -164,7 +197,7 @@ class LdvUitkomstIntegrationTest {
         weigerBijCommit("publicatie_deliveries", sqlState = SQLSTATE_VERBINDING_WEG)
         var uitkomstMeldingen = emptyList<String>()
 
-        val opslagMeldingen = vangMeldingen(AanleverResource::class.java) {
+        val opslagMeldingen = vangMeldingen(Berichtaanlevering::class.java) {
             uitkomstMeldingen = vangMeldingen(MislukteUitkomst::class.java) {
                 leverAan(bsn).then().statusCode(500)
             }
@@ -175,8 +208,8 @@ class LdvUitkomstIntegrationTest {
         assertEquals("UNSET", rij.status)
         // Zonder deze twee is "bewust weggelaten" niet te onderscheiden van "schrijven mislukt".
         assertTrue(
-            opslagMeldingen.any { it.contains(AanleverResource.OPSLAG_ONZEKER_ALERT_TOKEN) },
-            "verwacht ${AanleverResource.OPSLAG_ONZEKER_ALERT_TOKEN} — was: $opslagMeldingen",
+            opslagMeldingen.any { it.contains(Berichtaanlevering.OPSLAG_ONZEKER_ALERT_TOKEN) },
+            "verwacht ${Berichtaanlevering.OPSLAG_ONZEKER_ALERT_TOKEN} — was: $opslagMeldingen",
         )
         assertTrue(uitkomstMeldingen.isEmpty(), "er is geen uitkomst geprobeerd — was: $uitkomstMeldingen")
     }

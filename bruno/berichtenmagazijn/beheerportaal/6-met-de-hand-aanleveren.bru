@@ -1,0 +1,28 @@
+meta {
+  name: met de hand aanleveren
+  type: http
+  seq: 6
+}
+
+post {
+  url: {{baseUrlBeheerportaal}}/aanleveringen
+  body: json
+  auth: none
+}
+
+headers {
+  X-Beheerder-Token: {{beheerderToken}}
+}
+
+body:json {
+  {
+    "ontvanger": { "type": "BSN", "waarde": "999993653" },
+    "onderwerp": "Met de hand aangeleverd",
+    "inhoud": "Dit bericht komt van een beheerder."
+  }
+}
+
+docs {
+  Op de beheerpoort. Als `5-handelingen`, maar alleen met de rol beheerder. De afzender is altijd de eigen
+  organisatie. Elke keer versturen geeft een nieuw bericht.
+}

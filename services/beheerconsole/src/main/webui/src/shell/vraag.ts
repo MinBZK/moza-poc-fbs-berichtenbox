@@ -24,11 +24,49 @@ export class GeenAntwoord extends Error {
   }
 }
 
+/** De sessie is verlopen terwijl er een formulier openstaat; herladen zou wissen wat er is ingevuld. */
+export class SessieVerlopenBijVersturen extends Error {
+  constructor() {
+    super("je sessie is verlopen; open het portaal in een nieuw tabblad om weer in te loggen en verstuur het daarna hier opnieuw");
+  }
+}
+
 const BINNEN_MS = 60_000;
 
 // Ruim boven de 5 seconden die de console zelf op een dienst wacht, en onder de halve minuut tot de
 // volgende verversing.
 const ANTWOORD_MS = 20_000;
+
+// Boven de minuut die het portaal zelf op het magazijn wacht, met tijd om grote bijlagen te versturen.
+const VERSTUREN_MS = 180_000;
+
+async function haal(pad: string, opties: RequestInit, wachttijd: number): Promise<Response> {
+  try {
+    return await fetch(import.meta.env.BASE_URL + pad, { ...opties, redirect: "manual", signal: AbortSignal.timeout(wachttijd) });
+  } catch (e) {
+    if ((e as Error).name === "TimeoutError") throw new GeenAntwoord();
+
+    // fetch wijst alleen af zonder antwoord; de tekst van de browser is Engels en per browser anders.
+    throw new NietBereikbaar();
+  }
+}
+
+/** Stuurt [inhoud] naar de eigen API. De eigen header bewijst dat het verzoek van dit scherm komt. */
+export async function verstuur(pad: string, inhoud: unknown): Promise<Response> {
+  const antwoord = await haal(
+    pad,
+    {
+      method: "POST",
+      headers: { Accept: "application/json", "Content-Type": "application/json", "X-Beheerportaal": "scherm" },
+      body: JSON.stringify(inhoud),
+    },
+    VERSTUREN_MS,
+  );
+
+  if (antwoord.type === "opaqueredirect") throw new SessieVerlopenBijVersturen();
+
+  return antwoord;
+}
 
 /**
  * Een verzoek aan de eigen API. Is de sessie verlopen, dan antwoordt de API met een redirect naar
@@ -39,20 +77,7 @@ const ANTWOORD_MS = 20_000;
  * per minuut.
  */
 export async function vraag(pad: string): Promise<Response> {
-  let antwoord: Response;
-
-  try {
-    antwoord = await fetch(import.meta.env.BASE_URL + pad, {
-      headers: { Accept: "application/json" },
-      redirect: "manual",
-      signal: AbortSignal.timeout(ANTWOORD_MS),
-    });
-  } catch (e) {
-    if ((e as Error).name === "TimeoutError") throw new GeenAntwoord();
-
-    // fetch wijst alleen af zonder antwoord; de tekst van de browser is Engels en per browser anders.
-    throw new NietBereikbaar();
-  }
+  const antwoord = await haal(pad, { headers: { Accept: "application/json" } }, ANTWOORD_MS);
 
   if (antwoord.type !== "opaqueredirect") return antwoord;
 

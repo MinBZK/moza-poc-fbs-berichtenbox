@@ -5,6 +5,7 @@ import com.atlassian.oai.validator.model.Request
 import com.atlassian.oai.validator.model.SimpleResponse
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
+import com.fasterxml.jackson.databind.node.ObjectNode
 import com.fasterxml.jackson.dataformat.yaml.YAMLFactory
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -41,6 +42,24 @@ class MagazijncontractTest {
     fun `de nagebootste handelingen volgen de spec van het magazijn`(antwoord: String) =
         volgtSpec(NagebootstMagazijn.HANDELINGEN, antwoord)
 
+    @Test
+    fun `het nagebootste antwoord op een aanlevering volgt de spec van het magazijn`() {
+        val rapport = validator().validateResponse(NagebootstMagazijn.AANLEVERINGEN, Request.Method.POST, respons(Magazijnantwoorden.AANGELEVERD, 201))
+
+        assertFalse(rapport.hasErrors(), rapport.messages.toString())
+    }
+
+    // Het portaal geeft het verzoek ongewijzigd door, dus de twee schema's horen gelijk te zijn.
+    @ParameterizedTest
+    @ValueSource(strings = ["AanleveringRequest", "Ontvanger", "Bijlage", "Aanlevering"])
+    fun `het portaal en het magazijn vragen hetzelfde bij het aanleveren`(schema: String) {
+        val bijMagazijn = magazijn.at("/components/schemas/$schema")
+        val bijPortaal = portaal.at("/components/schemas/$schema").deepCopy<ObjectNode>().apply { remove("x-beheerportaal") }
+
+        assertFalse(bijMagazijn.isMissingNode)
+        assertEquals(bijMagazijn, bijPortaal)
+    }
+
     // Een nieuwe handeling in het magazijn zonder tekst hier zou op het scherm "onbekend" heten.
     @ParameterizedTest
     @CsvSource("soort,SOORTEN", "uitkomst,UITKOMSTEN")
@@ -55,8 +74,7 @@ class MagazijncontractTest {
     }
 
     private fun volgtSpec(pad: String, antwoord: String) {
-        val rapport = OpenApiInteractionValidator.createForInlineApiSpecification(Files.readString(SPEC_MAGAZIJN)).build()
-            .validateResponse(pad, Request.Method.GET, respons(antwoord))
+        val rapport = validator().validateResponse(pad, Request.Method.GET, respons(antwoord))
 
         assertFalse(rapport.hasErrors(), rapport.messages.toString())
     }
@@ -93,8 +111,10 @@ class MagazijncontractTest {
         assertEquals(grenzen(magazijn), grenzen(portaal))
     }
 
-    private fun respons(body: String) =
-        SimpleResponse.Builder.ok().withContentType("application/json").withHeader("API-Version", "0.3.0").withBody(body).build()
+    private fun validator() = OpenApiInteractionValidator.createForInlineApiSpecification(Files.readString(SPEC_MAGAZIJN)).build()
+
+    private fun respons(body: String, status: Int = 200) =
+        SimpleResponse.Builder.status(status).withContentType("application/json").withHeader("API-Version", "0.4.0").withBody(body).build()
 
     private fun oorzaken(spec: JsonNode): List<String> =
         spec.at("/components/schemas/Aanmelding/properties/oorzaak/enum").map(JsonNode::textValue)

@@ -18,6 +18,8 @@ import org.hamcrest.Matchers.nullValue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.Timeout
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.CsvSource
 import java.util.concurrent.TimeUnit
 import java.util.Base64
 import java.util.UUID
@@ -359,13 +361,11 @@ class AanleverResourceIntegrationTest {
      * zonder de body te lezen, dus dit is de enige grens die een schrijvende client hier afkapt.
      */
     @Timeout(value = 2, unit = TimeUnit.MINUTES, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
-    @Test
-    fun `POST berichten met bijlage groter dan MAX_CONTENT_BYTES wordt afgewezen`() {
-        // 25 MiB + 1 byte aan synthetische content. Test borgt dat de domein-
-        // invariant op Bijlage.MAX_CONTENT_BYTES daadwerkelijk afgedwongen wordt
-        // door de aanlever-flow.
-        val teGroot = ByteArray(25 * 1024 * 1024 + 1) { 0x25 }
-        val base64 = Base64.getEncoder().encodeToString(teGroot)
+    @ParameterizedTest
+    @CsvSource("0, 201", "1, 400")
+    fun `POST berichten met een bijlage van MAX_CONTENT_BYTES mag, en een byte meer niet`(extra: Int, status: Int) {
+        val inhoud = ByteArray(25 * 1024 * 1024 + extra) { 0x25 }
+        val base64 = Base64.getEncoder().encodeToString(inhoud)
 
         given()
             .contentType(ContentType.JSON)
@@ -384,10 +384,9 @@ class AanleverResourceIntegrationTest {
             )
             .`when`().post("/api/v1/aanleveringen")
             .then()
-            // Quarkus' max-body-size (40 MiB) staat de request toe; daarna pakt
-            // de domein-invariant het op met 400.
-            .statusCode(400)
-            .contentType("application/problem+json")
+            .statusCode(status)
+            // De reden komt van de domeinregel, niet van een grens in het lezen van de JSON.
+            .body("detail", if (status == 400) containsString("max 25 MiB") else nullValue())
     }
 
     @Test

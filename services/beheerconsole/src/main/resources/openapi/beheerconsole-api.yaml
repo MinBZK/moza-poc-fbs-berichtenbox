@@ -36,8 +36,10 @@ info:
     | `type` | Status | Betekenis |
     |---|---|---|
     | `urn:fbs:fout:niet-gevonden` | 404 | Het opgevraagde pad onder `/api/v1` bestaat niet |
-    | `urn:fbs:fout:geen-toegang` | 403 | De ingelogde gebruiker heeft de rol niet die dit pad vraagt |
-    | `urn:fbs:fout:ongeldig-verzoek` | 400, 405, 406 | Een parameter die ontbreekt of ongeldig is, een methode die het pad niet kent, of een `Accept` die `application/json` uitsluit |
+    | `urn:fbs:fout:geen-toegang` | 403 | De ingelogde gebruiker heeft de rol niet die dit pad vraagt, of een verzoek dat iets verandert komt niet van de eigen schermen |
+    | `urn:fbs:fout:ongeldig-verzoek` | 400, 405, 406, 413, 415 | Een parameter of veld dat ontbreekt of ongeldig is, een methode die het pad niet kent, een verzoek dat te groot of geen JSON is, of een `Accept` die `application/json` uitsluit |
+    | `urn:fbs:fout:conflict` | 409 | De ontvanger ontvangt geen berichten van deze organisatie |
+    | `urn:fbs:fout:tijdelijk-niet-beschikbaar` | 503 | De dienst achter het scherm nam niets aan; later opnieuw proberen |
     | `urn:fbs:fout:keten-fout` | 502 | De dienst achter het scherm gaf geen bruikbaar antwoord; later opnieuw proberen |
     | `urn:fbs:fout:configuratie-mismatch` | 502 | Het portaal is niet op de dienst achter het scherm ingericht, of die weigert het token; opnieuw proberen helpt niet |
     | `urn:fbs:fout:interne-fout` | 500 | Onverwachte fout; `instance` draagt de correlatie-id |
@@ -124,6 +126,16 @@ tags:
       `GET /certificaten` leest het certificaat van het adres in het stelseldocument, en van de adressen
       die bij het portaal zijn ingesteld. Een adres dat niet te lezen is, staat in de lijst met de reden.
       Certificaten waarmee het magazijn zich bij een ander meldt, zijn zo niet te lezen en ontbreken.
+    x-beheerportaal: magazijn
+  - name: Aanleveringen
+    description: |
+      Met de hand een bericht aanleveren bij het eigen magazijn. Alleen in het magazijnportaal, met de rol
+      beheerder.
+
+      `POST /aanleveringen` geeft het verzoek door aan het magazijn, dat de rol en het bericht zelf
+      controleert en vastlegt wie het aanleverde. De afzender is altijd de eigen organisatie. Weigert het
+      magazijn, dan staat zijn reden in `detail`. Na een `502` met `keten-fout` is niet zeker of het bericht
+      is aangeleverd; `GET /handelingen` geeft dan uitsluitsel.
     x-beheerportaal: magazijn
   - name: Handelingen
     description: |
@@ -325,6 +337,99 @@ paths:
           $ref: '#/components/responses/InternalServerError'
         '502':
           $ref: '#/components/responses/BadGateway'
+
+  /aanleveringen:
+    post:
+      tags: [Aanleveringen]
+      operationId: postAanlevering
+      summary: Met de hand een bericht aanleveren
+      description: Niet idempotent; hetzelfde verzoek nog eens geeft een tweede bericht.
+      parameters:
+        - name: X-Beheerportaal
+          in: header
+          required: true
+          description: |
+            Een vaste waarde die alleen de eigen schermen meesturen. Samen met een `Origin` gelijk aan het
+            eigen adres bewijst hij dat het verzoek niet van een andere site komt.
+          schema:
+            type: string
+            enum: [scherm]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AanleveringRequest'
+      responses:
+        '201':
+          description: Het bericht is aangeleverd
+          headers:
+            API-Version:
+              $ref: '#/components/headers/API-Version'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Aanlevering'
+        '400':
+          description: Een veld ontbreekt of is ongeldig; `detail` zegt welk
+          headers:
+            API-Version:
+              $ref: '#/components/headers/API-Version'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: De gebruiker heeft de rol niet, of het verzoek komt niet van de eigen schermen
+          headers:
+            API-Version:
+              $ref: '#/components/headers/API-Version'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '406':
+          $ref: '#/components/responses/NotAcceptable'
+        '409':
+          description: De ontvanger ontvangt geen berichten van deze organisatie
+          headers:
+            API-Version:
+              $ref: '#/components/headers/API-Version'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '413':
+          description: Het verzoek is te groot
+          headers:
+            API-Version:
+              $ref: '#/components/headers/API-Version'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '415':
+          description: De body is geen JSON
+          headers:
+            API-Version:
+              $ref: '#/components/headers/API-Version'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+        '502':
+          $ref: '#/components/responses/BadGateway'
+        '503':
+          description: Er is niets aangeleverd; later opnieuw proberen
+          headers:
+            API-Version:
+              $ref: '#/components/headers/API-Version'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
 
   /handelingen:
     get:
@@ -705,6 +810,79 @@ components:
           type: string
           description: De omgevingsvariabele waar het om gaat
           example: FBS_LDV_UNSAFE_ALLOW_PLAINTEXT_ENDPOINT
+
+    AanleveringRequest:
+      x-beheerportaal: magazijn
+      type: object
+      required: [ontvanger, onderwerp, inhoud]
+      properties:
+        ontvanger:
+          $ref: '#/components/schemas/Ontvanger'
+        onderwerp:
+          type: string
+          minLength: 1
+          maxLength: 255
+          example: "Voorlopige aanslag 2026"
+        inhoud:
+          type: string
+          minLength: 1
+          maxLength: 1048576
+          description: De tekst van het bericht, hoogstens 1 MiB aan UTF-8-bytes
+        publicatietijdstip:
+          type: string
+          format: date-time
+          description: Vanaf wanneer de ontvanger het bericht krijgt; ontbreekt het, dan meteen
+        bijlagen:
+          type: array
+          items:
+            $ref: '#/components/schemas/Bijlage'
+
+    Ontvanger:
+      x-beheerportaal: magazijn
+      type: object
+      required: [type, waarde]
+      properties:
+        type:
+          type: string
+          enum: [BSN, RSIN, KVK, OIN]
+        waarde:
+          type: string
+          pattern: '^[0-9]{1,20}$'
+          minLength: 8
+          maxLength: 20
+          description: Het nummer, geldig voor het opgegeven type
+
+    Bijlage:
+      x-beheerportaal: magazijn
+      type: object
+      required: [naam, mimeType, inhoud]
+      properties:
+        naam:
+          type: string
+          minLength: 1
+          maxLength: 255
+        mimeType:
+          type: string
+          minLength: 1
+          maxLength: 127
+          example: "application/pdf"
+        inhoud:
+          type: string
+          format: byte
+          minLength: 1
+          description: De inhoud als Base64, hoogstens 25 MiB per bijlage
+
+    Aanlevering:
+      x-beheerportaal: magazijn
+      type: object
+      required: [berichtId, publicatietijdstip]
+      properties:
+        berichtId:
+          type: string
+          format: uuid
+        publicatietijdstip:
+          type: string
+          format: date-time
 
     Handelingenlijst:
       x-beheerportaal: magazijn

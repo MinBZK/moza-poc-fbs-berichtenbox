@@ -16,8 +16,8 @@ const MELDINGEN: Record<string, [melding: string, gevolg: string]> = {
     "Wie zich als de outway voordoet, kan het verkeer lezen.",
   ],
   BEHEERPOORT_ONVERSLEUTELD: [
-    "Het token van dit portaal gaat onversleuteld over het netwerk",
-    "Wie het netwerk kan afluisteren, kan met dat token de beheergegevens lezen.",
+    "Het verkeer tussen dit portaal en het magazijn is niet versleuteld",
+    "Wie het netwerk kan afluisteren, leest mee met de beheergegevens en met berichten die met de hand worden aangeleverd.",
   ],
   DOWNSTREAM_URL_VALIDATIE_UIT: [
     "Het magazijn draait met ontwikkelinstellingen",

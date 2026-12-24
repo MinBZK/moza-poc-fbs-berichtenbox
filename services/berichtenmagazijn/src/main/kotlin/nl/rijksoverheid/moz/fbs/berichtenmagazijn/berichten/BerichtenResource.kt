@@ -9,7 +9,7 @@ import nl.mijnoverheidzakelijk.ldv.logboekdataverwerking.Logboek
 import nl.mijnoverheidzakelijk.ldv.logboekdataverwerking.LogboekContext
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.HalBasis
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.ProcessingActivities
-import nl.rijksoverheid.moz.fbs.berichtenmagazijn.aanlever.AanleverResource
+import nl.rijksoverheid.moz.fbs.berichtenmagazijn.aanlever.Berichtaanlevering
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.api.BerichtenApi
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.api.model.Bericht
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.api.model.BerichtenLijst
@@ -164,7 +164,7 @@ class BerichtenResource(
                 log.warnf(
                     "%s: uitkomst van de wijziging onzeker na %s (SQLState %s); " +
                         "het logboek toont haar als mislukt, als het schrijven daarvan lukte (berichtId=%s)",
-                    AanleverResource.OPSLAG_ONZEKER_ALERT_TOKEN,
+                    Berichtaanlevering.OPSLAG_ONZEKER_ALERT_TOKEN,
                     ex.javaClass.name,
                     Commituitkomst.sqlStates(ex).ifEmpty { listOf("onbekend") }.joinToString(),
                     berichtId,

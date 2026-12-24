@@ -25,6 +25,8 @@ class NagebootstMagazijn : QuarkusTestResourceLifecycleManager {
         const val INSTELLINGEN = "/q/beheerportaal/v1/instellingen"
 
         const val HANDELINGEN = "/q/beheerportaal/v1/handelingen"
+
+        const val AANLEVERINGEN = "/q/beheerportaal/v1/aanleveringen"
     }
 }
 
@@ -33,6 +35,7 @@ class WachtrijProfiel : QuarkusTestProfile {
         Portaal.SLEUTEL to Portaal.MAGAZIJN,
         "beheerconsole.magazijn.beheerportaal-token" to TOKEN,
         "quarkus.rest-client.magazijn-beheerpoort.read-timeout" to "500",
+        "quarkus.rest-client.magazijn-aanlevering.read-timeout" to "500",
     )
 
     override fun testResources() = listOf(QuarkusTestProfile.TestResourceEntry(NagebootstMagazijn::class.java))
@@ -59,6 +62,15 @@ object Magazijnantwoorden {
         {"id":8,"begonnenOp":"2026-12-24T09:01:00Z","beheerder":"6f9c2d1e-0b7a-4a53-9a0e-3a1f5c8e2b44","soort":"BERICHT_AANGELEVERD","uitkomst":"MISLUKT"},
         {"id":7,"begonnenOp":"2026-12-24T09:00:00Z","beheerder":"0c1d2e3f-1111-4222-8333-444455556666","soort":"BERICHT_AANGELEVERD","uitkomst":"BEGONNEN"}
       ],"page":1,"pageSize":3,"totalElements":6,"totalPages":2}"""
+
+    const val AANLEVERING_KAAL =
+        """{"ontvanger":{"type":"BSN","waarde":"999993653"},"onderwerp":"Onderwerp","inhoud":"Tekst van het bericht"}"""
+
+    const val AANLEVERING_VOL = """{"ontvanger":{"type":"KVK","waarde":"90000001"},"onderwerp":"Onderwerp","inhoud":"Tekst",
+        "publicatietijdstip":"2030-01-02T03:04:05Z","bijlagen":[
+        {"naam":"een.pdf","mimeType":"application/pdf","inhoud":"ZWVu"},{"naam":"twee.pdf","mimeType":"application/pdf","inhoud":"dHdlZQ=="}]}"""
+
+    const val AANGELEVERD = """{"berichtId":"9e7f2c34-3b0a-4a4e-8f60-1f0f4f3f1a11","publicatietijdstip":"2026-12-24T09:00:00Z"}"""
 
     const val LEEG = """{"aanmeldingen":[],"page":0,"pageSize":20,"totalElements":0,"totalPages":0}"""
 

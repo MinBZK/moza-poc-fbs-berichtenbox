@@ -14,7 +14,7 @@ van berichten wordt bijgewerkt al de Ophaal- en Beheer API.
 |---|---|
 | Waar draait de API? | Op de **beheerpoort** van de dienst (`2<applicatiepoort>`), onder `/q/beheerportaal/v1/` |
 | Hoe is hij afgeschermd? | Geen publieke route; een netwerkregel per portaal; een **eigen bearer-token per instantie** dat alleen voor dat pad geldt, beslist op het genormaliseerde pad; TLS op de beheerpoort, of een verklaard versleuteld pod-netwerk |
-| Wat mag er eerst? | **Alleen lezen**, en alleen wat elk rijksaccount mag zien. Een beheerhandeling komt pas met vastleggen wie wat deed (#1799), en met rollen (#1798) of minstens een rol op de inlogmuur |
+| Wat mag er? | **Lezen** met het token van het portaal. Een **beheerhandeling** vraagt daarnaast het token van de beheerder, met de rol voor dit magazijn (#1798), en wordt vastgelegd (#1799) |
 | Hoe ligt het contract vast? | Een eigen OpenAPI-spec per dienst, buiten de map van de publieke spec; modellen gegenereerd, routes met de hand, een contracttest per route |
 | Waar komt de toestand vandaan? | Meetwaarden uit de **HTTP-API van Prometheus**; wat geen meetwaarde is, uit de beheerportaal-API |
 | Hoe linkt het portaal door? | Naar de dashboards uit `beheer/dashboards/` op hun vaste `uid`, met de variabelen in de URL |
@@ -98,16 +98,11 @@ Overwogen en afgewezen:
    TLS termineert, niet dat het verkeer tussen pods versleuteld is. Op ZAD is dat niet vastgesteld
    (`deploy.yml`), op Fundament evenmin (`charts/README.md`). Zolang de beheerpoort geen eigen TLS
    heeft, staat de klep daar dus open: een bewuste afwijking van de ADR, zichtbaar in de log.
-4. **Alleen lezen, tot er rollen zijn.** Het portaal staat achter de inlogmuur van het platform, en
-   die laat nu iedereen met een rijksaccount binnen (`restrict-access.enabled=false` in `fb-m6c` en
-   `mpfm-w3h`). Daarom krijgt de beheerportaal-API eerst alleen `GET`, en alleen gegevens die elk
-   rijksaccount mag zien: geen vrije tekst uit een fout en geen bericht-id's. Elke route zegt in de
-   spec welke gegevens hij geeft; een route die meer laat zien, wacht op rollen. Een beheerhandeling
-   komt er pas met vastleggen wie wat deed (#1799), dat is een harde voorwaarde, en daarnaast rollen
-   (#1798) of minstens `restrict-access` op een `realm-role` in het project van het portaal. Die rol
-   geldt voor het hele project: in `mpfm-w3h` kan elke rolhouder dan elk magazijnportaal bedienen, en
-   de rol sluit ook de stakeholders van de demo buiten. Dat vraagt een besluit over een eigen project
-   voor de magazijnportalen.
+4. **Een beheerhandeling vraagt een rol.** Lezen kan met het token van het portaal alleen, en geeft dus alleen
+   gegevens die elke gebruiker van het portaal mag zien: geen vrije tekst uit een fout en geen bericht-id's.
+   Elke route zegt in de spec welke gegevens hij geeft. Een route die meer laat zien of iets verandert, vraagt
+   ook het token van de beheerder (punt 5) met een rol bij dit magazijn (#1798), en legt vast wie wat deed
+   (#1799).
 5. **De identiteit van de beheerder.** Bij een beheerhandeling neemt de dienst op wie hem deed
    (#1799). Het portaal haalt die identiteit uit een ondertekend token dat het zelf controleert, nooit
    uit een onondertekende header als `X-Forwarded-Email`: die is te vervalsen door alles wat de pod
@@ -165,9 +160,11 @@ Daarom:
   vaste `detail`, zonder de invoer of het rapport van de validator te citeren, ook niet in de log. Per
   parameter is er een test die een 400 verwacht. `MeldingenWebhook` doet dit al voor zijn body en heeft een eigen problem-antwoord; dat wordt de
   basis.
-- **Geen persoonsgegevens.** Over de beheerportaal-API gaan toestand en beheerhandelingen, geen
-  gegevens van ondernemers: het logboekfilter (`LogboekContextDefaultFilter`) draait op de beheerpoort
-  niet. Een route die toch persoonsgegevens raakt, zoals het opvragen van verwerkingen (#1494), krijgt
+- **Geen persoonsgegevens, op één route na.** Over de beheerportaal-API gaan toestand en
+  beheerhandelingen, geen gegevens van ondernemers: het logboekfilter (`LogboekContextDefaultFilter`)
+  draait op de beheerpoort niet. `POST /aanleveringen` ontvangt wel een ontvanger en een bericht; die
+  legt de verwerking zelf vast in het logboek, zie hoofdstuk "Met de hand aanleveren". Een volgende
+  route die persoonsgegevens raakt, zoals het opvragen van verwerkingen (#1494), krijgt
   eerst een eigen vastlegging in het logboek, en wacht op rollen (#1798), zie hoofdstuk 1, punt 4.
 - **Geen HAL-links.** De enige afnemer is het portaal, dat zelf bladert met `page` en `totalPages`. Een
   lijst heeft hier dus geen `_links`.
@@ -266,6 +263,23 @@ staan, en **iedereen met een rol hoger dan meekijken** mag het inzien. Dat zijn 
 
 Het stelselportaal heeft nog geen handelingen; daar geldt dezelfde afspraak zodra de eerste komt (#1485).
 
+## Met de hand aanleveren
+
+`POST /q/beheerportaal/v1/aanleveringen` (#1916) is de eerste beheerhandeling. Het portaal geeft het bericht
+door; het magazijn doet de rest, met dezelfde code als de aanlever-API (`Berichtaanlevering`).
+
+- **Wie:** alleen de rol beheerder bij dit magazijn, vastgesteld door het magazijn. Het portaal toetst de rol ook.
+- **Afzender:** altijd de eigen organisatie (`magazijn.publicatie.organisatie.oin`). Het verzoek kan geen andere noemen.
+- **Controles en logboek:** dezelfde als bij de aanlever-API, inclusief de toestemming van de ontvanger en een regel in
+  het Logboek Dataverwerkingen. In het spoor van beheerhandelingen staat het bericht-id, niet de ontvanger.
+- **Niet idempotent.** Twee keer versturen geeft twee berichten. Krijgt het portaal geen bruikbaar antwoord, dan
+  zegt het scherm dat niet bekend is of het bericht er staat, en verwijst het naar *Handelingen*.
+- **Alleen van de eigen schermen.** Een verzoek aan het portaal dat iets verandert, vraagt de header
+  `X-Beheerportaal` en een `Origin` gelijk aan het eigen adres (`Herkomstcontrole`). Zo kan een andere site geen
+  handeling doen met de sessie van een beheerder. Een ingress moet `Host` daarom ongewijzigd doorgeven.
+- **Transport.** Met `FBS_BEHEERPOORT_TLS=podnetwerk` gaan de ontvanger (ook een BSN) en de berichttekst zonder TLS
+  over het netwerk tussen de pods. Voor een omgeving met echte berichten hoort de beheerpoort op `app` te staan.
+
 ## Besluit: het magazijnportaal leest de contracten rechtstreeks bij de FSC-manager
 
 Besloten op 24 december 2026 door de opdrachtgever, bij het bouwen van de aansluitstatus (#1802).
@@ -302,5 +316,3 @@ vervalt dit risico.
   Service-poort, en de `NetworkPolicy` laat alleen de applicatiepoort binnen. Daar is de beheerpoort nu
   voor niemand bereikbaar, ook niet voor Prometheus. De chart krijgt een poort `beheer` met een
   ingress-regel van de portaal-pods.
-- **De eerste beheerhandeling:** met de hand aanleveren (#1916). Rollen (#1798) en vastleggen wie wat deed
-  (#1799) staan er in het magazijnportaal.

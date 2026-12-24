@@ -23,7 +23,7 @@ const val LOGBOEK_AFWEZIG_KEY = "fbs.logboek.afwezig"
 /**
  * Zet safe defaults op LogboekContext vóór resource-code de echte `dataSubjectId` zet.
  * Zonder deze defaults levert een request dat vóór de resource sneuvelt — Bean Validation
- * wijst het af, of de service doet zelf span-management zoals `AanleverResource` — een
+ * wijst het af, of de service doet zelf span-management zoals `Berichtaanlevering` — een
  * logregel op met lege betrokkene-velden, die de wrapper als onvolledige context
  * wegschrijft met een waarschuwing.
  *

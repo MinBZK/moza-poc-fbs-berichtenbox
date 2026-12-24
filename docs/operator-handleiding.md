@@ -285,9 +285,10 @@ dat het platform levert (op ZAD de dienst `metrics-scraper`), zie
 
 ## Beheerportaal-API
 
-Op dezelfde poort staat onder `/q/beheerportaal/v1/` de API voor het magazijnportaal. Hij is alleen om te
-lezen, en toont de wachtende en definitief mislukte aanmeldingen zonder gegevens van ontvangers, welke
-beveiligingen van het magazijn uit staan, en wie welke beheerhandeling deed ([beheerportaal-api.md](beheerportaal-api.md)).
+Op dezelfde poort staat onder `/q/beheerportaal/v1/` de API voor het magazijnportaal. Hij toont
+de wachtende en definitief mislukte aanmeldingen zonder gegevens van ontvangers, welke beveiligingen van
+het magazijn uit staan, en wie welke beheerhandeling deed. Een beheerder kan er ook met de hand een bericht
+mee aanleveren ([beheerportaal-api.md](beheerportaal-api.md)).
 
 * `BEHEERPORTAAL_TOKEN`: het token van dit magazijn, minstens 32 tekens (`openssl rand -base64 32`). Zonder
   token weigert de API buiten dev/test elk verzoek; de start logt dan `BEHEERPORTAAL_ZONDER_TOKEN`. Dit
@@ -297,11 +298,17 @@ beveiligingen van het magazijn uit staan, en wie welke beheerhandeling deed ([be
 * `FBS_BEHEERPOORT_TLS`: verplicht zodra er een token is; zonder geldige waarde start het magazijn niet.
   `app` als de beheerpoort zelf TLS heeft (`quarkus.management.ssl.certificate.*` of
   `quarkus.management.tls-configuration-name`), `podnetwerk` als u bewust op het netwerk tussen de pods
-  vertrouwt. Dat laatste logt bij elke start `BEHEERPOORT_ONVERSLEUTELD`.
+  vertrouwt. Dat laatste logt bij elke start `BEHEERPOORT_ONVERSLEUTELD`: ook de ontvanger en de tekst van
+  een met de hand aangeleverd bericht gaan dan zonder TLS over dat netwerk. Kies met echte berichten `app`.
 
 Het magazijnportaal leest de API met `MAGAZIJN_BEHEERPOORT_URL` (de beheerpoort van dit magazijn), hetzelfde
 `BEHEERPORTAAL_TOKEN` en, bij een `http://`-adres, `FBS_BEHEERPOORT_TLS=podnetwerk`. Zonder adres logt het
 portaal bij de start `WACHTRIJ_NIET_INGERICHT`.
+
+Onder *Bericht aanleveren* levert een gebruiker met de rol beheerder met de hand een bericht aan. De ingress
+van het portaal moet de header `Host` ongewijzigd doorgeven en verzoeken tot 40 MB toelaten; bij een andere `Host`
+weigert het portaal elke aanlevering met een 403. Het magazijn neemt op de beheerpoort ook hoogstens 40 MB aan
+(`quarkus.management.limits.max-body-size`).
 
 Onder *Handelingen* staat wie iets veranderde in het portaal. Het magazijn controleert zelf het token van de
 beheerder, met dezelfde identity provider als het portaal:
@@ -326,7 +333,7 @@ waarmee het magazijn haar bij de start logt:
 |---|---|---|
 | `OUTBOUND_TLS_DISABLED` | `FBS_LDV_UNSAFE_ALLOW_PLAINTEXT_ENDPOINT` | Het logboek gaat onversleuteld over het netwerk |
 | `OUTWAY_TLS_UNVERIFIED` | `FBS_OUTWAY_UNSAFE_ALLOW_UNVERIFIED_TLS` | Het certificaat van de outway wordt niet gecontroleerd |
-| `BEHEERPOORT_ONVERSLEUTELD` | `FBS_BEHEERPOORT_TLS=podnetwerk` | Het token van het portaal gaat onversleuteld over het netwerk |
+| `BEHEERPOORT_ONVERSLEUTELD` | `FBS_BEHEERPOORT_TLS=podnetwerk` | Het token van het portaal, en berichten die met de hand worden aangeleverd, gaan onversleuteld over het netwerk |
 | `DOWNSTREAM_URL_VALIDATIE_UIT` | `QUARKUS_PROFILE=dev` | Ontwikkelinstellingen: geen controle op de adressen van bestemmingen |
 | `BEHEERPOORT_ZONDER_TOKEN` | `METRICS_AUTH_TOKEN` | Niet onveilig: de meetgegevens blijven dicht |
 | `BEHEERPOORT_TOKEN_TE_KORT` | het genoemde token | Niet onveilig: het token geldt niet |
