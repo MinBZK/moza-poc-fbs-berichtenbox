@@ -5,10 +5,13 @@ import "@nldd/design-system/table";
 import "@nldd/design-system/text-cell";
 import "@nldd/design-system/rich-text";
 import "@nldd/design-system/segmented-control";
-import "@nldd/design-system/pagination";
 import "@nldd/design-system/spacer";
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useState } from "react";
+import { Bladeren } from "../../shell/Bladeren";
+import { datum, datumVan } from "../../shell/datum";
+import { useEvent } from "../../shell/event";
 import { useVerversen, Verversknop } from "../../shell/verversen";
+import { Voortgang } from "../../shell/Voortgang";
 import { haalAanmeldingen, type Aanmelding, type Aanmeldingenlijst, type Wachtrijstatus } from "./api";
 
 const DOELEN: Record<string, string> = {
@@ -27,15 +30,6 @@ const OORZAKEN: Record<string, string> = {
   BERICHT_ONTBREEKT: "Het bericht stond niet meer in het magazijn",
   ONLEESBAAR: "De opgeslagen gegevens van de aanmelding of het bericht kloppen niet",
   ONBEKEND: "Een oorzaak die dit portaal niet kent",
-};
-
-const datumVan = (d: Date) =>
-  new Intl.DateTimeFormat("nl-NL", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Amsterdam" }).format(d);
-
-const datum = (iso: string) => {
-  const d = new Date(iso);
-
-  return Number.isNaN(d.getTime()) ? iso : datumVan(d);
 };
 
 const aantal = (n: number, enkel: string, meer: string) => `${n} ${n === 1 ? enkel : meer}`;
@@ -139,7 +133,7 @@ export function WachtrijPagina() {
         />
       )}
       {!fout && totaal !== undefined && <Samenvatting status={status} totaal={totaal} />}
-      <Voortgang laadt={!fout && !stand} klaar={fout ? "" : `Pagina ${pagina + 1} van ${Math.max(1, paginas)} is opgehaald.`} />
+      <Voortgang laadt={!fout && !stand} bezig="De wachtrij wordt opgehaald." klaar={fout ? "" : `Pagina ${pagina + 1} van ${Math.max(1, paginas)} is opgehaald.`} />
       {stand && stand.lijst.aanmeldingen.length > 0 && (
         <>
           <nldd-spacer size="16" />
@@ -153,26 +147,6 @@ export function WachtrijPagina() {
         </>
       )}
     </nldd-simple-section>
-  );
-}
-
-const ALLEEN_VOORGELEZEN: CSSProperties = {
-  position: "absolute",
-  width: 1,
-  height: 1,
-  margin: -1,
-  overflow: "hidden",
-  clipPath: "inset(50%)",
-  whiteSpace: "nowrap",
-};
-
-// Staat er altijd: een schermlezer meldt een wijziging in dit element, maar niet elke meldt er een die gevuld
-// binnenkomt. Bij verversen blijft de tekst gelijk, en is er niets te horen.
-function Voortgang({ laadt, klaar }: { laadt: boolean; klaar: string }) {
-  return (
-    <p role="status" style={laadt ? undefined : ALLEEN_VOORGELEZEN}>
-      {laadt ? "De wachtrij wordt opgehaald." : klaar}
-    </p>
   );
 }
 
@@ -196,27 +170,6 @@ function Samenvatting({ status, totaal }: { status: Wachtrijstatus; totaal: numb
   );
 }
 
-// De componenten melden een keuze met een eigen event; volgens hun typen koppel je dat via een ref.
-function useEvent<E extends HTMLElement, T>(naam: string, verwerk: (detail: T) => void) {
-  const ref = useRef<E>(null);
-  const laatste = useRef(verwerk);
-
-  useEffect(() => {
-    laatste.current = verwerk;
-  });
-
-  useEffect(() => {
-    const element = ref.current;
-    const luister = (e: Event) => laatste.current((e as CustomEvent<T>).detail);
-
-    element?.addEventListener(naam, luister);
-
-    return () => element?.removeEventListener(naam, luister);
-  }, [naam]);
-
-  return ref;
-}
-
 function Statuskeuze({ status, kies }: { status: Wachtrijstatus; kies: (status: Wachtrijstatus) => void }) {
   const ref = useEvent<HTMLElementTagNameMap["nldd-segmented-control"], { value: Wachtrijstatus }>("change", (d) => kies(d.value));
 
@@ -226,13 +179,6 @@ function Statuskeuze({ status, kies }: { status: Wachtrijstatus; kies: (status: 
       <nldd-segmented-control-item value="MISLUKT" text="Definitief mislukt" />
     </nldd-segmented-control>
   );
-}
-
-function Bladeren({ pagina, totaal, ga }: { pagina: number; totaal: number; ga: (pagina: number) => void }) {
-  // Het component telt vanaf 1, de API vanaf 0.
-  const ref = useEvent<HTMLElementTagNameMap["nldd-pagination"], { page: number }>("page-change", (d) => ga(d.page - 1));
-
-  return <nldd-pagination ref={ref} current={pagina + 1} total={totaal} />;
 }
 
 function Tabel({ status, stand }: { status: Wachtrijstatus; stand: Stand }) {

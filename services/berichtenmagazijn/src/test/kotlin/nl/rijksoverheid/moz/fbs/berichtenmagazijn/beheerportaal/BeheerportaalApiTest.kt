@@ -347,6 +347,15 @@ class BeheerportaalApiTest {
         for (token in listOf(PLATFORM, EXTRA)) assertEquals(401, ruw("/q/beheerportaal/v1/instellingen", token), token)
     }
 
+    // Zonder issuer kan het magazijn niet nagaan wie iets vraagt.
+    @Test
+    fun `zonder inrichting is het spoor van handelingen dicht`() {
+        given().filter(contract).header("Authorization", "Bearer $PORTAAL").header("X-Beheerder-Token", "iets")
+            .`when`().get(aanmeldingen.toURI().resolve("handelingen")).then()
+            .statusCode(403)
+            .body("type", equalTo("urn:fbs:fout:geen-toegang"))
+    }
+
     // --- foutgevallen --------------------------------------------------------------------------------
 
     @ParameterizedTest
@@ -410,7 +419,7 @@ class BeheerportaalApiTest {
             .`when`().get(aanmeldingen.toURI().resolve("bestaat-niet")).then()
             .statusCode(404)
             .contentType("application/problem+json")
-            .header("API-Version", equalTo("0.2.0"))
+            .header("API-Version", equalTo("0.3.0"))
     }
 
     // Een kolomwaarde die de code niet kent, laat de query slagen en de omzetting falen.
@@ -437,7 +446,7 @@ class BeheerportaalApiTest {
             .header("Content-Security-Policy", startsWith("default-src 'none'"))
             .header("X-Content-Type-Options", equalTo("nosniff"))
             .header("Cache-Control", equalTo("no-store"))
-            .header("API-Version", equalTo("0.2.0"))
+            .header("API-Version", equalTo("0.3.0"))
     }
 
     @Test

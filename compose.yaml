@@ -213,6 +213,11 @@ services:
       MAGAZIJN_PUBLICATIE_POLLING_INTERVAL: 5s
       MAGAZIJN_PUBLICATIE_DOWNSTREAMS_AANMELD_MAX_POGINGEN: "50"
       MAGAZIJN_PUBLICATIE_DOWNSTREAMS_NOTIFICATIE_MAX_POGINGEN: "50"
+      # Controleert het token van een beheerder uit het magazijnportaal. De issuer is het adres dat de
+      # browser ziet; de sleutels haalt het magazijn binnen het netwerk op.
+      BEHEERPORTAAL_OIDC_ISSUER: http://localhost:8180/realms/fbs-demo
+      BEHEERPORTAAL_OIDC_CLIENT_ID: beheerportaal
+      BEHEERPORTAAL_OIDC_JWKS_URL: http://keycloak:8080/realms/fbs-demo/protocol/openid-connect/certs
 
   # Beide magazijn-containers luisteren intern op 8090; alleen de gepubliceerde poort verschilt.
   # Adressering naar b loopt daarom ook op 8090 — via de Toxiproxy-proxy (18091) voor de uitvraag,
@@ -241,6 +246,11 @@ services:
       MAGAZIJN_PUBLICATIE_POLLING_INTERVAL: 5s
       MAGAZIJN_PUBLICATIE_DOWNSTREAMS_AANMELD_MAX_POGINGEN: "50"
       MAGAZIJN_PUBLICATIE_DOWNSTREAMS_NOTIFICATIE_MAX_POGINGEN: "50"
+      # Controleert het token van een beheerder uit het magazijnportaal. De issuer is het adres dat de
+      # browser ziet; de sleutels haalt het magazijn binnen het netwerk op.
+      BEHEERPORTAAL_OIDC_ISSUER: http://localhost:8180/realms/fbs-demo
+      BEHEERPORTAAL_OIDC_CLIENT_ID: beheerportaal
+      BEHEERPORTAAL_OIDC_JWKS_URL: http://keycloak:8080/realms/fbs-demo/protocol/openid-connect/certs
 
   # De Keycloak waar de drie beheerportalen hieronder bij inloggen, zoals op ZAD de realm van hun
   # project. Realm `fbs-demo` uit demo/keycloak/: `alice` (alle rollen in de drie portalen) en `bob`

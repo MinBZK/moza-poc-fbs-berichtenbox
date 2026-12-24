@@ -23,6 +23,8 @@ class NagebootstMagazijn : QuarkusTestResourceLifecycleManager {
         const val PAD = "/q/beheerportaal/v1/aanmeldingen"
 
         const val INSTELLINGEN = "/q/beheerportaal/v1/instellingen"
+
+        const val HANDELINGEN = "/q/beheerportaal/v1/handelingen"
     }
 }
 
@@ -49,6 +51,14 @@ object Magazijnantwoorden {
         {"code":"OUTBOUND_TLS_DISABLED","soort":"ONVEILIG","instelling":"FBS_LDV_UNSAFE_ALLOW_PLAINTEXT_ENDPOINT"},
         {"code":"BEHEERPOORT_TOKEN_TE_KORT","soort":"ONVOLLEDIG","instelling":"BEHEERPOORT_EXTRA_TOKEN"}
       ]}"""
+
+    const val GEEN_HANDELINGEN = """{"handelingen":[],"page":0,"pageSize":20,"totalElements":0,"totalPages":0}"""
+
+    const val HANDELINGEN = """{"handelingen":[
+        {"id":9,"begonnenOp":"2026-12-24T09:02:00Z","beheerder":"6f9c2d1e-0b7a-4a53-9a0e-3a1f5c8e2b44","soort":"BERICHT_AANGELEVERD","betreft":"9e7f2c34-3b0a-4a4e-8f60-1f0f4f3f1a11","uitkomst":"GESLAAGD"},
+        {"id":8,"begonnenOp":"2026-12-24T09:01:00Z","beheerder":"6f9c2d1e-0b7a-4a53-9a0e-3a1f5c8e2b44","soort":"BERICHT_AANGELEVERD","uitkomst":"MISLUKT"},
+        {"id":7,"begonnenOp":"2026-12-24T09:00:00Z","beheerder":"0c1d2e3f-1111-4222-8333-444455556666","soort":"BERICHT_AANGELEVERD","uitkomst":"BEGONNEN"}
+      ],"page":1,"pageSize":3,"totalElements":6,"totalPages":2}"""
 
     const val LEEG = """{"aanmeldingen":[],"page":0,"pageSize":20,"totalElements":0,"totalPages":0}"""
 

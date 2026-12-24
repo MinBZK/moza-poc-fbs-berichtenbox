@@ -36,6 +36,17 @@ interface MagazijnClient {
     @Produces(MediaType.APPLICATION_JSON)
     fun instellingen(@HeaderParam(HttpHeaders.AUTHORIZATION) autorisatie: String?): Magazijninstellingen?
 
+    /** [beheerder] is het access token van wie er ingelogd is; `null` als het magazijn een lege body of een JSON-`null` stuurt. */
+    @GET
+    @Path("/handelingen")
+    @Produces(MediaType.APPLICATION_JSON)
+    fun handelingen(
+        @HeaderParam(HttpHeaders.AUTHORIZATION) autorisatie: String?,
+        @HeaderParam("X-Beheerder-Token") beheerder: String?,
+        @QueryParam("page") pagina: Int,
+        @QueryParam("pageSize") paginagrootte: Int,
+    ): Magazijnhandelingen?
+
     companion object {
         const val CONFIG = "magazijn-beheerpoort"
     }
@@ -69,3 +80,22 @@ data class Magazijninstellingen(val meldingen: List<Magazijninstelling?>?)
 
 /** [soort] als tekst, om dezelfde reden als de oorzaak hierboven. */
 data class Magazijninstelling(val code: String?, val soort: String?, val instelling: String?)
+
+/** Een pagina uit het spoor van beheerhandelingen. */
+data class Magazijnhandelingen(
+    val handelingen: List<Magazijnhandeling?>?,
+    val page: Int?,
+    val pageSize: Int?,
+    val totalElements: Long?,
+    val totalPages: Long?,
+)
+
+/** [soort] en [uitkomst] als tekst, om dezelfde reden als de oorzaak hierboven. */
+data class Magazijnhandeling(
+    val id: Long?,
+    val begonnenOp: Instant?,
+    val beheerder: String?,
+    val soort: String?,
+    val betreft: String?,
+    val uitkomst: String?,
+)

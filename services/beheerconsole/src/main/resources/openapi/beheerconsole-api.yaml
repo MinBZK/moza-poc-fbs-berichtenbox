@@ -125,6 +125,15 @@ tags:
       die bij het portaal zijn ingesteld. Een adres dat niet te lezen is, staat in de lijst met de reden.
       Certificaten waarmee het magazijn zich bij een ander meldt, zijn zo niet te lezen en ontbreken.
     x-beheerportaal: magazijn
+  - name: Handelingen
+    description: |
+      Wie welke beheerhandeling deed bij het eigen magazijn. Alleen in het magazijnportaal, met de rol
+      beheerder of logboekinzage.
+
+      `GET /handelingen` leest het spoor bij het magazijn, dat zelf controleert wie het vraagt. Een
+      beheerder staat erin met een pseudoniem, niet met een naam. Gaf het magazijn geen antwoord, dan
+      volgt `502`, met dezelfde typen als bij de aanmeldingen.
+    x-beheerportaal: magazijn
   - name: Ik
     description: Wie er ingelogd is, en met welke rollen
   - name: Meldingen
@@ -306,6 +315,52 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Aanmeldingenlijst'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '406':
+          $ref: '#/components/responses/NotAcceptable'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+        '502':
+          $ref: '#/components/responses/BadGateway'
+
+  /handelingen:
+    get:
+      tags: [Handelingen]
+      operationId: getHandelingen
+      summary: Wie welke beheerhandeling deed
+      description: De nieuwste eerst. Een handeling blijft een jaar staan.
+      parameters:
+        - name: page
+          in: query
+          required: false
+          description: Paginanummer (0-based)
+          schema:
+            type: integer
+            minimum: 0
+            maximum: 100000
+            default: 0
+        - name: pageSize
+          in: query
+          required: false
+          description: Aantal resultaten per pagina
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        '200':
+          description: Eén pagina handelingen
+          headers:
+            API-Version:
+              $ref: '#/components/headers/API-Version'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Handelingenlijst'
         '400':
           $ref: '#/components/responses/BadRequest'
         '403':
@@ -650,6 +705,54 @@ components:
           type: string
           description: De omgevingsvariabele waar het om gaat
           example: FBS_LDV_UNSAFE_ALLOW_PLAINTEXT_ENDPOINT
+
+    Handelingenlijst:
+      x-beheerportaal: magazijn
+      type: object
+      required: [handelingen, page, pageSize, totalElements, totalPages, _links]
+      properties:
+        handelingen:
+          type: array
+          items:
+            $ref: '#/components/schemas/Handeling'
+        page:
+          type: integer
+        pageSize:
+          type: integer
+        totalElements:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int64
+        _links:
+          $ref: '#/components/schemas/Links'
+
+    Handeling:
+      x-beheerportaal: magazijn
+      type: object
+      required: [id, begonnenOp, beheerder, soort, uitkomst]
+      properties:
+        id:
+          type: integer
+          format: int64
+        begonnenOp:
+          type: string
+          format: date-time
+        beheerder:
+          type: string
+          description: Het pseudoniem van de beheerder in het gebruikersbeheer; geen naam of e-mailadres
+        soort:
+          type: string
+          description: '`ONBEKEND` als het magazijn een soort noemt die dit portaal niet kent'
+          enum: [BERICHT_AANGELEVERD, ONBEKEND]
+        betreft:
+          type: string
+          description: Wat er veranderde, zoals een bericht-id. Ontbreekt als de handeling niet geslaagd is.
+        uitkomst:
+          type: string
+          description: '`BEGONNEN`: nooit afgerond, dus niet bekend of het lukte. `ONBEKEND` als bij `soort`.'
+          enum: [BEGONNEN, GESLAAGD, MISLUKT, ONBEKEND]
 
     Aanmeldingenlijst:
       x-beheerportaal: magazijn

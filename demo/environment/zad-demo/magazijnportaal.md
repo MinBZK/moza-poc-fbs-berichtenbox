@@ -25,6 +25,8 @@ scherm zegt dat, en de start logt `WACHTRIJ_NIET_INGERICHT`. Voor de instellinge
 geldt hetzelfde. Het vraagt per portaal
 `MAGAZIJN_BEHEERPOORT_URL`, `BEHEERPORTAAL_TOKEN` en `FBS_BEHEERPOORT_TLS=podnetwerk`, en de laatste twee
 ook bij het magazijn ([`docs/beheerportaal-api.md`](../../../docs/beheerportaal-api.md), hoofdstuk 1).
+Het scherm *Handelingen* vraagt daarnaast bij het magazijn `BEHEERPORTAAL_OIDC_ISSUER` en
+`BEHEERPORTAAL_OIDC_CLIENT_ID`, met de realm en de client van hoofdstuk 2b.
 Ook de aansluiting is hier nog niet ingericht (`STELSELREGISTER_NIET_INGERICHT` bij de start). Die vraagt
 per portaal dezelfde vier instellingen als het stelselportaal: `STELSELREGISTER_URL`,
 `STELSELDOCUMENT_UITGEVER_OIN`, `STELSELDOCUMENT_OMGEVING` en `STELSELDOCUMENT_ROOT_PEM`

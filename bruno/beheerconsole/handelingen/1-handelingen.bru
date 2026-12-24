@@ -1,0 +1,23 @@
+meta {
+  name: 1. Handelingen van beheerders
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrlBeheerconsole}}/api/v1/handelingen
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{toegangstoken}}
+}
+
+headers {
+  Accept: application/json
+}
+
+docs {
+  Alleen in het magazijnportaal (omgeving `magazijnportaal-a`), met de rol beheerder of logboekinzage.
+}

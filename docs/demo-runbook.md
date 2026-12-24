@@ -404,14 +404,15 @@ melding binnen (§9b). Na een herstart van het portaal zijn de meldingen weg tot
 zijn volgende herhaling opnieuw stuurt (elke 5 minuten).
 
 **De magazijnportalen** hebben de startpagina ("Beheer van het berichtenmagazijn"), de wachtrij, de
-aansluiting en de meldingen. *Wachtrij* leest de publicatie-wachtrij van het eigen magazijn: zet in het bedieningspaneel
+aansluiting, de meldingen en de handelingen. *Wachtrij* leest de publicatie-wachtrij van het eigen magazijn: zet in het bedieningspaneel
 de notificatiedienst of de aanmelding uit, lever een bericht aan, en de aanmelding staat er binnen een
 halve minuut bij, met de oorzaak; zet hem weer aan en hij verdwijnt. Dat werkt hier wel en op ZAD nog
 niet, want daar is de verbinding met het magazijn nog niet ingericht. *Aansluiting* leest hetzelfde
 stelseldocument als het stelselportaal, en toont alleen de inschrijving van het eigen magazijn;
 `demo/up.sh` wacht tot beide portalen die vinden. Eronder staan de instellingen van het magazijn: hier
 altijd de melding dat het met ontwikkelinstellingen draait. De demo gebruikt geen FSC en geen https, dus
-*Contracten* en *Certificaten* zeggen dat er niets te lezen is.
+*Contracten* en *Certificaten* zeggen dat er niets te lezen is. *Handelingen* staat er alleen voor
+`alice` (beheerder en logboekinzage), en is leeg zolang het portaal geen handeling kent.
 
 Er stuurt geen Alertmanager meldingen naartoe, net als op ZAD. Er komt dus ook
 geen hartslag: na ongeveer een kwartier toont *Meldingen* daar in rood dat de monitoring zwijgt. Dat

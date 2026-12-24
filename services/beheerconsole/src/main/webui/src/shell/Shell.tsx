@@ -8,7 +8,7 @@ import "@nldd/design-system/skip-link";
 import type { MouseEvent, ReactNode } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import type { Ik } from "./ik";
-import type { Onderdeel } from "./onderdeel";
+import { magZien, type Onderdeel } from "./onderdeel";
 
 interface ShellProps {
   titel: string;
@@ -26,7 +26,7 @@ interface ShellProps {
 export function Shell({ titel, ondertitel, onderdelen, ik, children }: ShellProps) {
   const locatie = useLocation();
   const navigeer = useNavigate();
-  const schermen = onderdelen.flatMap((onderdeel) => onderdeel.schermen).filter((scherm) => ik.rollen.includes(scherm.rol));
+  const schermen = onderdelen.flatMap((onderdeel) => onderdeel.schermen).filter((scherm) => magZien(ik, scherm));
 
   // De menu-items zijn echte links, zodat openen in een nieuw tabblad blijft werken; een gewone
   // klik blijft binnen de app in plaats van de pagina opnieuw te laden.

@@ -11,8 +11,14 @@ import jakarta.enterprise.context.ApplicationScoped
 import jakarta.enterprise.event.Observes
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.beheerportaal.model.Aanmelding
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.beheerportaal.model.Aanmeldingenlijst
+import nl.rijksoverheid.moz.fbs.berichtenmagazijn.beheerportaal.model.Handeling
+import nl.rijksoverheid.moz.fbs.berichtenmagazijn.beheerportaal.model.Handelingenlijst
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.beheerportaal.model.Instelling
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.beheerportaal.model.Instellingenlijst
+import nl.rijksoverheid.moz.fbs.berichtenmagazijn.handelingen.Beheerderscontrole
+import nl.rijksoverheid.moz.fbs.berichtenmagazijn.handelingen.Beheerhandeling
+import nl.rijksoverheid.moz.fbs.berichtenmagazijn.handelingen.BeheerhandelingOpslag
+import nl.rijksoverheid.moz.fbs.berichtenmagazijn.handelingen.Beheerrol
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.publicatie.Wachtrij
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.publicatie.Wachtrijstatus
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.publicatie.WachtendeAanmelding
@@ -27,7 +33,7 @@ import java.util.UUID
 
 /**
  * De beheerportaal-API van het magazijn, onder `<root>/beheerportaal/v1/` op de beheerpoort. Alleen
- * lezen, en zonder persoonsgegevens: het logboek dataverwerkingen draait op deze poort niet.
+ * lezen, en zonder gegevens van ontvangers: het logboek dataverwerkingen draait op deze poort niet.
  *
  * De beheerpoort kent alleen Vert.x-routes, dus wat JAX-RS op de applicatiepoort doet, staat hier:
  * security-headers, `API-Version`, validatie van de invoer en fouten als problem+json. Het contract
@@ -38,6 +44,8 @@ import java.util.UUID
 class BeheerportaalRoutes(
     private val wachtrij: Wachtrij,
     private val instellingen: Instellingencontrole,
+    private val beheerders: Beheerderscontrole,
+    private val handelingen: BeheerhandelingOpslag,
     private val json: ObjectMapper,
     @ConfigProperty(name = "quarkus.management.root-path", defaultValue = "/q") root: String,
 ) {
@@ -57,6 +65,7 @@ class BeheerportaalRoutes(
         router.route("$basis/*").handler(::zetHeaders)
         alleenLezen(beheer, "$basis/aanmeldingen", ::aanmeldingen)
         alleenLezen(beheer, "$basis/instellingen", ::instellingen)
+        alleenLezen(beheer, "$basis/handelingen", ::handelingen)
         alleenLezen(beheer, "$basis/openapi.json") { antwoord(it, spec) }
         router.route("$basis/*").handler { probleem(it, NOT_FOUND, "Not Found", "Dit pad bestaat niet") }
     }
@@ -73,29 +82,44 @@ class BeheerportaalRoutes(
 
     private fun aanmeldingen(context: RoutingContext) {
         val status = Wachtrijstatus.entries.firstOrNull { it.name == parameter(context, "status") }
-        val pagina = getal(context, "page", 0, 0..MAX_PAGINA)
-        val grootte = getal(context, "pageSize", STANDAARD_PAGINAGROOTTE, 1..MAX_PAGINAGROOTTE)
 
-        // De melding noemt de parameter en de grenzen, nooit wat er binnenkwam.
-        val fout = when {
-            status == null -> "status is verplicht en is een van: " + Wachtrijstatus.entries.joinToString()
-            pagina == null -> "page is een getal van 0 tot en met $MAX_PAGINA"
-            grootte == null -> "pageSize is een getal van 1 tot en met $MAX_PAGINAGROOTTE"
-            else -> null
-        }
-
-        if (fout != null || status == null || pagina == null || grootte == null) {
-            probleem(context, BAD_REQUEST, "Bad Request", fout)
+        if (status == null) {
+            probleem(context, BAD_REQUEST, "Bad Request", "status is verplicht en is een van: " + Wachtrijstatus.entries.joinToString())
 
             return
         }
 
+        val (pagina, grootte) = paginering(context) ?: return
         val gelezen = wachtrij.lees(status, pagina, grootte)
 
         antwoord(
             context,
             Aanmeldingenlijst()
                 .aanmeldingen(gelezen.aanmeldingen.map { it.naarModel() })
+                .page(pagina)
+                .pageSize(grootte)
+                .totalElements(gelezen.totaal)
+                .totalPages(Math.ceilDiv(gelezen.totaal, grootte.toLong())),
+        )
+    }
+
+    /** Het spoor zegt wie iets deed: alleen voor een beheerder of logboekinzage, en het magazijn controleert dat zelf. */
+    private fun handelingen(context: RoutingContext) {
+        val beheerder = beheerders.stelVast(context.request().getHeader(BEHEERDER_TOKEN))
+
+        if (beheerder == null || beheerder.rollen.none { it in INZAGE_IN_HANDELINGEN }) {
+            probleem(context, FORBIDDEN, "Forbidden", "Hiervoor is een rol nodig die meer mag dan meekijken")
+
+            return
+        }
+
+        val (pagina, grootte) = paginering(context) ?: return
+        val gelezen = handelingen.lees(pagina, grootte)
+
+        antwoord(
+            context,
+            Handelingenlijst()
+                .handelingen(gelezen.handelingen.map { it.naarModel() })
                 .page(pagina)
                 .pageSize(grootte)
                 .totalElements(gelezen.totaal)
@@ -112,6 +136,21 @@ class BeheerportaalRoutes(
         }
 
         antwoord(context, Instellingenlijst().meldingen(meldingen))
+    }
+
+    /** Pagina en paginagrootte; `null` als een van beide niet klopt, en dan is het antwoord al gegeven. */
+    private fun paginering(context: RoutingContext): Pair<Int, Int>? {
+        val pagina = getal(context, "page", 0, 0..MAX_PAGINA)
+        val grootte = getal(context, "pageSize", STANDAARD_PAGINAGROOTTE, 1..MAX_PAGINAGROOTTE)
+
+        if (pagina != null && grootte != null) return pagina to grootte
+
+        // De melding noemt de parameter en de grenzen, nooit wat er binnenkwam.
+        val fout = if (pagina == null) "page is een getal van 0 tot en met $MAX_PAGINA" else "pageSize is een getal van 1 tot en met $MAX_PAGINAGROOTTE"
+
+        probleem(context, BAD_REQUEST, "Bad Request", fout)
+
+        return null
     }
 
     /** De waarde als hij precies één keer meekomt; twee keer dezelfde parameter is geen geldige invoer. */
@@ -131,6 +170,14 @@ class BeheerportaalRoutes(
         .volgendePoging(volgendePoging)
         .oorzaak(oorzaak?.let { Aanmelding.OorzaakEnum.valueOf(it.name) })
         .httpStatus(httpStatus)
+
+    private fun Beheerhandeling.naarModel(): Handeling = Handeling()
+        .id(id)
+        .begonnenOp(begonnenOp)
+        .beheerder(beheerder)
+        .soort(Handeling.SoortEnum.valueOf(soort.name))
+        .betreft(betreft)
+        .uitkomst(Handeling.UitkomstEnum.valueOf(uitkomst.name))
 
     private fun gemaskeerd(context: RoutingContext, verwerk: (RoutingContext) -> Unit) {
         try {
@@ -191,7 +238,13 @@ class BeheerportaalRoutes(
         const val MAX_PAGINAGROOTTE = 100
         const val MAX_PAGINA = 100_000
 
+        /** Het token van de ingelogde beheerder; `Authorization` draagt dat van het portaal. */
+        const val BEHEERDER_TOKEN = "X-Beheerder-Token"
+
+        val INZAGE_IN_HANDELINGEN = setOf(Beheerrol.BEHEERDER, Beheerrol.LOGBOEKINZAGE)
+
         const val BAD_REQUEST = 400
+        const val FORBIDDEN = 403
         const val NOT_FOUND = 404
         const val METHOD_NOT_ALLOWED = 405
         const val INTERNAL_SERVER_ERROR = 500

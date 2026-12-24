@@ -6,6 +6,7 @@ import { BrowserRouter, Route, Routes } from "react-router-dom";
 import { GeenToegang } from "./shell/GeenToegang";
 import { haalIk, type Ik } from "./shell/ik";
 import { NietGevonden } from "./shell/NietGevonden";
+import { magZien } from "./shell/onderdeel";
 import { Shell } from "./shell/Shell";
 import { HERLADEN, SessieVerlopen } from "./shell/vraag";
 
@@ -26,7 +27,7 @@ function toon(ik: Ik) {
                 <Route
                   key={scherm.pad}
                   path={scherm.pad}
-                  element={ik.rollen.includes(scherm.rol) ? scherm.inhoud : <GeenToegang naam={ik.naam} paginatitel={portaal.paginatitel} />}
+                  element={magZien(ik, scherm) ? scherm.inhoud : <GeenToegang naam={ik.naam} paginatitel={portaal.paginatitel} />}
                 />
               )),
             )}

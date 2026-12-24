@@ -10,6 +10,7 @@ const onderdelen: Onderdeel[] = [
     schermen: [
       { pad: "/", rol: "meekijker", menutekst: "Start", icoon: "house", inhoud: null },
       { pad: "/beheer", rol: "beheerder", menutekst: "Beheer", icoon: "bell", inhoud: null },
+      { pad: "/spoor", rol: ["beheerder", "logboekinzage"], menutekst: "Spoor", icoon: "person", inhoud: null },
     ],
   },
 ];
@@ -81,7 +82,8 @@ test("uitloggen is een gewone link met de naam van de gebruiker", async () => {
 
 test.each([
   [["meekijker"], ["Start"]],
-  [["meekijker", "beheerder"], ["Start", "Beheer"]],
+  [["meekijker", "beheerder"], ["Start", "Beheer", "Spoor"]],
+  [["logboekinzage"], ["Spoor"]],
   [[], []],
 ])("het menu toont bij rollen %j de schermen %j", async (rollen, verwacht) => {
   const scherm = await shell(rollen);
