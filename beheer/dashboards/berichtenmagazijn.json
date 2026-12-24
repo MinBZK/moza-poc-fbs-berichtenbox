@@ -310,6 +310,223 @@
     },
     {
       "type": "row",
+      "title": "Bereikbaarheid van andere diensten",
+      "id": 46,
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 17
+      },
+      "panels": []
+    },
+    {
+      "type": "stat",
+      "title": "Bereikbaar, laatste kwartier",
+      "description": "Bereikbaar: minstens één geslaagde aanroep in het laatste kwartier. Zonder geslaagde aanroep wijst de tegel de kant met de meeste mislukkingen aan: die dienst of onze eigen koppeling (adres, certificaat, FSC-contract, outway). Geen aanroepen: of de dienst bereikbaar is, is dan niet bekend.",
+      "id": 47,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 18
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "Geen meetgegevens",
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "Storing bij de dienst",
+                  "color": "red",
+                  "index": 0
+                },
+                "1": {
+                  "text": "Fout in onze koppeling",
+                  "color": "orange",
+                  "index": 1
+                },
+                "2": {
+                  "text": "Bereikbaar",
+                  "color": "green",
+                  "index": 2
+                },
+                "3": {
+                  "text": "Geen aanroepen",
+                  "color": "text",
+                  "index": 3
+                }
+              }
+            }
+          ],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "value_and_name"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "(sum by (magazijn, afhankelijkheid) (increase(fbs_afhankelijkheid_aanroep_seconds_count{dienst=\"berichtenmagazijn\", omgeving=~\"$omgeving\", magazijn=~\"$magazijn\", kant=\"geen\"}[15m])) > 0) * 0 + 2 or (sum by (magazijn, afhankelijkheid) (increase(fbs_afhankelijkheid_aanroep_seconds_count{dienst=\"berichtenmagazijn\", omgeving=~\"$omgeving\", magazijn=~\"$magazijn\", kant=\"koppeling\"}[15m])) > 0 unless sum by (magazijn, afhankelijkheid) (increase(fbs_afhankelijkheid_aanroep_seconds_count{dienst=\"berichtenmagazijn\", omgeving=~\"$omgeving\", magazijn=~\"$magazijn\", kant=\"dienst\"}[15m])) > sum by (magazijn, afhankelijkheid) (increase(fbs_afhankelijkheid_aanroep_seconds_count{dienst=\"berichtenmagazijn\", omgeving=~\"$omgeving\", magazijn=~\"$magazijn\", kant=\"koppeling\"}[15m]))) * 0 + 1 or (sum by (magazijn, afhankelijkheid) (increase(fbs_afhankelijkheid_aanroep_seconds_count{dienst=\"berichtenmagazijn\", omgeving=~\"$omgeving\", magazijn=~\"$magazijn\", kant=\"dienst\"}[15m])) > 0) * 0 or sum by (magazijn, afhankelijkheid) (fbs_afhankelijkheid_aanroep_seconds_count{dienst=\"berichtenmagazijn\", omgeving=~\"$omgeving\", magazijn=~\"$magazijn\"}) * 0 + 3",
+          "legendFormat": "{{afhankelijkheid}} {{magazijn}}"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Aandeel geslaagde aanroepen",
+      "description": "Een onbekende ontvanger bij de Profiel-service (404 \"Partij niet gevonden\") telt als geslaagd: de dienst gaf antwoord.",
+      "id": 48,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 18
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0,
+          "max": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (magazijn, afhankelijkheid) (rate(fbs_afhankelijkheid_aanroep_seconds_count{dienst=\"berichtenmagazijn\", omgeving=~\"$omgeving\", magazijn=~\"$magazijn\", kant=\"geen\"}[5m])) / sum by (magazijn, afhankelijkheid) (rate(fbs_afhankelijkheid_aanroep_seconds_count{dienst=\"berichtenmagazijn\", omgeving=~\"$omgeving\", magazijn=~\"$magazijn\"}[5m]))",
+          "legendFormat": "{{afhankelijkheid}} {{magazijn}}"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Mislukte aanroepen, per soort",
+      "description": "Kant dienst: storing daar. Kant koppeling: onze instellingen, certificaten, contracten of eigen outway.",
+      "id": 49,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 26
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (magazijn, afhankelijkheid, kant, oorzaak) (increase(fbs_afhankelijkheid_aanroep_seconds_count{dienst=\"berichtenmagazijn\", omgeving=~\"$omgeving\", magazijn=~\"$magazijn\", kant!=\"geen\"}[$__rate_interval])) > 0",
+          "legendFormat": "{{afhankelijkheid}} {{magazijn}} {{kant}}: {{oorzaak}}"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Duur per aanroep",
+      "description": "Gemiddelde duur, geslaagd en mislukt samen. Bij profielservice met alle pogingen van de client; bij notificatie en aanmeld telt elke afleverpoging apart.",
+      "id": 50,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 26
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (magazijn, afhankelijkheid) (rate(fbs_afhankelijkheid_aanroep_seconds_sum{dienst=\"berichtenmagazijn\", omgeving=~\"$omgeving\", magazijn=~\"$magazijn\"}[$__rate_interval])) / sum by (magazijn, afhankelijkheid) (rate(fbs_afhankelijkheid_aanroep_seconds_count{dienst=\"berichtenmagazijn\", omgeving=~\"$omgeving\", magazijn=~\"$magazijn\"}[$__rate_interval]))",
+          "legendFormat": "{{afhankelijkheid}} {{magazijn}}"
+        }
+      ]
+    },
+    {
+      "type": "row",
       "title": "Aanleveren",
       "id": 35,
       "collapsed": false,
@@ -317,7 +534,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 17
+        "y": 34
       },
       "panels": []
     },
@@ -334,7 +551,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 18
+        "y": 35
       },
       "fieldConfig": {
         "defaults": {
@@ -374,7 +591,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 18
+        "y": 35
       },
       "fieldConfig": {
         "defaults": {
@@ -418,7 +635,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 26
+        "y": 43
       },
       "fieldConfig": {
         "defaults": {
@@ -467,7 +684,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 26
+        "y": 43
       },
       "fieldConfig": {
         "defaults": {
@@ -512,7 +729,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 34
+        "y": 51
       },
       "panels": []
     },
@@ -529,7 +746,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 35
+        "y": 52
       },
       "fieldConfig": {
         "defaults": {
@@ -569,7 +786,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 35
+        "y": 52
       },
       "fieldConfig": {
         "defaults": {
@@ -609,7 +826,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 43
+        "y": 60
       },
       "fieldConfig": {
         "defaults": {
@@ -658,7 +875,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 43
+        "y": 60
       },
       "fieldConfig": {
         "defaults": {
@@ -694,7 +911,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 51
+        "y": 68
       },
       "panels": []
     },
@@ -711,7 +928,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 52
+        "y": 69
       },
       "fieldConfig": {
         "defaults": {
@@ -751,7 +968,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 52
+        "y": 69
       },
       "fieldConfig": {
         "defaults": {
@@ -791,7 +1008,7 @@
         "h": 8,
         "w": 8,
         "x": 0,
-        "y": 60
+        "y": 77
       },
       "fieldConfig": {
         "defaults": {
@@ -831,7 +1048,7 @@
         "h": 8,
         "w": 8,
         "x": 8,
-        "y": 60
+        "y": 77
       },
       "fieldConfig": {
         "defaults": {
@@ -871,7 +1088,7 @@
         "h": 8,
         "w": 8,
         "x": 16,
-        "y": 60
+        "y": 77
       },
       "fieldConfig": {
         "defaults": {
@@ -911,7 +1128,7 @@
         "h": 8,
         "w": 8,
         "x": 0,
-        "y": 68
+        "y": 85
       },
       "fieldConfig": {
         "defaults": {
@@ -952,7 +1169,7 @@
         "h": 8,
         "w": 8,
         "x": 8,
-        "y": 68
+        "y": 85
       },
       "fieldConfig": {
         "defaults": {
@@ -996,7 +1213,7 @@
         "h": 8,
         "w": 8,
         "x": 16,
-        "y": 68
+        "y": 85
       },
       "fieldConfig": {
         "defaults": {
@@ -1041,7 +1258,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 76
+        "y": 93
       },
       "panels": []
     },
@@ -1058,7 +1275,7 @@
         "h": 8,
         "w": 8,
         "x": 0,
-        "y": 77
+        "y": 94
       },
       "fieldConfig": {
         "defaults": {
@@ -1098,7 +1315,7 @@
         "h": 8,
         "w": 8,
         "x": 8,
-        "y": 77
+        "y": 94
       },
       "fieldConfig": {
         "defaults": {
@@ -1138,7 +1355,7 @@
         "h": 8,
         "w": 8,
         "x": 16,
-        "y": 77
+        "y": 94
       },
       "fieldConfig": {
         "defaults": {
@@ -1188,7 +1405,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 85
+        "y": 102
       },
       "fieldConfig": {
         "defaults": {
@@ -1237,7 +1454,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 93
+        "y": 110
       },
       "panels": []
     },
@@ -1254,7 +1471,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 94
+        "y": 111
       },
       "fieldConfig": {
         "defaults": {
@@ -1294,7 +1511,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 94
+        "y": 111
       },
       "fieldConfig": {
         "defaults": {
@@ -1330,7 +1547,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 102
+        "y": 119
       },
       "panels": []
     },
@@ -1347,7 +1564,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 103
+        "y": 120
       },
       "fieldConfig": {
         "defaults": {
@@ -1405,7 +1622,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 103
+        "y": 120
       },
       "fieldConfig": {
         "defaults": {
@@ -1445,7 +1662,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 111
+        "y": 128
       },
       "fieldConfig": {
         "defaults": {
@@ -1494,7 +1711,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 111
+        "y": 128
       },
       "fieldConfig": {
         "defaults": {
@@ -1543,7 +1760,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 119
+        "y": 136
       },
       "fieldConfig": {
         "defaults": {
@@ -1583,7 +1800,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 119
+        "y": 136
       },
       "fieldConfig": {
         "defaults": {
@@ -1623,7 +1840,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 127
+        "y": 144
       },
       "fieldConfig": {
         "defaults": {
@@ -1659,7 +1876,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 135
+        "y": 152
       },
       "panels": []
     },
@@ -1676,7 +1893,7 @@
         "h": 8,
         "w": 8,
         "x": 0,
-        "y": 136
+        "y": 153
       },
       "fieldConfig": {
         "defaults": {
@@ -1716,7 +1933,7 @@
         "h": 8,
         "w": 8,
         "x": 8,
-        "y": 136
+        "y": 153
       },
       "fieldConfig": {
         "defaults": {
@@ -1756,7 +1973,7 @@
         "h": 8,
         "w": 8,
         "x": 16,
-        "y": 136
+        "y": 153
       },
       "fieldConfig": {
         "defaults": {

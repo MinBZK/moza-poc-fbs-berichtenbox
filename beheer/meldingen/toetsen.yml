@@ -763,6 +763,805 @@ tests:
         exp_alerts:
           - exp_labels: {severity: warning, omgeving: test, address: magazijn-a}
 
+  # --- andere diensten -------------------------------------------------------------------------------------
+
+  - name: berichtenuitvraag, geen geslaagde aanroep door de dienst, en herstel
+    interval: 1m
+    input_series:
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenuitvraag", omgeving="test", afhankelijkheid="profielservice", kant="geen", oorzaak="geen"}'
+        values: '0+1x10 10+0x25 10+1x30'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenuitvraag", omgeving="test", afhankelijkheid="profielservice", kant="dienst", oorzaak="timeout"}'
+        values: '0+0x10 0+1x25 25+0x30'
+    alert_rule_test:
+      - eval_time: 12m
+        alertname: UitvraagDienstOnbereikbaar
+        exp_alerts: []
+      - eval_time: 35m
+        alertname: UitvraagDienstOnbereikbaar
+        exp_alerts:
+          - exp_labels: {severity: critical, omgeving: test, afhankelijkheid: profielservice}
+      - eval_time: 35m
+        alertname: UitvraagKoppelingStuk
+        exp_alerts: []
+      - eval_time: 50m
+        alertname: UitvraagDienstOnbereikbaar
+        exp_alerts: []
+
+  - name: berichtenuitvraag, geen geslaagde aanroep door de koppeling, en herstel
+    interval: 1m
+    input_series:
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenuitvraag", omgeving="test", afhankelijkheid="profielservice", kant="geen", oorzaak="geen"}'
+        values: '0+1x10 10+0x25 10+1x30'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenuitvraag", omgeving="test", afhankelijkheid="profielservice", kant="koppeling", oorzaak="fsc_fout"}'
+        values: '0+0x10 0+1x25 25+0x30'
+    alert_rule_test:
+      - eval_time: 12m
+        alertname: UitvraagKoppelingStuk
+        exp_alerts: []
+      - eval_time: 35m
+        alertname: UitvraagKoppelingStuk
+        exp_alerts:
+          - exp_labels: {severity: critical, omgeving: test, afhankelijkheid: profielservice}
+      - eval_time: 35m
+        alertname: UitvraagDienstOnbereikbaar
+        exp_alerts: []
+      - eval_time: 50m
+        alertname: UitvraagKoppelingStuk
+        exp_alerts: []
+
+  - name: berichtenmagazijn, geen geslaagde aanroep door de dienst, en herstel
+    interval: 1m
+    input_series:
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="A", afhankelijkheid="profielservice", kant="geen", oorzaak="geen"}'
+        values: '0+1x10 10+0x25 10+1x30'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="A", afhankelijkheid="profielservice", kant="dienst", oorzaak="timeout"}'
+        values: '0+0x10 0+1x25 25+0x30'
+    alert_rule_test:
+      - eval_time: 12m
+        alertname: MagazijnDienstOnbereikbaar
+        exp_alerts: []
+      - eval_time: 35m
+        alertname: MagazijnDienstOnbereikbaar
+        exp_alerts:
+          - exp_labels: {severity: critical, omgeving: test, magazijn: A, afhankelijkheid: profielservice}
+      - eval_time: 35m
+        alertname: MagazijnKoppelingStuk
+        exp_alerts: []
+      - eval_time: 50m
+        alertname: MagazijnDienstOnbereikbaar
+        exp_alerts: []
+
+  - name: berichtenmagazijn, geen geslaagde aanroep door de koppeling, en herstel
+    interval: 1m
+    input_series:
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="A", afhankelijkheid="profielservice", kant="geen", oorzaak="geen"}'
+        values: '0+1x10 10+0x25 10+1x30'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="A", afhankelijkheid="profielservice", kant="koppeling", oorzaak="fsc_fout"}'
+        values: '0+0x10 0+1x25 25+0x30'
+    alert_rule_test:
+      - eval_time: 12m
+        alertname: MagazijnKoppelingStuk
+        exp_alerts: []
+      - eval_time: 35m
+        alertname: MagazijnKoppelingStuk
+        exp_alerts:
+          - exp_labels: {severity: critical, omgeving: test, magazijn: A, afhankelijkheid: profielservice}
+      - eval_time: 35m
+        alertname: MagazijnDienstOnbereikbaar
+        exp_alerts: []
+      - eval_time: 50m
+        alertname: MagazijnKoppelingStuk
+        exp_alerts: []
+
+  - name: een dienst die af en toe antwoordt, een losse mislukking en een andere bestemming
+    interval: 1m
+    input_series:
+      # Eén op de tien lukt: traag of wankel, maar bereikbaar.
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="A", afhankelijkheid="profielservice", kant="geen", oorzaak="geen"}'
+        values: '0+1x60'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="A", afhankelijkheid="profielservice", kant="dienst", oorzaak="timeout"}'
+        values: '0+9x60'
+      # Twee mislukkingen zonder verder verkeer.
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="A", afhankelijkheid="aanmeld", kant="geen", oorzaak="geen"}'
+        values: '0x60'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="A", afhankelijkheid="aanmeld", kant="dienst", oorzaak="http_fout"}'
+        values: '0x17 1+0x9 2+0x31'
+      # Alleen deze valt uit; het verkeer naar de andere verbergt dat niet.
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="A", afhankelijkheid="notificatie", kant="geen", oorzaak="geen"}'
+        values: '0x60'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="A", afhankelijkheid="notificatie", kant="dienst", oorzaak="http_fout"}'
+        values: '0+1x60'
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: MagazijnDienstOnbereikbaar
+        exp_alerts:
+          - exp_labels: {severity: critical, omgeving: test, magazijn: A, afhankelijkheid: notificatie}
+
+  - name: berichtenuitvraag, een storing van enkele minuten en daarna geen verkeer
+    interval: 1m
+    input_series:
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenuitvraag", omgeving="test", afhankelijkheid="profielservice", kant="geen", oorzaak="geen"}'
+        values: '0x40'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenuitvraag", omgeving="test", afhankelijkheid="profielservice", kant="dienst", oorzaak="timeout"}'
+        values: '0 1 2 3 4 5+0x35'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenuitvraag", omgeving="test", afhankelijkheid="ander", kant="koppeling", oorzaak="netwerkfout"}'
+        values: '0 1 2 3 4 5 6+0x34'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: UitvraagDienstOnbereikbaar
+        exp_alerts: []
+      - eval_time: 11m
+        alertname: UitvraagDienstOnbereikbaar
+        exp_alerts: []
+      - eval_time: 16m
+        alertname: UitvraagDienstOnbereikbaar
+        exp_alerts: []
+      - eval_time: 20m
+        alertname: UitvraagDienstOnbereikbaar
+        exp_alerts: []
+      - eval_time: 5m
+        alertname: UitvraagKoppelingStuk
+        exp_alerts: []
+      - eval_time: 11m
+        alertname: UitvraagKoppelingStuk
+        exp_alerts: []
+      - eval_time: 16m
+        alertname: UitvraagKoppelingStuk
+        exp_alerts: []
+      - eval_time: 20m
+        alertname: UitvraagKoppelingStuk
+        exp_alerts: []
+
+  - name: berichtenuitvraag, weinig verkeer en een storing die over beide kanten valt
+    interval: 1m
+    input_series:
+      # Twee mislukkingen, gespreid: te weinig.
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenuitvraag", omgeving="test", afhankelijkheid="ander", kant="dienst", oorzaak="timeout"}'
+        values: '0 0 0 1+0x10 2+0x25'
+      # Twee keer dienst en een keer koppeling in het kwartier: samen genoeg, en de dienst heeft de meeste.
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenuitvraag", omgeving="test", afhankelijkheid="profielservice", kant="geen", oorzaak="geen"}'
+        values: '0x40'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenuitvraag", omgeving="test", afhankelijkheid="profielservice", kant="dienst", oorzaak="timeout"}'
+        values: '0 0 0 1+0x10 2+0x25'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenuitvraag", omgeving="test", afhankelijkheid="profielservice", kant="koppeling", oorzaak="fsc_fout"}'
+        values: '0 0 0 0 0 0 0 0 1+0x31'
+    alert_rule_test:
+      - eval_time: 9m
+        alertname: UitvraagDienstOnbereikbaar
+        exp_alerts: []
+      - eval_time: 15m
+        alertname: UitvraagDienstOnbereikbaar
+        exp_alerts:
+          - exp_labels: {severity: critical, omgeving: test, afhankelijkheid: profielservice}
+      - eval_time: 15m
+        alertname: UitvraagKoppelingStuk
+        exp_alerts: []
+
+  - name: berichtenuitvraag, vooral de koppeling faalt
+    interval: 1m
+    input_series:
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenuitvraag", omgeving="test", afhankelijkheid="profielservice", kant="geen", oorzaak="geen"}'
+        values: '0x40'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenuitvraag", omgeving="test", afhankelijkheid="profielservice", kant="dienst", oorzaak="timeout"}'
+        values: '0+1x40'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenuitvraag", omgeving="test", afhankelijkheid="profielservice", kant="koppeling", oorzaak="fsc_fout"}'
+        values: '0+3x40'
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: UitvraagKoppelingStuk
+        exp_alerts:
+          - exp_labels: {severity: critical, omgeving: test, afhankelijkheid: profielservice}
+      - eval_time: 20m
+        alertname: UitvraagDienstOnbereikbaar
+        exp_alerts: []
+
+  - name: berichtenmagazijn, een storing van enkele minuten en daarna geen verkeer
+    interval: 1m
+    input_series:
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="A", afhankelijkheid="profielservice", kant="geen", oorzaak="geen"}'
+        values: '0x40'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="A", afhankelijkheid="profielservice", kant="dienst", oorzaak="timeout"}'
+        values: '0 1 2 3 4 5+0x35'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="A", afhankelijkheid="ander", kant="koppeling", oorzaak="netwerkfout"}'
+        values: '0 1 2 3 4 5 6+0x34'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: MagazijnDienstOnbereikbaar
+        exp_alerts: []
+      - eval_time: 11m
+        alertname: MagazijnDienstOnbereikbaar
+        exp_alerts: []
+      - eval_time: 16m
+        alertname: MagazijnDienstOnbereikbaar
+        exp_alerts: []
+      - eval_time: 20m
+        alertname: MagazijnDienstOnbereikbaar
+        exp_alerts: []
+      - eval_time: 5m
+        alertname: MagazijnKoppelingStuk
+        exp_alerts: []
+      - eval_time: 11m
+        alertname: MagazijnKoppelingStuk
+        exp_alerts: []
+      - eval_time: 16m
+        alertname: MagazijnKoppelingStuk
+        exp_alerts: []
+      - eval_time: 20m
+        alertname: MagazijnKoppelingStuk
+        exp_alerts: []
+
+  - name: berichtenmagazijn, weinig verkeer en een storing die over beide kanten valt
+    interval: 1m
+    input_series:
+      # Twee keer dienst en een keer koppeling in het kwartier: samen genoeg, en de dienst heeft de meeste.
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="A", afhankelijkheid="profielservice", kant="geen", oorzaak="geen"}'
+        values: '0x40'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="A", afhankelijkheid="profielservice", kant="dienst", oorzaak="timeout"}'
+        values: '0 0 0 1+0x10 2+0x25'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="A", afhankelijkheid="profielservice", kant="koppeling", oorzaak="fsc_fout"}'
+        values: '0 0 0 0 0 0 0 0 1+0x31'
+    alert_rule_test:
+      - eval_time: 9m
+        alertname: MagazijnDienstOnbereikbaar
+        exp_alerts: []
+      - eval_time: 15m
+        alertname: MagazijnDienstOnbereikbaar
+        exp_alerts:
+          - exp_labels: {severity: critical, omgeving: test, magazijn: A, afhankelijkheid: profielservice}
+      - eval_time: 15m
+        alertname: MagazijnKoppelingStuk
+        exp_alerts: []
+
+  - name: berichtenmagazijn, vooral de koppeling faalt
+    interval: 1m
+    input_series:
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="A", afhankelijkheid="profielservice", kant="geen", oorzaak="geen"}'
+        values: '0x40'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="A", afhankelijkheid="profielservice", kant="dienst", oorzaak="timeout"}'
+        values: '0+1x40'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="A", afhankelijkheid="profielservice", kant="koppeling", oorzaak="fsc_fout"}'
+        values: '0+3x40'
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: MagazijnKoppelingStuk
+        exp_alerts:
+          - exp_labels: {severity: critical, omgeving: test, magazijn: A, afhankelijkheid: profielservice}
+      - eval_time: 20m
+        alertname: MagazijnDienstOnbereikbaar
+        exp_alerts: []
+
+  - name: berichtenuitvraag, grenzen van UitvraagDienstOnbereikbaar
+    interval: 1m
+    input_series:
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenuitvraag", omgeving="test", afhankelijkheid="een-succes", kant="dienst", oorzaak="x"}'
+        values: '0+1x30'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenuitvraag", omgeving="test", afhankelijkheid="een-succes", kant="koppeling", oorzaak="x"}'
+        values: '0x30'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenuitvraag", omgeving="test", afhankelijkheid="een-succes", kant="geen", oorzaak="x"}'
+        values: '0x8 1+0x21'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenuitvraag", omgeving="test", afhankelijkheid="twee", kant="dienst", oorzaak="x"}'
+        values: '0 0 0 0 0 0 0 0 1 1 1 1 1 1 1 1 1 1 2 2 2 2 2 2 2 2 2 2 2 2 2'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenuitvraag", omgeving="test", afhankelijkheid="twee", kant="koppeling", oorzaak="x"}'
+        values: '0x30'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenuitvraag", omgeving="test", afhankelijkheid="twee", kant="geen", oorzaak="x"}'
+        values: '0x30'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenuitvraag", omgeving="test", afhankelijkheid="drie", kant="dienst", oorzaak="x"}'
+        values: '0 0 0 0 0 0 0 0 1 1 1 1 2 2 2 2 2 2 3 3 3 3 3 3 3 3 3 3 3 3 3'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenuitvraag", omgeving="test", afhankelijkheid="drie", kant="koppeling", oorzaak="x"}'
+        values: '0x30'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenuitvraag", omgeving="test", afhankelijkheid="drie", kant="geen", oorzaak="x"}'
+        values: '0x30'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenuitvraag", omgeving="test", afhankelijkheid="samen-drie", kant="dienst", oorzaak="x"}'
+        values: '0 0 0 0 0 0 0 0 1 1 1 1 1 1 1 1 1 1 2 2 2 2 2 2 2 2 2 2 2 2 2'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenuitvraag", omgeving="test", afhankelijkheid="samen-drie", kant="koppeling", oorzaak="x"}'
+        values: '0 0 0 0 0 0 0 0 0 0 0 0 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenuitvraag", omgeving="test", afhankelijkheid="samen-drie", kant="geen", oorzaak="x"}'
+        values: '0x30'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenuitvraag", omgeving="test", afhankelijkheid="gelijk", kant="dienst", oorzaak="x"}'
+        values: '0+1x30'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenuitvraag", omgeving="test", afhankelijkheid="gelijk", kant="koppeling", oorzaak="x"}'
+        values: '0+1x30'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenuitvraag", omgeving="test", afhankelijkheid="gelijk", kant="geen", oorzaak="x"}'
+        values: '0x30'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenuitvraag", omgeving="test", afhankelijkheid="pas-begonnen", kant="dienst", oorzaak="x"}'
+        values: '0 0 0 0 0 0 0 0 0 0 0 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenuitvraag", omgeving="test", afhankelijkheid="pas-begonnen", kant="koppeling", oorzaak="x"}'
+        values: '0x30'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenuitvraag", omgeving="test", afhankelijkheid="pas-begonnen", kant="geen", oorzaak="x"}'
+        values: '0x30'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenuitvraag", omgeving="test", afhankelijkheid="verdeeld", kant="dienst", oorzaak="x"}'
+        values: '0 0 0 0 0 0 0 0 0 0 0 0 1 2 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenuitvraag", omgeving="test", afhankelijkheid="verdeeld", kant="koppeling", oorzaak="x"}'
+        values: '0 0 0 0 0 0 0 0 1 1 1 1 1 1 1 1 1 1 2 2 2 2 2 2 2 2 2 2 2 2 2'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenuitvraag", omgeving="test", afhankelijkheid="verdeeld", kant="geen", oorzaak="x"}'
+        values: '0x30'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenuitvraag", omgeving="test", afhankelijkheid="omgeving", kant="dienst", oorzaak="x"}'
+        values: '0+1x30'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenuitvraag", omgeving="test", afhankelijkheid="omgeving", kant="koppeling", oorzaak="x"}'
+        values: '0x30'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenuitvraag", omgeving="test", afhankelijkheid="omgeving", kant="geen", oorzaak="x"}'
+        values: '0x30'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenuitvraag", omgeving="acc", afhankelijkheid="omgeving", kant="geen", oorzaak="x"}'
+        values: '0+1x30'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenuitvraag", omgeving="pr-512", afhankelijkheid="preview", kant="dienst", oorzaak="x"}'
+        values: '0+1x30'
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: UitvraagDienstOnbereikbaar
+        exp_alerts:
+          - exp_labels: {severity: critical, omgeving: test, afhankelijkheid: drie}
+          - exp_labels: {severity: critical, omgeving: test, afhankelijkheid: samen-drie}
+          - exp_labels: {severity: critical, omgeving: test, afhankelijkheid: verdeeld}
+          - exp_labels: {severity: critical, omgeving: test, afhankelijkheid: omgeving}
+
+  - name: berichtenuitvraag, weinig verkeer laat UitvraagDienstOnbereikbaar niet aan en uit gaan
+    interval: 1m
+    input_series:
+      # Eén mislukking per zes minuten: soms is het begin of het eind van het kwartier leeg.
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenuitvraag", omgeving="test", afhankelijkheid="profielservice", kant="dienst", oorzaak="x"}'
+        values: '0 0 0 0 0 0 1 1 1 1 1 1 2 2 2 2 2 2 3 3 3 3 3 3 4 4 4 4 4 4 5 5 5 5 5 5 6 6 6 6 6 6 7 7 7 7 7 7 8 8 8 8 8 8 9 9 9 9 9 9 10'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenuitvraag", omgeving="test", afhankelijkheid="profielservice", kant="geen", oorzaak="x"}'
+        values: '0x60'
+    alert_rule_test:
+      - eval_time: 40m
+        alertname: UitvraagDienstOnbereikbaar
+        exp_alerts:
+          - exp_labels: {severity: critical, omgeving: test, afhankelijkheid: profielservice}
+      - eval_time: 41m
+        alertname: UitvraagDienstOnbereikbaar
+        exp_alerts:
+          - exp_labels: {severity: critical, omgeving: test, afhankelijkheid: profielservice}
+      - eval_time: 42m
+        alertname: UitvraagDienstOnbereikbaar
+        exp_alerts:
+          - exp_labels: {severity: critical, omgeving: test, afhankelijkheid: profielservice}
+      - eval_time: 43m
+        alertname: UitvraagDienstOnbereikbaar
+        exp_alerts:
+          - exp_labels: {severity: critical, omgeving: test, afhankelijkheid: profielservice}
+      - eval_time: 44m
+        alertname: UitvraagDienstOnbereikbaar
+        exp_alerts:
+          - exp_labels: {severity: critical, omgeving: test, afhankelijkheid: profielservice}
+      - eval_time: 45m
+        alertname: UitvraagDienstOnbereikbaar
+        exp_alerts:
+          - exp_labels: {severity: critical, omgeving: test, afhankelijkheid: profielservice}
+      - eval_time: 46m
+        alertname: UitvraagDienstOnbereikbaar
+        exp_alerts:
+          - exp_labels: {severity: critical, omgeving: test, afhankelijkheid: profielservice}
+      - eval_time: 47m
+        alertname: UitvraagDienstOnbereikbaar
+        exp_alerts:
+          - exp_labels: {severity: critical, omgeving: test, afhankelijkheid: profielservice}
+      - eval_time: 48m
+        alertname: UitvraagDienstOnbereikbaar
+        exp_alerts:
+          - exp_labels: {severity: critical, omgeving: test, afhankelijkheid: profielservice}
+      - eval_time: 49m
+        alertname: UitvraagDienstOnbereikbaar
+        exp_alerts:
+          - exp_labels: {severity: critical, omgeving: test, afhankelijkheid: profielservice}
+      - eval_time: 50m
+        alertname: UitvraagDienstOnbereikbaar
+        exp_alerts:
+          - exp_labels: {severity: critical, omgeving: test, afhankelijkheid: profielservice}
+      - eval_time: 51m
+        alertname: UitvraagDienstOnbereikbaar
+        exp_alerts:
+          - exp_labels: {severity: critical, omgeving: test, afhankelijkheid: profielservice}
+      - eval_time: 52m
+        alertname: UitvraagDienstOnbereikbaar
+        exp_alerts:
+          - exp_labels: {severity: critical, omgeving: test, afhankelijkheid: profielservice}
+      - eval_time: 53m
+        alertname: UitvraagDienstOnbereikbaar
+        exp_alerts:
+          - exp_labels: {severity: critical, omgeving: test, afhankelijkheid: profielservice}
+
+  - name: berichtenuitvraag, grenzen van UitvraagKoppelingStuk
+    interval: 1m
+    input_series:
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenuitvraag", omgeving="test", afhankelijkheid="een-succes", kant="koppeling", oorzaak="x"}'
+        values: '0+1x30'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenuitvraag", omgeving="test", afhankelijkheid="een-succes", kant="dienst", oorzaak="x"}'
+        values: '0x30'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenuitvraag", omgeving="test", afhankelijkheid="een-succes", kant="geen", oorzaak="x"}'
+        values: '0x8 1+0x21'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenuitvraag", omgeving="test", afhankelijkheid="twee", kant="koppeling", oorzaak="x"}'
+        values: '0 0 0 0 0 0 0 0 1 1 1 1 1 1 1 1 1 1 2 2 2 2 2 2 2 2 2 2 2 2 2'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenuitvraag", omgeving="test", afhankelijkheid="twee", kant="dienst", oorzaak="x"}'
+        values: '0x30'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenuitvraag", omgeving="test", afhankelijkheid="twee", kant="geen", oorzaak="x"}'
+        values: '0x30'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenuitvraag", omgeving="test", afhankelijkheid="drie", kant="koppeling", oorzaak="x"}'
+        values: '0 0 0 0 0 0 0 0 1 1 1 1 2 2 2 2 2 2 3 3 3 3 3 3 3 3 3 3 3 3 3'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenuitvraag", omgeving="test", afhankelijkheid="drie", kant="dienst", oorzaak="x"}'
+        values: '0x30'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenuitvraag", omgeving="test", afhankelijkheid="drie", kant="geen", oorzaak="x"}'
+        values: '0x30'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenuitvraag", omgeving="test", afhankelijkheid="samen-drie", kant="koppeling", oorzaak="x"}'
+        values: '0 0 0 0 0 0 0 0 1 1 1 1 1 1 1 1 1 1 2 2 2 2 2 2 2 2 2 2 2 2 2'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenuitvraag", omgeving="test", afhankelijkheid="samen-drie", kant="dienst", oorzaak="x"}'
+        values: '0 0 0 0 0 0 0 0 0 0 0 0 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenuitvraag", omgeving="test", afhankelijkheid="samen-drie", kant="geen", oorzaak="x"}'
+        values: '0x30'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenuitvraag", omgeving="test", afhankelijkheid="gelijk", kant="koppeling", oorzaak="x"}'
+        values: '0+1x30'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenuitvraag", omgeving="test", afhankelijkheid="gelijk", kant="dienst", oorzaak="x"}'
+        values: '0+1x30'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenuitvraag", omgeving="test", afhankelijkheid="gelijk", kant="geen", oorzaak="x"}'
+        values: '0x30'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenuitvraag", omgeving="test", afhankelijkheid="pas-begonnen", kant="koppeling", oorzaak="x"}'
+        values: '0 0 0 0 0 0 0 0 0 0 0 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenuitvraag", omgeving="test", afhankelijkheid="pas-begonnen", kant="dienst", oorzaak="x"}'
+        values: '0x30'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenuitvraag", omgeving="test", afhankelijkheid="pas-begonnen", kant="geen", oorzaak="x"}'
+        values: '0x30'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenuitvraag", omgeving="test", afhankelijkheid="verdeeld", kant="koppeling", oorzaak="x"}'
+        values: '0 0 0 0 0 0 0 0 0 0 0 0 1 2 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenuitvraag", omgeving="test", afhankelijkheid="verdeeld", kant="dienst", oorzaak="x"}'
+        values: '0 0 0 0 0 0 0 0 1 1 1 1 1 1 1 1 1 1 2 2 2 2 2 2 2 2 2 2 2 2 2'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenuitvraag", omgeving="test", afhankelijkheid="verdeeld", kant="geen", oorzaak="x"}'
+        values: '0x30'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenuitvraag", omgeving="test", afhankelijkheid="omgeving", kant="koppeling", oorzaak="x"}'
+        values: '0+1x30'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenuitvraag", omgeving="test", afhankelijkheid="omgeving", kant="dienst", oorzaak="x"}'
+        values: '0x30'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenuitvraag", omgeving="test", afhankelijkheid="omgeving", kant="geen", oorzaak="x"}'
+        values: '0x30'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenuitvraag", omgeving="acc", afhankelijkheid="omgeving", kant="geen", oorzaak="x"}'
+        values: '0+1x30'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenuitvraag", omgeving="pr-512", afhankelijkheid="preview", kant="koppeling", oorzaak="x"}'
+        values: '0+1x30'
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: UitvraagKoppelingStuk
+        exp_alerts:
+          - exp_labels: {severity: critical, omgeving: test, afhankelijkheid: drie}
+          - exp_labels: {severity: critical, omgeving: test, afhankelijkheid: samen-drie}
+          - exp_labels: {severity: critical, omgeving: test, afhankelijkheid: gelijk}
+          - exp_labels: {severity: critical, omgeving: test, afhankelijkheid: verdeeld}
+          - exp_labels: {severity: critical, omgeving: test, afhankelijkheid: omgeving}
+
+  - name: berichtenuitvraag, weinig verkeer laat UitvraagKoppelingStuk niet aan en uit gaan
+    interval: 1m
+    input_series:
+      # Eén mislukking per zes minuten: soms is het begin of het eind van het kwartier leeg.
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenuitvraag", omgeving="test", afhankelijkheid="profielservice", kant="koppeling", oorzaak="x"}'
+        values: '0 0 0 0 0 0 1 1 1 1 1 1 2 2 2 2 2 2 3 3 3 3 3 3 4 4 4 4 4 4 5 5 5 5 5 5 6 6 6 6 6 6 7 7 7 7 7 7 8 8 8 8 8 8 9 9 9 9 9 9 10'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenuitvraag", omgeving="test", afhankelijkheid="profielservice", kant="geen", oorzaak="x"}'
+        values: '0x60'
+    alert_rule_test:
+      - eval_time: 40m
+        alertname: UitvraagKoppelingStuk
+        exp_alerts:
+          - exp_labels: {severity: critical, omgeving: test, afhankelijkheid: profielservice}
+      - eval_time: 41m
+        alertname: UitvraagKoppelingStuk
+        exp_alerts:
+          - exp_labels: {severity: critical, omgeving: test, afhankelijkheid: profielservice}
+      - eval_time: 42m
+        alertname: UitvraagKoppelingStuk
+        exp_alerts:
+          - exp_labels: {severity: critical, omgeving: test, afhankelijkheid: profielservice}
+      - eval_time: 43m
+        alertname: UitvraagKoppelingStuk
+        exp_alerts:
+          - exp_labels: {severity: critical, omgeving: test, afhankelijkheid: profielservice}
+      - eval_time: 44m
+        alertname: UitvraagKoppelingStuk
+        exp_alerts:
+          - exp_labels: {severity: critical, omgeving: test, afhankelijkheid: profielservice}
+      - eval_time: 45m
+        alertname: UitvraagKoppelingStuk
+        exp_alerts:
+          - exp_labels: {severity: critical, omgeving: test, afhankelijkheid: profielservice}
+      - eval_time: 46m
+        alertname: UitvraagKoppelingStuk
+        exp_alerts:
+          - exp_labels: {severity: critical, omgeving: test, afhankelijkheid: profielservice}
+      - eval_time: 47m
+        alertname: UitvraagKoppelingStuk
+        exp_alerts:
+          - exp_labels: {severity: critical, omgeving: test, afhankelijkheid: profielservice}
+      - eval_time: 48m
+        alertname: UitvraagKoppelingStuk
+        exp_alerts:
+          - exp_labels: {severity: critical, omgeving: test, afhankelijkheid: profielservice}
+      - eval_time: 49m
+        alertname: UitvraagKoppelingStuk
+        exp_alerts:
+          - exp_labels: {severity: critical, omgeving: test, afhankelijkheid: profielservice}
+      - eval_time: 50m
+        alertname: UitvraagKoppelingStuk
+        exp_alerts:
+          - exp_labels: {severity: critical, omgeving: test, afhankelijkheid: profielservice}
+      - eval_time: 51m
+        alertname: UitvraagKoppelingStuk
+        exp_alerts:
+          - exp_labels: {severity: critical, omgeving: test, afhankelijkheid: profielservice}
+      - eval_time: 52m
+        alertname: UitvraagKoppelingStuk
+        exp_alerts:
+          - exp_labels: {severity: critical, omgeving: test, afhankelijkheid: profielservice}
+      - eval_time: 53m
+        alertname: UitvraagKoppelingStuk
+        exp_alerts:
+          - exp_labels: {severity: critical, omgeving: test, afhankelijkheid: profielservice}
+
+  - name: berichtenmagazijn, grenzen van MagazijnDienstOnbereikbaar
+    interval: 1m
+    input_series:
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="A", afhankelijkheid="een-succes", kant="dienst", oorzaak="x"}'
+        values: '0+1x30'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="A", afhankelijkheid="een-succes", kant="koppeling", oorzaak="x"}'
+        values: '0x30'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="A", afhankelijkheid="een-succes", kant="geen", oorzaak="x"}'
+        values: '0x8 1+0x21'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="A", afhankelijkheid="twee", kant="dienst", oorzaak="x"}'
+        values: '0 0 0 0 0 0 0 0 1 1 1 1 1 1 1 1 1 1 2 2 2 2 2 2 2 2 2 2 2 2 2'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="A", afhankelijkheid="twee", kant="koppeling", oorzaak="x"}'
+        values: '0x30'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="A", afhankelijkheid="twee", kant="geen", oorzaak="x"}'
+        values: '0x30'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="A", afhankelijkheid="drie", kant="dienst", oorzaak="x"}'
+        values: '0 0 0 0 0 0 0 0 1 1 1 1 2 2 2 2 2 2 3 3 3 3 3 3 3 3 3 3 3 3 3'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="A", afhankelijkheid="drie", kant="koppeling", oorzaak="x"}'
+        values: '0x30'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="A", afhankelijkheid="drie", kant="geen", oorzaak="x"}'
+        values: '0x30'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="A", afhankelijkheid="samen-drie", kant="dienst", oorzaak="x"}'
+        values: '0 0 0 0 0 0 0 0 1 1 1 1 1 1 1 1 1 1 2 2 2 2 2 2 2 2 2 2 2 2 2'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="A", afhankelijkheid="samen-drie", kant="koppeling", oorzaak="x"}'
+        values: '0 0 0 0 0 0 0 0 0 0 0 0 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="A", afhankelijkheid="samen-drie", kant="geen", oorzaak="x"}'
+        values: '0x30'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="A", afhankelijkheid="gelijk", kant="dienst", oorzaak="x"}'
+        values: '0+1x30'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="A", afhankelijkheid="gelijk", kant="koppeling", oorzaak="x"}'
+        values: '0+1x30'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="A", afhankelijkheid="gelijk", kant="geen", oorzaak="x"}'
+        values: '0x30'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="A", afhankelijkheid="pas-begonnen", kant="dienst", oorzaak="x"}'
+        values: '0 0 0 0 0 0 0 0 0 0 0 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="A", afhankelijkheid="pas-begonnen", kant="koppeling", oorzaak="x"}'
+        values: '0x30'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="A", afhankelijkheid="pas-begonnen", kant="geen", oorzaak="x"}'
+        values: '0x30'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="A", afhankelijkheid="verdeeld", kant="dienst", oorzaak="x"}'
+        values: '0 0 0 0 0 0 0 0 0 0 0 0 1 2 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="A", afhankelijkheid="verdeeld", kant="koppeling", oorzaak="x"}'
+        values: '0 0 0 0 0 0 0 0 1 1 1 1 1 1 1 1 1 1 2 2 2 2 2 2 2 2 2 2 2 2 2'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="A", afhankelijkheid="verdeeld", kant="geen", oorzaak="x"}'
+        values: '0x30'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="A", afhankelijkheid="omgeving", kant="dienst", oorzaak="x"}'
+        values: '0+1x30'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="A", afhankelijkheid="omgeving", kant="koppeling", oorzaak="x"}'
+        values: '0x30'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="A", afhankelijkheid="omgeving", kant="geen", oorzaak="x"}'
+        values: '0x30'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving="acc", magazijn="A", afhankelijkheid="omgeving", kant="geen", oorzaak="x"}'
+        values: '0+1x30'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving="pr-512", magazijn="A", afhankelijkheid="preview", kant="dienst", oorzaak="x"}'
+        values: '0+1x30'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="A", afhankelijkheid="magazijn", kant="dienst", oorzaak="x"}'
+        values: '0+1x30'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="B", afhankelijkheid="magazijn", kant="geen", oorzaak="x"}'
+        values: '0+1x30'
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: MagazijnDienstOnbereikbaar
+        exp_alerts:
+          - exp_labels: {severity: critical, omgeving: test, magazijn: A, afhankelijkheid: drie}
+          - exp_labels: {severity: critical, omgeving: test, magazijn: A, afhankelijkheid: samen-drie}
+          - exp_labels: {severity: critical, omgeving: test, magazijn: A, afhankelijkheid: verdeeld}
+          - exp_labels: {severity: critical, omgeving: test, magazijn: A, afhankelijkheid: omgeving}
+          - exp_labels: {severity: critical, omgeving: test, magazijn: A, afhankelijkheid: magazijn}
+
+  - name: berichtenmagazijn, weinig verkeer laat MagazijnDienstOnbereikbaar niet aan en uit gaan
+    interval: 1m
+    input_series:
+      # Eén mislukking per zes minuten: soms is het begin of het eind van het kwartier leeg.
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="A", afhankelijkheid="profielservice", kant="dienst", oorzaak="x"}'
+        values: '0 0 0 0 0 0 1 1 1 1 1 1 2 2 2 2 2 2 3 3 3 3 3 3 4 4 4 4 4 4 5 5 5 5 5 5 6 6 6 6 6 6 7 7 7 7 7 7 8 8 8 8 8 8 9 9 9 9 9 9 10'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="A", afhankelijkheid="profielservice", kant="geen", oorzaak="x"}'
+        values: '0x60'
+    alert_rule_test:
+      - eval_time: 40m
+        alertname: MagazijnDienstOnbereikbaar
+        exp_alerts:
+          - exp_labels: {severity: critical, omgeving: test, magazijn: A, afhankelijkheid: profielservice}
+      - eval_time: 41m
+        alertname: MagazijnDienstOnbereikbaar
+        exp_alerts:
+          - exp_labels: {severity: critical, omgeving: test, magazijn: A, afhankelijkheid: profielservice}
+      - eval_time: 42m
+        alertname: MagazijnDienstOnbereikbaar
+        exp_alerts:
+          - exp_labels: {severity: critical, omgeving: test, magazijn: A, afhankelijkheid: profielservice}
+      - eval_time: 43m
+        alertname: MagazijnDienstOnbereikbaar
+        exp_alerts:
+          - exp_labels: {severity: critical, omgeving: test, magazijn: A, afhankelijkheid: profielservice}
+      - eval_time: 44m
+        alertname: MagazijnDienstOnbereikbaar
+        exp_alerts:
+          - exp_labels: {severity: critical, omgeving: test, magazijn: A, afhankelijkheid: profielservice}
+      - eval_time: 45m
+        alertname: MagazijnDienstOnbereikbaar
+        exp_alerts:
+          - exp_labels: {severity: critical, omgeving: test, magazijn: A, afhankelijkheid: profielservice}
+      - eval_time: 46m
+        alertname: MagazijnDienstOnbereikbaar
+        exp_alerts:
+          - exp_labels: {severity: critical, omgeving: test, magazijn: A, afhankelijkheid: profielservice}
+      - eval_time: 47m
+        alertname: MagazijnDienstOnbereikbaar
+        exp_alerts:
+          - exp_labels: {severity: critical, omgeving: test, magazijn: A, afhankelijkheid: profielservice}
+      - eval_time: 48m
+        alertname: MagazijnDienstOnbereikbaar
+        exp_alerts:
+          - exp_labels: {severity: critical, omgeving: test, magazijn: A, afhankelijkheid: profielservice}
+      - eval_time: 49m
+        alertname: MagazijnDienstOnbereikbaar
+        exp_alerts:
+          - exp_labels: {severity: critical, omgeving: test, magazijn: A, afhankelijkheid: profielservice}
+      - eval_time: 50m
+        alertname: MagazijnDienstOnbereikbaar
+        exp_alerts:
+          - exp_labels: {severity: critical, omgeving: test, magazijn: A, afhankelijkheid: profielservice}
+      - eval_time: 51m
+        alertname: MagazijnDienstOnbereikbaar
+        exp_alerts:
+          - exp_labels: {severity: critical, omgeving: test, magazijn: A, afhankelijkheid: profielservice}
+      - eval_time: 52m
+        alertname: MagazijnDienstOnbereikbaar
+        exp_alerts:
+          - exp_labels: {severity: critical, omgeving: test, magazijn: A, afhankelijkheid: profielservice}
+      - eval_time: 53m
+        alertname: MagazijnDienstOnbereikbaar
+        exp_alerts:
+          - exp_labels: {severity: critical, omgeving: test, magazijn: A, afhankelijkheid: profielservice}
+
+  - name: berichtenmagazijn, grenzen van MagazijnKoppelingStuk
+    interval: 1m
+    input_series:
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="A", afhankelijkheid="een-succes", kant="koppeling", oorzaak="x"}'
+        values: '0+1x30'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="A", afhankelijkheid="een-succes", kant="dienst", oorzaak="x"}'
+        values: '0x30'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="A", afhankelijkheid="een-succes", kant="geen", oorzaak="x"}'
+        values: '0x8 1+0x21'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="A", afhankelijkheid="twee", kant="koppeling", oorzaak="x"}'
+        values: '0 0 0 0 0 0 0 0 1 1 1 1 1 1 1 1 1 1 2 2 2 2 2 2 2 2 2 2 2 2 2'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="A", afhankelijkheid="twee", kant="dienst", oorzaak="x"}'
+        values: '0x30'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="A", afhankelijkheid="twee", kant="geen", oorzaak="x"}'
+        values: '0x30'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="A", afhankelijkheid="drie", kant="koppeling", oorzaak="x"}'
+        values: '0 0 0 0 0 0 0 0 1 1 1 1 2 2 2 2 2 2 3 3 3 3 3 3 3 3 3 3 3 3 3'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="A", afhankelijkheid="drie", kant="dienst", oorzaak="x"}'
+        values: '0x30'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="A", afhankelijkheid="drie", kant="geen", oorzaak="x"}'
+        values: '0x30'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="A", afhankelijkheid="samen-drie", kant="koppeling", oorzaak="x"}'
+        values: '0 0 0 0 0 0 0 0 1 1 1 1 1 1 1 1 1 1 2 2 2 2 2 2 2 2 2 2 2 2 2'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="A", afhankelijkheid="samen-drie", kant="dienst", oorzaak="x"}'
+        values: '0 0 0 0 0 0 0 0 0 0 0 0 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="A", afhankelijkheid="samen-drie", kant="geen", oorzaak="x"}'
+        values: '0x30'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="A", afhankelijkheid="gelijk", kant="koppeling", oorzaak="x"}'
+        values: '0+1x30'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="A", afhankelijkheid="gelijk", kant="dienst", oorzaak="x"}'
+        values: '0+1x30'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="A", afhankelijkheid="gelijk", kant="geen", oorzaak="x"}'
+        values: '0x30'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="A", afhankelijkheid="pas-begonnen", kant="koppeling", oorzaak="x"}'
+        values: '0 0 0 0 0 0 0 0 0 0 0 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="A", afhankelijkheid="pas-begonnen", kant="dienst", oorzaak="x"}'
+        values: '0x30'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="A", afhankelijkheid="pas-begonnen", kant="geen", oorzaak="x"}'
+        values: '0x30'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="A", afhankelijkheid="verdeeld", kant="koppeling", oorzaak="x"}'
+        values: '0 0 0 0 0 0 0 0 0 0 0 0 1 2 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="A", afhankelijkheid="verdeeld", kant="dienst", oorzaak="x"}'
+        values: '0 0 0 0 0 0 0 0 1 1 1 1 1 1 1 1 1 1 2 2 2 2 2 2 2 2 2 2 2 2 2'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="A", afhankelijkheid="verdeeld", kant="geen", oorzaak="x"}'
+        values: '0x30'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="A", afhankelijkheid="omgeving", kant="koppeling", oorzaak="x"}'
+        values: '0+1x30'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="A", afhankelijkheid="omgeving", kant="dienst", oorzaak="x"}'
+        values: '0x30'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="A", afhankelijkheid="omgeving", kant="geen", oorzaak="x"}'
+        values: '0x30'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving="acc", magazijn="A", afhankelijkheid="omgeving", kant="geen", oorzaak="x"}'
+        values: '0+1x30'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving="pr-512", magazijn="A", afhankelijkheid="preview", kant="koppeling", oorzaak="x"}'
+        values: '0+1x30'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="A", afhankelijkheid="magazijn", kant="koppeling", oorzaak="x"}'
+        values: '0+1x30'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="B", afhankelijkheid="magazijn", kant="geen", oorzaak="x"}'
+        values: '0+1x30'
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: MagazijnKoppelingStuk
+        exp_alerts:
+          - exp_labels: {severity: critical, omgeving: test, magazijn: A, afhankelijkheid: drie}
+          - exp_labels: {severity: critical, omgeving: test, magazijn: A, afhankelijkheid: samen-drie}
+          - exp_labels: {severity: critical, omgeving: test, magazijn: A, afhankelijkheid: gelijk}
+          - exp_labels: {severity: critical, omgeving: test, magazijn: A, afhankelijkheid: verdeeld}
+          - exp_labels: {severity: critical, omgeving: test, magazijn: A, afhankelijkheid: omgeving}
+          - exp_labels: {severity: critical, omgeving: test, magazijn: A, afhankelijkheid: magazijn}
+
+  - name: berichtenmagazijn, weinig verkeer laat MagazijnKoppelingStuk niet aan en uit gaan
+    interval: 1m
+    input_series:
+      # Eén mislukking per zes minuten: soms is het begin of het eind van het kwartier leeg.
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="A", afhankelijkheid="profielservice", kant="koppeling", oorzaak="x"}'
+        values: '0 0 0 0 0 0 1 1 1 1 1 1 2 2 2 2 2 2 3 3 3 3 3 3 4 4 4 4 4 4 5 5 5 5 5 5 6 6 6 6 6 6 7 7 7 7 7 7 8 8 8 8 8 8 9 9 9 9 9 9 10'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="A", afhankelijkheid="profielservice", kant="geen", oorzaak="x"}'
+        values: '0x60'
+    alert_rule_test:
+      - eval_time: 40m
+        alertname: MagazijnKoppelingStuk
+        exp_alerts:
+          - exp_labels: {severity: critical, omgeving: test, magazijn: A, afhankelijkheid: profielservice}
+      - eval_time: 41m
+        alertname: MagazijnKoppelingStuk
+        exp_alerts:
+          - exp_labels: {severity: critical, omgeving: test, magazijn: A, afhankelijkheid: profielservice}
+      - eval_time: 42m
+        alertname: MagazijnKoppelingStuk
+        exp_alerts:
+          - exp_labels: {severity: critical, omgeving: test, magazijn: A, afhankelijkheid: profielservice}
+      - eval_time: 43m
+        alertname: MagazijnKoppelingStuk
+        exp_alerts:
+          - exp_labels: {severity: critical, omgeving: test, magazijn: A, afhankelijkheid: profielservice}
+      - eval_time: 44m
+        alertname: MagazijnKoppelingStuk
+        exp_alerts:
+          - exp_labels: {severity: critical, omgeving: test, magazijn: A, afhankelijkheid: profielservice}
+      - eval_time: 45m
+        alertname: MagazijnKoppelingStuk
+        exp_alerts:
+          - exp_labels: {severity: critical, omgeving: test, magazijn: A, afhankelijkheid: profielservice}
+      - eval_time: 46m
+        alertname: MagazijnKoppelingStuk
+        exp_alerts:
+          - exp_labels: {severity: critical, omgeving: test, magazijn: A, afhankelijkheid: profielservice}
+      - eval_time: 47m
+        alertname: MagazijnKoppelingStuk
+        exp_alerts:
+          - exp_labels: {severity: critical, omgeving: test, magazijn: A, afhankelijkheid: profielservice}
+      - eval_time: 48m
+        alertname: MagazijnKoppelingStuk
+        exp_alerts:
+          - exp_labels: {severity: critical, omgeving: test, magazijn: A, afhankelijkheid: profielservice}
+      - eval_time: 49m
+        alertname: MagazijnKoppelingStuk
+        exp_alerts:
+          - exp_labels: {severity: critical, omgeving: test, magazijn: A, afhankelijkheid: profielservice}
+      - eval_time: 50m
+        alertname: MagazijnKoppelingStuk
+        exp_alerts:
+          - exp_labels: {severity: critical, omgeving: test, magazijn: A, afhankelijkheid: profielservice}
+      - eval_time: 51m
+        alertname: MagazijnKoppelingStuk
+        exp_alerts:
+          - exp_labels: {severity: critical, omgeving: test, magazijn: A, afhankelijkheid: profielservice}
+      - eval_time: 52m
+        alertname: MagazijnKoppelingStuk
+        exp_alerts:
+          - exp_labels: {severity: critical, omgeving: test, magazijn: A, afhankelijkheid: profielservice}
+      - eval_time: 53m
+        alertname: MagazijnKoppelingStuk
+        exp_alerts:
+          - exp_labels: {severity: critical, omgeving: test, magazijn: A, afhankelijkheid: profielservice}
+
   # --- stelseldocument en sleutel ------------------------------------------------------------------------
 
   - name: het stelseldocument verloopt

@@ -376,11 +376,14 @@ class ProfielMagazijnResolverTest {
     }
 
     @Test
-    fun `ProcessingException van Profiel werpt ProfielServiceFoutException`() {
-        every { profielClient.getPartij(PartijRequest("BSN", "999993653")) } throws ProcessingException("connection reset")
-        assertThrows(ProfielServiceFoutException::class.java) {
+    fun `een antwoord dat geen partij oplevert, is onleesbaar en geen netwerkfout`() {
+        every { profielClient.getPartij(PartijRequest("BSN", "999993653")) } throws ProcessingException("leeg antwoord")
+
+        val ex = assertThrows(ProfielServiceFoutException::class.java) {
             resolver.resolve(Bsn("999993653")).await().atMost(Duration.ofSeconds(2))
         }
+
+        assertEquals(ProfielServiceFoutException.Categorie.MALFORMED, ex.categorie)
     }
 
     @Test

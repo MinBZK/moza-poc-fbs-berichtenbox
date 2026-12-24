@@ -13,6 +13,9 @@ import jakarta.enterprise.context.ApplicationScoped
 import jakarta.enterprise.event.Observes
 import jakarta.enterprise.inject.Instance
 import nl.rijksoverheid.moz.fbs.common.FoutBeschrijving
+import nl.rijksoverheid.moz.fbs.common.afhankelijkheid.Aanroepuitkomst
+import nl.rijksoverheid.moz.fbs.common.afhankelijkheid.Afhankelijkheidmeting
+import nl.rijksoverheid.moz.fbs.common.fsc.FscFoutcode
 import nl.rijksoverheid.moz.fbs.common.fsc.FscOutwayHeaders
 import nl.rijksoverheid.moz.fbs.kern.exception.Foutspoor
 import org.eclipse.microprofile.config.inject.ConfigProperty
@@ -140,6 +143,7 @@ class DownstreamClient(
         val duur = Duration.ofNanos(System.nanoTime() - start)
 
         meetAflevering(doel, uitkomstLabel(resultaat), statusLabel(resultaat), duur)
+        meetAfhankelijkheid(doel, resultaat, duur)
 
         return resultaat
     }
@@ -162,6 +166,24 @@ class DownstreamClient(
             // De meting mag de uitkomst niet veranderen: [lever] belooft een resultaat en geen
             // exceptie, en de claim-verwerking leunt daarop.
             log.warnf(ex, "Meting van een aflevering mislukt: doel=%s", doel)
+        }
+    }
+
+    /** Zet de reeksen van elke bestemming vanaf de start op 0. */
+    fun registreerAfhankelijkheden(@Observes startup: StartupEvent) {
+        config.downstreams().keys.forEach { Afhankelijkheidmeting.registreer(it, meterRegistry) }
+    }
+
+    /** Een doel buiten de config is een vervallen outbox-rij en geen dienst waar we van afhangen. */
+    private fun meetAfhankelijkheid(doel: Publicatiedoel, resultaat: DownstreamResultaat, duur: Duration) {
+        try {
+            val downstream = config.downstreams()[doel.key] ?: return
+            val uitkomst = aanroepuitkomst(resultaat, viaOutway = bruikbareGrantHash(downstream) != null)
+
+            Afhankelijkheidmeting.meet(doel.key, uitkomst, duur, meterRegistry)
+        } catch (ex: RuntimeException) {
+            // Zelfde belofte als bij [meetAflevering]: [lever] geeft een resultaat en geen exceptie.
+            log.warnf(ex, "Meting van een afhankelijkheid mislukt: doel=%s", doel)
         }
     }
 
@@ -211,13 +233,19 @@ class DownstreamClient(
 
         return when (val status = response.statusCode()) {
             in 200..299 -> DownstreamResultaat.Geslaagd
-            else -> DownstreamResultaat.HttpFout(
-                statusCode = status,
-                retryAfter = leesRetryAfter(response.headers().firstValue("Retry-After").orElse(null)),
-                reden = faalreden(status, doel, response.body()),
-                logreden = faalreden(status, doel, body = null),
-                transactionId = transactionId,
-            )
+            else -> {
+                val fscFoutcode = FscFoutcode.van(response.headers().firstValue(FscFoutcode.HEADER).orElse(null))
+
+                DownstreamResultaat.HttpFout(
+                    statusCode = status,
+                    retryAfter = leesRetryAfter(response.headers().firstValue("Retry-After").orElse(null)),
+                    reden = faalreden(status, doel, response.body()),
+                    // De code is van vorm gecontroleerd en mag dus wel de log in, anders dan de body.
+                    logreden = faalreden(status, doel, toelichting = fscFoutcode),
+                    transactionId = transactionId,
+                    fscFoutcode = fscFoutcode,
+                )
+            }
         }
     }
 
@@ -316,17 +344,16 @@ class DownstreamClient(
     /**
      * De reden bij een niet-2xx-antwoord. Een kale "HTTP 404 van notificatie" laat een eigen
      * configuratiefout niet onderscheiden van een fout van de bestemming, terwijl beide terminal
-     * zijn en het bericht dus definitief niet aankomt. Dat onderscheid staat juist in de body
-     * (`UNKNOWN_GRANT_HASH_IN_HEADER`, "service not found"), en op het outway-pad kan een 502 van
+     * zijn en het bericht dus definitief niet aankomt. Dat onderscheid staat in de FSC-foutcode
+     * (`UNKNOWN_GRANT_HASH_IN_HEADER`) en in de body ("service not found"), en op het outway-pad kan een 502 van
      * de outway, de router óf de inway komen: zie [DownstreamResultaat.Mislukt.transactionId].
      *
-     * Het fragment is kort en gesaneerd, want een antwoordbody is untrusted invoer. Het gaat alleen
-     * de outbox in: saneren haalt een naam of e-mailadres niet weg, dus de log krijgt de reden
-     * zonder [body].
+     * Voor de outbox is [toelichting] de antwoordbody, kort en gesaneerd, want untrusted invoer. Voor de log
+     * is het alleen de gecontroleerde FSC-foutcode: saneren haalt een naam of e-mailadres niet uit een body.
      */
-    private fun faalreden(status: Int, doel: Publicatiedoel, body: String?): String {
+    private fun faalreden(status: Int, doel: Publicatiedoel, toelichting: String?): String {
         val basis = "HTTP $status van ${doel.key}"
-        val fragment = FoutBeschrijving.saneer(body?.trim(), maxLengte = MAX_FAALREDEN_BODY).trim()
+        val fragment = FoutBeschrijving.saneer(toelichting?.trim(), maxLengte = MAX_FAALREDEN_BODY).trim()
 
         return if (fragment.isEmpty()) basis else "$basis: $fragment"
     }
@@ -662,6 +689,30 @@ class DownstreamClient(
             is DownstreamResultaat.Mislukt -> Mislukoorzaak.van(resultaat).label
         }
 
+        // Geen else: een nieuw resultaat-subtype moet hier een eigen uitkomst kiezen.
+        internal fun aanroepuitkomst(resultaat: DownstreamResultaat, viaOutway: Boolean): Aanroepuitkomst =
+            when (resultaat) {
+                DownstreamResultaat.Geslaagd -> Aanroepuitkomst.GESLAAGD
+                is DownstreamResultaat.HttpFout ->
+                    Aanroepuitkomst.vanStatus(resultaat.statusCode, resultaat.fscFoutcode)
+                is DownstreamResultaat.Timeout ->
+                    if (resultaat.zekerNietVerzonden) {
+                        Aanroepuitkomst.geenVerbinding(viaOutway)
+                    } else {
+                        Aanroepuitkomst.DIENST_TIMEOUT
+                    }
+                is DownstreamResultaat.NetwerkFout ->
+                    if (resultaat.zekerNietVerzonden) {
+                        Aanroepuitkomst.geenVerbinding(viaOutway)
+                    } else {
+                        Aanroepuitkomst.DIENST_NETWERKFOUT
+                    }
+                is DownstreamResultaat.TlsFout -> Aanroepuitkomst.KOPPELING_TLS_FOUT
+                is DownstreamResultaat.ConfiguratieFout -> Aanroepuitkomst.KOPPELING_CONFIGURATIEFOUT
+                is DownstreamResultaat.SerialisatieFout, is DownstreamResultaat.OpbouwFout ->
+                    Aanroepuitkomst.KOPPELING_ONVERWACHT
+            }
+
         /** De statusklasse (`2xx`, `5xx`) en niet de code: dat houdt de reeksen per doel klein. */
         internal fun statusLabel(resultaat: DownstreamResultaat): String = when (resultaat) {
             DownstreamResultaat.Geslaagd -> "2xx"
@@ -778,14 +829,16 @@ sealed interface DownstreamResultaat {
         // Zonder opgave alleen de status: dan kan een vergeten argument geen antwoordtekst loggen.
         override val logreden: String = "HTTP $statusCode",
         override val transactionId: String? = null,
+        /** Gezet als de outway of inway het antwoord gaf en niet de bestemming. */
+        val fscFoutcode: String? = null,
     ) : Mislukt {
         // 5xx = server-side, retryen. 408/429 = throttling/timeout, retryen.
         // Overige 4xx = client-fout (contract, payload, autorisatie), retry zinloos.
         override val herstelbaar: Boolean =
             statusCode in 500..599 || statusCode == 408 || statusCode == 429
 
-        // Van wie het antwoord kwam is niet vast te stellen: een 4xx of 502 kan ook van de eigen
-        // outway of de inway komen, maar evengoed van een afnemer die het bericht al verwerkte.
+        // Zonder [fscFoutcode] kan het antwoord van een afnemer komen die het bericht al verwerkte. Ook mét
+        // foutcode blijft dit `false`: liever te veel dan te weinig verstrekkingen registreren.
         override val zekerNietVerzonden: Boolean = false
     }
 

@@ -8,6 +8,8 @@ import io.mockk.mockk
 import io.opentelemetry.api.OpenTelemetry
 import io.quarkus.runtime.StartupEvent
 import jakarta.enterprise.inject.Instance
+import nl.rijksoverheid.moz.fbs.common.afhankelijkheid.Aanroepuitkomst
+import nl.rijksoverheid.moz.fbs.common.afhankelijkheid.Afhankelijkheidmeting
 import nl.rijksoverheid.moz.fbs.common.fsc.FscOutwayHeaders
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -19,6 +21,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.Timeout
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.CsvSource
 import org.junit.jupiter.params.provider.EnumSource
 import org.junit.jupiter.params.provider.NullSource
 import org.junit.jupiter.params.provider.ValueSource
@@ -263,6 +266,117 @@ class DownstreamClientTest {
         client.lever(Publicatiedoel("aanmeld"), event)
 
         assertEquals(1, afleveringen("aanmeld", "netwerkfout", "geen"))
+    }
+
+    /** Alleen de reeksen met een aanroep erin, als `kant/oorzaak`. */
+    private fun aanroepen(doel: String): Map<String, Long> =
+        registry.find(Afhankelijkheidmeting.METER).tag("afhankelijkheid", doel).timers()
+            .filter { it.count() > 0 }
+            .associate { "${it.id.getTag("kant")}/${it.id.getTag("oorzaak")}" to it.count() }
+
+    @ParameterizedTest
+    @CsvSource(
+        "202, , geen/geen",
+        "400, , koppeling/http_fout",
+        "503, , dienst/http_fout",
+        "400, UNKNOWN_GRANT_HASH_IN_HEADER, koppeling/fsc_fout",
+        "502, ERROR_CODE_SERVICE_UNREACHABLE, dienst/fsc_fout",
+    )
+    fun `een aanroep telt aan de kant waar de oorzaak ligt`(status: Int, fscFoutcode: String?, verwacht: String) {
+        server.statusVoorAanroep = { _ -> status }
+        server.fscFoutcode = fscFoutcode
+
+        client.lever(Publicatiedoel("aanmeld"), event)
+
+        assertEquals(mapOf(verwacht to 1L), aanroepen("aanmeld"))
+    }
+
+    @Test
+    fun `de duur van een aanroep telt mee`() {
+        server.statusVoorAanroep = { _ ->
+            Thread.sleep(50)
+
+            202
+        }
+
+        client.lever(Publicatiedoel("aanmeld"), event)
+
+        val gemeten = registry.find(Afhankelijkheidmeting.METER).timers().single { it.count() > 0 }
+
+        assertTrue(gemeten.totalTime(TimeUnit.MILLISECONDS) >= 50)
+    }
+
+    @ParameterizedTest
+    @CsvSource(", dienst/netwerkfout", "\$1\$4\$hash, koppeling/netwerkfout")
+    fun `geen verbinding ligt aan de dienst, en via de eigen outway aan de koppeling`(hash: String?, verwacht: String) {
+        val url = server.baseUrl
+        server.close()
+        every { config.downstreams() } returns mapOf("aanmeld" to DownstreamStub(url, hash))
+
+        client.lever(Publicatiedoel("aanmeld"), event)
+
+        assertEquals(mapOf(verwacht to 1L), aanroepen("aanmeld"))
+    }
+
+    @Test
+    fun `elke soort mislukking heeft een kant`() {
+        val verwacht = mapOf(
+            DownstreamResultaat.Timeout.bijVerbinden("x") to "koppeling/netwerkfout",
+            DownstreamResultaat.Timeout.bijLezen("x") to "dienst/timeout",
+            DownstreamResultaat.NetwerkFout.onderweg("x") to "dienst/netwerkfout",
+            DownstreamResultaat.TlsFout.bijHandshake("x") to "koppeling/tls_fout",
+            DownstreamResultaat.ConfiguratieFout.voorVerzending("x") to "koppeling/configuratiefout",
+            DownstreamResultaat.SerialisatieFout.voorVerzending("x") to "koppeling/onverwacht",
+            DownstreamResultaat.OpbouwFout.voorVerzending("x") to "koppeling/onverwacht",
+        )
+
+        val werkelijk = verwacht.keys.map { DownstreamClient.aanroepuitkomst(it, viaOutway = true) }
+            .map { "${it.kant.label}/${it.oorzaak}" }
+
+        assertEquals(verwacht.values.toList(), werkelijk)
+    }
+
+    @Test
+    fun `een connect-timeout zonder outway ligt aan de dienst`() {
+        val timeout = DownstreamResultaat.Timeout.bijVerbinden("x")
+
+        assertEquals(Aanroepuitkomst.DIENST_NETWERKFOUT, DownstreamClient.aanroepuitkomst(timeout, viaOutway = false))
+    }
+
+    // Een vervallen outbox-rij is geen dienst waar we van afhangen, en zijn key zou een eigen reeks geven.
+    @Test
+    fun `een doel buiten de config telt niet als afhankelijkheid`() {
+        client.lever(Publicatiedoel("vervallen-doel"), event)
+
+        assertTrue(registry.find(Afhankelijkheidmeting.METER).timers().isEmpty())
+    }
+
+    @Test
+    fun `elke bestemming staat vanaf de start op 0`() {
+        every { config.downstreams() } returns mapOf(
+            "aanmeld" to DownstreamStub(server.baseUrl),
+            "notificatie" to DownstreamStub(server.baseUrl),
+        )
+
+        client.registreerAfhankelijkheden(StartupEvent())
+
+        val timers = registry.find(Afhankelijkheidmeting.METER).timers()
+
+        assertEquals(setOf("aanmeld", "notificatie"), timers.map { it.id.getTag("afhankelijkheid") }.toSet())
+        assertEquals(0L, timers.sumOf { it.count() })
+    }
+
+    // De body kan persoonsgegevens dragen; de foutcode van de outway niet, en zonder die code is de oorzaak
+    // in de log niet te zien.
+    @Test
+    fun `de reden voor de log noemt de FSC-foutcode en niet de body`() {
+        server.statusVoorAanroep = { _ -> 400 }
+        server.fscFoutcode = "UNKNOWN_GRANT_HASH_IN_HEADER"
+        server.antwoordBody = "geheim"
+
+        val fout = client.lever(Publicatiedoel("aanmeld"), event) as DownstreamResultaat.HttpFout
+
+        assertEquals("HTTP 400 van aanmeld: UNKNOWN_GRANT_HASH_IN_HEADER", fout.logreden)
     }
 
     @Test

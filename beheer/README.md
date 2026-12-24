@@ -14,8 +14,8 @@ en Grafana draaien daar mee, zie §9b van [`docs/demo-runbook.md`](../docs/demo-
 
 Elk dashboard heeft verkeer, duur, fouten en beschikbaarheid, en daaronder de meetwaarden van het
 domein: de publicatie en het wissen in het magazijn, de aanroepen van de magazijnen in de uitvraag,
-de geldigheid van het stelseldocument en de sleutel in het stelselregister, en het logboek in
-uitvraag en magazijn. Wat elke meetwaarde betekent: [`docs/operations/meetgegevens.md`](../docs/operations/meetgegevens.md).
+de geldigheid van het stelseldocument en de sleutel in het stelselregister, en het logboek en
+de bereikbaarheid van andere diensten in uitvraag en magazijn. Wat elke meetwaarde betekent: [`docs/operations/meetgegevens.md`](../docs/operations/meetgegevens.md).
 
 ## Aansluiten
 
@@ -72,6 +72,7 @@ gezond magazijn een vastgelopen magazijn niet verbergt.
 | Publicatie: oudste aanmelding > 15 min | Met de standaardinstellingen (vijf pogingen, backoff vanaf 1 s, een pollronde per minuut) is een retry-reeks binnen enkele minuten klaar; een `Retry-After` van de bestemming rekt elke wachttijd op tot hooguit een uur (het plafond van de backoff), en de reeks dus tot enkele uren. Een kwartier is ruim langer dan een gewone storing |
 | Afkeuringen > 20 in 30 min, en meer dan de helft | Alleen een aandeel meldt bij twee afkeuringen in een rustige nacht, alleen een aantal bij een grote batch met een normaal deel afkeuringen. Een organisatie die veel ontvangers zonder toestemming aanschrijft, kan structureel boven de helft uitkomen; stel de grens dan bij |
 | Toestemmingscontrole mislukt > 5 in 15 min, en meer dan de helft | Een korte netwerkstoring vangt de client op met een retry; een foutantwoord telt meteen. Mislukt meer dan de helft, dan ligt het aan de Profiel-service of aan de toegang van het magazijn, niet aan één bericht |
+| Andere dienst: 15 min geen geslaagde aanroep, en minstens drie mislukt, waarvan een in de eerste en een in de laatste vijf minuten | Een korte storing of een wankele verbinding met geslaagde aanroepen ertussen meldt niet; drie voorkomt een melding op een losse mislukking. Zonder de eis op begin en eind meldt een storing van enkele minuten alsnog zodra het verkeer stilvalt. Bij heel weinig verkeer komt de melding daardoor later of niet. De kant met de meeste mislukkingen bepaalt welke van de twee meldingen het wordt. Ze blijft tien minuten na, want bij weinig verkeer of een bijna gelijke stand ging ze anders steeds aan en uit |
 | Tijdelijk geweigerde aanlevering: elke | Het circuit gaat pas open als minstens de helft van twintig aanleveringen faalt, dus de eerste weigering is al een storing |
 | Databaseverbindingen > 80%, vijf minuten | Vol betekent dat elke nieuwe verbinding faalt, dus de melding moet eerder komen; een korte piek mag. Op ZAD ligt de limiet van de rol net boven de som van alle pools, dus 80% haal je alleen als bijna alle pools volgelopen zijn. Ongebruikte verbindingen die nog openstaan, tellen mee |
 | Database onbereikbaar, twee minuten | Twee metingen op rij; één gemiste meting kan een failover zijn |

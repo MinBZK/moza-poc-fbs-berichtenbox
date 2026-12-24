@@ -15,6 +15,7 @@ import jakarta.ws.rs.WebApplicationException
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.opslag.Bericht
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.opslag.BerichtRepository
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.validatie.MockProfielServiceClient
+import nl.rijksoverheid.moz.fbs.common.afhankelijkheid.Afhankelijkheidmeting
 import nl.rijksoverheid.moz.fbs.common.profiel.PartijResponse
 import nl.rijksoverheid.moz.fbs.common.profiel.ProfielServiceClient
 import org.eclipse.microprofile.faulttolerance.exceptions.CircuitBreakerOpenException
@@ -154,6 +155,31 @@ class AanleverMetingIntegrationTest {
         profiel.antwoordSupplier = { _, _ -> throw WebApplicationException(status) }
 
         assertTelt("toestemming_onbekend", controle = "mislukt") { assertEquals(status, leverAan()) }
+    }
+
+    private fun aanroepen(kant: String, oorzaak: String): Long =
+        registry.get(Afhankelijkheidmeting.METER)
+            .tags("afhankelijkheid", Afhankelijkheidmeting.PROFIELSERVICE, "kant", kant, "oorzaak", oorzaak)
+            .timer()
+            .count()
+
+    @Test
+    fun `een aanlevering telt als aanroep van de Profiel-service`() {
+        val vooraf = aanroepen("geen", "geen")
+
+        assertEquals(201, leverAan())
+
+        assertEquals(vooraf + 1, aanroepen("geen", "geen"))
+    }
+
+    @Test
+    fun `een storing bij de Profiel-service telt aan haar kant`() {
+        val vooraf = aanroepen("dienst", "http_fout")
+        profiel.antwoordSupplier = { _, _ -> throw WebApplicationException(503) }
+
+        leverAan()
+
+        assertEquals(vooraf + 1, aanroepen("dienst", "http_fout"))
     }
 
     private fun wachtOp(wat: String, voorwaarde: () -> Boolean) {
