@@ -8,6 +8,7 @@ import io.restassured.response.Response
 import nl.rijksoverheid.moz.fbs.berichtenuitvraag.aanmeld.AanmeldMockProfile
 import nl.rijksoverheid.moz.fbs.testhulp.ALLES
 import nl.rijksoverheid.moz.fbs.testhulp.REST_CLIENT_LOGGING
+import nl.rijksoverheid.moz.fbs.testhulp.REST_CLIENT_MET_ANTWOORD
 import nl.rijksoverheid.moz.fbs.testhulp.Logvanger
 import nl.rijksoverheid.moz.fbs.testhulp.QUARKUS_REST_MET_INVOER
 import nl.rijksoverheid.moz.fbs.testhulp.herkenbareDelen
@@ -78,7 +79,7 @@ class PersoonsgegevensUitDeLogTest {
     fun `de categorieën die invoer loggen, staan vast op INFO, ook voor een DEBUG op de categorie zelf`() {
         val config = ConfigProvider.getConfig()
 
-        val vast = QUARKUS_REST_MET_INVOER.associateWith { "INFO" } + REST_CLIENT_LOGGING.associateWith { "WARN" }
+        val vast = (QUARKUS_REST_MET_INVOER + REST_CLIENT_MET_ANTWOORD).associateWith { "INFO" } + REST_CLIENT_LOGGING.associateWith { "WARN" }
 
         vast.forEach { (categorie, niveau) ->
             listOf("level", "min-level").forEach { sleutel ->

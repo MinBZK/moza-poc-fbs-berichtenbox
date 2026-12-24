@@ -21,6 +21,7 @@ import java.net.ServerSocket
 import java.net.Socket
 import java.net.SocketException
 import java.time.Duration
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.concurrent.thread
 
 /**
@@ -41,6 +42,7 @@ class StilvallendProfielTest {
     @Test
     fun `een antwoord dat stilvalt telt als storing en houdt de enige connection niet bezet`() {
         val vooraf = storingen()
+        val verzoeken = StilvallendeProfielservice.verzoeken.get()
 
         StilvallendeProfielservice.valtStil = true
 
@@ -49,6 +51,8 @@ class StilvallendProfielTest {
         }
 
         assertEquals(vooraf + 1, storingen())
+        // Elke extra poging zou weer twee keer de read-timeout duren.
+        assertEquals(verzoeken + 1, StilvallendeProfielservice.verzoeken.get())
 
         StilvallendeProfielservice.valtStil = false
 
@@ -70,12 +74,12 @@ class StilvallendProfielTest {
 class StilvallendProfielTestProfile : QuarkusTestProfile {
     override fun getConfigOverrides(): Map<String, String> = mapOf(
         "quarkus.arc.exclude-types" to MockProfielServiceClient::class.java.name,
-        "quarkus.rest-client.profiel-service.read-timeout" to "1000",
+        "quarkus.rest-client.profiel-service.read-timeout" to "2000",
         "quarkus.rest-client.profiel-service.connection-pool-size" to "1",
     )
 
-    // Alleen voor deze test: een algemene testresource zou het adres ook voor de andere Profiel-tests zetten, en
-    // die van hen zet het hier.
+    // Een algemene testresource geldt voor alle tests: die van de andere Profiel-tests zou hier het adres
+    // overschrijven, en deze dat van hen.
     override fun disableGlobalTestResources() = true
 
     override fun testResources() =
@@ -116,6 +120,8 @@ class StilvallendeProfielservice : QuarkusTestResourceLifecycleManager {
             // De body kan los van de headers binnenkomen; hij is het laatste stuk van het verzoek.
             if ("identificatieNummer" !in String(buffer, 0, gelezen)) continue
 
+            verzoeken.incrementAndGet()
+
             val body = if (valtStil) ANTWOORD.take(1) else ANTWOORD
 
             connection.getOutputStream().write((KOP + body).toByteArray())
@@ -125,6 +131,8 @@ class StilvallendeProfielservice : QuarkusTestResourceLifecycleManager {
     companion object {
         @Volatile
         var valtStil = false
+
+        val verzoeken = AtomicInteger()
 
         private const val BUFFER = 8192
 

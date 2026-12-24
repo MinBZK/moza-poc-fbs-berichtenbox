@@ -3,6 +3,7 @@ package nl.rijksoverheid.moz.fbs.common.profiel
 import com.fasterxml.jackson.core.JacksonException
 import io.micrometer.core.instrument.MeterRegistry
 import io.micrometer.core.instrument.Metrics
+import io.vertx.core.http.HttpClosedException
 import jakarta.ws.rs.ProcessingException
 import jakarta.ws.rs.WebApplicationException
 import jakarta.ws.rs.core.Response
@@ -40,12 +41,6 @@ object ProfielAanroep {
 
     private const val NIET_GEVONDEN = 404
 
-    /**
-     * De connection viel weg tijdens het antwoord; de client geeft die van Vert.x kaal door. Op naam, omdat
-     * deze library ook zonder Vert.x moet laden.
-     */
-    private const val ANTWOORD_AFGEBROKEN = "io.vertx.core.http.HttpClosedException"
-
     /** Een weigering na de handshake (TLS 1.3): de REST-client bewaart daarvan alleen de tekst. */
     private const val TLS_FOUT_IN_TEKST = "javax.net.ssl.SSL"
 
@@ -77,7 +72,8 @@ object ProfielAanroep {
         } catch (ex: RuntimeException) {
             uitkomst = duidVeilig(ex)
 
-            throw if (ex.javaClass.name == ANTWOORD_AFGEBROKEN) ProcessingException(ex) else ex
+            // De connection viel weg tijdens het antwoord; de client geeft die van Vert.x kaal door.
+            throw if (ex is HttpClosedException) ProcessingException(ex) else ex
         } finally {
             val duur = Duration.ofNanos(System.nanoTime() - start)
 
@@ -97,12 +93,8 @@ object ProfielAanroep {
     internal fun duid(ex: RuntimeException, viaOutway: Boolean): Aanroepuitkomst = when (ex) {
         is WebApplicationException -> duidAntwoord(ex.response)
         is ProcessingException -> duidVerwerkingsfout(ex, viaOutway)
-        else ->
-            if (ex.javaClass.name == ANTWOORD_AFGEBROKEN) {
-                Aanroepuitkomst.DIENST_NETWERKFOUT
-            } else {
-                Aanroepuitkomst.KOPPELING_ONVERWACHT
-            }
+        is HttpClosedException -> Aanroepuitkomst.DIENST_NETWERKFOUT
+        else -> Aanroepuitkomst.KOPPELING_ONVERWACHT
     }
 
     private fun duidAntwoord(response: Response?): Aanroepuitkomst {

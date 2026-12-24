@@ -101,7 +101,7 @@
             <artifactId>quarkus-core</artifactId>
             <scope>provided</scope>
         </dependency>
-        <!-- De idle-timeout van ProfielServiceClient (ProfielClientOpties). Provided: elke dienst met die client
+        <!-- De idle-timeout van ProfielServiceClient en de afgebroken connection in ProfielAanroep. Provided: elke dienst met die client
              heeft Vert.x al via de REST-client van Quarkus. -->
         <dependency>
             <groupId>io.vertx</groupId>
