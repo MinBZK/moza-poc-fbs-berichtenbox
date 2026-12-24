@@ -325,6 +325,9 @@ services:
       MAGAZIJN_OIN: "00000000000000100000"
       # De beheerpoort van het eigen magazijn, voor de wachtrij; onder dev zonder token.
       MAGAZIJN_BEHEERPOORT_URL: http://berichtenmagazijn-a:28090
+      # De meetgegevens voor de afhankelijkheden, en het dashboard waar dat scherm naar linkt.
+      BEHEERPORTAAL_PROMETHEUS_URL: http://prometheus:9095
+      BEHEERPORTAAL_GRAFANA_URL: http://localhost:3095
       # Het stelseldocument, voor de aansluiting; dezelfde uitgever, omgeving en root als het stelselportaal.
       STELSELREGISTER_URL: http://stelselregister:8094
       STELSELDOCUMENT_UITGEVER_OIN: ${STELSELDOCUMENT_UITGEVER_OIN:-00000000000000001000}
@@ -360,6 +363,8 @@ services:
       QUARKUS_HTTP_HOST: 0.0.0.0
       MAGAZIJN_OIN: "00000001823288444000"
       MAGAZIJN_BEHEERPOORT_URL: http://berichtenmagazijn-b:28090
+      BEHEERPORTAAL_PROMETHEUS_URL: http://prometheus:9095
+      BEHEERPORTAAL_GRAFANA_URL: http://localhost:3095
       STELSELREGISTER_URL: http://stelselregister:8094
       STELSELDOCUMENT_UITGEVER_OIN: ${STELSELDOCUMENT_UITGEVER_OIN:-00000000000000001000}
       STELSELDOCUMENT_OMGEVING: demo

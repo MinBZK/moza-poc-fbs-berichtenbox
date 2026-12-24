@@ -22,6 +22,10 @@ export function MagazijnStartPagina() {
           adres.
         </p>
         <p>
+          Onder Afhankelijkheden staat of de diensten die het magazijn aanroept bereikbaar zijn, zoals de
+          profielservice.
+        </p>
+        <p>
           Verkeer en fouten in de tijd staan in de dashboards van de monitoring. De meldingen die
           daaruit voortkomen, komen hier binnen, onder Meldingen.
         </p>

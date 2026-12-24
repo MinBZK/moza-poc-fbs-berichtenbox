@@ -1,0 +1,23 @@
+meta {
+  name: 1. Bereikbaarheid van andere diensten
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrlBeheerconsole}}/api/v1/afhankelijkheden
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{toegangstoken}}
+}
+
+headers {
+  Accept: application/json
+}
+
+docs {
+  Alleen in het magazijnportaal (omgeving `magazijnportaal-a`); het stelselportaal geeft een 404.
+}

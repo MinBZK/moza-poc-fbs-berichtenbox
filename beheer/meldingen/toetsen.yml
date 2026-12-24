@@ -5,6 +5,9 @@
 #
 # promtool begint de tijd op 0: `time()` is in deze toetsen het aantal seconden sinds de start. De
 # annotaties vult het script aan uit de regel zelf; een toets noemt alleen de labels.
+#
+# De laatste toets gaat niet over een alertregel, maar over de vraag die het scherm Afhankelijkheden van het
+# magazijnportaal stelt. AfhankelijkhedenResourceTest eist dat het dezelfde vraag is.
 rule_files:
   - berichtenmagazijn.yml
   - berichtenuitvraag.yml
@@ -1990,3 +1993,30 @@ tests:
         exp_alerts:
           - exp_labels: {severity: warning, omgeving: test, magazijn: A}
           - exp_labels: {severity: warning, omgeving: test, magazijn: D}
+
+  - name: afhankelijkheden, een weggevallen magazijn telt na twee minuten niet meer
+    interval: 1m
+    input_series:
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="1", instance="1", afhankelijkheid="aanmeld", kant="geen", oorzaak="geen"}'
+        values: '0+1x20'
+      # Een herstart wist een storing niet: de tellingen van de oude pod blijven meetellen.
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="1", instance="1", afhankelijkheid="notificatie", kant="dienst", oorzaak="timeout"}'
+        values: '0+1x15'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="1", instance="2", afhankelijkheid="notificatie", kant="dienst", oorzaak="timeout"}'
+        values: '_x16 0 0 0 0'
+      # Net gestart: één meting.
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="1", instance="1", afhankelijkheid="profielservice", kant="geen", oorzaak="geen"}'
+        values: '_x19 5'
+    promql_expr_test:
+      - expr: &vraag 'sum by (afhankelijkheid, kant, oorzaak) (increase(fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="1"}[15m])) and sum by (afhankelijkheid, kant, oorzaak) (last_over_time(fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="1"}[2m])) or sum by (afhankelijkheid, kant, oorzaak) (last_over_time(fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="1"}[2m])) * 0'
+        eval_time: 20m
+        exp_samples:
+          - labels: '{afhankelijkheid="aanmeld", kant="geen", oorzaak="geen"}'
+            value: 15
+          - labels: '{afhankelijkheid="notificatie", kant="dienst", oorzaak="timeout"}'
+            value: 10.5
+          - labels: '{afhankelijkheid="profielservice", kant="geen", oorzaak="geen"}'
+            value: 0
+      - expr: *vraag
+        eval_time: 23m
+        exp_samples: []

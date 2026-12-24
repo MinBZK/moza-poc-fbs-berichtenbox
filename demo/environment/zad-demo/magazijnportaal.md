@@ -19,7 +19,7 @@ op de instellingen van hun eigen magazijn na. Elk heeft een geheugenlimiet van 3
 meting), in `test` en in elke preview, en tot hoofdstuk 2b een oauth2-proxy: de kosten schalen met
 twee JVM's maal (1 + het aantal open PR's).
 
-Het portaal heeft nu de gedeelde schil, een startpagina, de wachtrij, de aansluiting en de meldingen. Er stuurt nog geen
+Het portaal heeft nu de gedeelde schil, een startpagina, de wachtrij, de aansluiting, de afhankelijkheden en de meldingen. Er stuurt nog geen
 Alertmanager meldingen naartoe, dus die lijst blijft leeg. De wachtrij is hier nog niet ingericht: het
 scherm zegt dat, en de start logt `WACHTRIJ_NIET_INGERICHT`. Voor de instellingen onder *Aansluiting*
 geldt hetzelfde. Het vraagt per portaal
@@ -27,6 +27,9 @@ geldt hetzelfde. Het vraagt per portaal
 ook bij het magazijn ([`docs/beheerportaal-api.md`](../../../docs/beheerportaal-api.md), hoofdstuk 1).
 Het scherm *Handelingen* vraagt daarnaast bij het magazijn `BEHEERPORTAAL_OIDC_ISSUER` en
 `BEHEERPORTAAL_OIDC_CLIENT_ID`, met de realm en de client van hoofdstuk 2b.
+De afhankelijkheden zijn hier ook nog niet ingericht; het scherm zegt dat. Ze vragen
+`BEHEERPORTAAL_PROMETHEUS_URL` en, voor de link, `BEHEERPORTAAL_GRAFANA_URL`
+([`docs/beheerportaal-api.md`](../../../docs/beheerportaal-api.md), hoofdstuk 3 en 4).
 Ook de aansluiting is hier nog niet ingericht (`STELSELREGISTER_NIET_INGERICHT` bij de start). Die vraagt
 per portaal dezelfde vier instellingen als het stelselportaal: `STELSELREGISTER_URL`,
 `STELSELDOCUMENT_UITGEVER_OIN`, `STELSELDOCUMENT_OMGEVING` en `STELSELDOCUMENT_ROOT_PEM`
