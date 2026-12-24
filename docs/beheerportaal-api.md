@@ -194,7 +194,8 @@ de dashboards; het portaal linkt daarheen (hoofdstuk 4).
   en een waarde 0 zijn verschillende dingen.
 
 Het scherm *Afhankelijkheden* van het magazijnportaal werkt zo; het leest de tellers van de aanroepen naar
-andere diensten. Over deze verbinding gaan geen geheimen of persoonsgegevens; zonder TLS, zoals op ZAD, is de
+andere diensten. *Wissen* leest zo of verwijderde berichten op tijd
+definitief gewist worden. Over deze verbinding gaan geen geheimen of persoonsgegevens; zonder TLS, zoals op ZAD, is de
 stand te vervalsen, en logt de start buiten dev en test `PROMETHEUS_ONVERSLEUTELD`.
 
 Het magazijnportaal vraagt alleen reeksen met `magazijn="<eigen OIN>"`. Bij één gedeelde Prometheus,
@@ -218,7 +219,7 @@ in de URL:
 ```
 
 De dienst zit in de keuze van het dashboard, niet in een variabele. De `uid` is daarmee een contract:
-wie hem in een dashboard wijzigt, breekt de links. *Afhankelijkheden* linkt als eerste door;
+wie hem in een dashboard wijzigt, breekt de links. *Afhankelijkheden* en *Wissen* linken door;
 `MonitoringverbindingTest` leest de `uid` en de variabelen daarvoor uit het JSON-bestand. Het adres komt uit
 `BEHEERPORTAAL_GRAFANA_URL`.
 

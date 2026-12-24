@@ -404,7 +404,7 @@ melding binnen (§9b). Na een herstart van het portaal zijn de meldingen weg tot
 zijn volgende herhaling opnieuw stuurt (elke 5 minuten).
 
 **De magazijnportalen** hebben de startpagina ("Beheer van het berichtenmagazijn"), de wachtrij, de
-aansluiting, de afhankelijkheden, de meldingen en de handelingen. *Wachtrij* leest de publicatie-wachtrij van het eigen magazijn: zet in het bedieningspaneel
+aansluiting, de afhankelijkheden, het wissen, de meldingen en de handelingen. *Wachtrij* leest de publicatie-wachtrij van het eigen magazijn: zet in het bedieningspaneel
 de notificatiedienst of de aanmelding uit, lever een bericht aan, en de aanmelding staat er binnen een
 halve minuut bij, met de oorzaak; zet hem weer aan en hij verdwijnt. Dat werkt hier wel en op ZAD nog
 niet, want daar is de verbinding met het magazijn nog niet ingericht. *Aansluiting* leest hetzelfde
@@ -415,7 +415,7 @@ altijd de melding dat het met ontwikkelinstellingen draait. De demo gebruikt gee
 de Prometheus van de stack: zet in het bedieningspaneel de notificatiedienst uit en lever een bericht aan.
 Tot er een kwartier geen aanroep meer lukte, staat hij er als bereikbaar met een deel mislukt; daarna als
 storing. Lever af en toe een nieuw bericht aan: zonder aanroepen in het laatste kwartier staat er *Niet
-bekend*. *Bericht aanleveren* en *Handelingen* staan
+bekend*. *Wissen* zegt in een verse stack dat er nog geen ronde was: die draait 's nachts. *Bericht aanleveren* en *Handelingen* staan
 er alleen voor `alice` (beheerder en logboekinzage). Lever er een bericht aan voor de persona die in de
 Berichtenbox openstaat: het verschijnt daar zoals elk ander bericht, en onder *Handelingen* staat wie het deed.
 

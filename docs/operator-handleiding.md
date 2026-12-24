@@ -380,6 +380,12 @@ jullie eigen Prometheus:
 | `BEHEERPORTAAL_GRAFANA_URL` | Adres van Grafana in de browser van de beheerder, voor de link naar het dashboard; mag leeg |
 | `FBS_MEETGEGEVENS_OMGEVING` | Dezelfde waarde als bij het magazijn |
 
+Met dezelfde instellingen toont *Wissen* of verwijderde berichten op tijd definitief gewist worden: wanneer de
+laatste ronde was, wat er gewist is en wat nog wacht. Het scherm gebruikt de grenzen van de meldingen
+`MagazijnWissenStaatStil` en `MagazijnWisrondeBlijftUit`. Het gaat uit van een ronde per dag; draait
+`retentie.hard-delete.cron` bij jullie minder vaak, dan staat er ten onrechte dat het wissen stilstaat. Bewaart
+Prometheus korter dan zeven dagen, dan tellen de cijfers over die kortere tijd.
+
 Het portaal logt niet in bij Prometheus. Sta met een netwerkregel dus alleen het portaal, Grafana en de rest van
 de monitoring toe, en geef Prometheus geen publiek adres. Met een `http`-adres kan wie op het netwerk zit de
 getoonde stand vervalsen; de start logt dan `PROMETHEUS_ONVERSLEUTELD`. Bij `MEETGEGEVENS_OMGEVING_ONBEKEND`
@@ -434,7 +440,7 @@ silence. Drempels en de reden ervoor:
 | `MagazijnPoolBijnaOp` | warning | Een pod gebruikt al vijf minuten meer dan 80% van zijn eigen pool; is die vol, dan wachten verzoeken en falen ze | Gaat `MagazijnDatabaseOnbereikbaar` ook af, volg dan eerst die. Duren bewerkingen langer dan normaal (dashboard, rij Database)? Zoek dan de trage query of de vastgehouden transactie; anders is er meer verkeer dan de pool aankan |
 | `MagazijnTellingVerouderd` | warning | De telling van de achterstand loopt meer dan tien minuten achter, of slaagde sinds de start nooit | De log op `Telling van de publicatie-achterstand mislukt`, en de database. Zolang dat zo is, zegt `MagazijnPublicatieStaatStil` niets; `MagazijnPublicatieMislukt` telt los van de telling en blijft werken |
 | `MagazijnWissenStaatStil` | warning | Het definitief wissen loopt meer dan twee dagen achter | `fbs_retentie_fouten_total` per soort, en de log van `HardDeleteJob` |
-| `MagazijnWisrondeBlijftUit` | warning | Er is al meer dan anderhalve dag geen wisronde gedraaid, terwijl het magazijn er toen al was (ook als de pods intussen herstartten) | De log van `HardDeleteJob` en de scheduler (`retentie.hard-delete.cron`). De achterstand hierboven wordt alleen bij een ronde gemeten, dus die regel ziet dit niet |
+| `MagazijnWisrondeBlijftUit` | warning | Er is al meer dan anderhalve dag geen wisronde gedraaid, terwijl het magazijn er toen al was (ook als de pods intussen herstartten) | De log van `HardDeleteJob` en de scheduler (`retentie.hard-delete.cron`). De achterstand hierboven wordt alleen bij een start en na een ronde gemeten, dus die regel ziet dit mogelijk niet |
 | `MagazijnWissenFouten` | warning | Fouten bij het wissen: een bericht niet te wissen (of dat is onbekend), gewist zonder logregel, of een afgebroken ronde. Mislukt een hele batch, dan stopt de ronde | De log van `HardDeleteService`; bij `logboek`, en bij `wissen` met onbekende uitkomst, ook `LDV_WISSEN_ONTBREEKT` |
 | `MagazijnLogboekWeigert` | critical | Het logboek kon een verwerking niet vastleggen; het magazijn faalt dicht | De database van het logboek, en de log op `Onverwachte exception` met `type=…LogboekWriteException` of `type=…SpanStorageException` |
 | `MagazijnLogboekWaarschuwing` | warning | Een alert-token van het logboek (label `code`) | Per token in [Logging & observability](#logging--observability) |

@@ -6,8 +6,9 @@
 # promtool begint de tijd op 0: `time()` is in deze toetsen het aantal seconden sinds de start. De
 # annotaties vult het script aan uit de regel zelf; een toets noemt alleen de labels.
 #
-# De laatste toets gaat niet over een alertregel, maar over de vraag die het scherm Afhankelijkheden van het
-# magazijnportaal stelt. AfhankelijkhedenResourceTest eist dat het dezelfde vraag is.
+# De laatste twee toetsen gaan niet over een alertregel, maar over de vragen die de schermen Afhankelijkheden en
+# Wissen van het magazijnportaal stellen. AfhankelijkhedenResourceTest en WissenResourceTest eisen dat het dezelfde
+# vragen zijn.
 rule_files:
   - berichtenmagazijn.yml
   - berichtenuitvraag.yml
@@ -2020,3 +2021,188 @@ tests:
       - expr: *vraag
         eval_time: 23m
         exp_samples: []
+
+  - name: wissen, een herstart wist de laatste ronde niet, en een weggevallen magazijn heeft geen verse cijfers
+    interval: 1m
+    input_series:
+      # Pod 1 draait een ronde op 60m en stopt na 120m. Pod 2 volgt op 121m, telt bij zijn start een achterstand van
+      # drie dagen, en stopt na 40u. Die achterstand telt mee, ook al draaide pod 2 zelf nog geen ronde.
+      - series: 'fbs_retentie_laatste_ronde_seconds{dienst="berichtenmagazijn", omgeving="test", magazijn="1", instance="1"}'
+        values: '0x59 3600x60'
+      - series: 'fbs_retentie_laatste_geslaagde_ronde_seconds{dienst="berichtenmagazijn", omgeving="test", magazijn="1", instance="1"}'
+        values: '0x120'
+      - series: 'fbs_retentie_wachtend{dienst="berichtenmagazijn", omgeving="test", magazijn="1", instance="1"}'
+        values: '5x59 2x60'
+      - series: 'fbs_retentie_achterstand_oudste_seconds{dienst="berichtenmagazijn", omgeving="test", magazijn="1", instance="1"}'
+        values: '900x120'
+      - series: 'fbs_retentie_verwijderd_total{dienst="berichtenmagazijn", omgeving="test", magazijn="1", instance="1"}'
+        values: '0x59 10x60'
+      - series: 'fbs_retentie_fouten_total{dienst="berichtenmagazijn", omgeving="test", magazijn="1", instance="1", soort="wissen"}'
+        values: '0x59 2x60'
+      - series: 'process_uptime_seconds{dienst="berichtenmagazijn", omgeving="test", magazijn="1", instance="1"}'
+        values: '0+60x120'
+      - series: 'fbs_retentie_laatste_ronde_seconds{dienst="berichtenmagazijn", omgeving="test", magazijn="1", instance="2"}'
+        values: '_x121 0x2279'
+      - series: 'fbs_retentie_laatste_geslaagde_ronde_seconds{dienst="berichtenmagazijn", omgeving="test", magazijn="1", instance="2"}'
+        values: '_x121 0x2279'
+      - series: 'fbs_retentie_wachtend{dienst="berichtenmagazijn", omgeving="test", magazijn="1", instance="2"}'
+        values: '_x121 7x2279'
+      - series: 'fbs_retentie_achterstand_oudste_seconds{dienst="berichtenmagazijn", omgeving="test", magazijn="1", instance="2"}'
+        values: '_x121 259200x2279'
+      - series: 'fbs_retentie_verwijderd_total{dienst="berichtenmagazijn", omgeving="test", magazijn="1", instance="2"}'
+        values: '_x121 0x2279'
+      - series: 'fbs_retentie_fouten_total{dienst="berichtenmagazijn", omgeving="test", magazijn="1", instance="2", soort="wissen"}'
+        values: '_x121 0x2279'
+      - series: 'process_uptime_seconds{dienst="berichtenmagazijn", omgeving="test", magazijn="1", instance="2"}'
+        values: '_x121 0+60x2279'
+    promql_expr_test:
+      - expr: &wissen 'label_replace(count(last_over_time(fbs_retentie_wachtend{dienst="berichtenmagazijn", omgeving="test", magazijn="1"}[2m])), "meting", "gemeten", "", "") or label_replace(max(max_over_time(fbs_retentie_laatste_ronde_seconds{dienst="berichtenmagazijn", omgeving="test", magazijn="1"}[7d])), "meting", "ronde", "", "") or label_replace(max(max_over_time(fbs_retentie_laatste_geslaagde_ronde_seconds{dienst="berichtenmagazijn", omgeving="test", magazijn="1"}[7d])), "meting", "geslaagd", "", "") or label_replace(min(last_over_time(fbs_retentie_wachtend{dienst="berichtenmagazijn", omgeving="test", magazijn="1"}[2m])), "meting", "wachtend", "", "") or label_replace(min(last_over_time(fbs_retentie_achterstand_oudste_seconds{dienst="berichtenmagazijn", omgeving="test", magazijn="1"}[2m])), "meting", "achterstand", "", "") or label_replace(sum(increase(fbs_retentie_verwijderd_total{dienst="berichtenmagazijn", omgeving="test", magazijn="1"}[7d]) or fbs_retentie_verwijderd_total{dienst="berichtenmagazijn", omgeving="test", magazijn="1"} * 0), "meting", "gewist", "", "") or label_replace(sum by (soort) (increase(fbs_retentie_fouten_total{dienst="berichtenmagazijn", omgeving="test", magazijn="1"}[1d]) or fbs_retentie_fouten_total{dienst="berichtenmagazijn", omgeving="test", magazijn="1"} * 0), "meting", "fouten", "", "") or label_replace(max(max_over_time(process_uptime_seconds{dienst="berichtenmagazijn", omgeving="test", magazijn="1"}[1h] offset 36h)), "meting", "bestond", "", "")'
+        eval_time: 0m
+        exp_samples:
+          - labels: '{meting="achterstand"}'
+            value: 900
+          - labels: '{meting="fouten", soort="wissen"}'
+            value: 0
+          - labels: '{meting="gemeten"}'
+            value: 1
+          - labels: '{meting="geslaagd"}'
+            value: 0
+          - labels: '{meting="gewist"}'
+            value: 0
+          - labels: '{meting="ronde"}'
+            value: 0
+          - labels: '{meting="wachtend"}'
+            value: 5
+      - expr: *wissen
+        eval_time: 3h
+        exp_samples:
+          - labels: '{meting="achterstand"}'
+            value: 259200
+          - labels: '{meting="fouten", soort="wissen"}'
+            value: 2.0083333333333333
+          - labels: '{meting="gemeten"}'
+            value: 1
+          - labels: '{meting="geslaagd"}'
+            value: 0
+          - labels: '{meting="gewist"}'
+            value: 10.041666666666666
+          - labels: '{meting="ronde"}'
+            value: 3600
+          - labels: '{meting="wachtend"}'
+            value: 7
+      - expr: *wissen
+        eval_time: 26h
+        exp_samples:
+          - labels: '{meting="achterstand"}'
+            value: 259200
+          - labels: '{meting="fouten", soort="wissen"}'
+            value: 0
+          - labels: '{meting="gemeten"}'
+            value: 1
+          - labels: '{meting="geslaagd"}'
+            value: 0
+          - labels: '{meting="gewist"}'
+            value: 10.041666666666666
+          - labels: '{meting="ronde"}'
+            value: 3600
+          - labels: '{meting="wachtend"}'
+            value: 7
+      - expr: *wissen
+        eval_time: 39h
+        exp_samples:
+          - labels: '{meting="achterstand"}'
+            value: 259200
+          - labels: '{meting="bestond"}'
+            value: 3540
+          - labels: '{meting="fouten", soort="wissen"}'
+            value: 0
+          - labels: '{meting="gemeten"}'
+            value: 1
+          - labels: '{meting="geslaagd"}'
+            value: 0
+          - labels: '{meting="gewist"}'
+            value: 10.041666666666666
+          - labels: '{meting="ronde"}'
+            value: 3600
+          - labels: '{meting="wachtend"}'
+            value: 7
+      - expr: *wissen
+        eval_time: 40h5m
+        exp_samples:
+          - labels: '{meting="bestond"}'
+            value: 7440
+          - labels: '{meting="fouten", soort="wissen"}'
+            value: 0
+          - labels: '{meting="geslaagd"}'
+            value: 0
+          - labels: '{meting="gewist"}'
+            value: 10.041666666666666
+          - labels: '{meting="ronde"}'
+            value: 3600
+      - expr: *wissen
+        eval_time: 6d
+        exp_samples:
+          - labels: '{meting="geslaagd"}'
+            value: 0
+          - labels: '{meting="gewist"}'
+            value: 10.041666666666666
+          - labels: '{meting="ronde"}'
+            value: 3600
+
+  - name: wissen, drie pods tegelijk, waarvan een zonder ronde
+    interval: 1m
+    input_series:
+      - series: 'fbs_retentie_laatste_ronde_seconds{dienst="berichtenmagazijn", omgeving="test", magazijn="1", instance="1"}'
+        values: '0x59 3600x60'
+      - series: 'fbs_retentie_laatste_geslaagde_ronde_seconds{dienst="berichtenmagazijn", omgeving="test", magazijn="1", instance="1"}'
+        values: '0x59 3600x60'
+      - series: 'fbs_retentie_wachtend{dienst="berichtenmagazijn", omgeving="test", magazijn="1", instance="1"}'
+        values: '0x59 3x60'
+      - series: 'fbs_retentie_achterstand_oudste_seconds{dienst="berichtenmagazijn", omgeving="test", magazijn="1", instance="1"}'
+        values: '0x59 900x60'
+      - series: 'fbs_retentie_verwijderd_total{dienst="berichtenmagazijn", omgeving="test", magazijn="1", instance="1"}'
+        values: '0x59 10x60'
+      - series: 'fbs_retentie_fouten_total{dienst="berichtenmagazijn", omgeving="test", magazijn="1", instance="1", soort="wissen"}'
+        values: '0x120'
+      - series: 'fbs_retentie_laatste_ronde_seconds{dienst="berichtenmagazijn", omgeving="test", magazijn="1", instance="2"}'
+        values: '0x59 3500x60'
+      - series: 'fbs_retentie_laatste_geslaagde_ronde_seconds{dienst="berichtenmagazijn", omgeving="test", magazijn="1", instance="2"}'
+        values: '0x120'
+      - series: 'fbs_retentie_wachtend{dienst="berichtenmagazijn", omgeving="test", magazijn="1", instance="2"}'
+        values: '0x59 5x60'
+      - series: 'fbs_retentie_achterstand_oudste_seconds{dienst="berichtenmagazijn", omgeving="test", magazijn="1", instance="2"}'
+        values: '0x59 4500x60'
+      - series: 'fbs_retentie_verwijderd_total{dienst="berichtenmagazijn", omgeving="test", magazijn="1", instance="2"}'
+        values: '0x59 4x60'
+      - series: 'fbs_retentie_fouten_total{dienst="berichtenmagazijn", omgeving="test", magazijn="1", instance="2", soort="wissen"}'
+        values: '0x59 2x60'
+      - series: 'fbs_retentie_laatste_ronde_seconds{dienst="berichtenmagazijn", omgeving="test", magazijn="1", instance="3"}'
+        values: '0x120'
+      - series: 'fbs_retentie_laatste_geslaagde_ronde_seconds{dienst="berichtenmagazijn", omgeving="test", magazijn="1", instance="3"}'
+        values: '0x120'
+      - series: 'fbs_retentie_wachtend{dienst="berichtenmagazijn", omgeving="test", magazijn="1", instance="3"}'
+        values: '4x120'
+      - series: 'fbs_retentie_achterstand_oudste_seconds{dienst="berichtenmagazijn", omgeving="test", magazijn="1", instance="3"}'
+        values: '1200x120'
+      - series: 'fbs_retentie_verwijderd_total{dienst="berichtenmagazijn", omgeving="test", magazijn="1", instance="3"}'
+        values: '0x120'
+      - series: 'fbs_retentie_fouten_total{dienst="berichtenmagazijn", omgeving="test", magazijn="1", instance="3", soort="wissen"}'
+        values: '0x59 1x60'
+    promql_expr_test:
+      - expr: *wissen
+        eval_time: 90m
+        exp_samples:
+          - labels: '{meting="achterstand"}'
+            value: 900
+          - labels: '{meting="fouten", soort="wissen"}'
+            value: 3
+          - labels: '{meting="gemeten"}'
+            value: 3
+          - labels: '{meting="geslaagd"}'
+            value: 3600
+          - labels: '{meting="gewist"}'
+            value: 14
+          - labels: '{meting="ronde"}'
+            value: 3600
+          - labels: '{meting="wachtend"}'
+            value: 3

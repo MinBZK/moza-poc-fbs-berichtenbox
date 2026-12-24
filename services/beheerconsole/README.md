@@ -118,6 +118,9 @@ Onder `/afhankelijkheden` staat of de diensten die het magazijn aanroept het laa
 waren, en zo niet, of het waarschijnlijk aan die dienst ligt of aan de eigen koppeling. Het portaal leest dat in Prometheus,
 met een filter op de eigen OIN; dat is geen afscherming tussen magazijnen.
 
+Onder `/wissen` staat of het magazijn verwijderde berichten op tijd definitief wist, uit dezelfde Prometheus en
+met dezelfde grenzen als de meldingen in `beheer/`.
+
 Onder `/handelingen` staat wie iets veranderde in het magazijnportaal. Het portaal geeft daarvoor het access
 token van de gebruiker door; het magazijn controleert dat zelf
 ([`docs/beheerportaal-api.md`](../../docs/beheerportaal-api.md), "Besluit: vastleggen wie wat deed").
@@ -139,9 +142,9 @@ halve minuut, tot de gebruiker dat pauzeert:
 |---|---|---|
 | `MAGAZIJN_FSC_MANAGER_URL` | leeg | De interne API van de FSC-manager van het magazijn (`https`), voor de FSC-contracten. Vraagt een clientcertificaat; welke instellingen en welk risico daarbij horen, staat in de [operator-handleiding](../../docs/operator-handleiding.md). Leeg: het scherm zegt dat de contracten hier niet te zien zijn |
 | `MAGAZIJN_CERTIFICATEN` | leeg | Adressen waarvan het magazijnportaal het certificaat leest, naast het adres in het stelseldocument: `<naam>=<host>:<poort>`, met komma's ertussen. Een regel die niet klopt, houdt de start tegen |
-| `BEHEERPORTAAL_PROMETHEUS_URL` | leeg | Prometheus met de meetgegevens van het eigen magazijn, waar het magazijnportaal leest of andere diensten bereikbaar zijn. Leeg: het scherm *Afhankelijkheden* zegt dat het niet is ingericht. Een adres dat geen volledige URL is of een wachtwoord bevat, houdt de start tegen, net als een client die het certificaat niet controleert. Zonder TLS logt elke start buiten dev en test `PROMETHEUS_ONVERSLEUTELD` |
-| `BEHEERPORTAAL_GRAFANA_URL` | leeg | Grafana met de dashboards uit `beheer/`; het scherm *Afhankelijkheden* linkt ernaar. Het is een adres voor de browser van de beheerder. Leeg: geen link. Een adres dat geen volledige URL is, houdt de start tegen, net als een adres met een wachtwoord erin |
-| `FBS_MEETGEGEVENS_OMGEVING` | `lokaal` | De omgeving waarvan *Afhankelijkheden* de meetgegevens vraagt; gelijk aan die van het magazijn. Zonder waarde geldt `DEPLOYMENT_NAME`, en anders `onbekend` |
+| `BEHEERPORTAAL_PROMETHEUS_URL` | leeg | Prometheus met de meetgegevens van het eigen magazijn, waar het magazijnportaal leest of andere diensten bereikbaar zijn en of het wissen loopt. Leeg: de schermen *Afhankelijkheden* en *Wissen* zeggen dat het niet is ingericht. Een adres dat geen volledige URL is of een wachtwoord bevat, houdt de start tegen, net als een client die het certificaat niet controleert. Zonder TLS logt elke start buiten dev en test `PROMETHEUS_ONVERSLEUTELD` |
+| `BEHEERPORTAAL_GRAFANA_URL` | leeg | Grafana met de dashboards uit `beheer/`; de schermen *Afhankelijkheden* en *Wissen* linken ernaar. Het is een adres voor de browser van de beheerder. Leeg: geen link. Een adres dat geen volledige URL is, houdt de start tegen, net als een adres met een wachtwoord erin |
+| `FBS_MEETGEGEVENS_OMGEVING` | `lokaal` | De omgeving waarvan *Afhankelijkheden* en *Wissen* de meetgegevens vragen; gelijk aan die van het magazijn. Zonder waarde geldt `DEPLOYMENT_NAME`, en anders `onbekend` |
 | `MAGAZIJN_BEHEERPOORT_URL` | `http://localhost:28090` | De beheerpoort van het eigen magazijn. Leeg buiten dev: het portaal start, het scherm zegt dat de instellingen niet kloppen en de start logt `WACHTRIJ_NIET_INGERICHT` |
 | `BEHEERPORTAAL_TOKEN` | leeg | Hetzelfde token als bij het magazijn. Buiten dev en test verplicht zodra er een adres is |
 | `FBS_BEHEERPOORT_TLS` | leeg | `podnetwerk` staat buiten dev en test een `http://`-adres toe; elke start logt dan `BEHEERPOORT_ONVERSLEUTELD`. Ook met de hand aangeleverde berichten gaan dan zonder TLS |
