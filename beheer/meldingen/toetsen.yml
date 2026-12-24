@@ -877,6 +877,159 @@ tests:
         exp_alerts:
           - exp_labels: {severity: critical, omgeving: test, magazijn: A, afhankelijkheid: notificatie}
 
+  - name: berichtenuitvraag, een storing van enkele minuten en daarna geen verkeer
+    interval: 1m
+    input_series:
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenuitvraag", omgeving="test", afhankelijkheid="profielservice", kant="geen", oorzaak="geen"}'
+        values: '0x40'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenuitvraag", omgeving="test", afhankelijkheid="profielservice", kant="dienst", oorzaak="timeout"}'
+        values: '0 1 2 3 4 5+0x35'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenuitvraag", omgeving="test", afhankelijkheid="ander", kant="koppeling", oorzaak="netwerkfout"}'
+        values: '0 1 2 3 4 5 6+0x34'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: UitvraagDienstOnbereikbaar
+        exp_alerts: []
+      - eval_time: 11m
+        alertname: UitvraagDienstOnbereikbaar
+        exp_alerts: []
+      - eval_time: 16m
+        alertname: UitvraagDienstOnbereikbaar
+        exp_alerts: []
+      - eval_time: 20m
+        alertname: UitvraagDienstOnbereikbaar
+        exp_alerts: []
+      - eval_time: 5m
+        alertname: UitvraagKoppelingStuk
+        exp_alerts: []
+      - eval_time: 11m
+        alertname: UitvraagKoppelingStuk
+        exp_alerts: []
+      - eval_time: 16m
+        alertname: UitvraagKoppelingStuk
+        exp_alerts: []
+      - eval_time: 20m
+        alertname: UitvraagKoppelingStuk
+        exp_alerts: []
+
+  - name: berichtenuitvraag, weinig verkeer en een storing die over beide kanten valt
+    interval: 1m
+    input_series:
+      # Twee mislukkingen, gespreid: te weinig.
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenuitvraag", omgeving="test", afhankelijkheid="ander", kant="dienst", oorzaak="timeout"}'
+        values: '0 0 0 1+0x10 2+0x25'
+      # Twee keer dienst en een keer koppeling in het kwartier: samen genoeg, en de dienst heeft de meeste.
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenuitvraag", omgeving="test", afhankelijkheid="profielservice", kant="geen", oorzaak="geen"}'
+        values: '0x40'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenuitvraag", omgeving="test", afhankelijkheid="profielservice", kant="dienst", oorzaak="timeout"}'
+        values: '0 0 0 1+0x10 2+0x25'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenuitvraag", omgeving="test", afhankelijkheid="profielservice", kant="koppeling", oorzaak="fsc_fout"}'
+        values: '0 0 0 0 0 0 0 0 1+0x31'
+    alert_rule_test:
+      - eval_time: 9m
+        alertname: UitvraagDienstOnbereikbaar
+        exp_alerts: []
+      - eval_time: 15m
+        alertname: UitvraagDienstOnbereikbaar
+        exp_alerts:
+          - exp_labels: {severity: critical, omgeving: test, afhankelijkheid: profielservice}
+      - eval_time: 15m
+        alertname: UitvraagKoppelingStuk
+        exp_alerts: []
+
+  - name: berichtenuitvraag, vooral de koppeling faalt
+    interval: 1m
+    input_series:
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenuitvraag", omgeving="test", afhankelijkheid="profielservice", kant="geen", oorzaak="geen"}'
+        values: '0x40'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenuitvraag", omgeving="test", afhankelijkheid="profielservice", kant="dienst", oorzaak="timeout"}'
+        values: '0+1x40'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenuitvraag", omgeving="test", afhankelijkheid="profielservice", kant="koppeling", oorzaak="fsc_fout"}'
+        values: '0+3x40'
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: UitvraagKoppelingStuk
+        exp_alerts:
+          - exp_labels: {severity: critical, omgeving: test, afhankelijkheid: profielservice}
+      - eval_time: 20m
+        alertname: UitvraagDienstOnbereikbaar
+        exp_alerts: []
+
+  - name: berichtenmagazijn, een storing van enkele minuten en daarna geen verkeer
+    interval: 1m
+    input_series:
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="A", afhankelijkheid="profielservice", kant="geen", oorzaak="geen"}'
+        values: '0x40'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="A", afhankelijkheid="profielservice", kant="dienst", oorzaak="timeout"}'
+        values: '0 1 2 3 4 5+0x35'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="A", afhankelijkheid="ander", kant="koppeling", oorzaak="netwerkfout"}'
+        values: '0 1 2 3 4 5 6+0x34'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: MagazijnDienstOnbereikbaar
+        exp_alerts: []
+      - eval_time: 11m
+        alertname: MagazijnDienstOnbereikbaar
+        exp_alerts: []
+      - eval_time: 16m
+        alertname: MagazijnDienstOnbereikbaar
+        exp_alerts: []
+      - eval_time: 20m
+        alertname: MagazijnDienstOnbereikbaar
+        exp_alerts: []
+      - eval_time: 5m
+        alertname: MagazijnKoppelingStuk
+        exp_alerts: []
+      - eval_time: 11m
+        alertname: MagazijnKoppelingStuk
+        exp_alerts: []
+      - eval_time: 16m
+        alertname: MagazijnKoppelingStuk
+        exp_alerts: []
+      - eval_time: 20m
+        alertname: MagazijnKoppelingStuk
+        exp_alerts: []
+
+  - name: berichtenmagazijn, weinig verkeer en een storing die over beide kanten valt
+    interval: 1m
+    input_series:
+      # Twee keer dienst en een keer koppeling in het kwartier: samen genoeg, en de dienst heeft de meeste.
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="A", afhankelijkheid="profielservice", kant="geen", oorzaak="geen"}'
+        values: '0x40'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="A", afhankelijkheid="profielservice", kant="dienst", oorzaak="timeout"}'
+        values: '0 0 0 1+0x10 2+0x25'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="A", afhankelijkheid="profielservice", kant="koppeling", oorzaak="fsc_fout"}'
+        values: '0 0 0 0 0 0 0 0 1+0x31'
+    alert_rule_test:
+      - eval_time: 9m
+        alertname: MagazijnDienstOnbereikbaar
+        exp_alerts: []
+      - eval_time: 15m
+        alertname: MagazijnDienstOnbereikbaar
+        exp_alerts:
+          - exp_labels: {severity: critical, omgeving: test, magazijn: A, afhankelijkheid: profielservice}
+      - eval_time: 15m
+        alertname: MagazijnKoppelingStuk
+        exp_alerts: []
+
+  - name: berichtenmagazijn, vooral de koppeling faalt
+    interval: 1m
+    input_series:
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="A", afhankelijkheid="profielservice", kant="geen", oorzaak="geen"}'
+        values: '0x40'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="A", afhankelijkheid="profielservice", kant="dienst", oorzaak="timeout"}'
+        values: '0+1x40'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="A", afhankelijkheid="profielservice", kant="koppeling", oorzaak="fsc_fout"}'
+        values: '0+3x40'
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: MagazijnKoppelingStuk
+        exp_alerts:
+          - exp_labels: {severity: critical, omgeving: test, magazijn: A, afhankelijkheid: profielservice}
+      - eval_time: 20m
+        alertname: MagazijnDienstOnbereikbaar
+        exp_alerts: []
+
   # --- stelseldocument en sleutel ------------------------------------------------------------------------
 
   - name: het stelseldocument verloopt

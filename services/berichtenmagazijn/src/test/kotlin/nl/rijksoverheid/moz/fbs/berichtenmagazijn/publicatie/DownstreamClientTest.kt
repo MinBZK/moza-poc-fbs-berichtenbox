@@ -290,6 +290,21 @@ class DownstreamClientTest {
         assertEquals(mapOf(verwacht to 1L), aanroepen("aanmeld"))
     }
 
+    @Test
+    fun `de duur van een aanroep telt mee`() {
+        server.statusVoorAanroep = { _ ->
+            Thread.sleep(50)
+
+            202
+        }
+
+        client.lever(Publicatiedoel("aanmeld"), event)
+
+        val gemeten = registry.find(Afhankelijkheidmeting.METER).timers().single { it.count() > 0 }
+
+        assertTrue(gemeten.totalTime(TimeUnit.MILLISECONDS) >= 50)
+    }
+
     @ParameterizedTest
     @CsvSource(", dienst/netwerkfout", "\$1\$4\$hash, koppeling/netwerkfout")
     fun `geen verbinding ligt aan de dienst, en via de eigen outway aan de koppeling`(hash: String?, verwacht: String) {

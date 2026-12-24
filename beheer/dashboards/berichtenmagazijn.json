@@ -324,7 +324,7 @@
     {
       "type": "stat",
       "title": "Bereikbaar, laatste kwartier",
-      "description": "Bereikbaar: minstens één geslaagde aanroep in het laatste kwartier. Zonder geslaagde aanroep staat er of het aan die dienst ligt of aan onze eigen koppeling (adres, certificaat, FSC-contract, outway). Geen aanroepen: of de dienst bereikbaar is, is dan niet bekend.",
+      "description": "Bereikbaar: minstens één geslaagde aanroep in het laatste kwartier. Zonder geslaagde aanroep wijst de tegel de kant met de meeste mislukkingen aan: die dienst of onze eigen koppeling (adres, certificaat, FSC-contract, outway). Geen aanroepen: of de dienst bereikbaar is, is dan niet bekend.",
       "id": 47,
       "datasource": {
         "type": "prometheus",
@@ -398,7 +398,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "(sum by (magazijn, afhankelijkheid) (increase(fbs_afhankelijkheid_aanroep_seconds_count{dienst=\"berichtenmagazijn\", omgeving=~\"$omgeving\", magazijn=~\"$magazijn\", kant=\"geen\"}[15m])) > 0) * 0 + 2 or (sum by (magazijn, afhankelijkheid) (increase(fbs_afhankelijkheid_aanroep_seconds_count{dienst=\"berichtenmagazijn\", omgeving=~\"$omgeving\", magazijn=~\"$magazijn\", kant=\"koppeling\"}[15m])) > 0) * 0 + 1 or (sum by (magazijn, afhankelijkheid) (increase(fbs_afhankelijkheid_aanroep_seconds_count{dienst=\"berichtenmagazijn\", omgeving=~\"$omgeving\", magazijn=~\"$magazijn\", kant=\"dienst\"}[15m])) > 0) * 0 or sum by (magazijn, afhankelijkheid) (fbs_afhankelijkheid_aanroep_seconds_count{dienst=\"berichtenmagazijn\", omgeving=~\"$omgeving\", magazijn=~\"$magazijn\"}) * 0 + 3",
+          "expr": "(sum by (magazijn, afhankelijkheid) (increase(fbs_afhankelijkheid_aanroep_seconds_count{dienst=\"berichtenmagazijn\", omgeving=~\"$omgeving\", magazijn=~\"$magazijn\", kant=\"geen\"}[15m])) > 0) * 0 + 2 or (sum by (magazijn, afhankelijkheid) (increase(fbs_afhankelijkheid_aanroep_seconds_count{dienst=\"berichtenmagazijn\", omgeving=~\"$omgeving\", magazijn=~\"$magazijn\", kant=\"koppeling\"}[15m])) > 0 unless sum by (magazijn, afhankelijkheid) (increase(fbs_afhankelijkheid_aanroep_seconds_count{dienst=\"berichtenmagazijn\", omgeving=~\"$omgeving\", magazijn=~\"$magazijn\", kant=\"dienst\"}[15m])) > sum by (magazijn, afhankelijkheid) (increase(fbs_afhankelijkheid_aanroep_seconds_count{dienst=\"berichtenmagazijn\", omgeving=~\"$omgeving\", magazijn=~\"$magazijn\", kant=\"koppeling\"}[15m]))) * 0 + 1 or (sum by (magazijn, afhankelijkheid) (increase(fbs_afhankelijkheid_aanroep_seconds_count{dienst=\"berichtenmagazijn\", omgeving=~\"$omgeving\", magazijn=~\"$magazijn\", kant=\"dienst\"}[15m])) > 0) * 0 or sum by (magazijn, afhankelijkheid) (fbs_afhankelijkheid_aanroep_seconds_count{dienst=\"berichtenmagazijn\", omgeving=~\"$omgeving\", magazijn=~\"$magazijn\"}) * 0 + 3",
           "legendFormat": "{{afhankelijkheid}} {{magazijn}}"
         }
       ]
@@ -488,7 +488,7 @@
     {
       "type": "timeseries",
       "title": "Duur per aanroep",
-      "description": "Gemiddelde duur met alle pogingen van de client, geslaagd en mislukt samen.",
+      "description": "Gemiddelde duur, geslaagd en mislukt samen. Bij profielservice met alle pogingen van de client; bij notificatie en aanmeld telt elke afleverpoging apart.",
       "id": 50,
       "datasource": {
         "type": "prometheus",

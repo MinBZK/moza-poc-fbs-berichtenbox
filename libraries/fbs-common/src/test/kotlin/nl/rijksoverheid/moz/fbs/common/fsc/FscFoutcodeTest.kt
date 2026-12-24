@@ -23,7 +23,7 @@ class FscFoutcodeTest {
 
     // De code gaat de log in; alles met een andere vorm kan een naam, nummer of nagemaakte logregel zijn.
     @ParameterizedTest
-    @ValueSource(strings = ["999993653", "Jan de Vries", "FOUT\nERROR nagemaakt", "fout"])
+    @ValueSource(strings = ["999993653", "BSN999993653", "Jan de Vries", "FOUT\nERROR nagemaakt", "fout"])
     fun `een andere vorm wordt vervangen`(waarde: String) {
         assertEquals(FscFoutcode.ONLEESBAAR, FscFoutcode.van(waarde))
     }

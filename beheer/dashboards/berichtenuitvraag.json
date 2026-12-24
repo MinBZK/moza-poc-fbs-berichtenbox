@@ -324,7 +324,7 @@
     {
       "type": "stat",
       "title": "Bereikbaar, laatste kwartier",
-      "description": "Bereikbaar: minstens één geslaagde aanroep in het laatste kwartier. Zonder geslaagde aanroep staat er of het aan die dienst ligt of aan onze eigen koppeling (adres, certificaat, FSC-contract, outway). Geen aanroepen: of de dienst bereikbaar is, is dan niet bekend.",
+      "description": "Bereikbaar: minstens één geslaagde aanroep in het laatste kwartier. Zonder geslaagde aanroep wijst de tegel de kant met de meeste mislukkingen aan: die dienst of onze eigen koppeling (adres, certificaat, FSC-contract, outway). Geen aanroepen: of de dienst bereikbaar is, is dan niet bekend.",
       "id": 21,
       "datasource": {
         "type": "prometheus",
@@ -398,7 +398,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "(sum by (afhankelijkheid) (increase(fbs_afhankelijkheid_aanroep_seconds_count{dienst=\"berichtenuitvraag\", omgeving=~\"$omgeving\", instance=~\"$instance\", kant=\"geen\"}[15m])) > 0) * 0 + 2 or (sum by (afhankelijkheid) (increase(fbs_afhankelijkheid_aanroep_seconds_count{dienst=\"berichtenuitvraag\", omgeving=~\"$omgeving\", instance=~\"$instance\", kant=\"koppeling\"}[15m])) > 0) * 0 + 1 or (sum by (afhankelijkheid) (increase(fbs_afhankelijkheid_aanroep_seconds_count{dienst=\"berichtenuitvraag\", omgeving=~\"$omgeving\", instance=~\"$instance\", kant=\"dienst\"}[15m])) > 0) * 0 or sum by (afhankelijkheid) (fbs_afhankelijkheid_aanroep_seconds_count{dienst=\"berichtenuitvraag\", omgeving=~\"$omgeving\", instance=~\"$instance\"}) * 0 + 3",
+          "expr": "(sum by (afhankelijkheid) (increase(fbs_afhankelijkheid_aanroep_seconds_count{dienst=\"berichtenuitvraag\", omgeving=~\"$omgeving\", instance=~\"$instance\", kant=\"geen\"}[15m])) > 0) * 0 + 2 or (sum by (afhankelijkheid) (increase(fbs_afhankelijkheid_aanroep_seconds_count{dienst=\"berichtenuitvraag\", omgeving=~\"$omgeving\", instance=~\"$instance\", kant=\"koppeling\"}[15m])) > 0 unless sum by (afhankelijkheid) (increase(fbs_afhankelijkheid_aanroep_seconds_count{dienst=\"berichtenuitvraag\", omgeving=~\"$omgeving\", instance=~\"$instance\", kant=\"dienst\"}[15m])) > sum by (afhankelijkheid) (increase(fbs_afhankelijkheid_aanroep_seconds_count{dienst=\"berichtenuitvraag\", omgeving=~\"$omgeving\", instance=~\"$instance\", kant=\"koppeling\"}[15m]))) * 0 + 1 or (sum by (afhankelijkheid) (increase(fbs_afhankelijkheid_aanroep_seconds_count{dienst=\"berichtenuitvraag\", omgeving=~\"$omgeving\", instance=~\"$instance\", kant=\"dienst\"}[15m])) > 0) * 0 or sum by (afhankelijkheid) (fbs_afhankelijkheid_aanroep_seconds_count{dienst=\"berichtenuitvraag\", omgeving=~\"$omgeving\", instance=~\"$instance\"}) * 0 + 3",
           "legendFormat": "{{afhankelijkheid}}"
         }
       ]

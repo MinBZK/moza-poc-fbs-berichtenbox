@@ -68,11 +68,12 @@ groups:
           description: "Ondernemers zien de berichten van dit magazijn niet of onvolledig; de andere magazijnen gaan door. Loopt het verkeer via een FSC-outway, dan is address die outway en meldt deze regel pas als meer dan de helft van alle magazijnen erachter faalt. Wat te doen: de bereikbaarheid van het magazijn, en de FSC-outway als die ertussen zit."
           runbook_url: https://github.com/MinBZK/moza-poc-fbs-berichtenbox/blob/main/docs/operator-handleiding-uitvraag.md#meldingen
 
-      # Een kwartier lang geen enkele geslaagde aanroep: een korte storing met geslaagde aanroepen ertussen
-      # meldt niet. Minstens drie, zodat een losse mislukking bij weinig verkeer geen melding geeft.
+      # Een kwartier lang geen enkele geslaagde aanroep. Minstens drie mislukte, met een aan het begin en een
+      # aan het eind: anders meldt een storing van enkele minuten nog een kwartier door als het verkeer
+      # stilvalt. De drempel telt beide kanten samen; de kant met de meeste mislukkingen bepaalt de melding.
       - alert: UitvraagDienstOnbereikbaar
-        expr: sum by (omgeving, afhankelijkheid) (increase(fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenuitvraag", omgeving!~"pr-.*", kant="dienst"}[15m])) >= 3 unless sum by (omgeving, afhankelijkheid) (increase(fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenuitvraag", omgeving!~"pr-.*", kant="geen"}[15m])) > 0
-        for: 5m
+        expr: sum by (omgeving, afhankelijkheid) (increase(fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenuitvraag", omgeving!~"pr-.*", kant="dienst"}[15m])) > 0 and sum by (omgeving, afhankelijkheid) (increase(fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenuitvraag", omgeving!~"pr-.*", kant!="geen"}[15m])) >= 3 and sum by (omgeving, afhankelijkheid) (increase(fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenuitvraag", omgeving!~"pr-.*", kant!="geen"}[5m] offset 10m)) > 0 and sum by (omgeving, afhankelijkheid) (increase(fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenuitvraag", omgeving!~"pr-.*", kant!="geen"}[5m])) > 0 unless sum by (omgeving, afhankelijkheid) (increase(fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenuitvraag", omgeving!~"pr-.*", kant="koppeling"}[15m])) >= sum by (omgeving, afhankelijkheid) (increase(fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenuitvraag", omgeving!~"pr-.*", kant="dienst"}[15m])) unless sum by (omgeving, afhankelijkheid) (increase(fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenuitvraag", omgeving!~"pr-.*", kant="geen"}[15m])) > 0
+        for: 0m
         labels:
           severity: critical
         annotations:
@@ -81,13 +82,13 @@ groups:
           runbook_url: https://github.com/MinBZK/moza-poc-fbs-berichtenbox/blob/main/docs/operator-handleiding-uitvraag.md#meldingen
 
       - alert: UitvraagKoppelingStuk
-        expr: sum by (omgeving, afhankelijkheid) (increase(fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenuitvraag", omgeving!~"pr-.*", kant="koppeling"}[15m])) >= 3 unless sum by (omgeving, afhankelijkheid) (increase(fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenuitvraag", omgeving!~"pr-.*", kant="geen"}[15m])) > 0
-        for: 5m
+        expr: sum by (omgeving, afhankelijkheid) (increase(fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenuitvraag", omgeving!~"pr-.*", kant="koppeling"}[15m])) > 0 and sum by (omgeving, afhankelijkheid) (increase(fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenuitvraag", omgeving!~"pr-.*", kant!="geen"}[15m])) >= 3 and sum by (omgeving, afhankelijkheid) (increase(fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenuitvraag", omgeving!~"pr-.*", kant!="geen"}[5m] offset 10m)) > 0 and sum by (omgeving, afhankelijkheid) (increase(fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenuitvraag", omgeving!~"pr-.*", kant!="geen"}[5m])) > 0 unless sum by (omgeving, afhankelijkheid) (increase(fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenuitvraag", omgeving!~"pr-.*", kant="dienst"}[15m])) > sum by (omgeving, afhankelijkheid) (increase(fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenuitvraag", omgeving!~"pr-.*", kant="koppeling"}[15m])) unless sum by (omgeving, afhankelijkheid) (increase(fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenuitvraag", omgeving!~"pr-.*", kant="geen"}[15m])) > 0
+        for: 0m
         labels:
           severity: critical
         annotations:
           summary: "De koppeling van de uitvraag met {{ $labels.afhankelijkheid }} is stuk"
-          description: "Een kwartier lang lukte geen enkele aanroep, en de oorzaak ligt aan onze kant. Ondernemers kunnen hun berichten niet ophalen. Wat te doen: adres, certificaat, grant-hash en de eigen FSC-outway; het dashboard toont de oorzaak en de log de FSC-foutcode."
+          description: "Een kwartier lang lukte geen enkele aanroep, en de oorzaak ligt waarschijnlijk aan onze kant. Ondernemers kunnen hun berichten niet ophalen. Wat te doen: adres, grant-hash, de eigen FSC-outway, en het certificaat van beide kanten; het dashboard toont de oorzaak en de log de FSC-foutcode."
           runbook_url: https://github.com/MinBZK/moza-poc-fbs-berichtenbox/blob/main/docs/operator-handleiding-uitvraag.md#meldingen
 
       - alert: UitvraagLogboekWeigert

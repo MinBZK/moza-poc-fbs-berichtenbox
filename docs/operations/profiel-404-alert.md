@@ -24,7 +24,8 @@ Een structurele misconfiguratie uit zich daarmee als een foutmelding richting de
 
 Zo'n storing telt in `fbs_afhankelijkheid_aanroep_seconds_*` als `kant="koppeling"`,
 `oorzaak="http_fout"`; het dashboard toont haar, en `UitvraagKoppelingStuk` meldt haar als geen enkele
-aanroep meer lukt. Het signaal hieronder ziet ook een deel van de aanroepen.
+aanroep meer lukt. Kwam de 404 van een inway of outway, dan is de oorzaak `fsc_fout`. Het log-signaal
+hieronder meldt ook als maar een deel van de aanroepen mislukt.
 
 ## Log-signaal
 

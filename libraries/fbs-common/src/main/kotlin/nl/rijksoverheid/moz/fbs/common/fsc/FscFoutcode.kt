@@ -11,7 +11,8 @@ object FscFoutcode {
     /** Vervangt een code met een andere vorm: de waarde komt van buiten en gaat de log in. */
     const val ONLEESBAAR = "ONLEESBARE_FSC_FOUTCODE"
 
-    private val VORM = Regex("[A-Z][A-Z0-9_]{0,79}")
+    /** Zonder cijfers: geen enkele code heeft ze, en een identificatienummer kan er zo niet in meeliften. */
+    private val VORM = Regex("[A-Z][A-Z_]{0,79}")
 
     fun van(headerwaarde: String?): String? {
         val code = headerwaarde?.trim()?.takeIf { it.isNotEmpty() } ?: return null

@@ -92,26 +92,27 @@ groups:
           description: "De database of de Profiel-service faalde zo vaak dat het magazijn aanleveringen direct weigert (503); de organisatie moet ze opnieuw aanbieden. Wat te doen: zoek 'Circuit breaker open' in de log; bij valideerAanlevering is het de Profiel-service, bij slaBerichtOp de database."
           runbook_url: https://github.com/MinBZK/moza-poc-fbs-berichtenbox/blob/main/docs/operator-handleiding.md#meldingen
 
-      # Een kwartier lang geen enkele geslaagde aanroep: een korte storing met geslaagde aanroepen ertussen
-      # meldt niet. Minstens drie, zodat een losse mislukking bij weinig verkeer geen melding geeft.
+      # Een kwartier lang geen enkele geslaagde aanroep. Minstens drie mislukte, met een aan het begin en een
+      # aan het eind: anders meldt een storing van enkele minuten nog een kwartier door als het verkeer
+      # stilvalt. De drempel telt beide kanten samen; de kant met de meeste mislukkingen bepaalt de melding.
       - alert: MagazijnDienstOnbereikbaar
-        expr: sum by (omgeving, magazijn, afhankelijkheid) (increase(fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving!~"pr-.*", kant="dienst"}[15m])) >= 3 unless sum by (omgeving, magazijn, afhankelijkheid) (increase(fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving!~"pr-.*", kant="geen"}[15m])) > 0
-        for: 5m
+        expr: sum by (omgeving, magazijn, afhankelijkheid) (increase(fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving!~"pr-.*", kant="dienst"}[15m])) > 0 and sum by (omgeving, magazijn, afhankelijkheid) (increase(fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving!~"pr-.*", kant!="geen"}[15m])) >= 3 and sum by (omgeving, magazijn, afhankelijkheid) (increase(fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving!~"pr-.*", kant!="geen"}[5m] offset 10m)) > 0 and sum by (omgeving, magazijn, afhankelijkheid) (increase(fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving!~"pr-.*", kant!="geen"}[5m])) > 0 unless sum by (omgeving, magazijn, afhankelijkheid) (increase(fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving!~"pr-.*", kant="koppeling"}[15m])) >= sum by (omgeving, magazijn, afhankelijkheid) (increase(fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving!~"pr-.*", kant="dienst"}[15m])) unless sum by (omgeving, magazijn, afhankelijkheid) (increase(fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving!~"pr-.*", kant="geen"}[15m])) > 0
+        for: 0m
         labels:
           severity: critical
         annotations:
           summary: "Magazijn {{ $labels.magazijn }} bereikt {{ $labels.afhankelijkheid }} niet"
-          description: "Een kwartier lang lukte geen enkele aanroep, en de storing ligt bij die dienst. Bij profielservice komen aanleveringen er niet door; bij de andere wachten meldingen in de outbox. Wat te doen: meld het bij de beheerder van die dienst; het dashboard toont de oorzaak."
+          description: "Een kwartier lang lukte geen enkele aanroep, en de storing ligt bij die dienst. Bij profielservice komen aanleveringen er niet door; bij de andere mislukt een aanmelding definitief zodra haar pogingen op zijn, standaard binnen enkele minuten, en die gaat na herstel niet vanzelf alsnog. Wat te doen: meld het bij de beheerder van die dienst; het dashboard toont de oorzaak."
           runbook_url: https://github.com/MinBZK/moza-poc-fbs-berichtenbox/blob/main/docs/operator-handleiding.md#meldingen
 
       - alert: MagazijnKoppelingStuk
-        expr: sum by (omgeving, magazijn, afhankelijkheid) (increase(fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving!~"pr-.*", kant="koppeling"}[15m])) >= 3 unless sum by (omgeving, magazijn, afhankelijkheid) (increase(fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving!~"pr-.*", kant="geen"}[15m])) > 0
-        for: 5m
+        expr: sum by (omgeving, magazijn, afhankelijkheid) (increase(fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving!~"pr-.*", kant="koppeling"}[15m])) > 0 and sum by (omgeving, magazijn, afhankelijkheid) (increase(fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving!~"pr-.*", kant!="geen"}[15m])) >= 3 and sum by (omgeving, magazijn, afhankelijkheid) (increase(fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving!~"pr-.*", kant!="geen"}[5m] offset 10m)) > 0 and sum by (omgeving, magazijn, afhankelijkheid) (increase(fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving!~"pr-.*", kant!="geen"}[5m])) > 0 unless sum by (omgeving, magazijn, afhankelijkheid) (increase(fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving!~"pr-.*", kant="dienst"}[15m])) > sum by (omgeving, magazijn, afhankelijkheid) (increase(fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving!~"pr-.*", kant="koppeling"}[15m])) unless sum by (omgeving, magazijn, afhankelijkheid) (increase(fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving!~"pr-.*", kant="geen"}[15m])) > 0
+        for: 0m
         labels:
           severity: critical
         annotations:
           summary: "De koppeling van magazijn {{ $labels.magazijn }} met {{ $labels.afhankelijkheid }} is stuk"
-          description: "Een kwartier lang lukte geen enkele aanroep, en de oorzaak ligt aan onze kant. Meldingen die zo mislukken, gaan niet vanzelf opnieuw. Wat te doen: adres, certificaat, grant-hash en de eigen FSC-outway; het dashboard toont de oorzaak en de log de FSC-foutcode."
+          description: "Een kwartier lang lukte geen enkele aanroep, en de oorzaak ligt waarschijnlijk aan onze kant. Bij profielservice komen aanleveringen er niet door; bij de andere mislukt een aanmelding definitief, meteen of na enkele pogingen, en die gaat na herstel niet vanzelf alsnog. Wat te doen: adres, grant-hash, de eigen FSC-outway, en het certificaat van beide kanten; het dashboard toont de oorzaak en de log de FSC-foutcode."
           runbook_url: https://github.com/MinBZK/moza-poc-fbs-berichtenbox/blob/main/docs/operator-handleiding.md#meldingen
 
       # In gewoon gebruik komt een weigering nauwelijks voor. Een aantal en geen aandeel: bij veel gewoon

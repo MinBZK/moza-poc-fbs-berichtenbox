@@ -15,14 +15,15 @@ Bij een storing was niet te zien of de oorzaak bij die dienst lag of bij onze ei
   zijn daar gelijk, en de notificatieservice loopt niet via die client. `fbs_publicatie_aflevering` blijft
   voor de outbox.
 - **De header `Fsc-Error-Code` scheidt de koppeling van de dienst**, niet de tekst van het antwoord. fsc-core
-  eist hem op elke fout van een inway of outway; OpenFSC 2.5.2 zet hem ook. Twee codes wijzen naar de
-  overkant, de rest naar onze kant.
-- **Een 4xx zonder die header telt bij de koppeling:** de dienst werkt, maar neemt ons verzoek niet aan.
+  eist hem op elke fout van een inway of outway; OpenFSC 2.5.2 zet hem ook. Vier codes wijzen naar de
+  overkant, de rest naar onze kant; een paar daarvan kan ook van de overkant komen, en dat zegt de header niet.
+- **Een 3xx of 4xx zonder die header telt bij de koppeling:** de dienst werkt, maar neemt ons verzoek niet aan.
 - **Geen verbinding telt via de outway bij de koppeling**, want dan is de eigen outway onbereikbaar.
 - **Niet in de health checks:** een storing elders mag onze pod niet uit de route halen.
 - **Meten door te tellen, niet door te pingen:** zonder verkeer staat er "Geen aanroepen". Een eigen
   controleverzoek zou een verzonnen ontvanger bij de Profiel-service vragen.
-- **Melding na een kwartier zonder geslaagde aanroep**, met minstens drie mislukte.
+- **Melding na een kwartier zonder geslaagde aanroep**, met minstens drie mislukte, verspreid over dat
+  kwartier. De kant met de meeste mislukkingen bepaalt welke melding het wordt.
 
 ## Verificatie
 

@@ -11,6 +11,7 @@ import io.quarkus.test.junit.QuarkusTest
 import io.quarkus.test.junit.TestProfile
 import io.restassured.RestAssured.given
 import jakarta.inject.Inject
+import jakarta.ws.rs.ProcessingException
 import jakarta.ws.rs.WebApplicationException
 import nl.rijksoverheid.moz.fbs.common.afhankelijkheid.Afhankelijkheidmeting
 import nl.rijksoverheid.moz.fbs.common.profiel.PartijRequest
@@ -23,6 +24,8 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.CsvSource
 
 /** Met de echte REST-client: welke exceptie die gooit, bepaalt wat het dashboard als oorzaak toont. */
 @QuarkusTest
@@ -86,6 +89,36 @@ class ProfielserviceMetingTest {
     }
 
     @Test
+    fun `een afgekapt antwoord ligt aan de dienst`() {
+        antwoord(aResponse().withStatus(200).withFault(Fault.MALFORMED_RESPONSE_CHUNK))
+
+        assertThrows(RuntimeException::class.java) { roepAan("dienst", "netwerkfout") }
+    }
+
+    // De client geeft dan `null` terug, ondanks zijn type; zonder controle telde dat als geslaagd.
+    @ParameterizedTest
+    @CsvSource("204, ", "200, ", "200, null")
+    fun `een leeg antwoord ligt aan de dienst`(status: Int, body: String?) {
+        antwoord(aResponse().withStatus(status).withHeader("Content-Type", "application/json").withBody(body.orEmpty()))
+
+        assertThrows(ProcessingException::class.java) { roepAan("dienst", "onleesbaar") }
+    }
+
+    @Test
+    fun `een webpagina in plaats van JSON ligt aan de dienst`() {
+        antwoord(aResponse().withHeader("Content-Type", "text/html").withBody("<html></html>"))
+
+        assertThrows(RuntimeException::class.java) { roepAan("dienst", "onleesbaar") }
+    }
+
+    @Test
+    fun `een omleiding ligt aan het ingestelde adres`() {
+        antwoord(aResponse().withStatus(302).withHeader("Location", "http://localhost:1/"))
+
+        assertThrows(RuntimeException::class.java) { roepAan("koppeling", "http_fout") }
+    }
+
+    @Test
     fun `een storing bij de Profiel-service laat het magazijn gereed`() {
         antwoord(aResponse().withStatus(503))
 
@@ -109,7 +142,7 @@ class ProfielserviceMetingTest {
         } finally {
             val verschil = tellingen().filter { (reeks, aantal) -> aantal != vooraf[reeks] }
 
-            assertEquals(mapOf((kant to oorzaak) to (vooraf[kant to oorzaak] ?: 0) + 1), verschil)
+            assertEquals(mapOf((kant to oorzaak) to vooraf.getValue(kant to oorzaak) + 1), verschil)
         }
     }
 

@@ -10,18 +10,25 @@ import nl.rijksoverheid.moz.fbs.common.afhankelijkheid.Aanroepuitkomst
 import nl.rijksoverheid.moz.fbs.common.afhankelijkheid.Afhankelijkheidmeting
 import nl.rijksoverheid.moz.fbs.common.fsc.FscFoutcode
 import nl.rijksoverheid.moz.fbs.common.fsc.ProfielFscOutwayHeadersFilter
+import nl.rijksoverheid.moz.fbs.kern.exception.Foutspoor
 import org.eclipse.microprofile.config.ConfigProvider
 import org.jboss.logging.Logger
 import java.net.ConnectException
+import java.net.NoRouteToHostException
+import java.net.SocketException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
+import java.nio.channels.ClosedChannelException
+import java.security.GeneralSecurityException
 import java.time.Duration
+import java.util.Objects
 import java.util.concurrent.TimeoutException
 import javax.net.ssl.SSLException
 
 /**
  * De aanroep van de Profiel-service met een meting eromheen. Antwoord en exceptie gaan ongewijzigd door: wat een
- * fout betekent voor een aanlevering of een ophaalactie, beslist de aanroeper.
+ * fout betekent voor een aanlevering of een ophaalactie, beslist de aanroeper. Alleen een leeg antwoord wordt hier
+ * een fout: de client geeft dan `null` terug, ook al belooft zijn type dat niet.
  */
 object ProfielAanroep {
 
@@ -31,6 +38,14 @@ object ProfielAanroep {
     private const val MAX_OORZAKEN = 10
 
     private const val NIET_GEVONDEN = 404
+
+    /**
+     * De connection viel weg tijdens het antwoord; de client geeft die van Vert.x kaal door. Op naam, omdat
+     * deze library ook zonder Vert.x moet laden.
+     */
+    private const val ANTWOORD_AFGEBROKEN = "io.vertx.core.http.HttpClosedException"
+
+    private const val NETWERK_ONBEREIKBAAR = "Network is unreachable"
 
     // Een RuntimeException en geen vaste lijst: welke de client gooit, hangt af van waar het misgaat.
     @Suppress("TooGenericExceptionCaught")
@@ -44,6 +59,9 @@ object ProfielAanroep {
 
         try {
             val partij = client.getPartij(aanvraag)
+
+            // Een 204 of de body `null`. Geen `== null`: volgens het type kan dat niet, en dan waarschuwt de compiler.
+            if (Objects.isNull(partij)) throw ProcessingException("Profiel-service gaf een leeg antwoord")
 
             uitkomst = Aanroepuitkomst.GESLAAGD
 
@@ -63,7 +81,7 @@ object ProfielAanroep {
     private fun duidVeilig(ex: RuntimeException): Aanroepuitkomst = try {
         duid(ex, viaOutway())
     } catch (duidfout: RuntimeException) {
-        log.warnf("Fout van de Profiel-service niet te duiden (%s)", duidfout.javaClass.simpleName)
+        log.warnf(Foutspoor.van(duidfout), "Fout van de Profiel-service niet te duiden")
 
         Aanroepuitkomst.KOPPELING_ONVERWACHT
     }
@@ -71,7 +89,12 @@ object ProfielAanroep {
     internal fun duid(ex: RuntimeException, viaOutway: Boolean): Aanroepuitkomst = when (ex) {
         is WebApplicationException -> duidAntwoord(ex.response)
         is ProcessingException -> duidVerwerkingsfout(ex, viaOutway)
-        else -> Aanroepuitkomst.KOPPELING_ONVERWACHT
+        else ->
+            if (ex.javaClass.name == ANTWOORD_AFGEBROKEN) {
+                Aanroepuitkomst.DIENST_NETWERKFOUT
+            } else {
+                Aanroepuitkomst.KOPPELING_ONVERWACHT
+            }
     }
 
     private fun duidAntwoord(response: Response?): Aanroepuitkomst {
@@ -97,12 +120,26 @@ object ProfielAanroep {
 
         // Volgorde: een connect-timeout is ook een ConnectException, en telt als geen verbinding.
         return when {
-            keten.any { it is JacksonException } -> Aanroepuitkomst.DIENST_ONLEESBAAR
+            // Zonder oorzaak kwam er wel een antwoord, maar geen bruikbaar: leeg, of HTML in plaats van JSON.
+            keten.size == 1 || keten.any { it is JacksonException } -> Aanroepuitkomst.DIENST_ONLEESBAAR
+            verbrokenTijdensHandshake(keten) -> Aanroepuitkomst.geenVerbinding(viaOutway)
             keten.any { it is SSLException } -> Aanroepuitkomst.KOPPELING_TLS_FOUT
-            keten.any { it is ConnectException || it is UnknownHostException } -> Aanroepuitkomst.geenVerbinding(viaOutway)
+            keten.any(::isGeenVerbinding) -> Aanroepuitkomst.geenVerbinding(viaOutway)
             keten.any { it is TimeoutException || it is SocketTimeoutException } -> Aanroepuitkomst.DIENST_TIMEOUT
             else -> Aanroepuitkomst.DIENST_NETWERKFOUT
         }
+    }
+
+    /** Een herstartende dienst of load balancer, geen fout in een certificaat. */
+    private fun verbrokenTijdensHandshake(keten: List<Throwable>): Boolean =
+        keten.any { it is SSLException } &&
+            keten.any { it is ClosedChannelException } &&
+            keten.none { it is GeneralSecurityException }
+
+    private fun isGeenVerbinding(oorzaak: Throwable): Boolean = when (oorzaak) {
+        is ConnectException, is UnknownHostException, is NoRouteToHostException -> true
+        is SocketException -> NETWERK_ONBEREIKBAAR in oorzaak.message.orEmpty()
+        else -> false
     }
 
     private fun viaOutway(): Boolean =

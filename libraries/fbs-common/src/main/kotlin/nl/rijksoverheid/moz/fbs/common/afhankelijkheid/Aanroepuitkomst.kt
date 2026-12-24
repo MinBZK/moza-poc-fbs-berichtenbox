@@ -40,7 +40,7 @@ enum class Aanroepuitkomst(val kant: Kant, val oorzaak: String) {
          * De uitkomst van een antwoord dat geen succes is.
          *
          * [fscFoutcode] is de header `Fsc-Error-Code`: volgens fsc-core zetten inway en outway die op elke
-         * fout van henzelf. Zonder die header kwam het antwoord van de dienst. Een `4xx` van de dienst
+         * fout van henzelf. Zonder die header kwam het antwoord van de dienst. Een `3xx` of `4xx` van de dienst
          * betekent dat zij ons verzoek niet aanneemt (adres, toegang, contract), op "te druk" en "te traag" na.
          * Een `2xx` komt hier alleen als het antwoord niet te lezen was: zo meldt de REST-client dat.
          */
@@ -48,7 +48,7 @@ enum class Aanroepuitkomst(val kant: Kant, val oorzaak: String) {
             fscFoutcode in FSC_OVERKANT -> DIENST_FSC_FOUT
             fscFoutcode != null -> KOPPELING_FSC_FOUT
             status in GESLAAGDE_STATUS -> DIENST_ONLEESBAAR
-            status in CLIENTFOUTEN && status !in TIJDELIJK -> KOPPELING_HTTP_FOUT
+            status in NIET_AANGENOMEN && status !in TIJDELIJK -> KOPPELING_HTTP_FOUT
             else -> DIENST_HTTP_FOUT
         }
 
@@ -57,14 +57,24 @@ enum class Aanroepuitkomst(val kant: Kant, val oorzaak: String) {
             if (viaOutway) KOPPELING_NETWERKFOUT else DIENST_NETWERKFOUT
 
         /**
-         * De dienst of de inway aan de overkant is niet bereikbaar. De eerste code staat in fsc-core, de tweede
-         * komt van OpenFSC. Elke andere code gaat over grant, token, certificaat of de eigen outway.
+         * Codes die bij de overkant horen: de dienst of zijn inway is niet bereikbaar, heeft een onbruikbaar
+         * adres, biedt de dienst niet aan of faalt in een eigen plugin. De eerste twee staan in fsc-core, de
+         * andere komen van OpenFSC.
+         *
+         * Elke andere code telt bij de koppeling. Een paar daarvan kan ook van de overkant komen
+         * (`SERVER_ERROR`, `TRANSACTION_LOG_WRITE_ERROR`, `ERROR_WHILE_AUTHORIZING_REQUEST`,
+         * `UNABLE_TO_GET_TOKEN_FOR_GRANT_HASH`): de header zegt niet van wie.
          */
-        private val FSC_OVERKANT = setOf("ERROR_CODE_SERVICE_UNREACHABLE", "COULD_NOT_SETUP_CONN_TO_INWAY")
+        private val FSC_OVERKANT = setOf(
+            "ERROR_CODE_SERVICE_UNREACHABLE",
+            "ERROR_CODE_SERVICE_NOT_FOUND",
+            "COULD_NOT_SETUP_CONN_TO_INWAY",
+            "ERROR_EXECUTING_PLUGIN_CHAIN",
+        )
 
         private val GESLAAGDE_STATUS = 200..299
 
-        private val CLIENTFOUTEN = 400..499
+        private val NIET_AANGENOMEN = 300..499
 
         private val TIJDELIJK = setOf(408, 429)
     }

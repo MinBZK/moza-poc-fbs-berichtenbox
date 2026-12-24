@@ -258,7 +258,7 @@ else
     fi
   else
     # De reden staat in de outbox van het magazijn (`publicatie_deliveries.laatste_fout`) en niet hier; de
-    # log noemt alleen de status, want het antwoord van een bestemming kan persoonsgegevens bevatten. `400 UNKNOWN_GRANT_HASH` betekent daar dat de container een andere hash
+    # log noemt alleen de status en, bij een fout van inway of outway, de FSC-foutcode, want het antwoord van een bestemming kan persoonsgegevens bevatten. `400 UNKNOWN_GRANT_HASH` betekent daar dat de container een andere hash
     # draagt dan dit script las — meestal omdat de waarde uit `fsc-grants.env` zonder
     # `fsc_compose_env_lees` is overgenomen en de verdubbelde dollars mee zijn gereisd.
     fout "de stub ontving geen event voor '${MERK}' binnen ${PUBLICATIE_TIMEOUT}s — kijk in de log van het magazijn naar 'Bericht-publicatie definitief mislukt', en voor het antwoord in publicatie_deliveries.laatste_fout"

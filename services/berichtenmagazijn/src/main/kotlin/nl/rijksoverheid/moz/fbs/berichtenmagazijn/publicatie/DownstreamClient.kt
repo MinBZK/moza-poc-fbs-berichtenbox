@@ -241,7 +241,7 @@ class DownstreamClient(
                     retryAfter = leesRetryAfter(response.headers().firstValue("Retry-After").orElse(null)),
                     reden = faalreden(status, doel, response.body()),
                     // De code is van vorm gecontroleerd en mag dus wel de log in, anders dan de body.
-                    logreden = faalreden(status, doel, body = fscFoutcode),
+                    logreden = faalreden(status, doel, toelichting = fscFoutcode),
                     transactionId = transactionId,
                     fscFoutcode = fscFoutcode,
                 )
@@ -348,13 +348,12 @@ class DownstreamClient(
      * (`UNKNOWN_GRANT_HASH_IN_HEADER`, "service not found"), en op het outway-pad kan een 502 van
      * de outway, de router óf de inway komen: zie [DownstreamResultaat.Mislukt.transactionId].
      *
-     * Het fragment is kort en gesaneerd, want een antwoordbody is untrusted invoer. Het gaat alleen
-     * de outbox in: saneren haalt een naam of e-mailadres niet weg, dus de log krijgt de reden
-     * zonder [body].
+     * Voor de outbox is [toelichting] de antwoordbody, kort en gesaneerd, want untrusted invoer. Voor de log
+     * is het alleen de gecontroleerde FSC-foutcode: saneren haalt een naam of e-mailadres niet uit een body.
      */
-    private fun faalreden(status: Int, doel: Publicatiedoel, body: String?): String {
+    private fun faalreden(status: Int, doel: Publicatiedoel, toelichting: String?): String {
         val basis = "HTTP $status van ${doel.key}"
-        val fragment = FoutBeschrijving.saneer(body?.trim(), maxLengte = MAX_FAALREDEN_BODY).trim()
+        val fragment = FoutBeschrijving.saneer(toelichting?.trim(), maxLengte = MAX_FAALREDEN_BODY).trim()
 
         return if (fragment.isEmpty()) basis else "$basis: $fragment"
     }
@@ -838,8 +837,8 @@ sealed interface DownstreamResultaat {
         override val herstelbaar: Boolean =
             statusCode in 500..599 || statusCode == 408 || statusCode == 429
 
-        // Van wie het antwoord kwam is niet vast te stellen: een 4xx of 502 kan ook van de eigen
-        // outway of de inway komen, maar evengoed van een afnemer die het bericht al verwerkte.
+        // Zonder [fscFoutcode] kan het antwoord van een afnemer komen die het bericht al verwerkte. Ook mét
+        // foutcode blijft dit `false`: liever te veel dan te weinig verstrekkingen registreren.
         override val zekerNietVerzonden: Boolean = false
     }
 

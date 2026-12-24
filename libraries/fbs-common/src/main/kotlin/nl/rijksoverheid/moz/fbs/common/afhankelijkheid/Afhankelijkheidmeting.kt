@@ -45,7 +45,7 @@ object Afhankelijkheidmeting {
 
     private fun timer(afhankelijkheid: String, uitkomst: Aanroepuitkomst, registry: MeterRegistry): Timer =
         Timer.builder(METER)
-            .description("Aanroepen van een andere dienst, met alle pogingen van de client")
+            .description("Aanroepen van een andere dienst")
             .tag("afhankelijkheid", afhankelijkheid)
             .tag("kant", uitkomst.kant.label)
             .tag("oorzaak", uitkomst.oorzaak)

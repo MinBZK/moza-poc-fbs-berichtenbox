@@ -14,8 +14,8 @@ class AanroepuitkomstTest {
         "503, , DIENST_HTTP_FOUT",
         "408, , DIENST_HTTP_FOUT",
         "429, , DIENST_HTTP_FOUT",
-        "302, , DIENST_HTTP_FOUT",
         "200, , DIENST_ONLEESBAAR",
+        "302, , KOPPELING_HTTP_FOUT",
         "400, , KOPPELING_HTTP_FOUT",
         "401, , KOPPELING_HTTP_FOUT",
         "404, , KOPPELING_HTTP_FOUT",
@@ -23,9 +23,10 @@ class AanroepuitkomstTest {
         // Het antwoord kwam van een inway of outway; de status zegt dan niets.
         "400, UNKNOWN_GRANT_HASH_IN_HEADER, KOPPELING_FSC_FOUT",
         "500, UNABLE_TO_GET_TOKEN_FOR_GRANT_HASH, KOPPELING_FSC_FOUT",
-        "404, ERROR_CODE_SERVICE_NOT_FOUND, KOPPELING_FSC_FOUT",
+        "404, ERROR_CODE_SERVICE_NOT_FOUND, DIENST_FSC_FOUT",
         "500, ONLEESBARE_FSC_FOUTCODE, KOPPELING_FSC_FOUT",
         "502, ERROR_CODE_SERVICE_UNREACHABLE, DIENST_FSC_FOUT",
+        "500, ERROR_EXECUTING_PLUGIN_CHAIN, DIENST_FSC_FOUT",
         "503, COULD_NOT_SETUP_CONN_TO_INWAY, DIENST_FSC_FOUT",
     )
     fun `status en FSC-foutcode bepalen aan welke kant het ligt`(

@@ -10,14 +10,21 @@ import nl.rijksoverheid.moz.fbs.common.afhankelijkheid.Afhankelijkheidmeting
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.Arguments
+import org.junit.jupiter.params.provider.CsvSource
 import org.junit.jupiter.params.provider.MethodSource
 import java.io.IOException
 import java.net.ConnectException
+import java.net.NoRouteToHostException
+import java.net.SocketException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
+import java.nio.channels.ClosedChannelException
+import java.security.cert.CertificateException
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 import javax.net.ssl.SSLHandshakeException
 
@@ -72,6 +79,54 @@ class ProfielAanroepTest {
         assertEquals(listOf("koppeling" to "onverwacht"), geteld())
     }
 
+    @Test
+    fun `de duur van de aanroep telt mee, ook als hij mislukt`() {
+        val traag = { fout: RuntimeException? ->
+            client {
+                Thread.sleep(WACHTTIJD_MS)
+
+                if (fout != null) throw fout
+
+                PartijResponse()
+            }
+        }
+
+        ProfielAanroep.haalPartij(traag(null), aanvraag, registry)
+        assertThrows(IllegalStateException::class.java) {
+            ProfielAanroep.haalPartij(traag(IllegalStateException("x")), aanvraag, registry)
+        }
+
+        val gemeten = registry.find(Afhankelijkheidmeting.METER).timers().filter { it.count() > 0 }
+
+        assertEquals(2, gemeten.size)
+        assertTrue(gemeten.all { it.totalTime(TimeUnit.MILLISECONDS) >= WACHTTIJD_MS })
+    }
+
+    // Met een grant-hash loopt het verkeer via de eigen outway: geen verbinding is dan onze storing.
+    @ParameterizedTest
+    @CsvSource("hash, koppeling", "' ', dienst", ", dienst")
+    fun `de ingestelde grant-hash bepaalt aan wie geen verbinding ligt`(hash: String?, kant: String) {
+        hash?.let { System.setProperty(GRANT_HASH, it) }
+
+        try {
+            assertThrows(ProcessingException::class.java) {
+                ProfielAanroep.haalPartij(client { throw ProcessingException(ConnectException("x")) }, aanvraag, registry)
+            }
+        } finally {
+            System.clearProperty(GRANT_HASH)
+        }
+
+        assertEquals(listOf(kant to "netwerkfout"), geteld())
+    }
+
+    @Test
+    fun `een antwoord dat geen partij oplevert, is onleesbaar`() {
+        assertEquals(
+            Aanroepuitkomst.DIENST_ONLEESBAAR,
+            ProfielAanroep.duid(ProcessingException("Response could not be mapped"), viaOutway = true),
+        )
+    }
+
     @ParameterizedTest
     @MethodSource("verwerkingsfouten")
     fun `de oorzaak onder een verwerkingsfout bepaalt de uitkomst`(
@@ -102,10 +157,23 @@ class ProfielAanroepTest {
     }
 
     private companion object {
+        const val GRANT_HASH = "profiel-service.grant-hash"
+        const val WACHTTIJD_MS = 50L
+
+        fun handshake(oorzaak: Throwable) = SSLHandshakeException("Failed to create SSL connection").apply { initCause(oorzaak) }
+
         @JvmStatic
         fun verwerkingsfouten(): List<Arguments> = listOf(
             Arguments.of(JsonParseException(null, "x"), false, Aanroepuitkomst.DIENST_ONLEESBAAR),
             Arguments.of(SSLHandshakeException("x"), false, Aanroepuitkomst.KOPPELING_TLS_FOUT),
+            Arguments.of(handshake(CertificateException("x")), true, Aanroepuitkomst.KOPPELING_TLS_FOUT),
+            Arguments.of(handshake(CertificateException(ClosedChannelException())), true, Aanroepuitkomst.KOPPELING_TLS_FOUT),
+            Arguments.of(handshake(ClosedChannelException()), false, Aanroepuitkomst.DIENST_NETWERKFOUT),
+            Arguments.of(handshake(ClosedChannelException()), true, Aanroepuitkomst.KOPPELING_NETWERKFOUT),
+            Arguments.of(ClosedChannelException(), true, Aanroepuitkomst.DIENST_NETWERKFOUT),
+            Arguments.of(NoRouteToHostException("x"), true, Aanroepuitkomst.KOPPELING_NETWERKFOUT),
+            Arguments.of(SocketException("Network is unreachable: x"), true, Aanroepuitkomst.KOPPELING_NETWERKFOUT),
+            Arguments.of(SocketException("Connection reset"), true, Aanroepuitkomst.DIENST_NETWERKFOUT),
             Arguments.of(ConnectException("x"), false, Aanroepuitkomst.DIENST_NETWERKFOUT),
             Arguments.of(ConnectException("x"), true, Aanroepuitkomst.KOPPELING_NETWERKFOUT),
             Arguments.of(UnknownHostException("x"), false, Aanroepuitkomst.DIENST_NETWERKFOUT),
