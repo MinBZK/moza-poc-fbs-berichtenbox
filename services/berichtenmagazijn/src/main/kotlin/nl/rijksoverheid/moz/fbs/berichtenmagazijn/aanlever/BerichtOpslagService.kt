@@ -51,7 +51,8 @@ class BerichtOpslagService(
      * blokkeert een dode Profiel-service elke aanlever-request tot de client-timeouts
      * en `@Retry` op `ProfielServiceClient.getPartij` op zijn: per poging 2 s
      * connect-timeout plus 5 s read-timeout, drie pogingen met 200 ms backoff ertussen,
-     * dus tot ~21 s per request met worker-threads die vollopen. Met breaker vallen
+     * dus tot ~21 s per request (~31 s als het laatste antwoord na de headers stilvalt, zie
+     * `ProfielClientOpties`) met worker-threads die vollopen. Met breaker vallen
      * aanleveringen na de drempel direct om in een 503 (load shedding) tot de upstream
      * weer antwoordt.
      *

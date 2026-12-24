@@ -1,9 +1,12 @@
 package nl.rijksoverheid.moz.fbs.common.profiel
 
+import io.quarkus.runtime.StartupEvent
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertDoesNotThrow
 import org.junit.jupiter.api.assertThrows
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 
 /**
  * Borgt fail-closed gedrag van de TLS-eis op de Profiel-Service-URL. Regressies
@@ -16,6 +19,23 @@ import org.junit.jupiter.api.assertThrows
  * regresseert.
  */
 class ProfielServiceEndpointValidatorTest {
+
+    @ParameterizedTest
+    @ValueSource(longs = [0, -1, 1_073_741_824, Long.MAX_VALUE])
+    fun `een read-timeout zonder bruikbare grens houdt de start tegen, met de naam van de instelling`(readTimeout: Long) {
+        val ex = assertThrows<IllegalArgumentException> { valideerBijStart(readTimeout) }
+
+        assertTrue("quarkus.rest-client.profiel-service.read-timeout" in ex.message!!, ex.message)
+    }
+
+    @ParameterizedTest
+    @ValueSource(longs = [1, 5_000, 1_073_741_823])
+    fun `een gewone read-timeout start`(readTimeout: Long) {
+        assertDoesNotThrow { valideerBijStart(readTimeout) }
+    }
+
+    private fun valideerBijStart(readTimeout: Long) =
+        ProfielServiceEndpointValidator("https://profiel.intern", "prod", readTimeout).onStartup(StartupEvent())
 
     @Test
     fun `dev-profiel laat http-endpoint toe`() {

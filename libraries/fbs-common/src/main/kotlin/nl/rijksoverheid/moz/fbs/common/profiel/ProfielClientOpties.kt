@@ -13,7 +13,7 @@ import java.util.concurrent.TimeUnit
  * vol met aanroepen waar niemand meer op wacht.
  *
  * De grens is twee keer de read-timeout, zodat die altijd eerst afgaat zolang de headers er nog niet zijn. Hij geldt
- * ook voor een ongebruikte connection in de pool: na een stille periode volgt dus een nieuwe TLS-handshake.
+ * alleen terwijl er een verzoek loopt; voor een ongebruikte connection in de pool geldt `connection-ttl`.
  */
 class ProfielClientOpties internal constructor(
     private val readTimeout: () -> Long,
@@ -24,13 +24,24 @@ class ProfielClientOpties internal constructor(
     })
 
     override fun getContext(type: Class<*>?): HttpClientOptions = HttpClientOptions()
-        .setIdleTimeout(Math.toIntExact(2 * readTimeout()))
+        .setIdleTimeout(idleTimeout(readTimeout()))
         .setIdleTimeoutUnit(TimeUnit.MILLISECONDS)
 
-    private companion object {
-        const val READ_TIMEOUT = "quarkus.rest-client.profiel-service.read-timeout"
+    companion object {
+        internal const val READ_TIMEOUT = "quarkus.rest-client.profiel-service.read-timeout"
 
         /** Die van de REST-client van Quarkus zelf. */
-        const val STANDAARD_READ_TIMEOUT = 30_000L
+        internal const val STANDAARD_READ_TIMEOUT = 30_000L
+
+        private const val MAX_READ_TIMEOUT = Int.MAX_VALUE / 2
+
+        /** Weigert ook 0: dat betekent geen grens, en dan hangt een aanroep onbeperkt. */
+        internal fun idleTimeout(readTimeout: Long): Int {
+            require(readTimeout in 1..MAX_READ_TIMEOUT) {
+                "$READ_TIMEOUT moet tussen 1 en $MAX_READ_TIMEOUT milliseconden liggen, niet $readTimeout"
+            }
+
+            return 2 * readTimeout.toInt()
+        }
     }
 }
