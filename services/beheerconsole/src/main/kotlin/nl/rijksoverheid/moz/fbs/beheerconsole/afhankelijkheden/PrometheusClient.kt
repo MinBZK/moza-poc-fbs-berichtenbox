@@ -23,9 +23,9 @@ interface PrometheusClient {
 }
 
 /** Elk veld is nullable, zodat een onvolledig antwoord opvalt in plaats van als "geen reeksen" te lezen. */
-data class Prometheusantwoord(val data: Prometheusdata?)
+data class Prometheusantwoord(val status: String?, val warnings: List<String?>?, val data: Prometheusdata?)
 
-data class Prometheusdata(val result: List<Prometheusreeks?>?)
+data class Prometheusdata(val resultType: String?, val result: List<Prometheusreeks?>?)
 
 /** [metric] zijn de labels; [value] is het tijdstip en de waarde, die laatste als tekst. */
 data class Prometheusreeks(val metric: Map<String, String>?, val value: List<String?>?)

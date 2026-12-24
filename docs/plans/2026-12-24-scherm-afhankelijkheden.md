@@ -11,7 +11,8 @@ mislukking moet oplossen. Dashboards en meldingen gebruiken die tellingen al; he
 ## Ontwerp
 
 - **Bron:** Prometheus, zoals [`docs/beheerportaal-api.md`](../beheerportaal-api.md) hoofdstuk 3 voorschrijft.
-  Eén instant query telt per dienst, kant en oorzaak de aanroepen van het laatste kwartier.
+  Eén instant query telt per dienst, kant en oorzaak de aanroepen van het laatste kwartier. Hij eist een meting
+  van de laatste twee minuten: anders lijkt een weggevallen magazijn nog een kwartier bereikbaar.
 - **De stand bepaalt het portaal**, in `Bereikbaarheid`, met dezelfde regel als de dashboardtegel. Zo is de
   regel met gewone tests te bewaken, en kan het scherm ook de oorzaak en het mislukte deel tonen.
 - **Geen antwoord is geen stand.** Is Prometheus onbereikbaar of klopt zijn antwoord niet, dan volgt een 502 en

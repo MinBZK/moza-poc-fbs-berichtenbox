@@ -19,7 +19,7 @@ op de instellingen van hun eigen magazijn na. Elk heeft een geheugenlimiet van 3
 meting), in `test` en in elke preview, en tot hoofdstuk 2b een oauth2-proxy: de kosten schalen met
 twee JVM's maal (1 + het aantal open PR's).
 
-Het portaal heeft nu de gedeelde schil, een startpagina, de wachtrij, de aansluiting en de meldingen. Er stuurt nog geen
+Het portaal heeft nu de gedeelde schil, een startpagina, de wachtrij, de aansluiting, de afhankelijkheden en de meldingen. Er stuurt nog geen
 Alertmanager meldingen naartoe, dus die lijst blijft leeg. De wachtrij is hier nog niet ingericht: het
 scherm zegt dat, en de start logt `WACHTRIJ_NIET_INGERICHT`. Voor de instellingen onder *Aansluiting*
 geldt hetzelfde. Het vraagt per portaal

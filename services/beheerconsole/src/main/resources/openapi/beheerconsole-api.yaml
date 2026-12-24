@@ -108,8 +108,11 @@ tags:
 
       `GET /afhankelijkheden` leest in Prometheus hoeveel aanroepen van het eigen magazijn het laatste
       kwartier lukten en mislukten. Een dienst die niet wordt aangeroepen, heeft de stand
-      `GEEN_AANROEPEN`: dan is niet bekend of hij bereikbaar is. Gaf Prometheus geen antwoord, dan volgt
-      `502`, met dezelfde typen als bij de aanmeldingen.
+      `GEEN_AANROEPEN`: dan is niet bekend of hij bereikbaar is.
+
+      Heeft het portaal geen Prometheus, dan is het antwoord `200` met `ingericht: false`. Gaf Prometheus geen
+      bruikbaar antwoord, dan volgt `502`: met type `urn:fbs:fout:keten-fout`, of met
+      `urn:fbs:fout:configuratie-mismatch` als Prometheus het portaal weigert.
     x-beheerportaal: magazijn
   - name: Instellingen
     description: |
@@ -739,7 +742,7 @@ components:
           example: test
         afhankelijkheden:
           type: array
-          description: Op naam. Leeg terwijl `ingericht` waar is, betekent dat er geen meetgegevens van het magazijn zijn.
+          description: Op naam. Leeg terwijl `ingericht` waar is, betekent dat Prometheus het magazijn nu niet meet.
           items:
             $ref: '#/components/schemas/Afhankelijkheid'
         dashboardUrl:
@@ -765,19 +768,20 @@ components:
           type: string
           description: |
             `BEREIKBAAR`: minstens één aanroep lukte. `STORING_BIJ_DIENST` en `FOUT_IN_KOPPELING`: alles
-            mislukte, en de meeste mislukkingen wijzen naar de dienst of naar de eigen koppeling. `GEEN_AANROEPEN`: er
+            mislukte, en de meeste mislukkingen wijzen naar de dienst of naar de eigen koppeling, bij een gelijk
+            aantal naar de koppeling. `GEEN_AANROEPEN`: er
             was geen verkeer.
           enum: [BEREIKBAAR, STORING_BIJ_DIENST, FOUT_IN_KOPPELING, GEEN_AANROEPEN]
         percentageMislukt:
           type: integer
           minimum: 0
           maximum: 100
-          description: Het deel van de aanroepen dat mislukte, naar boven afgerond; ontbreekt zonder aanroepen
+          description: Het deel van de aanroepen dat mislukte, naar boven afgerond en alleen 100 als alles mislukte; ontbreekt zonder aanroepen
           example: 4
         oorzaak:
           type: string
           description: |
-            De meest voorkomende oorzaak, zoals het label `oorzaak` van de meetgegevens; alleen als alles
+            De meest voorkomende oorzaak aan de kant die `stand` aanwijst, zoals het label `oorzaak` van de meetgegevens; alleen als alles
             mislukte
           example: timeout
 

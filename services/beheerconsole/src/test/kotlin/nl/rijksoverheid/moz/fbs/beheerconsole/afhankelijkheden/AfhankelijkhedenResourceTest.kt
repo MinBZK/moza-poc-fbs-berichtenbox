@@ -1,5 +1,8 @@
 package nl.rijksoverheid.moz.fbs.beheerconsole.afhankelijkheden
 
+import com.atlassian.oai.validator.OpenApiInteractionValidator
+import com.atlassian.oai.validator.report.LevelResolver
+import com.atlassian.oai.validator.report.ValidationReport
 import com.atlassian.oai.validator.restassured.OpenApiValidationFilter
 import com.github.tomakehurst.wiremock.WireMockServer
 import com.github.tomakehurst.wiremock.client.ResponseDefinitionBuilder
@@ -30,7 +33,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.CsvSource
-import org.junit.jupiter.params.provider.ValueSource
+import org.junit.jupiter.params.provider.MethodSource
 import org.hamcrest.Matchers.equalTo as is_
 
 /** Prometheus over HTTP, zodat ook te zien is wat er van de vraag aankomt. */
@@ -53,7 +56,7 @@ class PrometheusProfiel : QuarkusTestProfile {
     override fun getConfigOverrides(): Map<String, String> = mapOf(
         Portaal.SLEUTEL to Portaal.MAGAZIJN,
         "beheerconsole.grafana-url" to "https://grafana.example",
-        "fbs.meetgegevens.omgeving" to "te\"st",
+        "fbs.meetgegevens.omgeving" to "te\\\"st",
         "quarkus.rest-client.prometheus.read-timeout" to "3000",
     )
 
@@ -96,7 +99,7 @@ class AfhankelijkhedenResourceTest {
             .body("afhankelijkheden.naam", contains("aanmeld", "notificatie", "profielservice"))
             .body("afhankelijkheden.stand", contains("BEREIKBAAR", "GEEN_AANROEPEN", "STORING_BIJ_DIENST"))
             .body("afhankelijkheden[2].oorzaak", is_("timeout"))
-            .body("dashboardUrl", is_("https://grafana.example/d/fbs-berichtenmagazijn?var-omgeving=te%22st&var-magazijn=${Testrollen.MAGAZIJN_A}"))
+            .body("dashboardUrl", is_("https://grafana.example/d/fbs-berichtenmagazijn?var-omgeving=te%5C%22st&var-magazijn=${Testrollen.MAGAZIJN_A}"))
             .body("_links.self.href", is_("/api/v1/afhankelijkheden"))
     }
 
@@ -109,8 +112,9 @@ class AfhankelijkhedenResourceTest {
             getRequestedFor(anyUrl()).withQueryParam(
                 "query",
                 equalTo(
-                    "sum by (afhankelijkheid, kant, oorzaak) (increase(fbs_afhankelijkheid_aanroep_seconds_count" +
-                        "{dienst=\"berichtenmagazijn\", omgeving=\"te\\\"st\", magazijn=\"${Testrollen.MAGAZIJN_A}\"}[15m]))",
+                    "sum by (afhankelijkheid, kant, oorzaak) (increase($REEKS[15m])) " +
+                        "and sum by (afhankelijkheid, kant, oorzaak) (last_over_time($REEKS[2m])) " +
+                        "or sum by (afhankelijkheid, kant, oorzaak) (last_over_time($REEKS[2m])) * 0",
                 ),
             ),
         )
@@ -126,9 +130,20 @@ class AfhankelijkhedenResourceTest {
 
     // Een onvolledig antwoord mag niet lezen als "er zijn geen meetgegevens".
     @ParameterizedTest
-    @ValueSource(strings = ["", "null", "{}", "<html>", """{"data":null}""", """{"data":{"result":null}}""", """{"data":{"result":[null]}}""", """{"data":{"result":[{"metric":{}}]}}"""])
+    @MethodSource("onbruikbaar")
     fun `een onbruikbaar antwoord wordt een 502`(body: String) {
-        lees(okJson(body)).statusCode(502).body("type", is_("urn:fbs:fout:keten-fout"))
+        lees(okJson(body)).statusCode(502).body("type", is_("urn:fbs:fout:keten-fout")).body(not(containsString("geheime-waarschuwing")))
+    }
+
+    @Test
+    fun `een verkeerd mediatype geeft een 406`() {
+        val alleenAntwoord = OpenApiValidationFilter(
+            OpenApiInteractionValidator.createForSpecificationUrl("openapi/beheerconsole-api.yaml")
+                .withLevelResolver(LevelResolver.create().withLevel("validation.request", ValidationReport.Level.IGNORE).build())
+                .build(),
+        )
+
+        given().filter(alleenAntwoord).accept("application/xml").`when`().get("/api/v1/afhankelijkheden").then().statusCode(406)
     }
 
     @Test
@@ -145,9 +160,31 @@ class AfhankelijkhedenResourceTest {
         prometheus.verify(0, getRequestedFor(anyUrl()))
     }
 
-    private companion object {
+    companion object {
         const val PAD = "/api/v1/query"
 
         const val TE_LAAT = 4000
+
+        const val REEKS = "fbs_afhankelijkheid_aanroep_seconds_count" +
+            "{dienst=\"berichtenmagazijn\", omgeving=\"te\\\\\\\"st\", magazijn=\"${Testrollen.MAGAZIJN_A}\"}"
+
+        const val EEN_REEKS =
+            """{"metric":{"afhankelijkheid":"aanmeld","kant":"geen","oorzaak":"geen"},"value":[1766570400.123,"3"]}"""
+
+        @JvmStatic
+        fun onbruikbaar() = listOf(
+            "",
+            "null",
+            "{}",
+            "<html>",
+            """{"status":"success","data":null}""",
+            """{"status":"success","data":{"resultType":"vector","result":null}}""",
+            """{"status":"success","data":{"resultType":"vector","result":[null]}}""",
+            """{"status":"success","data":{"resultType":"vector","result":[{"metric":{}}]}}""",
+            """{"status":"error","data":{"resultType":"vector","result":[$EEN_REEKS]}}""",
+            """{"data":{"resultType":"vector","result":[$EEN_REEKS]}}""",
+            """{"status":"success","data":{"resultType":"matrix","result":[]}}""",
+            """{"status":"success","warnings":["geheime-waarschuwing"],"data":{"resultType":"vector","result":[$EEN_REEKS]}}""",
+        )
     }
 }

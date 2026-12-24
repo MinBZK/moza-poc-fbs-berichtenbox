@@ -194,7 +194,8 @@ de dashboards; het portaal linkt daarheen (hoofdstuk 4).
   en een waarde 0 zijn verschillende dingen.
 
 Het scherm *Afhankelijkheden* van het magazijnportaal werkt zo; het leest de tellers van de aanroepen naar
-andere diensten.
+andere diensten. Over deze verbinding gaan geen geheimen of persoonsgegevens; zonder TLS, zoals op ZAD, is de
+stand te vervalsen, en logt de start buiten dev en test `PROMETHEUS_ONVERSLEUTELD`.
 
 Het magazijnportaal vraagt alleen reeksen met `magazijn="<eigen OIN>"`. Bij één gedeelde Prometheus,
 zoals nu op `test`, is dat een filter in de query en geen afscherming: wie bij die Prometheus kan, ziet

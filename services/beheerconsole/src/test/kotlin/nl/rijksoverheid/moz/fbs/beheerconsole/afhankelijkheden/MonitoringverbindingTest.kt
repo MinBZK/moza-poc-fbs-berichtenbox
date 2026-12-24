@@ -2,15 +2,19 @@ package nl.rijksoverheid.moz.fbs.beheerconsole.afhankelijkheden
 
 import com.fasterxml.jackson.databind.ObjectMapper
 import io.quarkus.runtime.StartupEvent
+import io.smallrye.config.SmallRyeConfigBuilder
 import nl.rijksoverheid.moz.fbs.beheerconsole.toegang.MagazijnRolvoorvoegsel
 import nl.rijksoverheid.moz.fbs.beheerconsole.toegang.Testrollen
+import nl.rijksoverheid.moz.fbs.testhulp.Logvanger
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertDoesNotThrow
 import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.CsvSource
 import org.junit.jupiter.params.provider.NullSource
 import org.junit.jupiter.params.provider.ValueSource
 import java.nio.file.Path
@@ -18,10 +22,18 @@ import java.util.Optional
 
 class MonitoringverbindingTest {
 
-    private fun verbinding(prometheus: String? = null, grafana: String? = null, omgeving: String = "test") = Monitoringverbinding(
+    private fun verbinding(
+        prometheus: String? = null,
+        grafana: String? = null,
+        omgeving: String = "test",
+        profiel: String = "prod",
+        ingesteld: Map<String, String> = emptyMap(),
+    ) = Monitoringverbinding(
         Optional.ofNullable(prometheus),
         Optional.ofNullable(grafana),
         omgeving,
+        profiel,
+        SmallRyeConfigBuilder().withDefaultValues(ingesteld).build(),
         MagazijnRolvoorvoegsel(Optional.of(Testrollen.MAGAZIJN_A)),
     )
 
@@ -37,13 +49,14 @@ class MonitoringverbindingTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = ["prometheus:9090", "prometheus", "ftp://prometheus", "http://", " http://prometheus:9090", "http://prometheus:9090\n"])
+    @ValueSource(strings = ["prometheus:9090", "prometheus", "ftp://prometheus", "http://", " http://prometheus:9090", "http://prometheus:9090\n", "https://kijker:geheim@monitoring"])
     fun `een adres dat geen volledige URL is, houdt de start tegen en noemt de instelling`(adres: String) {
         val prometheus = assertThrows<IllegalArgumentException> { verbinding(prometheus = adres).controleer(StartupEvent()) }
         val grafana = assertThrows<IllegalArgumentException> { verbinding(grafana = adres).controleer(StartupEvent()) }
 
         assertTrue("BEHEERPORTAAL_PROMETHEUS_URL" in prometheus.message.orEmpty())
         assertTrue("BEHEERPORTAAL_GRAFANA_URL" in grafana.message.orEmpty())
+        assertFalse("geheim" in prometheus.message.orEmpty() + grafana.message.orEmpty())
     }
 
     @ParameterizedTest
@@ -53,6 +66,34 @@ class MonitoringverbindingTest {
 
         assertDoesNotThrow { verbinding.controleer(StartupEvent()) }
         assertTrue(verbinding.ingericht)
+    }
+
+    @ParameterizedTest
+    @CsvSource(
+        "http://prometheus:9090, test, prod, PROMETHEUS_ONVERSLEUTELD",
+        "HTTP://prometheus:9090, test, staging, PROMETHEUS_ONVERSLEUTELD",
+        "https://prometheus, onbekend, prod, MEETGEGEVENS_OMGEVING_ONBEKEND",
+        "https://prometheus, test, prod,",
+        "http://prometheus:9090, onbekend, dev,",
+        "http://prometheus:9090, onbekend, test,",
+        ", onbekend, prod,",
+    )
+    fun `de start waarschuwt voor een verbinding zonder TLS en voor een onbekende omgeving`(adres: String?, omgeving: String, profiel: String, marker: String?) {
+        val tekst = Logvanger().use { logvanger ->
+            verbinding(adres, omgeving = omgeving, profiel = profiel).controleer(StartupEvent())
+            logvanger.tekst()
+        }
+
+        assertEquals(listOfNotNull(marker), MARKERS.filter { it in tekst })
+    }
+
+    @Test
+    fun `een client die het certificaat van Prometheus niet controleert, houdt de start tegen`() {
+        val verbinding = verbinding("https://prometheus", ingesteld = mapOf("quarkus.tls.trust-all" to "true"))
+
+        val fout = assertThrows<IllegalArgumentException> { verbinding.controleer(StartupEvent()) }
+
+        assertTrue("quarkus.tls.trust-all" in fout.message.orEmpty())
     }
 
     @ParameterizedTest
@@ -75,5 +116,11 @@ class MonitoringverbindingTest {
 
         assertEquals(link.path.substringAfterLast('/'), dashboard["uid"].asText())
         assertTrue(variabelen.containsAll(link.query.split('&').map { it.substringBefore('=') }), variabelen.toString())
+        // Hernoemt het magazijn de meetwaarde, dan zegt BeheerbestandenTest daar dat het dashboard mee moet.
+        assertTrue("fbs_afhankelijkheid_aanroep_seconds_count{dienst=\\\"berichtenmagazijn\\\"" in dashboard.toString())
+    }
+
+    private companion object {
+        val MARKERS = listOf(Monitoringverbinding.ONVERSLEUTELD, Monitoringverbinding.OMGEVING_ONBEKEND)
     }
 }

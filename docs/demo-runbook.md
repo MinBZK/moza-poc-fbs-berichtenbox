@@ -414,7 +414,8 @@ altijd de melding dat het met ontwikkelinstellingen draait. De demo gebruikt gee
 *Contracten* en *Certificaten* zeggen dat er niets te lezen is. *Afhankelijkheden* leest
 de Prometheus van de stack: zet in het bedieningspaneel de notificatiedienst uit en lever een bericht aan.
 Tot er een kwartier geen aanroep meer lukte, staat hij er als bereikbaar met een deel mislukt; daarna als
-storing. *Bericht aanleveren* en *Handelingen* staan
+storing. Lever af en toe een nieuw bericht aan: zonder aanroepen in het laatste kwartier staat er *Niet
+bekend*. *Bericht aanleveren* en *Handelingen* staan
 er alleen voor `alice` (beheerder en logboekinzage). Lever er een bericht aan voor de persona die in de
 Berichtenbox openstaat: het verschijnt daar zoals elk ander bericht, en onder *Handelingen* staat wie het deed.
 

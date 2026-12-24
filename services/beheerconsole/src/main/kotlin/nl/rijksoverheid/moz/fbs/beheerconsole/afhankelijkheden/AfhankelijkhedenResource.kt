@@ -34,17 +34,35 @@ class AfhankelijkhedenResource(
     private fun lees(): List<Afhankelijkheid> {
         val antwoord = bron.lees { prometheus.vraag(vraag()) }
 
-        return Bereikbaarheid(bron).van(bron.verplicht(antwoord.data?.result))
+        if (antwoord.status != "success" || antwoord.data?.resultType != "vector") throw bron.ketenfout("gaf geen geslaagd antwoord")
+
+        // Zo meldt Prometheus dat een deel van de gegevens ontbreekt, en dan kan juist de storing ontbreken.
+        if (!antwoord.warnings.isNullOrEmpty()) throw bron.ketenfout("gaf een onvolledig antwoord, met waarschuwingen")
+
+        return Bereikbaarheid(bron).van(bron.verplicht(antwoord.data.result))
     }
 
+    /**
+     * `increase` rekent door op oude metingen, dus een magazijn dat wegvalt zou nog een kwartier bereikbaar lijken.
+     * Daarom telt een reeks alleen met een [VERS]e meting. De terugval op 0 is voor een magazijn dat net start:
+     * `increase` geeft pas iets bij twee metingen.
+     */
     private fun vraag(): String {
         val omgeving = verbinding.omgeving.replace("\\", "\\\\").replace("\"", "\\\"")
 
-        return "sum by (afhankelijkheid, kant, oorzaak) (increase(fbs_afhankelijkheid_aanroep_seconds_count" +
-            "{dienst=\"berichtenmagazijn\", omgeving=\"$omgeving\", magazijn=\"${magazijn.oin}\"}[15m]))"
+        val reeks = "fbs_afhankelijkheid_aanroep_seconds_count" +
+            "{dienst=\"berichtenmagazijn\", omgeving=\"$omgeving\", magazijn=\"${magazijn.oin}\"}"
+        val vers = "$PER_OORZAAK (last_over_time($reeks[$VERS]))"
+
+        return "$PER_OORZAAK (increase($reeks[15m])) and $vers or $vers * 0"
     }
 
     private companion object {
+        const val PER_OORZAAK = "sum by (afhankelijkheid, kant, oorzaak)"
+
+        /** Ruimer dan een gemiste scrape. */
+        const val VERS = "2m"
+
         val LINKS = Links(Link("/api/v1/afhankelijkheden"))
     }
 }

@@ -2,12 +2,14 @@ package nl.rijksoverheid.moz.fbs.beheerconsole.afhankelijkheden
 
 import nl.rijksoverheid.moz.fbs.beheerconsole.api.model.Afhankelijkheid
 import nl.rijksoverheid.moz.fbs.beheerconsole.wachtrij.Bronlezer
+import nl.rijksoverheid.moz.fbs.common.afhankelijkheid.Kant
 import kotlin.math.ceil
 
 /**
- * Maakt van de getelde aanroepen de stand per dienst, met dezelfde regel als de dashboards en de meldingen in
+ * Maakt van de getelde aanroepen de stand per dienst, met dezelfde regel als de tegel op het dashboard in
  * `beheer/`: één geslaagde aanroep is bereikbaar, en anders wijst de kant met de meeste mislukkingen aan waar
- * het ligt, bij een gelijke stand onze eigen koppeling.
+ * het ligt, bij een gelijke stand onze eigen koppeling. De meldingen wijzen dezelfde kant aan, maar gaan pas af
+ * bij een storing die het hele kwartier duurt.
  */
 internal class Bereikbaarheid(private val bron: Bronlezer) {
 
@@ -49,13 +51,6 @@ internal class Bereikbaarheid(private val bron: Bronlezer) {
         ceil(ALLES * mislukt / (mislukt + gelukt)).toInt().coerceAtMost(ALLES - 1)
 
     private data class Telling(val dienst: String, val kant: Kant, val oorzaak: String, val aantal: Double)
-
-    /** De waarden van het label `kant`. */
-    private enum class Kant(val label: String) {
-        GEEN("geen"),
-        DIENST("dienst"),
-        KOPPELING("koppeling"),
-    }
 
     private companion object {
         const val ALLES = 100

@@ -14,9 +14,9 @@ import { haalAfhankelijkheden, type Afhankelijkheid, type Afhankelijkhedenlijst 
 
 // Een magazijn kan meer bestemmingen hebben; die staan er onder de naam die het magazijn zelf gebruikt.
 const DIENSTEN: Record<string, [naam: string, gevolg: string]> = {
-  profielservice: ["Profielservice", "Zonder deze dienst lukt het aanleveren van berichten niet"],
-  aanmeld: ["Berichtenuitvraag", "Zonder deze dienst ziet de ontvanger een nieuw bericht pas later"],
-  notificatie: ["Notificatieservice", "Zonder deze dienst krijgt de ontvanger geen notificatie"],
+  profielservice: ["Profielservice", "Zonder deze dienst lukt het aanleveren van berichten aan burgers en bedrijven niet"],
+  aanmeld: ["Berichtenuitvraag", "Lukt het aanmelden niet, dan ziet de ontvanger een nieuw bericht pas na opnieuw ophalen"],
+  notificatie: ["Notificatieservice", "Zonder deze dienst komt de notificatie later, of na te veel pogingen niet"],
 };
 
 const OORZAKEN: Record<string, string> = {
@@ -34,9 +34,13 @@ const naam = (a: Afhankelijkheid) => DIENSTEN[a.naam]?.[0] ?? a.naam;
 
 const oorzaak = (a: Afhankelijkheid) => (a.oorzaak ? (OORZAKEN[a.oorzaak] ?? `Oorzaak: ${a.oorzaak}`) : undefined);
 
+// Zonder outway is een verkeerd ingesteld adres niet te onderscheiden van een dienst die weg is.
+const oorzaakBijDienst = (a: Afhankelijkheid) =>
+  a.oorzaak === "netwerkfout" ? `${OORZAKEN.netwerkfout}. Controleer ook of het ingestelde adres klopt` : oorzaak(a);
+
 const STAND: Record<Afhankelijkheid["stand"], (a: Afhankelijkheid) => [stand: string, toelichting?: string]> = {
   BEREIKBAAR: (a) => ["Bereikbaar", a.percentageMislukt ? `${a.percentageMislukt}% van de aanroepen mislukte` : undefined],
-  STORING_BIJ_DIENST: (a) => ["Storing bij de dienst", oorzaak(a)],
+  STORING_BIJ_DIENST: (a) => ["Storing bij de dienst", oorzaakBijDienst(a)],
   FOUT_IN_KOPPELING: (a) => ["Fout in de eigen koppeling", oorzaak(a)],
   GEEN_AANROEPEN: () => ["Niet bekend", "Er waren geen aanroepen"],
 };
@@ -60,6 +64,7 @@ export function AfhankelijkhedenPagina() {
   });
 
   const lijst = stand?.lijst;
+  const heeftRijen = lijst !== undefined && lijst.afhankelijkheden.length > 0;
 
   return (
     <nldd-simple-section>
@@ -69,8 +74,8 @@ export function AfhankelijkhedenPagina() {
       <nldd-rich-text>
         <p>
           Het magazijn roept andere diensten aan. Hier staat of dat het laatste kwartier lukte, en zo niet, of
-          het aan die dienst ligt of aan de eigen koppeling: het adres, het certificaat, het contract of de
-          eigen outway.
+          het waarschijnlijk aan die dienst ligt of aan de eigen koppeling, zoals het certificaat, het contract
+          of de eigen outway.
         </p>
       </nldd-rich-text>
       <Verversknop verversing={verversing} stand={stand && datumVan(stand.opgehaaldOm)} mislukt={fout !== undefined} />
@@ -79,12 +84,12 @@ export function AfhankelijkhedenPagina() {
         <nldd-banner
           variant="critical"
           text="De afhankelijkheden zijn niet opgehaald"
-          supporting-text={stand ? `${fout}. Hieronder de stand van ${datumVan(stand.opgehaaldOm)}.` : fout}
+          supporting-text={stand && heeftRijen ? `${fout}. Hieronder de stand van ${datumVan(stand.opgehaaldOm)}.` : fout}
         />
       )}
       {!fout && lijst && <Oordeel lijst={lijst} />}
       <Voortgang laadt={!fout && !stand} bezig="De afhankelijkheden worden opgehaald." klaar={fout ? "" : "De afhankelijkheden zijn opgehaald."} />
-      {lijst && lijst.afhankelijkheden.length > 0 && (
+      {heeftRijen && (
         <>
           <nldd-spacer size="16" />
           <nldd-table columns="minmax(130px,1fr) minmax(130px,1fr)" accessible-label="Diensten die je magazijn aanroept">
@@ -103,6 +108,7 @@ export function AfhankelijkhedenPagina() {
               );
             })}
           </nldd-table>
+          <p>Gemeten in de omgeving {lijst.omgeving}.</p>
         </>
       )}
       {lijst?.dashboardUrl && (
@@ -133,7 +139,7 @@ function Oordeel({ lijst: { ingericht, omgeving, afhankelijkheden } }: { lijst: 
       <nldd-banner
         variant="warning"
         text="Er zijn geen meetgegevens van je magazijn"
-        supporting-text={`De monitoring heeft het laatste kwartier niets gemeten in de omgeving ${omgeving}. Staat het magazijn aan, en leest de monitoring deze omgeving?`}
+        supporting-text={`De monitoring meet nu niets in de omgeving ${omgeving}. Staat het magazijn aan, en leest de monitoring deze omgeving?`}
       />
     );
   }
@@ -142,11 +148,11 @@ function Oordeel({ lijst: { ingericht, omgeving, afhankelijkheden } }: { lijst: 
   const deels = met((a) => a.stand === "BEREIKBAAR" && (a.percentageMislukt ?? 0) > 0);
   const onbekend = met((a) => a.stand === "GEEN_AANROEPEN");
 
-  if (stuk) return <nldd-banner variant="critical" text="Niet elke dienst is bereikbaar" supporting-text={stuk} />;
+  if (stuk) return <nldd-banner variant="critical" text="Niet elke dienst was het laatste kwartier bereikbaar" supporting-text={stuk} />;
 
   if (deels) return <nldd-banner variant="warning" text="Een deel van de aanroepen mislukte" supporting-text={deels} />;
 
-  if (onbekend) return <nldd-banner variant="neutral" text="Niet van elke dienst is bekend of hij bereikbaar is" supporting-text={onbekend} />;
+  if (onbekend) return <nldd-banner variant="neutral" text="Niet van elke dienst is bekend of hij bereikbaar was" supporting-text={onbekend} />;
 
-  return <nldd-banner variant="success" text="Alle diensten zijn bereikbaar" />;
+  return <nldd-banner variant="success" text="Alle diensten waren het laatste kwartier bereikbaar" />;
 }

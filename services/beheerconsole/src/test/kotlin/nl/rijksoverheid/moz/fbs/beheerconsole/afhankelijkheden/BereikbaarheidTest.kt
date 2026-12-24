@@ -5,6 +5,8 @@ import com.fasterxml.jackson.databind.ObjectMapper
 import nl.rijksoverheid.moz.fbs.beheerconsole.api.model.Afhankelijkheid
 import nl.rijksoverheid.moz.fbs.beheerconsole.api.model.Afhankelijkheid.StandEnum
 import nl.rijksoverheid.moz.fbs.beheerconsole.wachtrij.Bronlezer
+import nl.rijksoverheid.moz.fbs.common.afhankelijkheid.Aanroepuitkomst
+import nl.rijksoverheid.moz.fbs.common.afhankelijkheid.Kant
 import nl.rijksoverheid.moz.fbs.common.exception.FbsFoutException
 import nl.rijksoverheid.moz.fbs.common.exception.Foutcode
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -13,6 +15,8 @@ import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.CsvSource
 import org.junit.jupiter.params.provider.MethodSource
+import java.nio.file.Path
+import kotlin.io.path.readText
 
 class BereikbaarheidTest {
 
@@ -22,21 +26,32 @@ class BereikbaarheidTest {
 
     @ParameterizedTest
     @CsvSource(
-        "0, 0, 0, GEEN_AANROEPEN,",
-        "5, 0, 0, BEREIKBAAR, 0",
-        "1, 9, 90, BEREIKBAAR, 99",
-        "999, 1, 0, BEREIKBAAR, 1",
-        "0.01, 500, 500, BEREIKBAAR, 99",
-        "0, 2, 1, STORING_BIJ_DIENST, 100",
-        "0, 1, 2, FOUT_IN_KOPPELING, 100",
-        "0, 2, 2, FOUT_IN_KOPPELING, 100",
-        "0, 0.4, 0, STORING_BIJ_DIENST, 100",
+        "0, 0, 0, GEEN_AANROEPEN,,",
+        "5, 0, 0, BEREIKBAAR, 0,",
+        "1, 9, 90, BEREIKBAAR, 99,",
+        "999, 1, 0, BEREIKBAAR, 1,",
+        "0.01, 500, 500, BEREIKBAAR, 99,",
+        "0, 2, 1, STORING_BIJ_DIENST, 100, timeout",
+        "0, 1, 2, FOUT_IN_KOPPELING, 100, tls_fout",
+        "0, 2, 2, FOUT_IN_KOPPELING, 100, tls_fout",
+        "0, 0.4, 0, STORING_BIJ_DIENST, 100, timeout",
     )
-    fun `de stand volgt uit wat er lukte en welke kant het meest mislukte`(geen: String, dienst: String, koppeling: String, stand: StandEnum, percentage: Int?) {
+    fun `de stand volgt uit wat er lukte en welke kant het meest mislukte`(
+        geen: String,
+        dienst: String,
+        koppeling: String,
+        stand: StandEnum,
+        percentage: Int?,
+        oorzaak: String?,
+    ) {
         val gelezen = stand(reeks("geen", "geen", geen), reeks("dienst", "timeout", dienst), reeks("koppeling", "tls_fout", koppeling))
 
         assertEquals(stand, gelezen.stand)
-        assertEquals(percentage, ObjectMapper().valueToTree<JsonNode>(gelezen)["percentageMislukt"].takeIf { it.isNumber }?.intValue())
+
+        val json = ObjectMapper().valueToTree<JsonNode>(gelezen)
+
+        assertEquals(percentage, json["percentageMislukt"].takeIf { it.isNumber }?.intValue())
+        assertEquals(oorzaak, json["oorzaak"].takeIf { it.isTextual }?.asText())
     }
 
     @Test
@@ -63,6 +78,15 @@ class BereikbaarheidTest {
             listOf("aanmeld" to StandEnum.BEREIKBAAR, "profielservice" to StandEnum.STORING_BIJ_DIENST),
             gelezen.map { it.naam to it.stand },
         )
+    }
+
+    // Het magazijn kiest de labels uit deze lijst; een oorzaak zonder tekst toont het scherm als code.
+    @Test
+    fun `het scherm heeft een tekst voor elke oorzaak die een dienst kan meten`() {
+        val scherm = Path.of("src/main/webui/src/onderdelen/afhankelijkheden/AfhankelijkhedenPagina.tsx").readText()
+        val oorzaken = Aanroepuitkomst.entries.filter { it.kant != Kant.GEEN }.map { it.oorzaak }.toSet()
+
+        assertEquals(emptyList<String>(), oorzaken.filterNot { "\n  $it: \"" in scherm })
     }
 
     @ParameterizedTest

@@ -1,6 +1,10 @@
 import { beforeEach, expect, test, vi } from "vitest";
-import { bootsApiNa, json, tekst, toon, wacht } from "../../test/scherm";
+import { bootsApiNa, json, klikIn, tekst, toon, uitgesteld, wacht } from "../../test/scherm";
 import { AfhankelijkhedenPagina } from "./AfhankelijkhedenPagina";
+
+const GOED = "Alle diensten waren het laatste kwartier bereikbaar";
+const STUK = "Niet elke dienst was het laatste kwartier bereikbaar";
+const HALVE_MINUUT = 30_000;
 
 const bereikbaar = { naam: "profielservice", stand: "BEREIKBAAR", percentageMislukt: 0 };
 const lijst = (afhankelijkheden: object[], extra: object = {}) => ({ ingericht: true, omgeving: "test", afhankelijkheden, ...extra });
@@ -44,16 +48,21 @@ test("elke stand heeft zijn eigen tekst, en een onbekende dienst of oorzaak blij
     { naam: "aanmeld", stand: "BEREIKBAAR", percentageMislukt: 4 },
     { naam: "notificatie", stand: "STORING_BIJ_DIENST", percentageMislukt: 100, oorzaak: "timeout" },
     { naam: "archief", stand: "FOUT_IN_KOPPELING", percentageMislukt: 100, oorzaak: "nieuw" },
+    { naam: "postkamer", stand: "FOUT_IN_KOPPELING", percentageMislukt: 100, oorzaak: "netwerkfout" },
+    { naam: "receptie", stand: "STORING_BIJ_DIENST", percentageMislukt: 100, oorzaak: "netwerkfout" },
     { naam: "register", stand: "GEEN_AANROEPEN" },
   );
 
   expect(rijen(scherm)).toEqual([
     ["Profielservice", expect.stringContaining("aanleveren"), "Bereikbaar", null],
-    ["Berichtenuitvraag", expect.stringContaining("pas later"), "Bereikbaar", "4% van de aanroepen mislukte"],
+    ["Berichtenuitvraag", expect.stringContaining("opnieuw ophalen"), "Bereikbaar", "4% van de aanroepen mislukte"],
     ["Notificatieservice", expect.stringContaining("notificatie"), "Storing bij de dienst", "Er kwam niet op tijd een antwoord"],
     ["archief", null, "Fout in de eigen koppeling", "Oorzaak: nieuw"],
+    ["postkamer", null, "Fout in de eigen koppeling", "Er kwam geen verbinding tot stand, of ze viel weg"],
+    ["receptie", null, "Storing bij de dienst", expect.stringContaining("Controleer ook of het ingestelde adres klopt")],
     ["register", null, "Niet bekend", "Er waren geen aanroepen"],
   ]);
+  expect(tekst(scherm)).toContain("Gemeten in de omgeving test.");
 });
 
 test("het oordeel volgt de ergste stand en noemt de diensten", async () => {
@@ -62,10 +71,11 @@ test("het oordeel volgt de ergste stand en noemt de diensten", async () => {
   const storing = { naam: "a", stand: "STORING_BIJ_DIENST" };
   const koppeling = { naam: "b", stand: "FOUT_IN_KOPPELING" };
 
-  expect(banners(await toonMet(bereikbaar))).toEqual([["success", "Alle diensten zijn bereikbaar", null]]);
+  expect(banners(await toonMet(bereikbaar))).toEqual([["success", GOED, null]]);
   expect(banners(await toonMet(bereikbaar, stil))).toEqual([["neutral", expect.stringContaining("Niet van elke dienst"), "Notificatieservice"]]);
   expect(banners(await toonMet(deels, stil))).toEqual([["warning", "Een deel van de aanroepen mislukte", "Berichtenuitvraag"]]);
-  expect(banners(await toonMet(deels, storing, koppeling))).toEqual([["critical", "Niet elke dienst is bereikbaar", "a, b"]]);
+  expect(banners(await toonMet(deels, storing, koppeling))).toEqual([["critical", STUK, "a, b"]]);
+  expect(banners(await toonMet(stil, storing))).toEqual([["critical", STUK, "a"]]);
 });
 
 test("de link naar het dashboard staat er alleen als er een is", async () => {
@@ -85,16 +95,76 @@ test("valt de monitoring weg, dan blijft de oude stand staan met zijn tijd, zond
 
   const scherm = await toon(<AfhankelijkhedenPagina />);
 
+  await wacht(2 * HALVE_MINUUT);
   stuk = true;
-  await wacht(30_000);
+  await wacht(4 * HALVE_MINUUT);
 
-  expect(banners(scherm)).toEqual([["critical", "De afhankelijkheden zijn niet opgehaald", expect.stringContaining("Hieronder de stand van")]]);
+  expect(banners(scherm)).toEqual([
+    ["critical", "De afhankelijkheden zijn niet opgehaald", expect.stringContaining("Hieronder de stand van 1 jun 2026, 14:01.")],
+  ]);
   expect(rijen(scherm)).toHaveLength(1);
 
   stuk = false;
-  await wacht(30_000);
+  await wacht(HALVE_MINUUT);
 
-  expect(banners(scherm)).toEqual([["success", "Alle diensten zijn bereikbaar", null]]);
+  expect(banners(scherm)).toEqual([["success", GOED, null]]);
+});
+
+test("was er nog geen stand om te tonen, dan verwijst de fout er ook niet naar", async () => {
+  let stuk = false;
+
+  bootsApiNa(() => (stuk ? json({}, 500) : json(lijst([]))));
+
+  const scherm = await toon(<AfhankelijkhedenPagina />);
+
+  stuk = true;
+  await wacht(HALVE_MINUUT);
+
+  expect(banners(scherm)).toEqual([["critical", "De afhankelijkheden zijn niet opgehaald", "het portaal kon de afhankelijkheden niet ophalen (500)"]]);
+});
+
+test.each([
+  ["antwoord", () => json(lijst([{ naam: "a", stand: "GEEN_AANROEPEN" }]))],
+  ["een fout", () => json({}, 500)],
+])("een ouder verzoek dat later klaar is, wijzigt niets: %s", async (_, laat) => {
+  const traag = uitgesteld();
+  let eerste = true;
+
+  bootsApiNa(() => {
+    if (!eerste) return json(lijst([bereikbaar]));
+
+    eerste = false;
+
+    return traag.belofte;
+  });
+
+  const scherm = await toon(<AfhankelijkhedenPagina />);
+
+  expect(tekst(scherm)).toContain("De afhankelijkheden worden opgehaald.");
+
+  await wacht(HALVE_MINUUT);
+  traag.geef(laat());
+  await wacht(0);
+
+  expect(banners(scherm)).toEqual([["success", GOED, null]]);
+  expect(tekst(scherm)).toContain("De afhankelijkheden zijn opgehaald.");
+});
+
+test("in de pauze staat er van wanneer de stand is, en na een fout hoe het verder kan", async () => {
+  const pauzeer = (scherm: Element) => klikIn(scherm.querySelector("nldd-button"), "button");
+  const goed = await toonMet(bereikbaar);
+
+  await pauzeer(goed);
+
+  expect(tekst(goed)).toContain("Je ziet de stand van 1 jun 2026, 14:00;");
+
+  bootsApiNa(() => json({}, 500));
+
+  const stuk = await toon(<AfhankelijkhedenPagina />);
+
+  await pauzeer(stuk);
+
+  expect(tekst(stuk)).toContain("Hervat het verversen om het opnieuw te proberen.");
 });
 
 test("lukt het eerste verzoek niet, dan staat er geen tabel en geen stand", async () => {
@@ -102,6 +172,6 @@ test("lukt het eerste verzoek niet, dan staat er geen tabel en geen stand", asyn
 
   const scherm = await toon(<AfhankelijkhedenPagina />);
 
-  expect(banners(scherm)).toEqual([["critical", "De afhankelijkheden zijn niet opgehaald", "Prometheus weigert het portaal; opnieuw proberen helpt niet"]]);
+  expect(banners(scherm)).toEqual([["critical", "De afhankelijkheden zijn niet opgehaald", expect.stringContaining("weigert het portaal")]]);
   expect(tekst(scherm)).not.toContain("Laatste kwartier");
 });

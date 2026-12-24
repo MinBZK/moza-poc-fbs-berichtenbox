@@ -376,12 +376,20 @@ jullie eigen Prometheus:
 
 | Instelling van het portaal | Waarde |
 |---|---|
-| `BEHEERPORTAAL_PROMETHEUS_URL` | Adres van Prometheus, zonder inlog en alleen vanaf het portaal bereikbaar, bijvoorbeeld `http://prometheus:9090` |
+| `BEHEERPORTAAL_PROMETHEUS_URL` | Adres van Prometheus, bij voorkeur met TLS, bijvoorbeeld `https://prometheus.example` |
 | `BEHEERPORTAAL_GRAFANA_URL` | Adres van Grafana in de browser van de beheerder, voor de link naar het dashboard; mag leeg |
 | `FBS_MEETGEGEVENS_OMGEVING` | Dezelfde waarde als bij het magazijn |
 
-Zegt het scherm dat er geen meetgegevens zijn, controleer dan of die laatste gelijk is, en of Prometheus het
-magazijn leest.
+Het portaal logt niet in bij Prometheus. Sta met een netwerkregel dus alleen het portaal, Grafana en de rest van
+de monitoring toe, en geef Prometheus geen publiek adres. Met een `http`-adres kan wie op het netwerk zit de
+getoonde stand vervalsen; de start logt dan `PROMETHEUS_ONVERSLEUTELD`. Bij `MEETGEGEVENS_OMGEVING_ONBEKEND`
+ontbreekt de omgeving, en kunnen cijfers van twee omgevingen door elkaar lopen.
+
+Het scherm toont een storing al na één mislukte aanroep zonder geslaagde. De meldingen gaan pas af bij minstens
+drie mislukkingen die het hele kwartier duren, dus een storing op het scherm zonder melding kan kloppen.
+
+Zegt het scherm dat er geen meetgegevens zijn, controleer dan of `FBS_MEETGEGEVENS_OMGEVING` gelijk is aan
+die van het magazijn, en of Prometheus het magazijn leest.
 
 Een uitzondering onder *Instellingen* die pas na de start verandert, ziet het scherm na de volgende start: het magazijn
 beoordeelt zijn instellingen dan.
