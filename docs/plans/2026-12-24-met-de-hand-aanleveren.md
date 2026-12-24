@@ -15,10 +15,12 @@ het magazijn zelf vast wie het is, en legt het de handeling vast vóór het beri
 
 **De afzender komt uit de configuratie van het magazijn.** Het verzoek heeft er geen veld voor.
 
-**Zeker niet, of niet bekend.** Alleen als het magazijn zelf weigert (400, 409, 413, 503 met een `type`), zegt het
-portaal dat er niets is aangeleverd. Bij elk ander antwoord, of geen antwoord, zegt het scherm dat het niet bekend is
+**Zeker niet, of niet bekend.** Alleen als het portaal of het magazijn zelf weigert (400, 403, 409, 413, en 503 met
+een `type`), als de twee niet goed op elkaar zijn ingesteld (502 `configuratie-mismatch`) of als de sessie is
+verlopen, zegt het portaal dat er niets is aangeleverd. Bij elk ander antwoord, of geen antwoord, zegt het scherm dat het niet bekend is
 en verwijst het naar *Handelingen*. Opnieuw versturen geeft een tweede bericht: de route is niet idempotent, net als de
-aanlever-API.
+aanlever-API. Bevestigt de database de opslag niet, dan weet het magazijn het zelf ook niet; de handeling blijft dan
+op `BEGONNEN` staan in plaats van op `MISLUKT`.
 
 **Bescherming tegen verzoeken van een andere site.** Het portaal werkt met een sessiecookie en had tot nu toe alleen
 `GET`. `Herkomstcontrole` geldt voor elk volgend verzoek dat iets verandert, dus ook voor de volgende handeling.
@@ -28,6 +30,10 @@ aanleveren zou dat onnodig "niet bekend" opleveren.
 
 ## Bewust zo gelaten
 
+- Het portaal begrenst niet hoeveel grote aanleveringen tegelijk lopen; de operator-handleiding noemt wat dat aan
+  geheugen vraagt.
+- Een verzoek boven 40 MiB krijgt van het portaal een lege 413: de server weigert het voordat de API het ziet. Het
+  scherm en de spec houden daar rekening mee.
 - Met `FBS_BEHEERPOORT_TLS=podnetwerk` gaan ontvanger en berichttekst zonder TLS over het netwerk tussen de pods.
   De start logt het, en de operator-handleiding raadt `app` aan bij echte berichten.
 - Met de hand aangeleverde berichten tellen niet mee in `fbs_aanlevering_total`: die telt de aanlever-API.

@@ -7,8 +7,10 @@ import jakarta.ws.rs.container.ContainerRequestFilter
 import jakarta.ws.rs.core.Context
 import jakarta.ws.rs.core.Response
 import jakarta.ws.rs.ext.Provider
+import nl.rijksoverheid.moz.fbs.common.FoutBeschrijving
 import nl.rijksoverheid.moz.fbs.common.exception.FbsFoutException
 import nl.rijksoverheid.moz.fbs.common.exception.Foutcode
+import org.jboss.logging.Logger
 import java.net.URI
 
 /**
@@ -29,9 +31,18 @@ class Herkomstcontrole : ContainerRequestFilter {
     override fun filter(context: ContainerRequestContext) {
         if (context.method in ALLEEN_LEZEN) return
 
-        val eigenScherm = !context.getHeaderString(HEADER).isNullOrEmpty() && eigenAdres(context.getHeaderString("Origin"))
+        val origin = context.getHeaderString("Origin")
 
-        if (!eigenScherm) {
+        val gebrek = when {
+            context.getHeaderString(HEADER) != WAARDE -> "de header $HEADER ontbreekt of klopt niet"
+            !eigenAdres(origin) -> "Origin '${kort(origin)}' hoort niet bij het adres '${kort(verzoek.authority()?.toString())}'"
+            else -> null
+        }
+
+        if (gebrek != null) {
+            // Achter een ingress die de Host niet doorgeeft, faalt elk verzoek; zonder deze regel is dat niet te vinden.
+            log.warnf("Verzoek geweigerd, niet van de eigen schermen: %s", gebrek)
+
             throw FbsFoutException(Foutcode.GEEN_TOEGANG, Response.Status.FORBIDDEN, "Het verzoek komt niet van de schermen van dit portaal")
         }
     }
@@ -44,10 +55,18 @@ class Herkomstcontrole : ContainerRequestFilter {
         return herkomst.host.equals(eigen.host(), ignoreCase = true) && poort(herkomst.port, standaardpoort) == poort(eigen.port(), standaardpoort)
     }
 
+    private fun kort(waarde: String?): String = FoutBeschrijving.saneer(waarde, MAX_IN_LOG)
+
     private fun poort(poort: Int, standaard: Int): Int = if (poort > 0) poort else standaard
 
     companion object {
         const val HEADER = "X-Beheerportaal"
+
+        private const val WAARDE = "scherm"
+
+        private const val MAX_IN_LOG = 200
+
+        private val log = Logger.getLogger(Herkomstcontrole::class.java)
 
         private val ALLEEN_LEZEN = setOf(HttpMethod.GET, HttpMethod.HEAD, HttpMethod.OPTIONS)
 

@@ -8,7 +8,7 @@ import nl.rijksoverheid.moz.fbs.common.exception.Foutcode
 import org.jboss.logging.Logger
 
 /**
- * Maakt van elke mislukking bij het lezen van een bron een 502 die zegt of opnieuw proberen zin heeft.
+ * Maakt van elke mislukking bij het bevragen van een bron een 502 die zegt of opnieuw proberen zin heeft.
  * [bron] is de bron in een zin, zoals "Het magazijn"; [wat] het onderdeel zoals de log het noemt, en
  * [toegangsmiddel] waarmee het portaal zich daar meldt.
  */

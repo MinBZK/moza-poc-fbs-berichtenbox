@@ -1,6 +1,5 @@
 package nl.rijksoverheid.moz.fbs.berichtenmagazijn.aanlever
 
-import io.opentelemetry.context.Context as OtelContext
 import jakarta.enterprise.context.ApplicationScoped
 import jakarta.ws.rs.core.Context
 import jakarta.ws.rs.core.HttpHeaders
@@ -20,12 +19,6 @@ import nl.rijksoverheid.moz.fbs.berichtenmagazijn.opslag.Bericht
  * **Geen eigen `@Path`**: de paden komen uit de gegenereerde [AanleverApi], de
  * `/api/v1`-prefix uit `quarkus.rest.path`. Een class-`@Path` hier zou botsen met
  * de pad-verdeling die de generator zelf over class- en methode-niveau maakt.
- *
- * **Inbound W3C `traceparent` wordt als parent geadopteerd** ([OtelContext.current]):
- * de keten loopt door zodat een aanlever-request cross-organisatie traceerbaar
- * blijft (Logboek Dataverwerkingen). Authenticatie en TLS-terminatie zitten aan de
- * clusterrand (mTLS PKIoverheid / OAuth, edge-gateway), dus de upstream is vertrouwd
- * en de inzage-entry voor LDV ligt daar — niet bij dit endpoint.
  */
 @ApplicationScoped
 class AanleverResource(

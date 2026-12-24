@@ -2,6 +2,7 @@ import { act } from "react";
 import { expect, test, vi } from "vitest";
 import { bootsApiNa, json, meld, tekst, toon, uitgesteld } from "../../test/scherm";
 import { AanleverenPagina } from "./AanleverenPagina";
+import { aanleveren } from "./onderdeel";
 
 const GELUKT = { berichtId: "bericht-7", publicatietijdstip: "2026-12-24T09:00:00Z" };
 const INGEVULD = { type: "BSN", waarde: " 999993653 ", onderwerp: "Onderwerp", inhoud: "Tekst" };
@@ -67,6 +68,7 @@ test.each([1, 2])("%i bijlagen gaan mee als Base64, in volgorde", async (aantal)
 
 test.each<[string, Record<string, string>, File[]]>([
   ["geen pdf", {}, [pdf("goed.pdf"), pdf("foto.png", "x", "image/png")]],
+  ["'notitie.docx' is geen pdf", {}, [pdf("notitie.docx", "x", "")]],
   ["is leeg", {}, [pdf("leeg.pdf", "")]],
   ["samen groter dan 25 MB", {}, [zwaar("a.pdf", 25 * 1024 * 1024), pdf("b.pdf", "x")]],
   ["langer dan 1 MB", { inhoud: "é".repeat(512 * 1024 + 1) }, []],
@@ -126,7 +128,9 @@ test.each<[string, () => Response]>([
   ["te groot", () => new Response("", { status: 413 })],
   ["geen berichten aanleveren", probleem(403, "geen-toegang")],
   ["probeer het later opnieuw", probleem(503, "tijdelijk-niet-beschikbaar")],
-  ["de instellingen kloppen niet", probleem(502, "configuratie-mismatch")],
+  ["niet van de schermen", probleem(403, "geen-toegang", "niet van de schermen")],
+  ["geen berichten aanleveren", () => new Response("", { status: 403 })],
+  ["niet goed op elkaar ingesteld", probleem(502, "configuratie-mismatch")],
   ["nieuw tabblad", naarInloggen],
 ])("zeker niet aangeleverd: '%s'", async (reden, antwoord) => {
   bootsApiNa(antwoord);
@@ -152,4 +156,43 @@ test.each<[string, () => Response | Promise<Response>]>([
 
   expect(tekst(scherm)).toContain("Het is niet bekend of het bericht is aangeleverd");
   expect(tekst(scherm)).toContain("kijk eerst bij Handelingen");
+});
+
+test("een bestand dat niet te lezen is, wordt niet verstuurd", async () => {
+  const api = bootsApiNa(() => json(GELUKT, 201));
+  vi.spyOn(FileReader.prototype, "readAsDataURL").mockImplementation(function (this: FileReader) {
+    this.onerror?.(new ProgressEvent("error") as ProgressEvent<FileReader>);
+  });
+
+  const scherm = await verstuur(INGEVULD, [pdf("weg.pdf")]);
+
+  expect(tekst(scherm)).toContain("'weg.pdf' is niet te lezen");
+  expect(api).not.toHaveBeenCalled();
+});
+
+// Het portaal wacht zelf een minuut op het magazijn; wie eerder opgeeft, mist de uitkomst.
+test("het scherm wacht langer dan het portaal", async () => {
+  const wachttijd = vi.spyOn(AbortSignal, "timeout");
+  bootsApiNa(() => json(GELUKT, 201));
+
+  await verstuur();
+
+  expect(wachttijd.mock.calls[0][0]).toBeGreaterThan(60_000);
+});
+
+test.each([
+  ["1234567", false],
+  ["12345678", true],
+  [" 12345678901234567890 ", true],
+  ["123456789012345678901", false],
+  ["1234 5678", false],
+])("nummer '%s' past in het veld: %s", async (nummer, goed) => {
+  const scherm = await toon(<AanleverenPagina />);
+  const patroon = scherm.querySelector<HTMLElement & { match: string }>("#waarde-cijfers")!.match;
+
+  expect(new RegExp(patroon).test(nummer)).toBe(goed);
+});
+
+test("alleen een beheerder ziet dit scherm in het menu", () => {
+  expect(aanleveren.schermen.map((s) => s.rol)).toEqual(["beheerder"]);
 });

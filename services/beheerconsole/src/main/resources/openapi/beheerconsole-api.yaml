@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: FBS Beheerconsole API
-  version: 0.1.0
+  version: 0.2.0
   description: |
     De API achter de beheerschermen van het Federatief Berichtenstelsel (FBS). Hij levert de
     schermen van de beheerconsole hun gegevens; hij is geen koppelvlak voor andere systemen.
@@ -40,7 +40,7 @@ info:
     | `urn:fbs:fout:ongeldig-verzoek` | 400, 405, 406, 413, 415 | Een parameter of veld dat ontbreekt of ongeldig is, een methode die het pad niet kent, een verzoek dat te groot of geen JSON is, of een `Accept` die `application/json` uitsluit |
     | `urn:fbs:fout:conflict` | 409 | De ontvanger ontvangt geen berichten van deze organisatie |
     | `urn:fbs:fout:tijdelijk-niet-beschikbaar` | 503 | De dienst achter het scherm nam niets aan; later opnieuw proberen |
-    | `urn:fbs:fout:keten-fout` | 502 | De dienst achter het scherm gaf geen bruikbaar antwoord; later opnieuw proberen |
+    | `urn:fbs:fout:keten-fout` | 502 | De dienst achter het scherm gaf geen bruikbaar antwoord; later opnieuw proberen, en bij `POST /aanleveringen` eerst `/handelingen` nakijken |
     | `urn:fbs:fout:configuratie-mismatch` | 502 | Het portaal is niet op de dienst achter het scherm ingericht, of die weigert het token; opnieuw proberen helpt niet |
     | `urn:fbs:fout:interne-fout` | 500 | Onverwachte fout; `instance` draagt de correlatie-id |
   contact:
@@ -343,7 +343,10 @@ paths:
       tags: [Aanleveringen]
       operationId: postAanlevering
       summary: Met de hand een bericht aanleveren
-      description: Niet idempotent; hetzelfde verzoek nog eens geeft een tweede bericht.
+      description: |
+        Niet idempotent; hetzelfde verzoek nog eens geeft een tweede bericht. Na een 500, na een 502 met
+        `keten-fout` of zonder antwoord is niet bekend of het bericht is aangeleverd. Lees dan eerst
+        `/handelingen`: bij `GESLAAGD` staat het bericht er, bij `MISLUKT` niet.
       parameters:
         - name: X-Beheerportaal
           in: header
@@ -400,7 +403,9 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
         '413':
-          description: Het verzoek is te groot
+          description: |
+            Het hele verzoek is groter dan 40 MiB. Weigert de server het al op de aangekondigde grootte, dan is
+            het antwoord leeg, zonder `application/problem+json` en zonder `API-Version`.
           headers:
             API-Version:
               $ref: '#/components/headers/API-Version'
@@ -562,7 +567,7 @@ components:
       required: true
       schema:
         type: string
-        example: 0.1.0
+        example: 0.2.0
 
   schemas:
     Stelseloverzicht:
@@ -865,6 +870,7 @@ components:
           type: string
           minLength: 1
           maxLength: 127
+          description: Alleen `application/pdf` wordt aangenomen
           example: "application/pdf"
         inhoud:
           type: string

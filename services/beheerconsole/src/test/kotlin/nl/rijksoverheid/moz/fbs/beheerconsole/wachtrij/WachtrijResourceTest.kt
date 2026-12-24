@@ -71,7 +71,7 @@ class WachtrijResourceTest {
 
         given().filter(spec).`when`().get(WACHTEND).then()
             .statusCode(200)
-            .header("API-Version", "0.1.0")
+            .header("API-Version", "0.2.0")
             .body("aanmeldingen", empty<Any>())
             .body("totalElements", is_(0))
             .body("totalPages", is_(0))

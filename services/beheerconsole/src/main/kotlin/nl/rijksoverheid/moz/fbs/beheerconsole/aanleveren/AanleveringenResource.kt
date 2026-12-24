@@ -52,6 +52,11 @@ class AanleveringenResource(
 
     /** De fouten waarna zeker is dat het magazijn niets aannam; `null` voor elke andere. */
     private fun weigering(fout: WebApplicationException): FbsFoutException? {
+        val probleem = runCatching { json.readTree(fout.response.readEntity(String::class.java)) }.getOrNull()
+        val nummer = probleem?.path("instance")?.textValue()?.takeIf(FOUTNUMMER::matches) ?: "onbekend"
+
+        log.infof("Antwoord van het magazijn op een aanlevering: HTTP %d, foutnummer %s", fout.response.status, nummer)
+
         val (code, status) = when (fout.response.status) {
             BAD_REQUEST -> Foutcode.ONGELDIG_VERZOEK to Response.Status.BAD_REQUEST
             CONFLICT -> Foutcode.CONFLICT to Response.Status.CONFLICT
@@ -62,17 +67,15 @@ class AanleveringenResource(
 
         // Alleen een antwoord van het magazijn zelf: een proxy ertussen kent geen reden, en van zijn 503 is niet
         // zeker dat er niets is aangenomen.
-        val reden = runCatching { json.readTree(fout.response.readEntity(String::class.java)) }.getOrNull()
-            ?.takeIf { it.path("type").asText() == code.uri.toString() }
-            ?.path("detail")?.textValue()
-            ?: return null
-
-        log.infof("Aanlevering niet aangenomen door het magazijn (HTTP %d)", fout.response.status)
+        val reden = probleem?.takeIf { it.path("type").asText() == code.uri.toString() }?.path("detail")?.textValue() ?: return null
 
         return FbsFoutException(code, status, reden)
     }
 
     private companion object {
+        /** Alleen deze vorm gaat naar de log: elke andere waarde kan tekst van het magazijn zijn. */
+        val FOUTNUMMER = Regex("urn:uuid:[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}")
+
         const val BAD_REQUEST = 400
         const val CONFLICT = 409
         const val TE_GROOT = 413

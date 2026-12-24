@@ -58,9 +58,9 @@ export function AanleverenPagina() {
       </nldd-title>
       <nldd-rich-text>
         <p>
-          Lever met de hand een bericht aan bij het eigen magazijn, bijvoorbeeld als het eigen systeem dat niet kan. De
-          eigen organisatie is altijd de afzender. Het portaal legt vast dat je dit deed; dat staat daarna bij
-          Handelingen.
+          Lever met de hand een bericht aan bij het magazijn van je organisatie, bijvoorbeeld als jullie eigen systeem
+          dat niet kan. Je organisatie is altijd de afzender. Een aangeleverd bericht kun je niet terughalen. Bij
+          Handelingen staat daarna dat jij dit deed.
         </p>
       </nldd-rich-text>
       <nldd-spacer size="24" />
@@ -68,8 +68,9 @@ export function AanleverenPagina() {
         <form onSubmit={verstuur}>
           <Velden />
           <div role="status">
-            <Melding uitkomst={uitkomst} bezig={bezig} />
+            {bezig && <p>Het bericht wordt aangeleverd.</p>}
           </div>
+          <Melding uitkomst={uitkomst} />
           <nldd-form-actions>
             <nldd-button type="submit" appearance="primary" text="Bericht aanleveren" loading={bezig || undefined} />
           </nldd-form-actions>
@@ -100,7 +101,7 @@ function Velden() {
           </nldd-validation-item>
         </nldd-validation-list>
       </nldd-form-field>
-      <nldd-form-field label="Nummer van de ontvanger">
+      <nldd-form-field label="Nummer van de ontvanger" supporting-label="8 tot 20 cijfers">
         <nldd-text-field name="waarde" required keyboard="numeric" autocomplete="off" />
         <nldd-validation-list>
           <nldd-validation-item id="waarde-cijfers" match="^\s*[0-9]{8,20}\s*$">
@@ -119,11 +120,11 @@ function Velden() {
       <nldd-form-field label="Bijlagen" optional help-text="Alleen pdf, samen hoogstens 25 MB.">
         <nldd-file-field name="bijlagen" multiple accept="application/pdf,.pdf" />
       </nldd-form-field>
-      <nldd-form-field label="Datum waarop de ontvanger het bericht krijgt" optional help-text="Leeg: meteen.">
+      <nldd-form-field label="Datum waarop de ontvanger het bericht krijgt" supporting-label="dd-mm-jjjj" optional help-text="Leeg: meteen.">
         <nldd-date-field name="datum" />
         <nldd-validation-list />
       </nldd-form-field>
-      <nldd-form-field label="Tijd op die datum" optional help-text="Nederlandse tijd. Leeg: aan het begin van de dag.">
+      <nldd-form-field label="Tijd op die datum" supporting-label="uu:mm" optional help-text="Nederlandse tijd. Leeg: aan het begin van de dag.">
         <nldd-time-field name="tijd" />
         <nldd-validation-list />
       </nldd-form-field>
@@ -131,9 +132,7 @@ function Velden() {
   );
 }
 
-function Melding({ uitkomst, bezig }: { uitkomst?: Uitkomst; bezig: boolean }) {
-  if (bezig) return <p>Het bericht wordt aangeleverd.</p>;
-
+function Melding({ uitkomst }: { uitkomst?: Uitkomst }) {
   if (!uitkomst) return null;
 
   if ("gelukt" in uitkomst) {

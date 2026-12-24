@@ -9,7 +9,9 @@ import io.quarkus.narayana.jta.QuarkusTransaction
 import io.quarkus.test.common.http.TestHTTPResource
 import io.quarkus.test.junit.QuarkusTest
 import io.quarkus.test.junit.TestProfile
+import io.restassured.RestAssured
 import io.restassured.RestAssured.given
+import io.restassured.config.EncoderConfig
 import io.restassured.http.ContentType
 import io.restassured.response.ValidatableResponse
 import jakarta.inject.Inject
@@ -27,6 +29,7 @@ import nl.rijksoverheid.moz.fbs.common.profiel.PartijResponse
 import nl.rijksoverheid.moz.fbs.testhulp.Logvanger
 import nl.rijksoverheid.moz.fbs.testhulp.herkenbareDelen
 import org.eclipse.microprofile.rest.client.inject.RestClient
+import org.eclipse.microprofile.faulttolerance.exceptions.CircuitBreakerOpenException
 import org.hamcrest.Matchers.containsString
 import org.hamcrest.Matchers.equalTo
 import org.hamcrest.Matchers.not
@@ -39,8 +42,10 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.Arguments
+import org.junit.jupiter.params.provider.CsvSource
 import org.junit.jupiter.params.provider.MethodSource
 import org.junit.jupiter.params.provider.ValueSource
+import java.net.Socket
 import java.net.URL
 import java.util.Base64
 
@@ -151,7 +156,7 @@ class MetDeHandAanleverenTest {
 
     @Test
     fun `zonder het token van het portaal is het een 401`() {
-        given().contentType(ContentType.JSON).header("X-Beheerder-Token", rol("beheerder")).body(verzoek())
+        given().contentType(ContentType.JSON).header("X-Beheerder-Token", rol("beheerder")).body(verzoek().toByteArray())
             .`when`().post(adres).then().statusCode(401)
 
         assertEquals(0, aantalBerichten())
@@ -216,23 +221,45 @@ class MetDeHandAanleverenTest {
             .body(not(containsString("geheim")))
     }
 
+    // Alleen de headers: de server antwoordt op de aangekondigde grootte en leest de body niet.
     @Test
-    fun `een te groot verzoek is een 413`() {
-        val log = Logvanger().use { logvanger ->
-            leverAan(verzoek(extra = """, "bijlagen": [${bijlage(inhoud = "x".repeat(2_000_000))}]""")).statusCode(413)
-                .body("type", equalTo("urn:fbs:fout:ongeldig-verzoek"))
-            logvanger.tekst()
-        }
+    fun `een verzoek boven 40 MiB is een 413`() {
+        val antwoord = stuurKop(adres, 40L * 1024 * 1024 + 1, "Authorization: Bearer $PORTAAL", "X-Beheerder-Token: ${rol("beheerder")}")
 
-        assertFalse(BSN in log, log)
-        assertEquals(0, aantalBerichten())
+        for (deel in listOf(" 413 ", "urn:fbs:fout:ongeldig-verzoek", "API-Version")) assertTrue(antwoord.contains(deel, ignoreCase = true), antwoord)
     }
 
     @Test
-    fun `iets anders dan JSON is een 415`() {
-        given().filter(alleenAntwoord).contentType("text/plain").header("Authorization", "Bearer $PORTAAL")
+    fun `zonder geldig token volgt de 401 voordat de body gelezen is`() {
+        val antwoord = stuurKop(adres, 39L * 1024 * 1024)
+
+        assertTrue(" 401 " in antwoord, antwoord)
+    }
+
+    @ParameterizedTest
+    @CsvSource("0, 201", "1, 400")
+    fun `een bijlage van 25 MiB mag, en een byte meer niet`(extra: Int, status: Int) {
+        val inhoud = "x".repeat(25 * 1024 * 1024 + extra)
+
+        leverAan(verzoek(extra = """, "bijlagen": [${bijlage(inhoud = inhoud)}]""")).statusCode(status)
+            .body("detail", if (status == 400) containsString("max 25 MiB") else nullValue())
+    }
+
+    @Test
+    fun `staat het circuit open, dan is het een 503 en staat de handeling als mislukt in het spoor`() {
+        profiel.antwoordSupplier = { _, _ -> throw CircuitBreakerOpenException("open") }
+
+        leverAan(verzoek()).statusCode(503).body("type", equalTo("urn:fbs:fout:tijdelijk-niet-beschikbaar"))
+
+        assertEquals(Handelinguitkomst.MISLUKT, handeling().uitkomst)
+    }
+
+    @ParameterizedTest
+    @CsvSource("Application/JSON; charset=utf-8, 201", "application/jsonx, 415", "application/json-patch+json, 415", "text/plain, 415")
+    fun `iets anders dan JSON is een 415`(mediatype: String, status: Int) {
+        given().filter(alleenAntwoord).config(ELK_MEDIATYPE).contentType(mediatype).header("Authorization", "Bearer $PORTAAL")
             .header("X-Beheerder-Token", rol("beheerder")).body(verzoek())
-            .`when`().post(adres).then().statusCode(415)
+            .`when`().post(adres).then().statusCode(status)
     }
 
     @ParameterizedTest
@@ -243,6 +270,13 @@ class MetDeHandAanleverenTest {
     }
 
     companion object {
+        /** REST-assured weigert zelf een mediatype dat het niet kent. */
+        private val ELK_MEDIATYPE = RestAssured.config().encoderConfig(
+            EncoderConfig.encoderConfig()
+                .encodeContentTypeAs("application/jsonx", ContentType.TEXT)
+                .encodeContentTypeAs("application/json-patch+json", ContentType.TEXT),
+        )
+
         private const val PORTAAL = "test-portaal-token"
         private const val BSN = "999993653"
         private const val ONGELDIG_BSN = "999993654"
@@ -262,6 +296,31 @@ class MetDeHandAanleverenTest {
 
         private fun verzoek(waarde: String = BSN, type: String = "BSN", onderwerp: String = "Onderwerp", extra: String = ""): String =
             """{"ontvanger": {"type": "$type", "waarde": "$waarde"}, "onderwerp": ${ObjectMapper().writeValueAsString(onderwerp)}, "inhoud": "Tekst"$extra}"""
+
+        /** Stuurt alleen de headers van een POST, met een aangekondigde body die nooit komt, en leest het antwoord. */
+        private fun stuurKop(adres: URL, lengte: Long, vararg headers: String): String = Socket(adres.host, adres.port).use { socket ->
+            socket.soTimeout = 5_000
+            val regels = listOf("POST ${adres.path} HTTP/1.1", "Host: ${adres.host}", "Content-Type: application/json", "Content-Length: $lengte", *headers)
+
+            socket.getOutputStream().write((regels.joinToString("\r\n") + "\r\n\r\n").toByteArray())
+
+            // Eén read kan de body van het antwoord missen; lees tot de server zwijgt of sluit.
+            val gelezen = StringBuilder()
+            val buffer = ByteArray(8192)
+
+            runCatching {
+                while (true) {
+                    val aantal = socket.getInputStream().read(buffer)
+
+                    if (aantal < 0) break
+
+                    gelezen.append(String(buffer, 0, aantal))
+                    socket.soTimeout = 500
+                }
+            }
+
+            gelezen.toString()
+        }
 
         private fun bijlage(naam: String = "b.pdf", type: String = "application/pdf", inhoud: String = "inhoud"): String =
             """{"naam": "$naam", "mimeType": "$type", "inhoud": "${Base64.getEncoder().encodeToString(inhoud.toByteArray())}"}"""

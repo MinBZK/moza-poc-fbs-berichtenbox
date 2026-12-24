@@ -9,6 +9,7 @@ import com.github.tomakehurst.wiremock.client.WireMock.aResponse
 import com.github.tomakehurst.wiremock.client.WireMock.anyUrl
 import com.github.tomakehurst.wiremock.client.WireMock.equalTo
 import com.github.tomakehurst.wiremock.client.WireMock.equalToJson
+import com.github.tomakehurst.wiremock.client.WireMock.matchingJsonPath
 import com.github.tomakehurst.wiremock.client.WireMock.post
 import com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor
 import com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo
@@ -107,6 +108,17 @@ class AanleveringenResourceTest {
         given().header("Origin", eigen).header("X-Beheerportaal", "scherm").contentType(ContentType.JSON)
             .body("""{"ontvanger":{"type":"BSN","waarde":"$BSN"},"onderwerp":"o","inhoud":"i","bijlagen":[{"naam":"b","mimeType":"application/pdf","inhoud":"$groot"}]}""")
             .`when`().post(PAD).then().statusCode(201)
+
+        magazijn.verify(1, postRequestedFor(urlEqualTo(NagebootstMagazijn.AANLEVERINGEN)).withRequestBody(matchingJsonPath("$.bijlagen[0].inhoud", equalTo(groot))))
+    }
+
+    @Test
+    fun `iets anders dan JSON is een 415, en een Accept zonder JSON een 406`() {
+        given().filter(alleenAntwoord).header("Origin", eigen).header("X-Beheerportaal", "scherm").contentType("text/plain").body(VERZOEK)
+            .`when`().post(PAD).then().statusCode(415).body("type", is_("urn:fbs:fout:ongeldig-verzoek"))
+        given().filter(alleenAntwoord).header("Origin", eigen).header("X-Beheerportaal", "scherm").contentType(ContentType.JSON).accept("text/html").body(VERZOEK)
+            .`when`().post(PAD).then().statusCode(406).body("type", is_("urn:fbs:fout:ongeldig-verzoek"))
+        nietGevraagd()
     }
 
     // --- wie het mag ---------------------------------------------------------------------------------
@@ -130,7 +142,20 @@ class AanleveringenResourceTest {
         leverAan(origin = null).statusCode(403)
         leverAan(header = null).statusCode(403)
         leverAan(header = "").statusCode(403)
+        leverAan(header = "anders").statusCode(403)
         nietGevraagd()
+    }
+
+    @Test
+    fun `de log zegt aan welke eis het verzoek niet voldeed, op een regel`() {
+        val log = Logvanger().use { logvanger ->
+            leverAan(header = null)
+            leverAan(origin = "https://ander.rijksapps.nl")
+            logvanger.tekst()
+        }
+
+        assertTrue("X-Beheerportaal ontbreekt" in log, log)
+        assertTrue("Origin 'https://ander.rijksapps.nl' hoort niet bij" in log, log)
     }
 
     @ParameterizedTest
@@ -174,6 +199,24 @@ class AanleveringenResourceTest {
         leverAan().statusCode(502).body("type", is_("urn:fbs:fout:$code")).body(not(containsString("tekst-van-het-magazijn")))
     }
 
+    @ParameterizedTest
+    @CsvSource(
+        "urn:uuid:9e7f2c34-3b0a-4a4e-8f60-1f0f4f3f1a11, urn:uuid:9e7f2c34-3b0a-4a4e-8f60-1f0f4f3f1a11",
+        "urn:bsn:999993653, onbekend",
+        "urn:uuid:9e7f2c34-3b0a-4a4e-8f60-1f0f4f3f1a11 999993653, onbekend",
+    )
+    fun `het foutnummer van het magazijn staat in de log, en niets anders uit dat veld`(instance: String, verwacht: String) {
+        magazijnGeeft(aResponse().withStatus(500).withHeader("Content-Type", "application/problem+json").withBody("""{"instance": "$instance"}"""))
+
+        val log = Logvanger().use { logvanger ->
+            leverAan().statusCode(502)
+            logvanger.tekst()
+        }
+
+        assertTrue("HTTP 500, foutnummer $verwacht" in log, log)
+        assertFalse(BSN in log, log)
+    }
+
     // Een proxy ertussen: van zijn antwoord is niet zeker dat het magazijn niets aannam.
     @ParameterizedTest
     @ValueSource(strings = ["", "<html>", "null", "[]", """{"detail": "van een proxy"}""", """{"type": "urn:fbs:fout:tijdelijk-niet-beschikbaar"}"""])
@@ -213,7 +256,7 @@ class AanleveringenResourceTest {
         magazijnGeeft(if (status == 201) aangenomen() else probleem(status, "ongeldig-verzoek", "reden"))
 
         val log = Logvanger().use { logvanger ->
-            leverAan()
+            leverAan().statusCode(if (status in listOf(201, 400)) status else 502)
             logvanger.tekst()
         }
 

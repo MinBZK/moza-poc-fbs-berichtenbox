@@ -21,7 +21,10 @@ import java.util.UUID
 @Path("/q/beheerportaal/v1")
 interface Aanleverclient {
 
-    /** [beheerder] is het access token van wie er ingelogd is; `null` als het magazijn een lege body of een JSON-`null` stuurt. */
+    /**
+     * [beheerder] is het access token van wie er ingelogd is. Het resultaat is `null` als het magazijn een lege
+     * body of een JSON-`null` stuurt.
+     */
     @POST
     @Path("/aanleveringen")
     @Consumes(MediaType.APPLICATION_JSON)

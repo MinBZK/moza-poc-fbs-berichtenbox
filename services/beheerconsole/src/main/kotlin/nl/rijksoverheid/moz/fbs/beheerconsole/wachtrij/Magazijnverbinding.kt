@@ -50,7 +50,7 @@ class Magazijnverbinding(
 
     fun controleer(@Observes start: StartupEvent) {
         if (!ingericht) {
-            log.warnf("%s: geen MAGAZIJN_BEHEERPOORT_URL; de wachtrij en de instellingen van het magazijn zijn niet te zien", NIET_INGERICHT)
+            log.warnf("%s: geen MAGAZIJN_BEHEERPOORT_URL; de wachtrij, de instellingen en de handelingen van het magazijn zijn niet te zien, en aanleveren kan niet", NIET_INGERICHT)
 
             return
         }

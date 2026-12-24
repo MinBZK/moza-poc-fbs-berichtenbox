@@ -16,6 +16,7 @@ import nl.rijksoverheid.moz.fbs.berichtenmagazijn.opslag.Commituitkomst
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.publicatie.PublicatieConfig
 import nl.rijksoverheid.moz.fbs.common.FoutBeschrijving
 import nl.rijksoverheid.moz.fbs.common.LdvFoutSamenvatting
+import nl.rijksoverheid.moz.fbs.kern.exception.Foutspoor
 import nl.rijksoverheid.moz.fbs.kern.identificatie.IdentificatienummerType
 import org.jboss.logging.Logger
 import java.time.Instant
@@ -47,6 +48,12 @@ class Ketenherkomst(val processor: String?)
  * normaliter voor zijn rekening neemt.
  *
  * Vraagt een actieve request context met de safe defaults van de [LogboekContext] erin.
+ *
+ * **Inbound W3C `traceparent` wordt als parent geadopteerd** ([OtelContext.current]):
+ * de keten loopt door zodat een aanlever-request cross-organisatie traceerbaar
+ * blijft (Logboek Dataverwerkingen). Authenticatie en TLS-terminatie zitten aan de
+ * clusterrand (mTLS PKIoverheid / OAuth, edge-gateway), dus de upstream is vertrouwd
+ * en de inzage-entry voor LDV ligt daar — niet in deze klasse.
  */
 @ApplicationScoped
 class Berichtaanlevering(
@@ -125,6 +132,7 @@ class Berichtaanlevering(
             // addLogboekContextToSpan in finally niet faalt. dataSubjectId/-Type krijgen
             // hieronder de gevalideerde ontvanger (tot dan: safe defaults van de aanroeper).
             logboekContext.processingActivityId = publicatieConfig.verwerkingsregisterAanleveren()
+
             span.makeCurrent().use { _ ->
                 val bericht = opslagService.valideerAanlevering(
                     afzender = invoer.afzender,
@@ -201,7 +209,7 @@ class Berichtaanlevering(
 
             pendingFailure.addSuppressed(ex)
             log.errorf(
-                ex,
+                Foutspoor.van(ex),
                 "LDV-logregel voor aanleveren mislukt terwijl er al een fout propageert (categorie=%s)",
                 ex.javaClass.simpleName,
             )

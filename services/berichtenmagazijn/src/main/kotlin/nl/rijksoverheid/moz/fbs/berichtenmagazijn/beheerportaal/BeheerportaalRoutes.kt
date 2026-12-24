@@ -35,8 +35,9 @@ import java.util.UUID
 
 /**
  * De beheerportaal-API van het magazijn, onder `<root>/beheerportaal/v1/` op de beheerpoort. Wat hij
- * laat lezen, bevat geen gegevens van ontvangers: het logboek dataverwerkingen draait op deze poort niet. De
- * ene route die iets verandert, met de hand aanleveren, legt haar verwerking zelf in het logboek vast.
+ * laat lezen, bevat geen gegevens van ontvangers: het filter dat elk verzoek in het logboek zet, draait
+ * op deze poort niet. De ene route die iets verandert, met de hand aanleveren, legt haar verwerking zelf
+ * in het logboek vast.
  *
  * De beheerpoort kent alleen Vert.x-routes, dus wat JAX-RS op de applicatiepoort doet, staat hier:
  * security-headers, `API-Version`, validatie van de invoer en fouten als problem+json. Het contract
@@ -126,11 +127,12 @@ class BeheerportaalRoutes(
         )
     }
 
-    /** Alleen voor een beheerder van dit magazijn; het magazijn controleert dat zelf. */
     private fun aanlevering(context: RoutingContext) {
         val beheerder = beheerder(context, setOf(Beheerrol.BEHEERDER), "Hiervoor is de rol beheerder nodig") ?: return
 
-        if (context.request().getHeader(HttpHeaders.CONTENT_TYPE)?.startsWith("application/json") != true) {
+        val mediatype = context.request().getHeader(HttpHeaders.CONTENT_TYPE)?.substringBefore(';')?.trim()
+
+        if (!mediatype.equals("application/json", ignoreCase = true)) {
             probleem(context, UNSUPPORTED_MEDIA_TYPE, "Unsupported Media Type", "De body is geen application/json")
 
             return

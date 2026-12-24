@@ -310,6 +310,9 @@ van het portaal moet de header `Host` ongewijzigd doorgeven en verzoeken tot 40 
 weigert het portaal elke aanlevering met een 403. Het magazijn neemt op de beheerpoort ook hoogstens 40 MB aan
 (`quarkus.management.limits.max-body-size`).
 
+Het portaal leest een bericht met zijn bijlagen in het geheugen. Met 384 MiB geheugen kan het stoppen als
+drie beheerders tegelijk 25 MB aan bijlagen versturen. Geef het meer geheugen als dat bij jullie voorkomt.
+
 Onder *Handelingen* staat wie iets veranderde in het portaal. Het magazijn controleert zelf het token van de
 beheerder, met dezelfde identity provider als het portaal:
 
@@ -323,8 +326,10 @@ beheerder, met dezelfde identity provider als het portaal:
 Zet de eerste twee samen; met één ervan start het magazijn niet. Zonder beide logt de start
 `BEHEERDER_NIET_VAST_TE_STELLEN` en weigert het magazijn alles wat een beheerder vraagt. In de log van het
 magazijn zegt `Beheerder niet vastgesteld` waarom een token niet telde. Staat er
-`BEHEERHANDELING_NIET_AFGEROND`, dan is een handeling gedaan, maar bleef de uitkomst in het spoor op
-"niet bekend" staan; de regel noemt het nummer en de echte uitkomst.
+`BEHEERHANDELING_NIET_AFGEROND`, dan bleef de uitkomst van een handeling in het spoor op "niet bekend"
+staan. De regel noemt het nummer, en de echte uitkomst of dat die niet zeker is: de database bevestigde de
+opslag dan niet. Zoek in dat geval in het magazijn of het bericht er staat voordat iemand het opnieuw
+aanlevert; `LDV_OPSLAG_ONZEKER` vlak ervoor noemt het `berichtId`.
 
 Onder *Aansluiting* toont het portaal de instellingen die aandacht vragen. Elke melding draagt het token
 waarmee het magazijn haar bij de start logt:

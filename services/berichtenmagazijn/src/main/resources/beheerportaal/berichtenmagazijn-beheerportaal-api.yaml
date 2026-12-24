@@ -231,7 +231,7 @@ paths:
         beheerhandelingen.
 
         Niet idempotent: hetzelfde verzoek nog eens geeft een tweede bericht. Na een 500 is niet zeker of het
-        bericht is opgeslagen.
+        bericht is opgeslagen; staat de handeling op `BEGONNEN`, dan weet het magazijn dat zelf ook niet.
       parameters:
         - name: X-Beheerder-Token
           in: header
@@ -285,7 +285,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
         '413':
-          description: Het verzoek is te groot
+          description: Het hele verzoek is groter dan 40 MiB
           headers:
             API-Version:
               $ref: '#/components/headers/API-Version'
@@ -312,12 +312,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
         '503':
-          description: De toestemming is niet te controleren, of het magazijn is tijdelijk niet beschikbaar
+          description: Er is niets opgeslagen; de toestemming, het logboek of het magazijn is tijdelijk niet beschikbaar
           headers:
             API-Version:
               $ref: '#/components/headers/API-Version'
             Retry-After:
-              description: Na hoeveel seconden opnieuw proberen zin heeft
+              description: Na hoeveel seconden opnieuw proberen zin heeft; ontbreekt als dat niet bekend is
               schema:
                 type: integer
           content:
@@ -557,6 +557,7 @@ components:
           type: string
           minLength: 1
           maxLength: 127
+          description: Alleen `application/pdf` wordt aangenomen
           example: "application/pdf"
         inhoud:
           type: string

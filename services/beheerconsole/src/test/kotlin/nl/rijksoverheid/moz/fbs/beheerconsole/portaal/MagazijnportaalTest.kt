@@ -6,13 +6,16 @@ import io.quarkus.test.junit.QuarkusTest
 import io.quarkus.test.junit.QuarkusTestProfile
 import io.quarkus.test.junit.TestProfile
 import io.quarkus.test.security.TestSecurity
+import io.restassured.RestAssured
 import io.restassured.RestAssured.given
+import io.restassured.http.ContentType
 import jakarta.enterprise.inject.spi.BeanManager
 import jakarta.inject.Inject
 import nl.rijksoverheid.moz.fbs.beheerconsole.MagazijnportaalStart
 import nl.rijksoverheid.moz.fbs.beheerconsole.Portaal
 import nl.rijksoverheid.moz.fbs.beheerconsole.toegang.Rolvertaling
 import nl.rijksoverheid.moz.fbs.beheerconsole.toegang.Testrollen
+import nl.rijksoverheid.moz.fbs.beheerconsole.wachtrij.Magazijnantwoorden
 import org.eclipse.microprofile.config.ConfigProvider
 import org.hamcrest.Matchers.contains
 import org.hamcrest.Matchers.containsString
@@ -76,6 +79,17 @@ class MagazijnportaalTest {
             .`when`().get("/api/v1/aanmeldingen?status=WACHTEND").then()
             .statusCode(502)
             .contentType("application/problem+json")
+            .body("type", equalTo("urn:fbs:fout:configuratie-mismatch"))
+    }
+
+    @Test
+    @TestSecurity(user = "alice", roles = [Testrollen.MAGAZIJN_A_BEHEERDER], augmentors = [Rolvertaling::class])
+    fun `zonder adres van het magazijn zegt aanleveren dat het portaal niet is ingericht`() {
+        given().filter(OpenApiValidationFilter("openapi/beheerconsole-api.yaml"))
+            .header("Origin", RestAssured.baseURI + ":" + RestAssured.port).header("X-Beheerportaal", "scherm").contentType(ContentType.JSON)
+            .body(Magazijnantwoorden.AANLEVERING_KAAL)
+            .`when`().post("/api/v1/aanleveringen").then()
+            .statusCode(502)
             .body("type", equalTo("urn:fbs:fout:configuratie-mismatch"))
     }
 

@@ -453,6 +453,7 @@ class AanleverResourceLdvTest {
 
             override fun close() = Unit
         }
+
         val logger = Logger.getLogger(Berichtaanlevering::class.java.name)
         val meting = SimpleMeterRegistry()
         logger.addHandler(handler)

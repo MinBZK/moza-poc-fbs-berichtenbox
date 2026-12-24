@@ -6,8 +6,11 @@ import jakarta.validation.ConstraintViolationException
 import jakarta.ws.rs.ProcessingException
 import jakarta.ws.rs.WebApplicationException
 import jakarta.ws.rs.core.Response
+import nl.mijnoverheidzakelijk.ldv.logboekdataverwerking.LogboekWriteException
+import nl.mijnoverheidzakelijk.ldv.repository.SpanStorageException
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.aanlever.CircuitBreakerOpenExceptionMapper
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.aanlever.DbConstraintViolationExceptionMapper
+import nl.rijksoverheid.moz.fbs.berichtenmagazijn.ldv.LogboekMeting
 import nl.rijksoverheid.moz.fbs.common.exception.ConstraintViolationExceptionMapper
 import nl.rijksoverheid.moz.fbs.common.exception.DomainValidationExceptionMapper
 import nl.rijksoverheid.moz.fbs.common.exception.Foutcode
@@ -26,8 +29,9 @@ import org.hibernate.exception.ConstraintViolationException as DbConstraintViola
  * Het foutantwoord op een aanlevering via het portaal. De beheerpoort kent geen exception mappers; deze klasse
  * roept dezelfde aan als de Aanlever API, zodat reden, maskering en logregel gelijk zijn.
  *
- * Eén verschil: weigert de ontvanger berichten van deze organisatie, dan is dat hier een 409 en geen 403. Een
- * 403 zegt op deze API dat de beheerder iets niet mag.
+ * Twee verschillen. Weigert de ontvanger berichten van deze organisatie, dan is dat hier een 409 en geen 403: een
+ * 403 zegt op deze API dat de beheerder iets niet mag. En faalt de Profiel-service of het logboek, dan is dat een
+ * 503: er is dan zeker niets opgeslagen, en dat weet de beheerder zo.
  */
 @ApplicationScoped
 class Aanleverfouten(private val circuitOpen: CircuitBreakerOpenExceptionMapper) {
@@ -52,6 +56,11 @@ class Aanleverfouten(private val circuitOpen: CircuitBreakerOpenExceptionMapper)
         // Alleen de Profiel-service wordt vóór het opslaan aangeroepen, dus er is zeker niets opgeslagen.
         is WebApplicationException, is ProcessingException ->
             als(overig.toResponse(fout), Response.Status.SERVICE_UNAVAILABLE, Foutcode.TIJDELIJK_NIET_BESCHIKBAAR, TOESTEMMING_ONBEKEND)
+        // De aanlevering schrijft de logregel vóór het opslaan.
+        is LogboekWriteException, is SpanStorageException -> {
+            LogboekMeting.geweigerd()
+            als(overig.toResponse(fout), Response.Status.SERVICE_UNAVAILABLE, Foutcode.TIJDELIJK_NIET_BESCHIKBAAR, LOGBOEK_WEIGERT)
+        }
         else -> overig.toResponse(fout)
     }
 
@@ -73,5 +82,6 @@ class Aanleverfouten(private val circuitOpen: CircuitBreakerOpenExceptionMapper)
 
     private companion object {
         const val TOESTEMMING_ONBEKEND = "De toestemmingscontrole kon niet uitgevoerd worden. Probeer het later opnieuw."
+        const val LOGBOEK_WEIGERT = "De aanlevering kon niet in het logboek worden vastgelegd. Probeer het later opnieuw."
     }
 }
