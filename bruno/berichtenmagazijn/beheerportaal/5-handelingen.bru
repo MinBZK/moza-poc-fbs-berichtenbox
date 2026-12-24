@@ -1,0 +1,21 @@
+meta {
+  name: handelingen
+  type: http
+  seq: 5
+}
+
+get {
+  url: {{baseUrlBeheerportaal}}/handelingen
+  body: none
+  auth: none
+}
+
+headers {
+  X-Beheerder-Token: {{beheerderToken}}
+}
+
+docs {
+  Op de beheerpoort. Vraagt het access token van een beheerder of iemand met logboekinzage bij dit
+  magazijn, en `BEHEERPORTAAL_OIDC_ISSUER` en `BEHEERPORTAAL_OIDC_CLIENT_ID` op het magazijn. Haal het
+  token op met `beheerconsole/ik/0-inloggen`.
+}

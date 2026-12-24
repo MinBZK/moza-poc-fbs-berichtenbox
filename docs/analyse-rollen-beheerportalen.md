@@ -40,9 +40,9 @@ Gevolgen voor de schermen:
 - Logboekinzage omvat geen meekijken en geen beheerhandelingen, en een beheerder ziet geen
   verwerkingen. Wie meer nodig heeft, krijgt meer rollen.
 - **Het spoor van beheerhandelingen** (#1799) bevat wie de handeling deed, en dat is een persoonsgegeven
-  van de beheerder. Wie het spoor mag inzien en hoe lang het bewaard blijft, volgt #1799 en #1472. Dat
-  vraagt geen vierde rol zolang het spoor bij de beheerders blijft: een beheerder ziet het spoor van
-  het eigen portaal.
+  van de beheerder. Besloten op 24 december 2026: het blijft een jaar staan, en
+  beheerder en logboekinzage mogen het inzien, elk voor het eigen portaal
+  ([`beheerportaal-api.md`](beheerportaal-api.md)). Een vierde rol is dus niet nodig.
 - Ook buiten logboekinzage kan een persoonsgegeven opduiken, zoals in de laatste fout van een
   aanmelding (#1803). Dat voorkomt het scherm door te filteren; de rol is daar geen vangnet voor.
 - **Zolang er geen rollen zijn, ziet een meekijker wat elk rijksaccount mag zien.** De

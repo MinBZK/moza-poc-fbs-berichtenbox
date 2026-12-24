@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.CsvSource
 import org.junit.jupiter.params.provider.ValueSource
 import java.nio.file.Files
 import java.nio.file.Path
@@ -34,6 +35,24 @@ class MagazijncontractTest {
     @ValueSource(strings = [Magazijnantwoorden.GEEN_MELDINGEN, Magazijnantwoorden.MELDINGEN])
     fun `de nagebootste instellingen volgen de spec van het magazijn`(antwoord: String) =
         volgtSpec(NagebootstMagazijn.INSTELLINGEN, antwoord)
+
+    @ParameterizedTest
+    @ValueSource(strings = [Magazijnantwoorden.GEEN_HANDELINGEN, Magazijnantwoorden.HANDELINGEN])
+    fun `de nagebootste handelingen volgen de spec van het magazijn`(antwoord: String) =
+        volgtSpec(NagebootstMagazijn.HANDELINGEN, antwoord)
+
+    // Een nieuwe handeling in het magazijn zonder tekst hier zou op het scherm "onbekend" heten.
+    @ParameterizedTest
+    @CsvSource("soort,SOORTEN", "uitkomst,UITKOMSTEN")
+    fun `het portaal en het scherm kennen elke soort en uitkomst van een handeling`(veld: String, tabel: String) {
+        val pad = "/components/schemas/Handeling/properties/$veld/enum"
+        val namen = magazijn.at(pad).map(JsonNode::textValue) + "ONBEKEND"
+        val blok = Files.readString(SCHERM_HANDELINGEN).substringAfter("const $tabel").substringBefore("\n};")
+        val teksten = Regex("""^ {2}([A-Z_]+): "(.+)",$""", RegexOption.MULTILINE).findAll(blok).map { it.groupValues[1] }.toList()
+
+        assertEquals(namen, portaal.at(pad).map(JsonNode::textValue))
+        assertEquals(namen.sorted(), teksten.sorted())
+    }
 
     private fun volgtSpec(pad: String, antwoord: String) {
         val rapport = OpenApiInteractionValidator.createForInlineApiSpecification(Files.readString(SPEC_MAGAZIJN)).build()
@@ -75,7 +94,7 @@ class MagazijncontractTest {
     }
 
     private fun respons(body: String) =
-        SimpleResponse.Builder.ok().withContentType("application/json").withHeader("API-Version", "0.2.0").withBody(body).build()
+        SimpleResponse.Builder.ok().withContentType("application/json").withHeader("API-Version", "0.3.0").withBody(body).build()
 
     private fun oorzaken(spec: JsonNode): List<String> =
         spec.at("/components/schemas/Aanmelding/properties/oorzaak/enum").map(JsonNode::textValue)
@@ -89,6 +108,8 @@ class MagazijncontractTest {
 
     private companion object {
         val SCHERM_INSTELLINGEN: Path = Path.of("src/main/webui/src/onderdelen/aansluiting/Instellingen.tsx")
+
+        val SCHERM_HANDELINGEN: Path = Path.of("src/main/webui/src/onderdelen/handelingen/HandelingenPagina.tsx")
 
         val SCHERM: Path = Path.of("src/main/webui/src/onderdelen/wachtrij/WachtrijPagina.tsx")
 

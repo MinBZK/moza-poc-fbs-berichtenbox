@@ -231,6 +231,7 @@ dezelfde vragen, #1472 en #1473.
 |---|---|---|
 | Magazijn | `GET /q/beheerportaal/v1/aanmeldingen` | De wachtende en definitief mislukte aanmeldingen (#1803) |
 | Magazijn | `GET /q/beheerportaal/v1/instellingen` | De beveiligingen die uit staan en de instellingen die ontbreken, zonder waarden (#1802) |
+| Magazijn | `GET /q/beheerportaal/v1/handelingen` | Wie welke beheerhandeling deed (#1799); alleen met de rol beheerder of logboekinzage |
 
 Het magazijnportaal toont de eerste route onder *Wachtrij* en de tweede onder *Aansluiting*. Zijn backend
 leest ze met hetzelfde token en geeft de schermen een eigen `GET /api/v1/aanmeldingen` en
@@ -246,6 +247,24 @@ Bij het bouwen zijn drie dingen anders gekozen dan hierboven:
   test-classpath, en de route kent drie eenvoudige parameters. De contracttest gebruikt hem wel.
 - **De eis aan het transport geldt pas als er een `BEHEERPORTAAL_TOKEN` is.** Zonder token gaat er geen
   geheim over het netwerk, en een bestaande opstelling blijft zonder nieuwe instelling starten.
+
+## Besluit: vastleggen wie wat deed
+
+Besloten op 24 december 2026 door de opdrachtgever (#1799): het spoor van beheerhandelingen blijft **een jaar**
+staan, en **iedereen met een rol hoger dan meekijken** mag het inzien. Dat zijn beheerder en logboekinzage.
+
+- **Wat erin staat:** wanneer, het pseudoniem van de beheerder (`sub`), welke handeling, wat er veranderde
+  (bijvoorbeeld een bericht-id) en of het lukte. Geen naam of e-mailadres, en niets van een ondernemer. Het
+  is een persoonsgegeven van de beheerder: wie de gebruikers beheert, kan de naam erbij zoeken.
+- **Waar:** in de database van het magazijn. Elke handeling gaat langs `Beheerhandelingen.voerUit`, dat eerst
+  vastlegt en dan pas uitvoert. Lukt het vastleggen niet, dan gaat de handeling niet door.
+- **Wie het is, stelt het magazijn zelf vast** (hoofdstuk 1, punt 5). Het portaal geeft het access token van de
+  beheerder mee in `X-Beheerder-Token`, naast zijn eigen token. Het magazijn controleert handtekening, `iss`,
+  looptijd, `azp` en de rol voor zijn eigen OIN. `azp` en niet `aud`: Keycloak zet de client van een access
+  token daar. Is dat niet vast te stellen, dan is het antwoord 403.
+- **Opruimen:** elke nacht, wat ouder is dan `retentie.beheerhandelingen.bewaartermijn`.
+
+Het stelselportaal heeft nog geen handelingen; daar geldt dezelfde afspraak zodra de eerste komt (#1485).
 
 ## Besluit: het magazijnportaal leest de contracten rechtstreeks bij de FSC-manager
 
@@ -283,4 +302,5 @@ vervalt dit risico.
   Service-poort, en de `NetworkPolicy` laat alleen de applicatiepoort binnen. Daar is de beheerpoort nu
   voor niemand bereikbaar, ook niet voor Prometheus. De chart krijgt een poort `beheer` met een
   ingress-regel van de portaal-pods.
-- **Rollen** (#1798) en **vastleggen wie wat deed** (#1799), en daarmee de eerste beheerhandeling.
+- **De eerste beheerhandeling:** met de hand aanleveren (#1916). Rollen (#1798) en vastleggen wie wat deed
+  (#1799) staan er in het magazijnportaal.

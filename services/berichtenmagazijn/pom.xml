@@ -63,6 +63,12 @@
             <groupId>io.quarkus</groupId>
             <artifactId>quarkus-scheduler</artifactId>
         </dependency>
+        <!-- Controleert het token van de beheerder die iets vraagt op de beheerpoort. Geen quarkus-oidc: die
+             zou ook op de applicatiepoort gaan meedoen. -->
+        <dependency>
+            <groupId>org.bitbucket.b_c</groupId>
+            <artifactId>jose4j</artifactId>
+        </dependency>
 
         <!-- Persistentie -->
         <dependency>

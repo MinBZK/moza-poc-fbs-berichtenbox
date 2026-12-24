@@ -25,6 +25,10 @@ export function MagazijnStartPagina() {
           Verkeer en fouten in de tijd staan in de dashboards van de monitoring. De meldingen die
           daaruit voortkomen, komen hier binnen, onder Meldingen.
         </p>
+        <p>
+          Onder Handelingen staat wie iets veranderde in dit portaal. Dat zie je met de rol beheerder of
+          logboekinzage.
+        </p>
       </nldd-rich-text>
     </nldd-simple-section>
   );

@@ -1,18 +1,20 @@
 openapi: 3.0.3
 info:
   title: FBS Berichtenmagazijn Beheerportaal-API
-  version: 0.2.0
+  version: 0.3.0
   description: |
     Wat het magazijnportaal uit het berichtenmagazijn leest. De API staat op de beheerpoort, zonder
     publiek adres, en eist een eigen bearer-token.
 
-    Alleen lezen. Er staan geen gegevens van ontvangers in, en niets uit de inhoud van een bericht.
+    Alleen lezen. Er staan geen gegevens van ontvangers in, en niets uit de inhoud van een bericht. Het
+    spoor van beheerhandelingen noemt wel het pseudoniem van een beheerder.
 
     ## Foutcodes
 
     | `type` | Status | Betekenis |
     |---|---|---|
     | `urn:fbs:fout:ongeldig-verzoek` | 400, 405 | Een parameter ontbreekt of is ongeldig, of het pad kent alleen `GET` (zie `Allow`) |
+    | `urn:fbs:fout:geen-toegang` | 403 | De beheerder is niet vast te stellen (ook als het magazijn daar niet op is ingericht), of heeft de rol niet |
     | `urn:fbs:fout:niet-gevonden` | 404 | Dit pad bestaat niet |
     | `urn:fbs:fout:interne-fout` | 500 | Onverwachte fout; `instance` draagt de correlatie-id |
 
@@ -38,6 +40,8 @@ tags:
     description: De publicatie-wachtrij van het magazijn
   - name: Instellingen
     description: De instellingen van het magazijn die aandacht vragen
+  - name: Handelingen
+    description: Wie welke beheerhandeling deed
   - name: Specificatie
     description: Dit document
 
@@ -136,6 +140,78 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
+  /handelingen:
+    get:
+      operationId: getHandelingen
+      tags: [Handelingen]
+      summary: Het spoor van beheerhandelingen
+      description: |
+        De nieuwste eerst. Een handeling blijft een jaar staan. Alleen voor een beheerder met de rol
+        beheerder of logboekinzage bij dit magazijn; het magazijn controleert dat zelf aan het token.
+      parameters:
+        - name: X-Beheerder-Token
+          in: header
+          required: true
+          description: Het access token van de ingelogde beheerder, uitgegeven aan de client van het portaal
+          schema:
+            type: string
+        - name: page
+          in: query
+          required: false
+          description: Paginanummer (0-based)
+          schema:
+            type: integer
+            minimum: 0
+            maximum: 100000
+            default: 0
+        - name: pageSize
+          in: query
+          required: false
+          description: Aantal resultaten per pagina
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        '200':
+          description: Een pagina handelingen
+          headers:
+            API-Version:
+              $ref: '#/components/headers/API-Version'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Handelingenlijst'
+        '400':
+          description: Een parameter is ongeldig
+          headers:
+            API-Version:
+              $ref: '#/components/headers/API-Version'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: De beheerder is niet vast te stellen, of heeft de rol niet
+          headers:
+            API-Version:
+              $ref: '#/components/headers/API-Version'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          description: Onverwachte fout; `instance` draagt de correlatie-id
+          headers:
+            API-Version:
+              $ref: '#/components/headers/API-Version'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
   /openapi.json:
     get:
       operationId: getOpenApiDocument
@@ -166,7 +242,7 @@ components:
       required: true
       schema:
         type: string
-        example: "0.2.0"
+        example: "0.3.0"
 
   responses:
     Unauthorized:
@@ -274,6 +350,52 @@ components:
           type: string
           description: De omgevingsvariabele waar het om gaat
           example: FBS_LDV_UNSAFE_ALLOW_PLAINTEXT_ENDPOINT
+    Handelingenlijst:
+      type: object
+      required: [handelingen, page, pageSize, totalElements, totalPages]
+      properties:
+        handelingen:
+          type: array
+          items:
+            $ref: '#/components/schemas/Handeling'
+        page:
+          type: integer
+        pageSize:
+          type: integer
+        totalElements:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int64
+    Handeling:
+      type: object
+      required: [id, begonnenOp, beheerder, soort, uitkomst]
+      properties:
+        id:
+          type: integer
+          format: int64
+        begonnenOp:
+          type: string
+          format: date-time
+        beheerder:
+          type: string
+          description: Het pseudoniem van de beheerder bij de identity provider (`sub`); geen naam of e-mailadres
+          example: 6f9c2d1e-0b7a-4a53-9a0e-3a1f5c8e2b44
+        soort:
+          type: string
+          enum: [BERICHT_AANGELEVERD]
+        betreft:
+          type: string
+          description: |
+            Wat er veranderde, zoals een bericht-id; nooit een gegeven van een ontvanger. Ontbreekt als
+            de handeling mislukte of niet is afgerond.
+        uitkomst:
+          type: string
+          description: |
+            `BEGONNEN`: vastgelegd voordat de handeling begon, en nooit afgerond. Het is dan niet bekend
+            of de handeling slaagde.
+          enum: [BEGONNEN, GESLAAGD, MISLUKT]
     Problem:
       type: object
       description: RFC 9457 Problem Details

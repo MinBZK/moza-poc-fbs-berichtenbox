@@ -10,5 +10,7 @@ object Testrollen {
     const val STELSEL_LOGBOEKINZAGE = "stelsel-logboekinzage"
 
     const val MAGAZIJN_A_MEEKIJKER = "magazijn-$MAGAZIJN_A-meekijker"
+    const val MAGAZIJN_A_BEHEERDER = "magazijn-$MAGAZIJN_A-beheerder"
+    const val MAGAZIJN_A_LOGBOEKINZAGE = "magazijn-$MAGAZIJN_A-logboekinzage"
     const val MAGAZIJN_B_MEEKIJKER = "magazijn-$MAGAZIJN_B-meekijker"
 }

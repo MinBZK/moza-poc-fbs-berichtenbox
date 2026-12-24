@@ -286,8 +286,8 @@ dat het platform levert (op ZAD de dienst `metrics-scraper`), zie
 ## Beheerportaal-API
 
 Op dezelfde poort staat onder `/q/beheerportaal/v1/` de API voor het magazijnportaal. Hij is alleen om te
-lezen, en toont de wachtende en definitief mislukte aanmeldingen zonder gegevens van ontvangers, en
-welke beveiligingen van het magazijn uit staan ([beheerportaal-api.md](beheerportaal-api.md)).
+lezen, en toont de wachtende en definitief mislukte aanmeldingen zonder gegevens van ontvangers, welke
+beveiligingen van het magazijn uit staan, en wie welke beheerhandeling deed ([beheerportaal-api.md](beheerportaal-api.md)).
 
 * `BEHEERPORTAAL_TOKEN`: het token van dit magazijn, minstens 32 tekens (`openssl rand -base64 32`). Zonder
   token weigert de API buiten dev/test elk verzoek; de start logt dan `BEHEERPORTAAL_ZONDER_TOKEN`. Dit
@@ -302,6 +302,22 @@ welke beveiligingen van het magazijn uit staan ([beheerportaal-api.md](beheerpor
 Het magazijnportaal leest de API met `MAGAZIJN_BEHEERPOORT_URL` (de beheerpoort van dit magazijn), hetzelfde
 `BEHEERPORTAAL_TOKEN` en, bij een `http://`-adres, `FBS_BEHEERPOORT_TLS=podnetwerk`. Zonder adres logt het
 portaal bij de start `WACHTRIJ_NIET_INGERICHT`.
+
+Onder *Handelingen* staat wie iets veranderde in het portaal. Het magazijn controleert zelf het token van de
+beheerder, met dezelfde identity provider als het portaal:
+
+| Instelling van het magazijn | Waarde |
+|---|---|
+| `BEHEERPORTAAL_OIDC_ISSUER` | De `iss` van de tokens, bijvoorbeeld `https://keycloak.example/realms/beheer` |
+| `BEHEERPORTAAL_OIDC_CLIENT_ID` | De client van het magazijnportaal; een token van een andere client telt niet |
+| `BEHEERPORTAAL_OIDC_JWKS_URL` | Alleen als de sleutels niet op `<issuer>/protocol/openid-connect/certs` staan. Buiten dev/test `https` |
+| `RETENTIE_BEHEERHANDELINGEN_BEWAARTERMIJN` | Hoe lang het spoor blijft staan; standaard `P1Y`, een jaar. Een wijziging geldt ook voor wat er al staat |
+
+Zet de eerste twee samen; met één ervan start het magazijn niet. Zonder beide logt de start
+`BEHEERDER_NIET_VAST_TE_STELLEN` en weigert het magazijn alles wat een beheerder vraagt. In de log van het
+magazijn zegt `Beheerder niet vastgesteld` waarom een token niet telde. Staat er
+`BEHEERHANDELING_NIET_AFGEROND`, dan is een handeling gedaan, maar bleef de uitkomst in het spoor op
+"niet bekend" staan; de regel noemt het nummer en de echte uitkomst.
 
 Onder *Aansluiting* toont het portaal de instellingen die aandacht vragen. Elke melding draagt het token
 waarmee het magazijn haar bij de start logt:

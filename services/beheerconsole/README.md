@@ -65,8 +65,8 @@ een sessie, behalve health, de spec en `/.well-known`; een resource zonder `@Rol
 | Rol in de app | In Keycloak (stelselportaal) | In Keycloak (magazijnportaal) | Mag |
 |---|---|---|---|
 | `meekijker` | `stelsel-meekijker` | `magazijn-<OIN>-meekijker` | toestand bekijken |
-| `beheerder` | `stelsel-beheerder` | `magazijn-<OIN>-beheerder` | beheerhandelingen; omvat meekijker |
-| `logboekinzage` | `stelsel-logboekinzage` | `magazijn-<OIN>-logboekinzage` | verwerkingen uit het logboek; omvat niets anders |
+| `beheerder` | `stelsel-beheerder` | `magazijn-<OIN>-beheerder` | beheerhandelingen, en het spoor daarvan; omvat meekijker |
+| `logboekinzage` | `stelsel-logboekinzage` | `magazijn-<OIN>-logboekinzage` | verwerkingen uit het logboek, en in het magazijnportaal het spoor van beheerhandelingen; omvat niets anders |
 
 `toegang/Rolvertaling` haalt het voorvoegsel van dit portaal eraf; een rol van een ander portaal of
 magazijn valt weg. Het magazijnportaal krijgt zijn OIN via `MAGAZIJN_OIN` en start niet zonder.
@@ -78,7 +78,7 @@ Een nieuw scherm of endpoint noemt zijn rol op twee plekken:
 - **Schrijvend endpoint:** de sessie zit in een cookie met `SameSite=Lax`, en elke app onder
   `rijksapps.nl` telt daarvoor als dezelfde site. Geef het eerste endpoint dat iets verandert dus
   CSRF-bescherming mee (`quarkus-rest-csrf`, of een eigen header met een controle op `Origin`).
-- **Schermen:** `rol` in de `Scherm` van het onderdeel. Zonder die rol staat het scherm niet in het
+- **Schermen:** `rol` in de `Scherm` van het onderdeel; een lijst als een van meer rollen genoeg is. Zonder die rol staat het scherm niet in het
   menu en toont het "Geen toegang". `GET /api/v1/ik` geeft de app naam en rollen.
 
 Tests zetten gebruiker en rollen met
@@ -108,6 +108,10 @@ instellingen van het magazijn die aandacht vragen, zoals een beveiliging die uit
 certificaten verlopen. Die laatste leest het portaal zelf, door TLS op te zetten en het aangeboden
 certificaat te bekijken; het heeft er geen sleutel voor nodig en bouwt nooit een verbinding op.
 De FSC-contracten staan er ook, gelezen bij de FSC-manager.
+
+Onder `/handelingen` staat wie iets veranderde in het magazijnportaal. Het portaal geeft daarvoor het access
+token van de gebruiker door; het magazijn controleert dat zelf
+([`docs/beheerportaal-api.md`](../../docs/beheerportaal-api.md), "Besluit: vastleggen wie wat deed").
 
 | Variabele | Standaard in dev | Betekenis |
 |---|---|---|
