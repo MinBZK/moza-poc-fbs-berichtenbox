@@ -193,6 +193,9 @@ de dashboards; het portaal linkt daarheen (hoofdstuk 4).
 - **Is Prometheus niet bereikbaar**, dan toont het scherm dat, en niet een nul. Een ontbrekende reeks
   en een waarde 0 zijn verschillende dingen.
 
+Het scherm *Afhankelijkheden* van het magazijnportaal werkt zo; het leest de tellers van de aanroepen naar
+andere diensten.
+
 Het magazijnportaal vraagt alleen reeksen met `magazijn="<eigen OIN>"`. Bij één gedeelde Prometheus,
 zoals nu op `test`, is dat een filter in de query en geen afscherming: wie bij die Prometheus kan, ziet
 alle magazijnen. In productie heeft elke organisatie haar eigen monitoring, of laat #1472 toe dat één
@@ -214,9 +217,9 @@ in de URL:
 ```
 
 De dienst zit in de keuze van het dashboard, niet in een variabele. De `uid` is daarmee een contract:
-wie hem in een dashboard wijzigt, breekt de links. Het eerste scherm dat doorlinkt, krijgt een test die
-de `uid`'s en variabelen uit de JSON-bestanden leest, zoals `BeheerbestandenTest` dat nu voor de
-meetwaarden doet.
+wie hem in een dashboard wijzigt, breekt de links. *Afhankelijkheden* linkt als eerste door;
+`MonitoringverbindingTest` leest de `uid` en de variabelen daarvoor uit het JSON-bestand. Het adres komt uit
+`BEHEERPORTAAL_GRAFANA_URL`.
 
 Net als bij Prometheus is de variabele een filter en geen afscherming: Grafana in `fb-bva` laat elk
 rijksaccount binnen als kijker, en wie `var-magazijn` aanpast, ziet een ander magazijn. Dat hangt aan

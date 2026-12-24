@@ -371,7 +371,19 @@ het stelseldocument, en van elk adres in `MAGAZIJN_CERTIFICATEN`, bijvoorbeeld
 scherm; er gaat geen melding uit. Het certificaat waarmee de outway zich bij een ander meldt, is zo niet te
 lezen: houd die datum zelf bij.
 
-Een uitzondering die pas na de start verandert, ziet het scherm na de volgende start: het magazijn
+Onder *Afhankelijkheden* staat of het magazijn de diensten bereikt die het aanroept. Het portaal leest dat in
+jullie eigen Prometheus:
+
+| Instelling van het portaal | Waarde |
+|---|---|
+| `BEHEERPORTAAL_PROMETHEUS_URL` | Adres van Prometheus, zonder inlog en alleen vanaf het portaal bereikbaar, bijvoorbeeld `http://prometheus:9090` |
+| `BEHEERPORTAAL_GRAFANA_URL` | Adres van Grafana in de browser van de beheerder, voor de link naar het dashboard; mag leeg |
+| `FBS_MEETGEGEVENS_OMGEVING` | Dezelfde waarde als bij het magazijn |
+
+Zegt het scherm dat er geen meetgegevens zijn, controleer dan of die laatste gelijk is, en of Prometheus het
+magazijn leest.
+
+Een uitzondering onder *Instellingen* die pas na de start verandert, ziet het scherm na de volgende start: het magazijn
 beoordeelt zijn instellingen dan.
 
 ## Meldingen

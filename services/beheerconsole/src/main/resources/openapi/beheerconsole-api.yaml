@@ -102,6 +102,15 @@ tags:
       het niet antwoordde of een fout gaf, en met `urn:fbs:fout:configuratie-mismatch` als het
       portaal niet op het stelselregister is ingericht. Opnieuw proberen helpt dan niet.
     x-beheerportaal: magazijn
+  - name: Afhankelijkheden
+    description: |
+      Of de diensten die het eigen magazijn aanroept bereikbaar zijn. Alleen in het magazijnportaal.
+
+      `GET /afhankelijkheden` leest in Prometheus hoeveel aanroepen van het eigen magazijn het laatste
+      kwartier lukten en mislukten. Een dienst die niet wordt aangeroepen, heeft de stand
+      `GEEN_AANROEPEN`: dan is niet bekend of hij bereikbaar is. Gaf Prometheus geen antwoord, dan volgt
+      `502`, met dezelfde typen als bij de aanmeldingen.
+    x-beheerportaal: magazijn
   - name: Instellingen
     description: |
       De instellingen van het eigen magazijn die aandacht vragen. Alleen in het magazijnportaal.
@@ -225,6 +234,30 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Instellingenlijst'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '406':
+          $ref: '#/components/responses/NotAcceptable'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+        '502':
+          $ref: '#/components/responses/BadGateway'
+
+  /afhankelijkheden:
+    get:
+      tags: [Afhankelijkheden]
+      operationId: getAfhankelijkheden
+      summary: Of de diensten die het eigen magazijn aanroept bereikbaar zijn
+      responses:
+        '200':
+          description: De stand per dienst, over het laatste kwartier
+          headers:
+            API-Version:
+              $ref: '#/components/headers/API-Version'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Afhankelijkhedenlijst'
         '403':
           $ref: '#/components/responses/Forbidden'
         '406':
@@ -691,6 +724,62 @@ components:
         magazijnUrl:
           type: string
           description: Het adres waarop een afnemer het magazijn zoekt; in een geldig document een https-URL
+
+    Afhankelijkhedenlijst:
+      x-beheerportaal: magazijn
+      type: object
+      required: [ingericht, omgeving, afhankelijkheden, _links]
+      properties:
+        ingericht:
+          type: boolean
+          description: Of het portaal een Prometheus heeft om te lezen; zo niet, dan is de lijst leeg
+        omgeving:
+          type: string
+          description: De omgeving waarvan de meetgegevens gevraagd zijn
+          example: test
+        afhankelijkheden:
+          type: array
+          description: Op naam. Leeg terwijl `ingericht` waar is, betekent dat er geen meetgegevens van het magazijn zijn.
+          items:
+            $ref: '#/components/schemas/Afhankelijkheid'
+        dashboardUrl:
+          type: string
+          format: uri
+          description: Het dashboard met het verloop; ontbreekt als er geen is ingesteld
+          example: https://grafana.example/d/fbs-berichtenmagazijn?var-omgeving=test&var-magazijn=00000001823288444000
+        _links:
+          $ref: '#/components/schemas/Links'
+
+    Afhankelijkheid:
+      x-beheerportaal: magazijn
+      type: object
+      required: [naam, stand]
+      properties:
+        naam:
+          type: string
+          description: |
+            Zoals het magazijn de dienst noemt: `profielservice`, of een bestemming van de publicatie, zoals
+            `aanmeld` en `notificatie`
+          example: profielservice
+        stand:
+          type: string
+          description: |
+            `BEREIKBAAR`: minstens één aanroep lukte. `STORING_BIJ_DIENST` en `FOUT_IN_KOPPELING`: alles
+            mislukte, en de meeste mislukkingen wijzen naar de dienst of naar de eigen koppeling. `GEEN_AANROEPEN`: er
+            was geen verkeer.
+          enum: [BEREIKBAAR, STORING_BIJ_DIENST, FOUT_IN_KOPPELING, GEEN_AANROEPEN]
+        percentageMislukt:
+          type: integer
+          minimum: 0
+          maximum: 100
+          description: Het deel van de aanroepen dat mislukte, naar boven afgerond; ontbreekt zonder aanroepen
+          example: 4
+        oorzaak:
+          type: string
+          description: |
+            De meest voorkomende oorzaak, zoals het label `oorzaak` van de meetgegevens; alleen als alles
+            mislukte
+          example: timeout
 
     Contractenlijst:
       x-beheerportaal: magazijn

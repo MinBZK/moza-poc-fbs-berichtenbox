@@ -27,6 +27,9 @@ geldt hetzelfde. Het vraagt per portaal
 ook bij het magazijn ([`docs/beheerportaal-api.md`](../../../docs/beheerportaal-api.md), hoofdstuk 1).
 Het scherm *Handelingen* vraagt daarnaast bij het magazijn `BEHEERPORTAAL_OIDC_ISSUER` en
 `BEHEERPORTAAL_OIDC_CLIENT_ID`, met de realm en de client van hoofdstuk 2b.
+De afhankelijkheden zijn hier ook nog niet ingericht; het scherm zegt dat. Ze vragen
+`BEHEERPORTAAL_PROMETHEUS_URL` en, voor de link, `BEHEERPORTAAL_GRAFANA_URL`
+([`docs/beheerportaal-api.md`](../../../docs/beheerportaal-api.md), hoofdstuk 3 en 4).
 Ook de aansluiting is hier nog niet ingericht (`STELSELREGISTER_NIET_INGERICHT` bij de start). Die vraagt
 per portaal dezelfde vier instellingen als het stelselportaal: `STELSELREGISTER_URL`,
 `STELSELDOCUMENT_UITGEVER_OIN`, `STELSELDOCUMENT_OMGEVING` en `STELSELDOCUMENT_ROOT_PEM`
