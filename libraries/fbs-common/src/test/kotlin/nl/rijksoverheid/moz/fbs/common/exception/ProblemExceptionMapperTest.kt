@@ -292,11 +292,11 @@ class ProblemExceptionMapperTest {
 
         val rec = records.filter { it.level == Level.SEVERE }.first()
         val patroon = Regex(
-            """^Server error 500 \(errorId=[0-9a-f-]+, type=InternalServerErrorException, cause=[A-Za-z]+\)$""",
+            """^Server error 500 \(errorId=[0-9a-f-]+, type=InternalServerErrorException, cause=[A-Za-z]+, ontvangenStatus=500\)$""",
         )
         assertTrue(
             patroon.matches(rec.message),
-            "5xx-format-shape geschonden — verwacht 'Server error <status> (errorId=<uuid>, type=<class>, cause=<class>)' — gevonden: ${rec.message}",
+            "5xx-format-shape geschonden — verwacht 'Server error <status> (errorId=<uuid>, type=<class>, cause=<class>, ontvangenStatus=<status>)' — gevonden: ${rec.message}",
         )
         assertNotNull(
             rec.thrown,
@@ -492,6 +492,21 @@ class ProblemExceptionMapperTest {
 
         assertEquals(500, respons.status)
         assertEquals(500, (respons.entity as Problem).status)
+    }
+
+    /** Zo meldt de REST-client een antwoord dat hij niet kan lezen, of een redirect die hij niet volgt. */
+    @ParameterizedTest
+    @ValueSource(ints = [200, 204, 302, 399, 600])
+    fun `een doorgegeven antwoord zonder foutstatus is een interne fout`(status: Int) {
+        val respons = mapper.toResponse(WebApplicationException("geheim", Response.status(status).build()))
+        val problem = respons.entity as Problem
+
+        assertEquals(500, respons.status)
+        assertEquals("Internal Server Error", problem.title)
+        assertEquals(Foutcode.INTERNE_FOUT.uri, problem.type)
+        assertEquals(Foutcode.INTERNE_FOUT.uitleg, problem.detail)
+        assertEquals(listOf<Level>(org.jboss.logmanager.Level.ERROR).map { it.intValue() }, records.map { it.level.intValue() })
+        assertTrue("ontvangenStatus=$status" in records.single().message, "de log noemt de doorgegeven status niet")
     }
 
     @Test

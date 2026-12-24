@@ -31,10 +31,12 @@ import java.net.UnknownHostException
  *
  * Registratie hier en niet per service via `quarkus.rest-client.profiel-service.providers`:
  * beide consumers delen deze interface, dus één plek voorkomt dat de registratie tussen
- * services uit elkaar loopt. De filter is een no-op zolang er geen grant-hash geconfigureerd is.
+ * services uit elkaar loopt. De filter is een no-op zolang er geen grant-hash geconfigureerd is;
+ * [ProfielClientOpties] begrenst een antwoord dat stilvalt.
  */
 @RegisterRestClient(configKey = "profiel-service")
 @RegisterProvider(ProfielFscOutwayHeadersFilter::class)
+@RegisterProvider(ProfielClientOpties::class)
 interface ProfielServiceClient {
 
     /**

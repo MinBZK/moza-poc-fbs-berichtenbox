@@ -39,13 +39,19 @@ class ProblemExceptionMapper : ExceptionMapper<WebApplicationException> {
     @JvmField
     var uriInfo: UriInfo? = null
 
-    override fun toResponse(exception: WebApplicationException): Response {
-        val status = if (FrameworkfoutDetail.isOngeldigeParameter(exception)) {
+    /**
+     * Een REST-client geeft bij een onleesbaar antwoord de status van dat antwoord door, dus soms een 200 of 302.
+     * Dat is hier een storing en geen clientfout.
+     */
+    private fun bepaalStatus(exception: WebApplicationException): Int =
+        if (FrameworkfoutDetail.isOngeldigeParameter(exception)) {
             Response.Status.BAD_REQUEST.statusCode
         } else {
-            exception.response?.status ?: 500
+            exception.response?.status?.takeIf { it in FOUTSTATUS } ?: 500
         }
 
+    override fun toResponse(exception: WebApplicationException): Response {
+        val status = bepaalStatus(exception)
         val title = Response.Status.fromStatusCode(status)?.reasonPhrase ?: "Error"
         val errorId = UUID.randomUUID()
 
@@ -61,11 +67,12 @@ class ProblemExceptionMapper : ExceptionMapper<WebApplicationException> {
             // elke cause alsnog in de stacktrace afdrukken.
             log.errorf(
                 Foutspoor.van(exception),
-                "Server error %d (errorId=%s, type=%s, cause=%s)",
+                "Server error %d (errorId=%s, type=%s, cause=%s, ontvangenStatus=%s)",
                 status,
                 errorId,
                 exception.javaClass.simpleName,
                 exception.cause?.javaClass?.simpleName ?: "geen",
+                exception.response?.status ?: "geen",
             )
             // Draagt de fout een eigen kenmerk, dan hoort daar de vaste uitleg van dat kenmerk bij
             // in plaats van het generieke masker. Anders zegt een `503 ophalen-mislukt` in zijn
@@ -160,6 +167,8 @@ private fun clientDetail(exception: WebApplicationException): String? {
 private fun isDoorgegevenClientFout(exception: WebApplicationException): Boolean =
     generateSequence<Class<*>>(exception.javaClass) { it.superclass }
         .any { klasse -> klasse.interfaces.any { it.name == CLIENT_FOUT_INTERFACE } }
+
+private val FOUTSTATUS = 400..599
 
 private const val CLIENT_FOUT_INTERFACE = "org.jboss.resteasy.reactive.ResteasyReactiveClientProblem"
 

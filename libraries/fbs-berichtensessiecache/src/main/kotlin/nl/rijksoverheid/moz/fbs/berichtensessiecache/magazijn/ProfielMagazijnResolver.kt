@@ -19,6 +19,7 @@ import nl.rijksoverheid.moz.fbs.common.profiel.ProfielAanroep
 import nl.rijksoverheid.moz.fbs.common.profiel.ProfielServiceClient
 import nl.rijksoverheid.moz.fbs.common.profiel.ProfielServiceFoutException
 import nl.rijksoverheid.moz.fbs.common.profiel.ProfielVoorkeuren
+import nl.rijksoverheid.moz.fbs.kern.exception.Foutspoor
 import org.eclipse.microprofile.config.inject.ConfigProperty
 import org.eclipse.microprofile.rest.client.inject.RestClient
 import org.jboss.logging.Logger
@@ -103,6 +104,7 @@ internal class ProfielMagazijnResolver(
             .onFailure(io.smallrye.mutiny.TimeoutException::class.java).recoverWithUni { error ->
                 Uni.createFrom().failure(ProfielServiceFoutException.timeout(error))
             }
+            // De exceptie gaat als Foutspoor de log in: de melding van Jackson citeert het profielantwoord.
             .onFailure(WebApplicationException::class.java).recoverWithUni { error ->
                 val webEx = error as WebApplicationException
                 val status = webEx.response?.status
@@ -115,15 +117,25 @@ internal class ProfielMagazijnResolver(
                         // 415 verkeerde Content-Type). Errorf zodat dit
                         // niet als gewone "Profiel-service tijdelijk niet beschikbaar"
                         // wegfiltert in upstream-503-incidenten.
-                        log.errorf(error, "Profiel-service 4xx %d voor type=%s — eigen contract-/auth-fout", status, profielType)
+                        log.errorf(Foutspoor.van(error), "Profiel-service 4xx %d voor type=%s — eigen contract-/auth-fout", status, profielType)
                         Uni.createFrom().failure(ProfielServiceFoutException.upstreamError(status, error))
                     }
+                    // De client meldt JSON die hij niet kan lezen met de status van dat antwoord.
+                    status != null && status in 200..299 -> {
+                        log.errorf(
+                            Foutspoor.van(error),
+                            "Profiel-service gaf een onleesbaar antwoord (status=%d) voor type=%s",
+                            status,
+                            profielType,
+                        )
+                        Uni.createFrom().failure(ProfielServiceFoutException.malformed(error))
+                    }
                     else -> {
-                        // 5xx of ontbrekende statuscode: gewone upstream-fout-doorgifte. Warn-log
+                        // 3xx, 5xx of ontbrekende statuscode: gewone upstream-fout-doorgifte. Warn-log
                         // vóór de wrap zodat een ontbrekende statuscode (status==null — Response
                         // onverwacht weg, mogelijk eigen bug) in incidenten te onderscheiden is van
                         // een echte upstream-5xx; de mapper logt later alleen op categorie-niveau.
-                        log.warnf(error, "Profiel-service 5xx/geen-status (status=%s) voor type=%s", status, profielType)
+                        log.warnf(Foutspoor.van(error), "Profiel-service 3xx/5xx/geen-status (status=%s) voor type=%s", status, profielType)
 
                         Uni.createFrom().failure(ProfielServiceFoutException.upstreamError(status, error))
                     }
@@ -149,7 +161,7 @@ internal class ProfielMagazijnResolver(
             // eigen-code-bug als upstream-fout en gaat de bug in productie ongezien.
             .onFailure { it is Exception && it !is ProfielServiceFoutException }.recoverWithUni { error ->
                 log.errorf(
-                    error,
+                    Foutspoor.van(error),
                     "Onverwachte fout in Profiel-resolver (mogelijke bug, niet upstream) voor type=%s",
                     profielType,
                 )
@@ -182,7 +194,7 @@ internal class ProfielMagazijnResolver(
         // uit de duiding en is daar al begrensd en gesaniteerd; de rauwe body gaat de log
         // niet in, want een upstream mag daar het identificatienummer in echoën.
         log.errorf(
-            webEx,
+            Foutspoor.van(webEx),
             "Profiel-service 404 die geen 'partij niet gevonden' is voor type=%s (%s) — behandeld als storing",
             profielType,
             (duiding as Profiel404Duiding.Storing).omschrijving,

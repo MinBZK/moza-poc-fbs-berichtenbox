@@ -12,18 +12,24 @@ import org.eclipse.microprofile.config.inject.ConfigProperty
  * onversleuteld verkeer legt die waarde open op het netwerk (BIO 13.2.1 / AVG
  * art. 32). In `dev` en `test` mag http:// voor lokale containers en WireMock.
  *
- * Delegeert naar [OutboundTlsValidator]; deze klasse bestaat alleen om de
- * config-keys vast te leggen en als `@ApplicationScoped`-bean een startup-
- * event te observeren.
+ * Weigert ook een read-timeout zonder bruikbare grens: anders start de dienst en faalt pas
+ * elke aanroep, zonder dat de log de instelling noemt.
+ *
+ * Delegeert naar [OutboundTlsValidator] en [ProfielClientOpties]; deze klasse bestaat alleen
+ * om de config-keys vast te leggen en als `@ApplicationScoped`-bean een startup-event te
+ * observeren.
  */
 @ApplicationScoped
 class ProfielServiceEndpointValidator(
     @param:ConfigProperty(name = "quarkus.rest-client.profiel-service.url") private val endpoint: String,
     @param:ConfigProperty(name = "quarkus.profile") private val profile: String,
+    @param:ConfigProperty(name = ProfielClientOpties.READ_TIMEOUT, defaultValue = "${ProfielClientOpties.STANDAARD_READ_TIMEOUT}")
+    private val readTimeout: Long,
 ) {
 
     fun onStartup(@Observes event: StartupEvent) {
         validate(profile, endpoint)
+        ProfielClientOpties.idleTimeout(readTimeout)
     }
 
     companion object {

@@ -13,10 +13,15 @@ import jakarta.inject.Inject
 import nl.rijksoverheid.moz.fbs.kern.identificatie.Bsn
 import nl.rijksoverheid.moz.fbs.common.profiel.ProfielServiceFoutException
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import java.time.Duration
+import nl.rijksoverheid.moz.fbs.testhulp.Logvanger
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 
 /**
  * WireMock-scenario-tests voor @Retry-gedrag op [ProfielServiceClient].
@@ -93,8 +98,9 @@ class ProfielServiceRetryWireMockTest {
 
     // ── E: abortOn JsonProcessingException — malformed JSON 1 upstream call ──
 
-    @Test
-    fun `malformed JSON wordt niet geretryd (abortOn JsonProcessingException)`() {
+    @ParameterizedTest
+    @ValueSource(strings = ["{niet-valide-json", "x999993653 niet gevonden", """{"voorkeuren": pietersen@example.nl}"""])
+    fun `malformed JSON wordt niet geretryd, is geen storing van het netwerk en staat niet in de log`(body: String) {
         // Parse-fout is deterministisch; retry = upstream verspillen + retry-storm-risico.
         wireMock.stubFor(
             post(urlEqualTo("/api/profielservice/v1/partij"))
@@ -102,14 +108,21 @@ class ProfielServiceRetryWireMockTest {
                     aResponse()
                         .withStatus(200)
                         .withHeader("Content-Type", "application/json")
-                        .withBody("""{niet-valide-json"""),
+                        .withBody(body),
                 ),
         )
 
-        assertThrows(ProfielServiceFoutException::class.java) {
-            resolver.resolve(Bsn("999993653")).await().atMost(Duration.ofSeconds(20))
+        val (fout, log) = Logvanger().use { vanger ->
+            val fout = assertThrows(ProfielServiceFoutException::class.java) {
+                resolver.resolve(Bsn("999993653")).await().atMost(Duration.ofSeconds(20))
+            }
+
+            fout to vanger.tekst()
         }
 
+        assertEquals(ProfielServiceFoutException.Categorie.MALFORMED, fout.categorie)
+        assertTrue("onleesbaar antwoord (status=200)" in log, log)
+        listOf("niet-valide", "999993653", "pietersen").forEach { invoer -> assertFalse(invoer in log, invoer) }
         wireMock.verify(1, postRequestedFor(urlEqualTo("/api/profielservice/v1/partij")))
     }
 

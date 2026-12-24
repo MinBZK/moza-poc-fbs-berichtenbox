@@ -111,6 +111,14 @@ val REST_CLIENT_LOGGING = listOf(
 )
 
 /**
+ * De categorie waarin de REST-client op DEBUG een antwoord meldt dat geen JSON is, met de exceptie van Jackson, die
+ * het antwoord citeert; diensten die er persoonsgegevens mee ophalen, zetten haar vast op INFO.
+ */
+val REST_CLIENT_MET_ANTWOORD = listOf(
+    "io.quarkus.rest.client.reactive.jackson.runtime.serialisers.ClientJacksonMessageBodyReader",
+)
+
+/**
  * De categorieën van quarkus-oidc die melden dat een token de controle niet doorstaat. De eerste
  * citeert het token met al zijn claims (naam, e-mail) als melding van de exceptie; de tweede noemt
  * de reden, en gaat mee uit zodat die niet dubbel in de log staat. Een dienst met inloggen zet
