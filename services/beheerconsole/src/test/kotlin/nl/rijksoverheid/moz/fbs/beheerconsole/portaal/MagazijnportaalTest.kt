@@ -80,6 +80,16 @@ class MagazijnportaalTest {
     }
 
     @Test
+    @TestSecurity(user = "meekijker", roles = [Testrollen.MAGAZIJN_A_MEEKIJKER], augmentors = [Rolvertaling::class])
+    fun `zonder FSC-manager zijn de contracten niet ingericht, en dat is geen fout`() {
+        given().filter(OpenApiValidationFilter("openapi/beheerconsole-api.yaml"))
+            .`when`().get("/api/v1/contracten").then()
+            .statusCode(200)
+            .body("ingericht", equalTo(false))
+            .body("contracten.size()", equalTo(0))
+    }
+
+    @Test
     fun `zonder stelselregister zegt de aansluiting dat het portaal niet is ingericht`() {
         given().filter(OpenApiValidationFilter("openapi/beheerconsole-api.yaml"))
             .`when`().get("/api/v1/aansluiting").then()
@@ -92,8 +102,8 @@ class MagazijnportaalTest {
     fun `de spec beschrijft alleen dit portaal`() {
         val spec = Specboom.gepubliceerd()
 
-        assertEquals(setOf("/aanmeldingen", "/aansluiting", "/certificaten", "/ik", "/instellingen", "/meldingen", "/openapi.json"), spec.paden)
-        assertEquals(setOf("Aanmeldingen", "Aansluiting", "Certificaten", "Ik", "Instellingen", "Meldingen", "Specificatie"), spec.tags)
+        assertEquals(setOf("/aanmeldingen", "/aansluiting", "/certificaten", "/contracten", "/ik", "/instellingen", "/meldingen", "/openapi.json"), spec.paden)
+        assertEquals(setOf("Aanmeldingen", "Aansluiting", "Certificaten", "Contracten", "Ik", "Instellingen", "Meldingen", "Specificatie"), spec.tags)
         assertTrue(spec.componenten.none { "Stelsel" in it }, spec.componenten.toString())
         assertTrue("schemas/Aanmeldingenlijst" in spec.componenten)
     }
@@ -137,6 +147,7 @@ class MagazijnportaalTest {
         assertFalse("api/v1/stelsel" in app, "de bundel roept de API van het stelsel aan")
         assertTrue("api/v1/aanmeldingen" in app, "de bundel leest de wachtrij van het magazijn niet")
         assertTrue("api/v1/aansluiting" in app, "de bundel leest de aansluiting van het magazijn niet")
+        assertTrue("api/v1/contracten" in app, "de bundel leest de contracten van het magazijn niet")
         assertTrue("api/v1/certificaten" in app, "de bundel leest de certificaten van het magazijn niet")
         assertTrue("api/v1/instellingen" in app, "de bundel leest de instellingen van het magazijn niet")
     }

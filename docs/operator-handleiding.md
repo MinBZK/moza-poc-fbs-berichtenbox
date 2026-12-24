@@ -315,6 +315,28 @@ waarmee het magazijn haar bij de start logt:
 | `BEHEERPOORT_ZONDER_TOKEN` | `METRICS_AUTH_TOKEN` | Niet onveilig: de meetgegevens blijven dicht |
 | `BEHEERPOORT_TOKEN_TE_KORT` | het genoemde token | Niet onveilig: het token geldt niet |
 
+Gebruikt het magazijn FSC, dan toont het scherm ook de contracten. Het portaal leest ze bij de interne API
+van de FSC-manager, met een eigen clientcertificaat van de interne CA:
+
+| Instelling van het portaal | Waarde |
+|---|---|
+| `MAGAZIJN_FSC_MANAGER_URL` | Adres van de interne API, bijvoorbeeld `https://manager.example:9443` |
+| `QUARKUS_TLS_FSCMANAGER_KEY_STORE_PEM_PORTAAL_CERT` | Bestand met het certificaat van het portaal |
+| `QUARKUS_TLS_FSCMANAGER_KEY_STORE_PEM_PORTAAL_KEY` | Bestand met de sleutel daarvan |
+| `QUARKUS_TLS_FSCMANAGER_TRUST_STORE_PEM_CERTS` | Bestand met de interne CA |
+
+**Let op het risico.** De manager kent geen rol die alleen mag lezen. Het portaal leest alleen, maar wie het
+certificaat of de pod van het portaal in handen krijgt, kan contracten tekenen en intrekken. Elke start logt
+daarom `FSC_CERTIFICAAT_KAN_WIJZIGEN`. Wat jullie doen om het risico klein te houden:
+
+- geef het portaal een eigen certificaat, niet dat van de manager of de controller, met een korte looptijd;
+- bewaar de sleutel als secret, alleen leesbaar voor het portaal;
+- let in de log van de manager op wijzigingen aan contracten die niet van de controller komen;
+- vermoed je misbruik, maak dan het certificaat van het portaal onbruikbaar en loop de contracten na.
+
+Wil je dit risico niet, laat `MAGAZIJN_FSC_MANAGER_URL` dan leeg. Het scherm zegt dan dat de contracten hier
+niet te zien zijn; de rest van het portaal werkt.
+
 Daar staat ook wanneer de certificaten van het magazijn verlopen. Het portaal leest dat van het adres in
 het stelseldocument, en van elk adres in `MAGAZIJN_CERTIFICATEN`, bijvoorbeeld
 `inway=inway.example:443,manager=manager.example:443`. Vanaf 28 dagen voor het einde waarschuwt het

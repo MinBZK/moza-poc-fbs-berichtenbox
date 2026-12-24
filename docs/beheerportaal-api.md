@@ -247,6 +247,30 @@ Bij het bouwen zijn drie dingen anders gekozen dan hierboven:
 - **De eis aan het transport geldt pas als er een `BEHEERPORTAAL_TOKEN` is.** Zonder token gaat er geen
   geheim over het netwerk, en een bestaande opstelling blijft zonder nieuwe instelling starten.
 
+## Besluit: het magazijnportaal leest de contracten rechtstreeks bij de FSC-manager
+
+Besloten op 24 december 2026 door de opdrachtgever, bij het bouwen van de aansluitstatus (#1802).
+
+**De vraag.** De contracten staan bij de FSC-manager van de organisatie. Diens interne API vraagt een
+clientcertificaat van de interne CA, en kent geen rol die alleen mag lezen (OpenFSC v2.5.2): met elk
+certificaat dat erbij kan, zijn ook contracten te tekenen en in te trekken.
+
+**Het besluit.** Het portaal krijgt zelf zo'n certificaat. Een alleen-lezen doorgeefluik ertussen (een proxy
+die het certificaat heeft en alleen het lezen doorlaat) komt er niet: dat is een extra onderdeel dat elke
+organisatie met FSC moet draaien en bijhouden.
+
+**De risico's die daarmee geaccepteerd zijn:**
+
+| Risico | Gevolg | Wat het beperkt |
+|---|---|---|
+| Iemand neemt het portaal over, of krijgt de sleutel in handen | Contracten intrekken: het magazijn is dan niet meer bereikbaar voor de uitvraag. Of een contract tekenen: een ander krijgt toegang tot een dienst van het magazijn | De client in het portaal kent alleen het lezen, en een test bewaakt dat; tegen een gestolen sleutel helpt dat niet |
+| Het portaal is via de browser te bereiken, de manager niet | De sleutel ligt op een plek met een groter aanvalsoppervlak dan nu | Inloggen met een rol; het adres en de sleutel komen niet in een antwoord of in de log |
+| De manager ziet niet of een wijziging van het portaal of van een beheerder komt | Misbruik valt pas op als iemand de log naloopt | Een eigen certificaat voor het portaal, zodat het los te herkennen en te vervangen is |
+
+De maatregelen voor de organisatie staan in de [operator-handleiding](operator-handleiding.md). Elke start logt
+`FSC_CERTIFICAAT_KAN_WIJZIGEN`. Krijgt OpenFSC een rol die alleen mag lezen, dan krijgt het portaal die en
+vervalt dit risico.
+
 ## Wat dit nog niet regelt
 
 - **De netwerkregel op ZAD.** De eerste route, de publicatie-wachtrij van het magazijn (#1803), staat er,

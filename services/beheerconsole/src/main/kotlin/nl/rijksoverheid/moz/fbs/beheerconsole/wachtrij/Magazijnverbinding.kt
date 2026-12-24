@@ -63,7 +63,7 @@ class Magazijnverbinding(
         }
 
         if (schema == "https") {
-            val gebreken = certificaatcontroleUit()
+            val gebreken = Certificaatcontrole(config).uitgezetDoor(MagazijnClient.CONFIG)
 
             require(gebreken.isEmpty()) {
                 "De client controleert het certificaat van het magazijn niet (${gebreken.joinToString()}): het token kan dan bij " +
@@ -93,31 +93,11 @@ class Magazijnverbinding(
         return checkNotNull(schema)
     }
 
-    /** De instellingen waarmee de REST-client elk certificaat of elke hostnaam accepteert. */
-    private fun certificaatcontroleUit(): List<String> {
-        val naam = tekst("$CLIENT.tls-configuration-name") ?: tekst("quarkus.rest-client.tls-configuration-name")
-        val tls = listOf("quarkus.tls") + naam?.let { listOf("quarkus.tls.$it", "quarkus.tls.\"$it\"") }.orEmpty()
-
-        val client = listOf("quarkus.rest-client", CLIENT)
-
-        return tls.map { "$it.trust-all" }.filter { schakelaar(it) == true } +
-            tls.map { "$it.hostname-verification-algorithm" }.filter { tekst(it).equals("NONE", ignoreCase = true) } +
-            client.map { "$it.verify-host" }.filter { schakelaar(it) == false } +
-            client.map { "$it.hostname-verifier" }.filter { tekst(it).orEmpty().endsWith("NoopHostnameVerifier") }
-    }
-
-    // Met de omzetting van Quarkus zelf: die leest ook `1`, `yes` en `on` als aan, en al het andere als uit.
-    private fun schakelaar(sleutel: String): Boolean? = config.getOptionalValue(sleutel, Boolean::class.javaObjectType).orElse(null)
-
-    private fun tekst(sleutel: String): String? = config.getOptionalValue(sleutel, String::class.java).map(String::trim).orElse(null)
-
     companion object {
         /** Greppable marker voor alert-routing; de operator-handleiding noemt de waarde, dus wijzig ze samen. */
         const val NIET_INGERICHT = "WACHTRIJ_NIET_INGERICHT"
 
         private const val PODNETWERK = "podnetwerk"
-
-        private const val CLIENT = "quarkus.rest-client.${MagazijnClient.CONFIG}"
 
         private val SCHEMAS = setOf("http", "https")
     }

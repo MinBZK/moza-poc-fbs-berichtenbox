@@ -102,14 +102,10 @@ class CertificatenResource(
 
         private val WACHTTIJD: Duration = Duration.ofSeconds(3)
 
-        // Korter dan de 30 dagen waarop automatische vernieuwing gewoonlijk begint: wie dat heeft
-        // ingericht, ziet de waarschuwing pas als het vernieuwen niet lukt.
-        private val BINNENKORT: Duration = Duration.ofDays(28)
-
         fun status(vanaf: Instant, tot: Instant, nu: Instant): Certificaat.StatusEnum = when {
             nu.isAfter(tot) -> Certificaat.StatusEnum.VERLOPEN
             nu.isBefore(vanaf) -> Certificaat.StatusEnum.NOG_NIET_GELDIG
-            nu.isAfter(tot.minus(BINNENKORT)) -> Certificaat.StatusEnum.VERLOOPT_BINNENKORT
+            verlooptBinnenkort(tot, nu) -> Certificaat.StatusEnum.VERLOOPT_BINNENKORT
             else -> Certificaat.StatusEnum.GELDIG
         }
     }

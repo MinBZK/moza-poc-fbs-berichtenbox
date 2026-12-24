@@ -68,6 +68,9 @@ class Testketen private constructor(val root: X509Certificate, val certificaat: 
 
         val alleenSleutelafspraak: Testketen by lazy { maak("anderku", OIN, listOf("-ext", "ku:c=keyAgreement")) }
 
+        /** Een keten voor een dienst op localhost, die het certificaat ook aan een client laat zien die de naam controleert. */
+        val localhost: Testketen by lazy { maak("localhost", OIN, listOf("-ext", "san=dns:localhost")) }
+
         /**
          * Eén bestand per keten per JVM. Een `QuarkusTestProfile` en de test zelf laden deze klasse in
          * verschillende classloaders; met een keten per classloader vertrouwt de dienst een andere
