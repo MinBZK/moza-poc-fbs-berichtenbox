@@ -19,6 +19,7 @@ import io.quarkus.test.security.TestSecurity
 import io.restassured.RestAssured.given
 import io.restassured.response.ValidatableResponse
 import nl.rijksoverheid.moz.fbs.beheerconsole.Portaal
+import nl.rijksoverheid.moz.fbs.beheerconsole.stelsel.Testketen
 import nl.rijksoverheid.moz.fbs.beheerconsole.toegang.Rolvertaling
 import nl.rijksoverheid.moz.fbs.beheerconsole.toegang.Testrollen
 import org.hamcrest.Matchers.containsString
@@ -31,21 +32,52 @@ import org.junit.jupiter.params.provider.CsvSource
 import org.junit.jupiter.params.provider.ValueSource
 import java.nio.file.Files
 import java.nio.file.Path
+import java.security.KeyStore
 import org.hamcrest.Matchers.equalTo as is_
 
-/** Het doorgeefluik naar de FSC-manager, over HTTP. */
-class NagebootstDoorgeefluik : QuarkusTestResourceLifecycleManager {
+/** De interne API van de FSC-manager: alleen met een clientcertificaat van de interne CA. */
+class NagebootsteManager : QuarkusTestResourceLifecycleManager {
 
     override fun start(): Map<String, String> {
         server.start()
 
-        return mapOf("quarkus.rest-client.contracten-doorgeefluik.url" to server.baseUrl())
+        return mapOf(
+            "quarkus.rest-client.fsc-manager.url" to "https://localhost:${server.httpsPort()}",
+            "quarkus.tls.fscmanager.key-store.p12.path" to opslag,
+            "quarkus.tls.fscmanager.key-store.p12.password" to WACHTWOORD,
+            "quarkus.tls.fscmanager.trust-store.p12.path" to vertrouwd,
+            "quarkus.tls.fscmanager.trust-store.p12.password" to WACHTWOORD,
+        )
     }
 
     override fun stop() = server.stop()
 
     companion object {
-        val server = WireMockServer(options().dynamicPort())
+        private const val WACHTWOORD = "wachtwoord"
+
+        private val opslag = bestand("sleutel") { keten ->
+            setKeyEntry("leaf", keten.sleutel, WACHTWOORD.toCharArray(), arrayOf(keten.certificaat, keten.root))
+        }
+
+        private val vertrouwd = bestand("ca") { keten -> setCertificateEntry("root", keten.root) }
+
+        val server = WireMockServer(
+            options().httpDisabled(true).dynamicHttpsPort().needClientAuth(true)
+                .keystoreType("PKCS12").keystorePath(opslag).keystorePassword(WACHTWOORD).keyManagerPassword(WACHTWOORD)
+                .trustStoreType("PKCS12").trustStorePath(vertrouwd).trustStorePassword(WACHTWOORD),
+        )
+
+        private fun bestand(naam: String, vul: KeyStore.(Testketen) -> Unit): String {
+            val pad = Files.createTempFile("fscmanager-$naam", ".p12").apply { toFile().deleteOnExit() }
+            val inhoud = KeyStore.getInstance("PKCS12").apply {
+                load(null, null)
+                vul(Testketen.localhost)
+            }
+
+            Files.newOutputStream(pad).use { inhoud.store(it, WACHTWOORD.toCharArray()) }
+
+            return pad.toString()
+        }
     }
 }
 
@@ -53,10 +85,10 @@ class ContractenProfiel : QuarkusTestProfile {
     override fun getConfigOverrides(): Map<String, String> = mapOf(
         Portaal.SLEUTEL to Portaal.MAGAZIJN,
         "beheerconsole.magazijn.beheerportaal-token" to TOKEN,
-        "quarkus.rest-client.contracten-doorgeefluik.read-timeout" to "500",
+        "quarkus.rest-client.fsc-manager.read-timeout" to "500",
     )
 
-    override fun testResources() = listOf(QuarkusTestProfile.TestResourceEntry(NagebootstDoorgeefluik::class.java))
+    override fun testResources() = listOf(QuarkusTestProfile.TestResourceEntry(NagebootsteManager::class.java))
 
     companion object {
         const val TOKEN = "testtoken-voor-de-beheerportaal-api-0123"
@@ -68,7 +100,7 @@ class ContractenProfiel : QuarkusTestProfile {
 @TestSecurity(user = "testgebruiker", roles = [Testrollen.MAGAZIJN_A_MEEKIJKER], augmentors = [Rolvertaling::class])
 class ContractenResourceTest {
 
-    private val manager = NagebootstDoorgeefluik.server
+    private val manager = NagebootsteManager.server
 
     private val spec = OpenApiValidationFilter("openapi/beheerconsole-api.yaml")
 
@@ -99,7 +131,8 @@ class ContractenResourceTest {
             1,
             getRequestedFor(urlPathEqualTo("/v1/contracts"))
                 .withQueryParam("limit", equalTo("1000"))
-                .withHeader("Authorization", equalTo("Bearer ${ContractenProfiel.TOKEN}")),
+                // Het token is voor het magazijn, niet voor de manager.
+                .withoutHeader("Authorization"),
         )
     }
 

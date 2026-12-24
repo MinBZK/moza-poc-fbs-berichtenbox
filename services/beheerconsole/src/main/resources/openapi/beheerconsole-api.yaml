@@ -113,8 +113,7 @@ tags:
     description: |
       De FSC-contracten van het eigen magazijn. Alleen in het magazijnportaal.
 
-      `GET /contracten` leest ze bij de FSC-manager van het magazijn, via een doorgeefluik dat alleen kan
-      lezen. Per afspraak (dezelfde soort, dienst en andere partij) staat er één regel, met het contract
+      `GET /contracten` leest ze bij de FSC-manager van het magazijn. Per afspraak (dezelfde soort, dienst en andere partij) staat er één regel, met het contract
       dat nu telt. Gaf de manager geen antwoord, dan volgt `502`, met dezelfde typen als bij de
       aanmeldingen.
     x-beheerportaal: magazijn

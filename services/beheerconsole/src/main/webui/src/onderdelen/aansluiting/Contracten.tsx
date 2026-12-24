@@ -39,7 +39,7 @@ export function Contracten() {
       <nldd-banner
         variant="neutral"
         text="De contracten zijn hier niet te zien"
-        supporting-text="Dit portaal heeft geen verbinding met een FSC-manager. Gebruikt je magazijn wel FSC, stel dan MAGAZIJN_CONTRACTEN_URL in."
+        supporting-text="Dit portaal heeft geen verbinding met een FSC-manager. Gebruikt je magazijn wel FSC, stel dan MAGAZIJN_FSC_MANAGER_URL in."
       />
     );
   }

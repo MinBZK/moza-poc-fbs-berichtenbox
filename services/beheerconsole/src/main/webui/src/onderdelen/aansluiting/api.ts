@@ -41,7 +41,7 @@ export interface Contractenlijst {
 
 export const haalContracten = () =>
   haalVanBron<Contractenlijst>("api/v1/contracten", {
-    configuratie: "het doorgeefluik naar de FSC-manager weigert het token; opnieuw proberen helpt niet",
+    configuratie: "de FSC-manager weigert het certificaat van het portaal; opnieuw proberen helpt niet",
     bron: "de FSC-manager gaf geen bruikbaar antwoord",
     portaal: "het portaal kon de contracten niet ophalen",
     vorm: "het antwoord was geen lijst met contracten; log mogelijk opnieuw in",

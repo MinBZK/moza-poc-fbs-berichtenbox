@@ -14,11 +14,10 @@ import java.net.URI
 import java.util.Optional
 
 /**
- * Hoe dit portaal zijn magazijn bereikt, en het doorgeefluik naar de FSC-manager ernaast. Beide krijgen
- * hetzelfde token, dus voor beide gelden dezelfde eisen. De start controleert de instellingen, zodat een verkeerde
+ * Hoe dit portaal zijn magazijn bereikt. De start controleert de instellingen, zodat een verkeerde
  * niet pas bij het eerste scherm opvalt:
- * - zonder adres start het portaal gewoon; de overige schermen werken. Zonder beheerpoort noemt de log
- *   [NIET_INGERICHT]; het doorgeefluik is er alleen voor een magazijn dat FSC gebruikt;
+ * - zonder adres start het portaal gewoon; de overige schermen werken, en de log noemt
+ *   [NIET_INGERICHT];
  * - een adres is een volledige `http(s)`-URL, in elk profiel;
  * - met een adres is buiten dev en test ook een token verplicht, want zonder weigert het magazijn
  *   elk verzoek;
@@ -28,8 +27,7 @@ import java.util.Optional
 @IfBuildProperty(name = Portaal.SLEUTEL, stringValue = Portaal.MAGAZIJN)
 @ApplicationScoped
 class Magazijnverbinding(
-    @ConfigProperty(name = "quarkus.rest-client.${MagazijnClient.CONFIG}.url") url: Optional<String>,
-    @ConfigProperty(name = "quarkus.rest-client.${ContractenClient.CONFIG}.url") contractenUrl: Optional<String>,
+    @ConfigProperty(name = "quarkus.rest-client.${MagazijnClient.CONFIG}.url") private val url: Optional<String>,
     @ConfigProperty(name = "beheerconsole.magazijn.beheerportaal-token") token: Optional<String>,
     @ConfigProperty(name = "beheerconsole.magazijn.beheerpoort-tls") tls: Optional<String>,
     @param:ConfigProperty(name = "quarkus.profile") private val profiel: String,
@@ -38,18 +36,13 @@ class Magazijnverbinding(
 
     private val log = Logger.getLogger(Magazijnverbinding::class.java)
 
-    private val beheerpoort = Adres("MAGAZIJN_BEHEERPOORT_URL", MagazijnClient.CONFIG, url.orElse(""))
-
-    private val contracten = Adres("MAGAZIJN_CONTRACTEN_URL", ContractenClient.CONFIG, contractenUrl.orElse(""))
+    private val adres = url.map(String::trim).orElse("")
 
     private val geheim = token.map(String::trim).orElse("")
 
     private val transport = tls.map(String::trim).orElse("")
 
-    val ingericht: Boolean = beheerpoort.gezet
-
-    /** Is er een doorgeefluik naar de FSC-manager? */
-    val contractenIngericht: Boolean = contracten.gezet
+    val ingericht: Boolean = adres.isNotEmpty()
 
     /** De waarde van de `Authorization`-header; `null` zonder token, dan stuurt het portaal er geen. */
     val autorisatie: String? = if (geheim.isEmpty()) null else "Bearer $geheim"
@@ -57,25 +50,23 @@ class Magazijnverbinding(
     fun controleer(@Observes start: StartupEvent) {
         if (!ingericht) {
             log.warnf("%s: geen MAGAZIJN_BEHEERPOORT_URL; de wachtrij en de instellingen van het magazijn zijn niet te zien", NIET_INGERICHT)
+
+            return
         }
 
-        listOf(beheerpoort, contracten).filter(Adres::gezet).forEach(::controleer)
-    }
-
-    private fun controleer(adres: Adres) {
-        val schema = adres.schema()
+        val schema = schema()
 
         if (profiel in BeheerpoortToegang.PROFIELEN_ZONDER_TOKEN) return
 
         require(geheim.isNotEmpty()) {
-            "${adres.instelling} is gezet zonder BEHEERPORTAAL_TOKEN: elk verzoek wordt dan geweigerd"
+            "MAGAZIJN_BEHEERPOORT_URL is gezet zonder BEHEERPORTAAL_TOKEN: het magazijn weigert dan elk verzoek"
         }
 
         if (schema == "https") {
-            val gebreken = certificaatcontroleUit("quarkus.rest-client.${adres.client}")
+            val gebreken = Certificaatcontrole(config).uitgezetDoor(MagazijnClient.CONFIG)
 
             require(gebreken.isEmpty()) {
-                "De client controleert het certificaat op ${adres.instelling} niet (${gebreken.joinToString()}): het token kan dan bij " +
+                "De client controleert het certificaat van het magazijn niet (${gebreken.joinToString()}): het token kan dan bij " +
                     "een ander terechtkomen. Leg de uitgever van het certificaat vast met quarkus.tls.<naam>.trust-store."
             }
 
@@ -83,46 +74,23 @@ class Magazijnverbinding(
         }
 
         require(transport == PODNETWERK) {
-            "${adres.instelling} begint niet met https://: het token gaat dan leesbaar over het netwerk. Gebruik " +
+            "MAGAZIJN_BEHEERPOORT_URL begint niet met https://: het token gaat dan leesbaar over het netwerk. Gebruik " +
                 "https, of zet FBS_BEHEERPOORT_TLS=$PODNETWERK als dat bewust is."
         }
 
-        log.warnf("%s: het token gaat zonder TLS over het pod-netwerk (%s)", BeheerpoortTransport.ONVERSLEUTELD, adres.instelling)
+        log.warnf("%s: het token voor het magazijn gaat zonder TLS over het pod-netwerk", BeheerpoortTransport.ONVERSLEUTELD)
     }
 
-    /** De instellingen waarmee de REST-client elk certificaat of elke hostnaam accepteert. */
-    private fun certificaatcontroleUit(client: String): List<String> {
-        val naam = tekst("$client.tls-configuration-name") ?: tekst("quarkus.rest-client.tls-configuration-name")
-        val tls = listOf("quarkus.tls") + naam?.let { listOf("quarkus.tls.$it", "quarkus.tls.\"$it\"") }.orEmpty()
+    // Op de waarde zoals de client hem leest, dus zonder trim: een newline eromheen maakt het adres onbruikbaar.
+    private fun schema(): String {
+        val gelezen = runCatching { URI(url.orElse("")) }.getOrNull()
+        val schema = gelezen?.scheme?.lowercase()
 
-        val clients = listOf("quarkus.rest-client", client)
-
-        return tls.map { "$it.trust-all" }.filter { schakelaar(it) == true } +
-            tls.map { "$it.hostname-verification-algorithm" }.filter { tekst(it).equals("NONE", ignoreCase = true) } +
-            clients.map { "$it.verify-host" }.filter { schakelaar(it) == false } +
-            clients.map { "$it.hostname-verifier" }.filter { tekst(it).orEmpty().endsWith("NoopHostnameVerifier") }
-    }
-
-    // Met de omzetting van Quarkus zelf: die leest ook `1`, `yes` en `on` als aan, en al het andere als uit.
-    private fun schakelaar(sleutel: String): Boolean? = config.getOptionalValue(sleutel, Boolean::class.javaObjectType).orElse(null)
-
-    private fun tekst(sleutel: String): String? = config.getOptionalValue(sleutel, String::class.java).map(String::trim).orElse(null)
-
-    /** Een adres dat het token krijgt: de omgevingsvariabele, de REST-client die hem leest, en de waarde. */
-    private class Adres(val instelling: String, val client: String, private val url: String) {
-        val gezet: Boolean = url.isNotBlank()
-
-        // Op de waarde zoals de client hem leest, dus zonder trim: een newline eromheen maakt het adres onbruikbaar.
-        fun schema(): String {
-            val gelezen = runCatching { URI(url) }.getOrNull()
-            val schema = gelezen?.scheme?.lowercase()
-
-            require(schema in SCHEMAS && !gelezen?.host.isNullOrEmpty()) {
-                "$instelling is geen volledige URL: verwacht http(s)://<host>:<poort>, zonder witruimte eromheen"
-            }
-
-            return checkNotNull(schema)
+        require(schema in SCHEMAS && !gelezen?.host.isNullOrEmpty()) {
+            "MAGAZIJN_BEHEERPOORT_URL is geen volledige URL: verwacht http(s)://<host>:<poort>, zonder witruimte eromheen"
         }
+
+        return checkNotNull(schema)
     }
 
     companion object {

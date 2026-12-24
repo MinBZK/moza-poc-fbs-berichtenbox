@@ -29,7 +29,7 @@ test("zonder verbinding met een manager is er een neutrale melding en geen oorde
   bootsApiNa(() => json({ ingericht: false, contracten: [] }));
 
   expect(banners(await toon(<Contracten />))).toEqual([
-    ["neutral", "De contracten zijn hier niet te zien", expect.stringContaining("MAGAZIJN_CONTRACTEN_URL")],
+    ["neutral", "De contracten zijn hier niet te zien", expect.stringContaining("MAGAZIJN_FSC_MANAGER_URL")],
   ]);
 });
 
@@ -80,6 +80,6 @@ test("een fout toont de melding en geen oordeel", async () => {
 
   const scherm = await toon(<Contracten />);
 
-  expect(banners(scherm)).toEqual([["critical", "De contracten zijn niet opgehaald", expect.stringContaining("weigert het token")]]);
+  expect(banners(scherm)).toEqual([["critical", "De contracten zijn niet opgehaald", expect.stringContaining("weigert het certificaat van het portaal")]]);
   expect(tekst(scherm)).not.toContain("worden opgehaald");
 });

@@ -15,7 +15,7 @@ class Magazijnlezer(
 
     /** [wat] is het onderdeel zoals de log het noemt, met een hoofdletter. */
     fun <T : Any> lees(wat: String, vraag: MagazijnClient.(autorisatie: String?) -> T?): T {
-        val bron = Bronlezer(BRON, wat)
+        val bron = bron(wat)
 
         if (!verbinding.ingericht) throw bron.configuratiefout("is niet ingesteld (MAGAZIJN_BEHEERPOORT_URL)")
 
@@ -23,9 +23,7 @@ class Magazijnlezer(
     }
 
     /** Een verplicht veld uit het antwoord. */
-    fun <T : Any> verplicht(wat: String, waarde: T?): T = Bronlezer(BRON, wat).verplicht(waarde)
+    fun <T : Any> verplicht(wat: String, waarde: T?): T = bron(wat).verplicht(waarde)
 
-    private companion object {
-        const val BRON = "Het magazijn"
-    }
+    private fun bron(wat: String) = Bronlezer("Het magazijn", wat, "het token (BEHEERPORTAAL_TOKEN)")
 }

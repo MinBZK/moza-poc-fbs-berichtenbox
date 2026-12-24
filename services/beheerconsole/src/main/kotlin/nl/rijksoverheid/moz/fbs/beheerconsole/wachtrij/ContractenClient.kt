@@ -2,18 +2,16 @@ package nl.rijksoverheid.moz.fbs.beheerconsole.wachtrij
 
 import com.fasterxml.jackson.annotation.JsonProperty
 import jakarta.ws.rs.GET
-import jakarta.ws.rs.HeaderParam
 import jakarta.ws.rs.Path
 import jakarta.ws.rs.Produces
 import jakarta.ws.rs.QueryParam
-import jakarta.ws.rs.core.HttpHeaders
 import jakarta.ws.rs.core.MediaType
 import org.eclipse.microprofile.rest.client.inject.RegisterRestClient
 
 /**
- * De contracten van de FSC-manager naast het magazijn, gelezen via het alleen-lezen doorgeefluik
- * (`beheer/contracten-doorgeefluik`). Het portaal heeft bewust geen certificaat voor de manager: daarmee
- * zou het ook contracten kunnen tekenen en intrekken. De velden zijn die van OpenFSC v2.5.2.
+ * De contracten bij de FSC-manager van het magazijn, over mTLS. Alleen lezen: het certificaat van het portaal
+ * mag bij de manager ook contracten tekenen en intrekken, dus een methode die iets wijzigt hoort hier niet.
+ * De velden zijn die van OpenFSC v2.5.2.
  */
 @RegisterRestClient(configKey = ContractenClient.CONFIG)
 @Path("/v1/contracts")
@@ -21,13 +19,10 @@ interface ContractenClient {
 
     @GET
     @Produces(MediaType.APPLICATION_JSON)
-    fun contracten(
-        @HeaderParam(HttpHeaders.AUTHORIZATION) autorisatie: String?,
-        @QueryParam("limit") maximum: Int,
-    ): FscContracten?
+    fun contracten(@QueryParam("limit") maximum: Int): FscContracten?
 
     companion object {
-        const val CONFIG = "contracten-doorgeefluik"
+        const val CONFIG = "fsc-manager"
     }
 }
 

@@ -9,9 +9,10 @@ import org.jboss.logging.Logger
 
 /**
  * Maakt van elke mislukking bij het lezen van een bron een 502 die zegt of opnieuw proberen zin heeft.
- * [bron] is de bron in een zin, zoals "Het magazijn"; [wat] het onderdeel zoals de log het noemt.
+ * [bron] is de bron in een zin, zoals "Het magazijn"; [wat] het onderdeel zoals de log het noemt, en
+ * [toegangsmiddel] waarmee het portaal zich daar meldt.
  */
-class Bronlezer(private val bron: String, private val wat: String) {
+class Bronlezer(private val bron: String, private val wat: String, private val toegangsmiddel: String) {
 
     private val log = Logger.getLogger(Bronlezer::class.java)
 
@@ -32,7 +33,7 @@ class Bronlezer(private val bron: String, private val wat: String) {
         bronfout(Foutcode.CONFIGURATIE_MISMATCH, fout, oorzaak)
 
     private fun foutantwoord(e: WebApplicationException): FbsFoutException = when (val status = e.response.status) {
-        UNAUTHORIZED, FORBIDDEN -> configuratiefout("weigert het token (HTTP $status, BEHEERPORTAAL_TOKEN)", e)
+        UNAUTHORIZED, FORBIDDEN -> configuratiefout("weigert $toegangsmiddel (HTTP $status)", e)
         // De client meldt een body die hij niet kan lezen met de status van het antwoord zelf.
         in GESLAAGD -> ketenfout("gaf een onleesbaar antwoord", e)
         else -> ketenfout("antwoordde met HTTP $status", e)

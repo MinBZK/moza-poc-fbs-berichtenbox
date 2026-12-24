@@ -23,18 +23,10 @@ class MagazijnverbindingTest {
         tls: String? = null,
         profiel: String = "prod",
         ingesteld: Map<String, String> = emptyMap(),
-        contracten: String? = null,
     ): Magazijnverbinding {
         val config = SmallRyeConfigBuilder().withDefaultValues(ingesteld).build()
 
-        return Magazijnverbinding(
-            Optional.ofNullable(url),
-            Optional.ofNullable(contracten),
-            Optional.ofNullable(token),
-            Optional.ofNullable(tls),
-            profiel,
-            config,
-        )
+        return Magazijnverbinding(Optional.ofNullable(url), Optional.ofNullable(token), Optional.ofNullable(tls), profiel, config)
     }
 
     private fun startlog(verbinding: Magazijnverbinding): String = Logvanger().use { logvanger ->
@@ -145,39 +137,6 @@ class MagazijnverbindingTest {
         assertDoesNotThrow { verbinding.controleer(StartupEvent()) }
         assertTrue(verbinding.ingericht)
         assertNull(verbinding.autorisatie)
-    }
-
-    // Het doorgeefluik krijgt hetzelfde token, dus ook een adres daarvoor mag het niet laten uitlekken.
-    @ParameterizedTest
-    @ValueSource(strings = ["", HTTPS])
-    fun `voor het doorgeefluik gelden dezelfde eisen, met of zonder beheerpoort`(beheerpoort: String) {
-        fun fout(contracten: String, token: String? = TOKEN, tls: String? = null, ingesteld: Map<String, String> = emptyMap()) =
-            assertThrows<IllegalArgumentException> {
-                verbinding(beheerpoort, token, tls, ingesteld = ingesteld, contracten = contracten).controleer(StartupEvent())
-            }.message.orEmpty()
-
-        val onveilig = mapOf("quarkus.rest-client.contracten-doorgeefluik.verify-host" to "false")
-
-        assertTrue("MAGAZIJN_CONTRACTEN_URL is geen volledige URL" in fout("doorgeefluik:9180"))
-        assertTrue("MAGAZIJN_CONTRACTEN_URL begint niet met https://" in fout("http://doorgeefluik:9180"))
-        assertTrue("contracten-doorgeefluik.verify-host" in fout("https://doorgeefluik:9180", ingesteld = onveilig))
-        assertTrue("BEHEERPORTAAL_TOKEN" in fout("https://doorgeefluik:9180", token = null))
-    }
-
-    @Test
-    fun `het doorgeefluik is ingericht zodra er een adres is, los van de beheerpoort`() {
-        assertFalse(verbinding(HTTPS, TOKEN).contractenIngericht)
-        assertFalse(verbinding(HTTPS, TOKEN, contracten = " ").contractenIngericht)
-
-        val alleenContracten = verbinding(null, TOKEN, "podnetwerk", contracten = "http://doorgeefluik:9180")
-
-        assertTrue(alleenContracten.contractenIngericht)
-        assertFalse(alleenContracten.ingericht)
-
-        val log = startlog(alleenContracten)
-
-        assertTrue("BEHEERPOORT_ONVERSLEUTELD" in log && "MAGAZIJN_CONTRACTEN_URL" in log, log)
-        assertTrue("WACHTRIJ_NIET_INGERICHT" in log, log)
     }
 
     @Test

@@ -81,7 +81,7 @@ class MagazijnportaalTest {
 
     @Test
     @TestSecurity(user = "meekijker", roles = [Testrollen.MAGAZIJN_A_MEEKIJKER], augmentors = [Rolvertaling::class])
-    fun `zonder doorgeefluik zijn de contracten niet ingericht, en dat is geen fout`() {
+    fun `zonder FSC-manager zijn de contracten niet ingericht, en dat is geen fout`() {
         given().filter(OpenApiValidationFilter("openapi/beheerconsole-api.yaml"))
             .`when`().get("/api/v1/contracten").then()
             .statusCode(200)

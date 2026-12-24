@@ -26,7 +26,7 @@ class ContractoverzichtTest {
 
     private val nu = Instant.parse("2027-01-01T00:00:00Z")
 
-    private val overzicht = Contractoverzicht(EIGEN, Bronlezer("De FSC-manager", "Contracten"), nu)
+    private val overzicht = Contractoverzicht(EIGEN, Bronlezer("De FSC-manager", "Contracten", "het certificaat"), nu)
 
     private fun dag(dagen: Long) = nu.epochSecond + dagen * 86_400
 

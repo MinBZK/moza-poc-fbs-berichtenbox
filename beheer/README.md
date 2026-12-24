@@ -10,7 +10,6 @@ en Grafana draaien daar mee, zie §9b van [`docs/demo-runbook.md`](../docs/demo-
 | `dashboards/berichtenmagazijn.json` | Grafana-dashboard "Berichtenmagazijn"; kies bij *Magazijn* welk magazijn je bekijkt (de OIN) |
 | `dashboards/stelselregister.json` | Grafana-dashboard "Stelselregister" |
 | `meldingen/<dienst>.yml` | Prometheus-alertregels per dienst (`rule_files`, of als Mimir/Grafana-regelgroep) |
-| `contracten-doorgeefluik/` | Alleen-lezen doorgeefluik tussen het magazijnportaal en de FSC-manager |
 | `meldingen/toetsen.yml` | De toetsen van die regels, voor `promtool test rules` |
 
 Elk dashboard heeft verkeer, duur, fouten en beschikbaarheid, en daaronder de meetwaarden van het

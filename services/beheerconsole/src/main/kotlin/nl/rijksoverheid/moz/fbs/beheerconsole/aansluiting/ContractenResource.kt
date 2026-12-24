@@ -12,7 +12,7 @@ import nl.rijksoverheid.moz.fbs.beheerconsole.toegang.MagazijnRolvoorvoegsel
 import nl.rijksoverheid.moz.fbs.beheerconsole.toegang.Rol
 import nl.rijksoverheid.moz.fbs.beheerconsole.wachtrij.Bronlezer
 import nl.rijksoverheid.moz.fbs.beheerconsole.wachtrij.ContractenClient
-import nl.rijksoverheid.moz.fbs.beheerconsole.wachtrij.Magazijnverbinding
+import nl.rijksoverheid.moz.fbs.beheerconsole.wachtrij.Managerverbinding
 import org.eclipse.microprofile.rest.client.inject.RestClient
 import java.time.Clock
 
@@ -23,19 +23,19 @@ import java.time.Clock
 @IfBuildProperty(name = Portaal.SLEUTEL, stringValue = Portaal.MAGAZIJN)
 @RolesAllowed(Rol.MEEKIJKER)
 class ContractenResource(
-    @param:RestClient private val doorgeefluik: ContractenClient,
-    private val verbinding: Magazijnverbinding,
+    @param:RestClient private val manager: ContractenClient,
+    private val verbinding: Managerverbinding,
     private val magazijn: MagazijnRolvoorvoegsel,
     private val klok: Clock,
 ) : ContractenApi {
 
-    private val bron = Bronlezer("De FSC-manager", "Contracten")
+    private val bron = Bronlezer("De FSC-manager", "Contracten", "het certificaat van het portaal")
 
     override fun getContracten(): Contractenlijst =
-        Contractenlijst(verbinding.contractenIngericht, if (verbinding.contractenIngericht) lees() else emptyList(), LINKS)
+        Contractenlijst(verbinding.ingericht, if (verbinding.ingericht) lees() else emptyList(), LINKS)
 
     private fun lees(): List<Contract> {
-        val contracten = bron.verplicht(bron.lees { doorgeefluik.contracten(verbinding.autorisatie, MAXIMUM) }.contracts)
+        val contracten = bron.verplicht(bron.lees { manager.contracten(MAXIMUM) }.contracts)
 
         // De manager bladert in v2.5.2 niet betrouwbaar. Een volle pagina kan dus afgekapt zijn, en dan
         // mist misschien juist het contract dat verlopen is.
