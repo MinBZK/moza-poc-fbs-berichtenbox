@@ -9,6 +9,7 @@ test("elk scherm staat onder zijn eigen pad, met zijn rol", () => {
     ["/aanleveren", "Bericht aanleveren", "beheerder"],
     ["/aansluiting", "Aansluiting", "meekijker"],
     ["/afhankelijkheden", "Afhankelijkheden", "meekijker"],
+    ["/wissen", "Wissen", "meekijker"],
     ["/meldingen", "Meldingen", "meekijker"],
     ["/handelingen", "Handelingen", ["beheerder", "logboekinzage"]],
   ]);

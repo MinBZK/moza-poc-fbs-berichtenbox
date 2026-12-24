@@ -47,7 +47,7 @@ class StelselportaalTest {
         assertEquals(setOf("Stelsel", "Ik", "Meldingen", "Specificatie"), spec.tags)
         assertTrue("schemas/Stelseloverzicht" in spec.componenten)
         assertTrue("responses/BadGateway" in spec.componenten)
-        assertTrue(spec.componenten.none { "Aanmelding" in it || "Aansluiting" in it || "Afhankelijkhe" in it }, spec.componenten.toString())
+        assertTrue(spec.componenten.none { "Aanmelding" in it || "Aansluiting" in it || "Afhankelijkhe" in it || "schemas/Wis" in it }, spec.componenten.toString())
     }
 
     @Test
@@ -59,6 +59,7 @@ class StelselportaalTest {
     fun `de aansluiting van een magazijn ontbreekt`() {
         given().`when`().get("/api/v1/aansluiting").then().statusCode(404)
         given().`when`().get("/api/v1/afhankelijkheden").then().statusCode(404)
+        given().`when`().get("/api/v1/wissen").then().statusCode(404)
         given().`when`().get("/api/v1/certificaten").then().statusCode(404)
         given().`when`().get("/api/v1/contracten").then().statusCode(404)
         given().`when`().get("/api/v1/instellingen").then().statusCode(404)
@@ -85,6 +86,7 @@ class StelselportaalTest {
         assertFalse("Beheer berichtenmagazijn" in app, "het magazijnportaal zit in de bundel")
         assertFalse("api/v1/aanmeldingen" in app, "de bundel leest de wachtrij van een magazijn")
         assertFalse("api/v1/aansluiting" in app, "de bundel leest de aansluiting van een magazijn")
+        assertFalse("api/v1/wissen" in app, "de bundel leest het wissen van een magazijn")
         assertFalse("api/v1/afhankelijkheden" in app, "de bundel leest de afhankelijkheden van een magazijn")
         assertFalse("api/v1/contracten" in app, "de bundel leest de contracten van een magazijn")
         assertFalse("api/v1/certificaten" in app, "de bundel leest de certificaten van een magazijn")
