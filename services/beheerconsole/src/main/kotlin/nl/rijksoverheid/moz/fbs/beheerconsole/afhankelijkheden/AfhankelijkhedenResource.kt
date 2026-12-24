@@ -11,7 +11,9 @@ import nl.rijksoverheid.moz.fbs.beheerconsole.api.model.Links
 import nl.rijksoverheid.moz.fbs.beheerconsole.toegang.MagazijnRolvoorvoegsel
 import nl.rijksoverheid.moz.fbs.beheerconsole.toegang.Rol
 import nl.rijksoverheid.moz.fbs.beheerconsole.wachtrij.Bronlezer
+import nl.rijksoverheid.moz.fbs.common.FoutBeschrijving
 import org.eclipse.microprofile.rest.client.inject.RestClient
+import org.jboss.logging.Logger
 
 /**
  * Of de diensten die het eigen magazijn aanroept bereikbaar zijn, volgens de meetgegevens in Prometheus. De
@@ -25,6 +27,8 @@ class AfhankelijkhedenResource(
     private val magazijn: MagazijnRolvoorvoegsel,
 ) : AfhankelijkhedenApi {
 
+    private val log = Logger.getLogger(AfhankelijkhedenResource::class.java)
+
     private val bron = Bronlezer("Prometheus", "Afhankelijkheden", "het portaal")
 
     override fun getAfhankelijkheden(): Afhankelijkhedenlijst =
@@ -37,15 +41,20 @@ class AfhankelijkhedenResource(
         if (antwoord.status != "success" || antwoord.data?.resultType != "vector") throw bron.ketenfout("gaf geen geslaagd antwoord")
 
         // Zo meldt Prometheus dat een deel van de gegevens ontbreekt, en dan kan juist de storing ontbreken.
-        if (!antwoord.warnings.isNullOrEmpty()) throw bron.ketenfout("gaf een onvolledig antwoord, met waarschuwingen")
+        if (!antwoord.warnings.isNullOrEmpty()) {
+            log.warnf("Prometheus waarschuwde: %s", FoutBeschrijving.saneer(antwoord.warnings.first(), MAX_WAARSCHUWING))
+
+            throw bron.ketenfout("gaf een onvolledig antwoord, met waarschuwingen")
+        }
 
         return Bereikbaarheid(bron).van(bron.verplicht(antwoord.data.result))
     }
 
     /**
      * `increase` rekent door op oude metingen, dus een magazijn dat wegvalt zou nog een kwartier bereikbaar lijken.
-     * Daarom telt een reeks alleen met een [VERS]e meting. De terugval op 0 is voor een magazijn dat net start:
-     * `increase` geeft pas iets bij twee metingen.
+     * Daarom moet minstens één pod een meting binnen [VERS] hebben. Tellingen van een pod die weg is, blijven het
+     * kwartier meetellen, zodat een herstart een storing niet wist. De terugval op 0 is voor een magazijn dat net
+     * start: `increase` geeft pas iets bij twee metingen.
      */
     private fun vraag(): String {
         val omgeving = verbinding.omgeving.replace("\\", "\\\\").replace("\"", "\\\"")
@@ -62,6 +71,8 @@ class AfhankelijkhedenResource(
 
         /** Ruimer dan een gemiste scrape. */
         const val VERS = "2m"
+
+        const val MAX_WAARSCHUWING = 300
 
         val LINKS = Links(Link("/api/v1/afhankelijkheden"))
     }

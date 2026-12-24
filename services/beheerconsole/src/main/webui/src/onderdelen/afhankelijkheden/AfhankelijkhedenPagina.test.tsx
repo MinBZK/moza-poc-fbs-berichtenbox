@@ -49,6 +49,7 @@ test("elke stand heeft zijn eigen tekst, en een onbekende dienst of oorzaak blij
     { naam: "notificatie", stand: "STORING_BIJ_DIENST", percentageMislukt: 100, oorzaak: "timeout" },
     { naam: "archief", stand: "FOUT_IN_KOPPELING", percentageMislukt: 100, oorzaak: "nieuw" },
     { naam: "postkamer", stand: "FOUT_IN_KOPPELING", percentageMislukt: 100, oorzaak: "netwerkfout" },
+    { naam: "balie", stand: "FOUT_IN_KOPPELING", percentageMislukt: 100, oorzaak: "http_fout" },
     { naam: "receptie", stand: "STORING_BIJ_DIENST", percentageMislukt: 100, oorzaak: "netwerkfout" },
     { naam: "register", stand: "GEEN_AANROEPEN" },
   );
@@ -59,8 +60,9 @@ test("elke stand heeft zijn eigen tekst, en een onbekende dienst of oorzaak blij
     ["Notificatieservice", expect.stringContaining("notificatie"), "Storing bij de dienst", "Er kwam niet op tijd een antwoord"],
     ["archief", null, "Fout in de eigen koppeling", "Oorzaak: nieuw"],
     ["postkamer", null, "Fout in de eigen koppeling", "Er kwam geen verbinding tot stand, of ze viel weg"],
+    ["balie", null, "Fout in de eigen koppeling", expect.stringContaining("nam het verzoek niet aan")],
     ["receptie", null, "Storing bij de dienst", expect.stringContaining("Controleer ook of het ingestelde adres klopt")],
-    ["register", null, "Niet bekend", "Er waren geen aanroepen"],
+    ["register", null, "Niet bekend", expect.stringContaining("geen aanroepen gemeten")],
   ]);
   expect(tekst(scherm)).toContain("Gemeten in de omgeving test.");
 });

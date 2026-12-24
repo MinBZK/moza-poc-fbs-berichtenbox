@@ -16,7 +16,7 @@ import { haalAfhankelijkheden, type Afhankelijkheid, type Afhankelijkhedenlijst 
 const DIENSTEN: Record<string, [naam: string, gevolg: string]> = {
   profielservice: ["Profielservice", "Zonder deze dienst lukt het aanleveren van berichten aan burgers en bedrijven niet"],
   aanmeld: ["Berichtenuitvraag", "Lukt het aanmelden niet, dan ziet de ontvanger een nieuw bericht pas na opnieuw ophalen"],
-  notificatie: ["Notificatieservice", "Zonder deze dienst komt de notificatie later, of na te veel pogingen niet"],
+  notificatie: ["Notificatieservice", "Lukt het aanmelden niet, dan komt de notificatie later of helemaal niet"],
 };
 
 const OORZAKEN: Record<string, string> = {
@@ -38,11 +38,16 @@ const oorzaak = (a: Afhankelijkheid) => (a.oorzaak ? (OORZAKEN[a.oorzaak] ?? `Oo
 const oorzaakBijDienst = (a: Afhankelijkheid) =>
   a.oorzaak === "netwerkfout" ? `${OORZAKEN.netwerkfout}. Controleer ook of het ingestelde adres klopt` : oorzaak(a);
 
+const oorzaakInKoppeling = (a: Afhankelijkheid) =>
+  a.oorzaak === "http_fout"
+    ? "De dienst nam het verzoek niet aan. Controleer het adres, de toegang en het contract"
+    : oorzaak(a);
+
 const STAND: Record<Afhankelijkheid["stand"], (a: Afhankelijkheid) => [stand: string, toelichting?: string]> = {
   BEREIKBAAR: (a) => ["Bereikbaar", a.percentageMislukt ? `${a.percentageMislukt}% van de aanroepen mislukte` : undefined],
   STORING_BIJ_DIENST: (a) => ["Storing bij de dienst", oorzaakBijDienst(a)],
-  FOUT_IN_KOPPELING: (a) => ["Fout in de eigen koppeling", oorzaak(a)],
-  GEEN_AANROEPEN: () => ["Niet bekend", "Er waren geen aanroepen"],
+  FOUT_IN_KOPPELING: (a) => ["Fout in de eigen koppeling", oorzaakInKoppeling(a)],
+  GEEN_AANROEPEN: () => ["Niet bekend", "Er zijn geen aanroepen gemeten; kort na een start van het magazijn kunnen de eerste ontbreken"],
 };
 
 export function AfhankelijkhedenPagina() {

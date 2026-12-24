@@ -29,12 +29,15 @@ import org.hamcrest.Matchers.contains
 import org.hamcrest.Matchers.containsString
 import org.hamcrest.Matchers.empty
 import org.hamcrest.Matchers.not
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.CsvSource
 import org.junit.jupiter.params.provider.MethodSource
 import org.hamcrest.Matchers.equalTo as is_
+import java.nio.file.Path
+import kotlin.io.path.readText
 
 /** Prometheus over HTTP, zodat ook te zien is wat er van de vraag aankomt. */
 class NagebootstePrometheus : QuarkusTestResourceLifecycleManager {
@@ -133,6 +136,18 @@ class AfhankelijkhedenResourceTest {
     @MethodSource("onbruikbaar")
     fun `een onbruikbaar antwoord wordt een 502`(body: String) {
         lees(okJson(body)).statusCode(502).body("type", is_("urn:fbs:fout:keten-fout")).body(not(containsString("geheime-waarschuwing")))
+    }
+
+    // Promtool rekent daar na wat de vraag betekent, dus het moet dezelfde vraag zijn.
+    @Test
+    fun `de toets in beheer rekent deze vraag na`() {
+        lees(antwoord()).statusCode(200)
+
+        val vraag = prometheus.findAll(getRequestedFor(urlPathEqualTo(PAD))).single().queryParameter("query").firstValue()
+            .replace("te\\\\\\\"st", "test")
+            .replace(Testrollen.MAGAZIJN_A, "1")
+
+        assertTrue("'$vraag'" in Path.of("../../beheer/meldingen/toetsen.yml").readText(), vraag)
     }
 
     @Test

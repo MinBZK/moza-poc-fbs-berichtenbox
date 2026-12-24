@@ -20,7 +20,8 @@ import java.util.Optional
  * mogen ontbreken; een adres dat er wel is en niet klopt, houdt de start tegen.
  *
  * Prometheus zonder TLS mag, want er gaan geen geheimen of persoonsgegevens over; wie op het netwerk zit, kan
- * de getoonde stand dan wel vervalsen. Elke start buiten dev en test logt daarom [ONVERSLEUTELD].
+ * de getoonde stand dan wel vervalsen. Elke start buiten dev en test logt daarom [ONVERSLEUTELD]. Met TLS moet
+ * de client het certificaat controleren, anders start het portaal niet.
  */
 @IfBuildProperty(name = Portaal.SLEUTEL, stringValue = Portaal.MAGAZIJN)
 @ApplicationScoped
@@ -79,7 +80,7 @@ class Monitoringverbinding(
             "$instelling is geen volledige URL: verwacht http(s)://<host>:<poort>, zonder witruimte eromheen"
         }
 
-        // Het adres van Grafana gaat naar de browser van elke gebruiker.
+        // Het adres van Grafana gaat naar de browser van elke gebruiker, en bij Prometheus logt het portaal niet in.
         require(gelezen?.rawUserInfo == null) { "$instelling bevat een gebruikersnaam of wachtwoord; dat kan hier niet" }
     }
 

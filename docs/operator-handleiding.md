@@ -385,11 +385,17 @@ de monitoring toe, en geef Prometheus geen publiek adres. Met een `http`-adres k
 getoonde stand vervalsen; de start logt dan `PROMETHEUS_ONVERSLEUTELD`. Bij `MEETGEGEVENS_OMGEVING_ONBEKEND`
 ontbreekt de omgeving, en kunnen cijfers van twee omgevingen door elkaar lopen.
 
+Heeft Prometheus een certificaat van een eigen CA, zet dan samen
+`QUARKUS_REST_CLIENT_PROMETHEUS_TLS_CONFIGURATION_NAME=monitoring` en
+`QUARKUS_TLS_MONITORING_TRUST_STORE_PEM_CERTS=<bestand>`. Buiten dev en test start het portaal niet als de
+controle van het certificaat uit staat, en nergens met een gebruikersnaam of wachtwoord in een van beide adressen.
+
 Het scherm toont een storing al na één mislukte aanroep zonder geslaagde. De meldingen gaan pas af bij minstens
 drie mislukkingen die het hele kwartier duren, dus een storing op het scherm zonder melding kan kloppen.
 
 Zegt het scherm dat er geen meetgegevens zijn, controleer dan of `FBS_MEETGEGEVENS_OMGEVING` gelijk is aan
-die van het magazijn, en of Prometheus het magazijn leest.
+die van het magazijn, en of Prometheus het magazijn
+minstens elke minuut leest: het scherm eist een meting van de laatste twee minuten.
 
 Een uitzondering onder *Instellingen* die pas na de start verandert, ziet het scherm na de volgende start: het magazijn
 beoordeelt zijn instellingen dan.

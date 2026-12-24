@@ -19,6 +19,7 @@ import org.junit.jupiter.params.provider.NullSource
 import org.junit.jupiter.params.provider.ValueSource
 import java.nio.file.Path
 import java.util.Optional
+import kotlin.io.path.readText
 
 class MonitoringverbindingTest {
 
@@ -74,26 +75,35 @@ class MonitoringverbindingTest {
         "HTTP://prometheus:9090, test, staging, PROMETHEUS_ONVERSLEUTELD",
         "https://prometheus, onbekend, prod, MEETGEGEVENS_OMGEVING_ONBEKEND",
         "https://prometheus, test, prod,",
+        "http://prometheus:9090, onbekend, prod, MEETGEGEVENS_OMGEVING_ONBEKEND PROMETHEUS_ONVERSLEUTELD",
         "http://prometheus:9090, onbekend, dev,",
         "http://prometheus:9090, onbekend, test,",
         ", onbekend, prod,",
     )
-    fun `de start waarschuwt voor een verbinding zonder TLS en voor een onbekende omgeving`(adres: String?, omgeving: String, profiel: String, marker: String?) {
+    fun `de start waarschuwt voor een verbinding zonder TLS en voor een onbekende omgeving`(adres: String?, omgeving: String, profiel: String, markers: String?) {
         val tekst = Logvanger().use { logvanger ->
             verbinding(adres, omgeving = omgeving, profiel = profiel).controleer(StartupEvent())
             logvanger.tekst()
         }
 
-        assertEquals(listOfNotNull(marker), MARKERS.filter { it in tekst })
+        assertEquals(markers?.split(" ").orEmpty(), MARKERS.filter { it in tekst })
     }
 
     @Test
-    fun `een client die het certificaat van Prometheus niet controleert, houdt de start tegen`() {
-        val verbinding = verbinding("https://prometheus", ingesteld = mapOf("quarkus.tls.trust-all" to "true"))
+    fun `de onbekende omgeving is de standaard uit de configuratie`() {
+        val instellingen = Path.of("src/main/resources/application.properties").readText()
+
+        assertTrue("\nfbs.meetgegevens.omgeving=\${DEPLOYMENT_NAME:onbekend}\n" in instellingen)
+    }
+
+    @ParameterizedTest
+    @CsvSource("quarkus.tls.trust-all, true", "quarkus.rest-client.prometheus.verify-host, false")
+    fun `een client die het certificaat van Prometheus niet controleert, houdt de start tegen`(sleutel: String, waarde: String) {
+        val verbinding = verbinding("https://prometheus", ingesteld = mapOf(sleutel to waarde))
 
         val fout = assertThrows<IllegalArgumentException> { verbinding.controleer(StartupEvent()) }
 
-        assertTrue("quarkus.tls.trust-all" in fout.message.orEmpty())
+        assertTrue(sleutel in fout.message.orEmpty())
     }
 
     @ParameterizedTest
@@ -121,6 +131,6 @@ class MonitoringverbindingTest {
     }
 
     private companion object {
-        val MARKERS = listOf(Monitoringverbinding.ONVERSLEUTELD, Monitoringverbinding.OMGEVING_ONBEKEND)
+        val MARKERS = listOf(Monitoringverbinding.OMGEVING_ONBEKEND, Monitoringverbinding.ONVERSLEUTELD)
     }
 }
