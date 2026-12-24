@@ -1,6 +1,7 @@
 package nl.rijksoverheid.moz.fbs.berichtenmagazijn.handelingen
 
 import jakarta.enterprise.context.ApplicationScoped
+import nl.rijksoverheid.moz.fbs.berichtenmagazijn.opslag.Commituitkomst
 import nl.rijksoverheid.moz.fbs.kern.exception.Foutspoor
 import org.jboss.logging.Logger
 
@@ -35,8 +36,15 @@ class Beheerhandelingen(private val opslag: BeheerhandelingOpslag) {
 
         val resultaat = try {
             handeling()
-        } catch (@Suppress("TooGenericExceptionCaught") ex: Exception) {
-            rondAf(id, Handelinguitkomst.MISLUKT, null)
+        } catch (@Suppress("TooGenericExceptionCaught") ex: Throwable) {
+            // Throwable: ook na een Error, zoals een tekort aan geheugen, hoort de uitkomst in het spoor.
+            if (Commituitkomst.onzeker(ex)) {
+                // De handeling kan gelukt zijn. "Mislukt" zou de beheerder haar laten herhalen.
+                log.warnf("%s: niet zeker of handeling %d slaagde; hij blijft op BEGONNEN staan", NIET_AFGEROND, id)
+            } else {
+                rondAf(id, Handelinguitkomst.MISLUKT, null)
+            }
+
             throw ex
         }
 
@@ -50,7 +58,8 @@ class Beheerhandelingen(private val opslag: BeheerhandelingOpslag) {
     private fun rondAf(id: Long, uitkomst: Handelinguitkomst, betreft: String?) {
         try {
             opslag.rondAf(id, uitkomst, betreft)
-        } catch (@Suppress("TooGenericExceptionCaught") ex: RuntimeException) {
+        } catch (@Suppress("TooGenericExceptionCaught") ex: Exception) {
+            // Exception: faalt pas de commit, dan is dat een checked RollbackException.
             log.errorf(Foutspoor.van(ex), "%s: handeling %d is %s, maar staat nog op BEGONNEN", NIET_AFGEROND, id, uitkomst)
         }
     }

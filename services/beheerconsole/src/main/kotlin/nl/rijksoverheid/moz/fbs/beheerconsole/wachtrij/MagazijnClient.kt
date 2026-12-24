@@ -49,6 +49,9 @@ interface MagazijnClient {
 
     companion object {
         const val CONFIG = "magazijn-beheerpoort"
+
+        /** De omgevingsvariabele met het adres, voor meldingen over de inrichting. */
+        const val ADRES = "MAGAZIJN_BEHEERPOORT_URL"
     }
 }
 

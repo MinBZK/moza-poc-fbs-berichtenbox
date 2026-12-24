@@ -8,7 +8,7 @@ import nl.rijksoverheid.moz.fbs.common.exception.Foutcode
 import org.jboss.logging.Logger
 
 /**
- * Maakt van elke mislukking bij het lezen van een bron een 502 die zegt of opnieuw proberen zin heeft.
+ * Maakt van elke mislukking bij het bevragen van een bron een 502 die zegt of opnieuw proberen zin heeft.
  * [bron] is de bron in een zin, zoals "Het magazijn"; [wat] het onderdeel zoals de log het noemt, en
  * [toegangsmiddel] waarmee het portaal zich daar meldt.
  */
@@ -16,10 +16,11 @@ class Bronlezer(private val bron: String, private val wat: String, private val t
 
     private val log = Logger.getLogger(Bronlezer::class.java)
 
-    fun <T : Any> lees(vraag: () -> T?): T = try {
+    /** [weigering] maakt van een foutantwoord een eigen fout, voor een bron die de gebruiker iets te zeggen heeft. */
+    fun <T : Any> lees(weigering: (WebApplicationException) -> FbsFoutException? = { null }, vraag: () -> T?): T = try {
         vraag()
     } catch (e: WebApplicationException) {
-        throw foutantwoord(e)
+        throw weigering(e) ?: foutantwoord(e)
     } catch (e: ProcessingException) {
         throw ketenfout("was niet bereikbaar of gaf een onleesbaar antwoord", e)
     } ?: throw ketenfout("gaf een leeg antwoord")

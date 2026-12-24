@@ -29,7 +29,7 @@ class ToegangTest {
         given().`when`().get("/api/v1/meldingen").then()
             .statusCode(403)
             .contentType("application/problem+json")
-            .header("API-Version", "0.1.0")
+            .header("API-Version", "0.2.0")
             .body("type", equalTo("urn:fbs:fout:geen-toegang"))
             .body("status", equalTo(403))
     }
@@ -58,7 +58,7 @@ class ToegangTest {
     fun `ik zonder rol geeft de naam en een lege lijst`() {
         given().`when`().get("/api/v1/ik").then()
             .statusCode(200)
-            .header("API-Version", "0.1.0")
+            .header("API-Version", "0.2.0")
             .body("naam", equalTo("zonder-rol"))
             .body("rollen", empty<Any>())
     }

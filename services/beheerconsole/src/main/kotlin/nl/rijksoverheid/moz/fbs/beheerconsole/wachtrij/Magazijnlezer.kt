@@ -17,7 +17,7 @@ class Magazijnlezer(
     fun <T : Any> lees(wat: String, toegangsmiddel: String = PORTAALTOKEN, vraag: MagazijnClient.(autorisatie: String?) -> T?): T {
         val bron = bron(wat, toegangsmiddel)
 
-        if (!verbinding.ingericht) throw bron.configuratiefout("is niet ingesteld (MAGAZIJN_BEHEERPOORT_URL)")
+        if (!verbinding.ingericht) throw bron.configuratiefout("is niet ingesteld (${MagazijnClient.ADRES})")
 
         return bron.lees { magazijn.vraag(verbinding.autorisatie) }
     }
@@ -27,7 +27,11 @@ class Magazijnlezer(
 
     private fun bron(wat: String, toegangsmiddel: String = PORTAALTOKEN) = Bronlezer("Het magazijn", wat, toegangsmiddel)
 
-    private companion object {
-        const val PORTAALTOKEN = "het token (BEHEERPORTAAL_TOKEN)"
+    companion object {
+        private const val PORTAALTOKEN = "het token (BEHEERPORTAAL_TOKEN)"
+
+        /** Wat het magazijn kan weigeren als het verzoek ook het token van de beheerder draagt. */
+        const val BEIDE_TOKENS =
+            "het token van het portaal (BEHEERPORTAAL_TOKEN) of van de beheerder (BEHEERPORTAAL_OIDC_ISSUER en BEHEERPORTAAL_OIDC_CLIENT_ID van het magazijn)"
     }
 }

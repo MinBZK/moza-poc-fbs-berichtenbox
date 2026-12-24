@@ -1,21 +1,26 @@
 openapi: 3.0.3
 info:
   title: FBS Berichtenmagazijn Beheerportaal-API
-  version: 0.3.0
+  version: 0.4.0
   description: |
-    Wat het magazijnportaal uit het berichtenmagazijn leest. De API staat op de beheerpoort, zonder
+    Wat het magazijnportaal bij het berichtenmagazijn leest en doet. De API staat op de beheerpoort, zonder
     publiek adres, en eist een eigen bearer-token.
 
-    Alleen lezen. Er staan geen gegevens van ontvangers in, en niets uit de inhoud van een bericht. Het
-    spoor van beheerhandelingen noemt wel het pseudoniem van een beheerder.
+    Geen antwoord bevat gegevens van ontvangers, of iets uit de inhoud van een bericht. Het spoor van
+    beheerhandelingen noemt wel het pseudoniem van een beheerder.
+
+    Eén pad verandert iets: `POST /aanleveringen`. Dat verzoek bevat de ontvanger, en het magazijn legt de
+    verwerking vast in het Logboek Dataverwerkingen, zoals bij de Aanlever API.
 
     ## Foutcodes
 
     | `type` | Status | Betekenis |
     |---|---|---|
-    | `urn:fbs:fout:ongeldig-verzoek` | 400, 405 | Een parameter ontbreekt of is ongeldig, of het pad kent alleen `GET` (zie `Allow`) |
+    | `urn:fbs:fout:ongeldig-verzoek` | 400, 405, 413, 415 | Een parameter of veld ontbreekt of is ongeldig, het pad kent de methode niet (zie `Allow`), of het verzoek is te groot of geen JSON |
     | `urn:fbs:fout:geen-toegang` | 403 | De beheerder is niet vast te stellen (ook als het magazijn daar niet op is ingericht), of heeft de rol niet |
     | `urn:fbs:fout:niet-gevonden` | 404 | Dit pad bestaat niet |
+    | `urn:fbs:fout:conflict` | 409 | De ontvanger ontvangt geen berichten van deze organisatie; `detail` zegt waarom |
+    | `urn:fbs:fout:tijdelijk-niet-beschikbaar` | 503 | Er is niets aangeleverd; later opnieuw proberen |
     | `urn:fbs:fout:interne-fout` | 500 | Onverwachte fout; `instance` draagt de correlatie-id |
 
     Een 401 heeft geen body en geen `API-Version`: hij komt van de beheerpoort zelf, die op elk pad
@@ -42,6 +47,8 @@ tags:
     description: De instellingen van het magazijn die aandacht vragen
   - name: Handelingen
     description: Wie welke beheerhandeling deed
+  - name: Aanleveringen
+    description: Met de hand een bericht aanleveren
   - name: Specificatie
     description: Dit document
 
@@ -212,6 +219,111 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
+  /aanleveringen:
+    post:
+      operationId: postAanlevering
+      tags: [Aanleveringen]
+      summary: Met de hand een bericht aanleveren
+      description: |
+        Voor een beheerder met de rol beheerder bij dit magazijn; het magazijn controleert dat zelf aan het
+        token. De afzender is altijd de eigen organisatie en staat daarom niet in het verzoek. Het bericht
+        doorloopt dezelfde controles als via de Aanlever API, en de handeling komt in het spoor van
+        beheerhandelingen.
+
+        Niet idempotent: hetzelfde verzoek nog eens geeft een tweede bericht. Na een 500 is niet zeker of het
+        bericht is opgeslagen; staat de handeling op `BEGONNEN`, dan weet het magazijn dat zelf ook niet.
+      parameters:
+        - name: X-Beheerder-Token
+          in: header
+          required: true
+          description: Het access token van de ingelogde beheerder, uitgegeven aan de client van het portaal
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AanleveringRequest'
+      responses:
+        '201':
+          description: Het bericht is aangeleverd
+          headers:
+            API-Version:
+              $ref: '#/components/headers/API-Version'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Aanlevering'
+        '400':
+          description: Een veld ontbreekt of is ongeldig; `detail` zegt welk
+          headers:
+            API-Version:
+              $ref: '#/components/headers/API-Version'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: De beheerder is niet vast te stellen, of heeft de rol niet
+          headers:
+            API-Version:
+              $ref: '#/components/headers/API-Version'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: De ontvanger ontvangt geen berichten van deze organisatie
+          headers:
+            API-Version:
+              $ref: '#/components/headers/API-Version'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '413':
+          description: Het hele verzoek is groter dan 40 MiB
+          headers:
+            API-Version:
+              $ref: '#/components/headers/API-Version'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '415':
+          description: De body is geen JSON
+          headers:
+            API-Version:
+              $ref: '#/components/headers/API-Version'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          description: Onverwachte fout; `instance` draagt de correlatie-id
+          headers:
+            API-Version:
+              $ref: '#/components/headers/API-Version'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: Er is niets opgeslagen; de toestemming, het logboek of het magazijn is tijdelijk niet beschikbaar
+          headers:
+            API-Version:
+              $ref: '#/components/headers/API-Version'
+            Retry-After:
+              description: Na hoeveel seconden opnieuw proberen zin heeft; ontbreekt als dat niet bekend is
+              schema:
+                type: integer
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
   /openapi.json:
     get:
       operationId: getOpenApiDocument
@@ -242,7 +354,7 @@ components:
       required: true
       schema:
         type: string
-        example: "0.3.0"
+        example: "0.4.0"
 
   responses:
     Unauthorized:
@@ -396,6 +508,72 @@ components:
             `BEGONNEN`: vastgelegd voordat de handeling begon, en nooit afgerond. Het is dan niet bekend
             of de handeling slaagde.
           enum: [BEGONNEN, GESLAAGD, MISLUKT]
+    AanleveringRequest:
+      type: object
+      required: [ontvanger, onderwerp, inhoud]
+      properties:
+        ontvanger:
+          $ref: '#/components/schemas/Ontvanger'
+        onderwerp:
+          type: string
+          minLength: 1
+          maxLength: 255
+          example: "Voorlopige aanslag 2026"
+        inhoud:
+          type: string
+          minLength: 1
+          maxLength: 1048576
+          description: De tekst van het bericht, hoogstens 1 MiB aan UTF-8-bytes
+        publicatietijdstip:
+          type: string
+          format: date-time
+          description: Vanaf wanneer de ontvanger het bericht krijgt; ontbreekt het, dan meteen
+        bijlagen:
+          type: array
+          items:
+            $ref: '#/components/schemas/Bijlage'
+    Ontvanger:
+      type: object
+      required: [type, waarde]
+      properties:
+        type:
+          type: string
+          enum: [BSN, RSIN, KVK, OIN]
+        waarde:
+          type: string
+          pattern: '^[0-9]{1,20}$'
+          minLength: 8
+          maxLength: 20
+          description: Het nummer, geldig voor het opgegeven type
+    Bijlage:
+      type: object
+      required: [naam, mimeType, inhoud]
+      properties:
+        naam:
+          type: string
+          minLength: 1
+          maxLength: 255
+        mimeType:
+          type: string
+          minLength: 1
+          maxLength: 127
+          description: Alleen `application/pdf` wordt aangenomen
+          example: "application/pdf"
+        inhoud:
+          type: string
+          format: byte
+          minLength: 1
+          description: De inhoud als Base64, hoogstens 25 MiB per bijlage
+    Aanlevering:
+      type: object
+      required: [berichtId, publicatietijdstip]
+      properties:
+        berichtId:
+          type: string
+          format: uuid
+        publicatietijdstip:
+          type: string
+          format: date-time
     Problem:
       type: object
       description: RFC 9457 Problem Details

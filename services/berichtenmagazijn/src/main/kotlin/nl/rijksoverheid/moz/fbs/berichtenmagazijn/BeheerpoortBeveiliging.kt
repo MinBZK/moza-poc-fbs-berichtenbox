@@ -161,11 +161,10 @@ class BeheerpoortBeveiliging(
         private val log = Logger.getLogger(BeheerpoortBeveiliging::class.java)
 
         /**
-         * Vóór de handlers die op de beheerpoort een pad bedienen (`/q/metrics` en wat erbij komt).
-         * Alleen de host-validatie, CORS en de body-handler van Quarkus staan eerder, en die leveren
-         * geen inhoud.
+         * Vóór de body-handler van Quarkus (`Int.MIN_VALUE + 3`), zodat een verzoek zonder geldig token geen
+         * geheugen of schijf vult. Alleen de host-validatie en CORS staan eerder.
          */
-        private const val VOLGORDE = -1_000
+        private const val VOLGORDE = Int.MIN_VALUE + 2
 
         private const val EXTRA_TOKEN = "BEHEERPOORT_EXTRA_TOKEN"
 

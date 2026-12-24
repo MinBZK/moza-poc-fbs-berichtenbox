@@ -24,7 +24,7 @@ import java.util.concurrent.atomic.AtomicLong
  * hieronder schermt hem af. Het scherm leest met `GET /api/v1/meldingen`, met een sessie.
  *
  * Het token gaat vóór het parsen: zonder geldig token komt er altijd een 401, en wordt er geen JSON
- * gelezen. De body zelf leest Quarkus al in, begrensd door `quarkus.http.limits.max-body-size`.
+ * gelezen. De body zelf leest Quarkus al in, begrensd door `quarkus.management.limits.max-body-size`.
  * Geen JAX-RS (de beheerpoort kent alleen Vert.x-routes), dus de foutantwoorden staan hier zelf.
  */
 @ApplicationScoped

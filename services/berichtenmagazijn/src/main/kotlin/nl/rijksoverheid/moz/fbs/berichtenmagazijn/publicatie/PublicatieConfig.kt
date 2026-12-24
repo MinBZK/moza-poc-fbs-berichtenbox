@@ -66,7 +66,7 @@ interface PublicatieConfig {
     /**
      * Als [verwerkingsregisterPubliceren], maar voor de aanlever-activiteit; gescheiden
      * omdat aanleveren en publiceren losse verwerkingsactiviteiten zijn. Wordt door
-     * [nl.rijksoverheid.moz.fbs.berichtenmagazijn.aanlever.AanleverResource] programmatisch
+     * [nl.rijksoverheid.moz.fbs.berichtenmagazijn.aanlever.Berichtaanlevering] programmatisch
      * gezet i.p.v. hardcoded in een `@Logboek`-annotatie.
      */
     @WithDefault("https://register.example.com/verwerkingen/berichtenmagazijn-aanleveren")

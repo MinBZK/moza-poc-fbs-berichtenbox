@@ -9,12 +9,14 @@ import io.vertx.ext.web.RoutingContext
 import io.vertx.ext.web.handler.HttpException
 import jakarta.enterprise.context.ApplicationScoped
 import jakarta.enterprise.event.Observes
+import nl.rijksoverheid.moz.fbs.berichtenmagazijn.beheerportaal.model.Aanlevering
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.beheerportaal.model.Aanmelding
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.beheerportaal.model.Aanmeldingenlijst
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.beheerportaal.model.Handeling
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.beheerportaal.model.Handelingenlijst
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.beheerportaal.model.Instelling
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.beheerportaal.model.Instellingenlijst
+import nl.rijksoverheid.moz.fbs.berichtenmagazijn.handelingen.Beheerder
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.handelingen.Beheerderscontrole
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.handelingen.Beheerhandeling
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.handelingen.BeheerhandelingOpslag
@@ -32,8 +34,10 @@ import java.net.URI
 import java.util.UUID
 
 /**
- * De beheerportaal-API van het magazijn, onder `<root>/beheerportaal/v1/` op de beheerpoort. Alleen
- * lezen, en zonder gegevens van ontvangers: het logboek dataverwerkingen draait op deze poort niet.
+ * De beheerportaal-API van het magazijn, onder `<root>/beheerportaal/v1/` op de beheerpoort. Wat hij
+ * laat lezen, bevat geen gegevens van ontvangers: het filter dat elk verzoek in het logboek zet, draait
+ * op deze poort niet. De ene route die iets verandert, met de hand aanleveren, legt haar verwerking zelf
+ * in het logboek vast.
  *
  * De beheerpoort kent alleen Vert.x-routes, dus wat JAX-RS op de applicatiepoort doet, staat hier:
  * security-headers, `API-Version`, validatie van de invoer en fouten als problem+json. Het contract
@@ -46,6 +50,7 @@ class BeheerportaalRoutes(
     private val instellingen: Instellingencontrole,
     private val beheerders: Beheerderscontrole,
     private val handelingen: BeheerhandelingOpslag,
+    private val metDeHand: MetDeHandAanleveren,
     private val json: ObjectMapper,
     @ConfigProperty(name = "quarkus.management.root-path", defaultValue = "/q") root: String,
 ) {
@@ -62,21 +67,22 @@ class BeheerportaalRoutes(
     fun registreer(@Observes beheer: ManagementInterface) {
         val router = beheer.router()
 
-        router.route("$basis/*").handler(::zetHeaders)
-        alleenLezen(beheer, "$basis/aanmeldingen", ::aanmeldingen)
-        alleenLezen(beheer, "$basis/instellingen", ::instellingen)
-        alleenLezen(beheer, "$basis/handelingen", ::handelingen)
-        alleenLezen(beheer, "$basis/openapi.json") { antwoord(it, spec) }
+        router.route("$basis/*").handler(::zetHeaders).failureHandler(::teGroot)
+        route(beheer, HttpMethod.GET, "aanmeldingen", ::aanmeldingen)
+        route(beheer, HttpMethod.GET, "instellingen", ::instellingen)
+        route(beheer, HttpMethod.GET, "handelingen", ::handelingen)
+        route(beheer, HttpMethod.POST, "aanleveringen", ::aanlevering)
+        route(beheer, HttpMethod.GET, "openapi.json") { antwoord(it, spec) }
         router.route("$basis/*").handler { probleem(it, NOT_FOUND, "Not Found", "Dit pad bestaat niet") }
     }
 
-    /** Een `GET`-route die niet op de event loop draait, met een 405 voor elke andere methode. */
-    private fun alleenLezen(beheer: ManagementInterface, pad: String, verwerk: (RoutingContext) -> Unit) {
-        beheer.router().get(pad).blockingHandler({ gemaskeerd(it, verwerk) }, false)
+    /** Een route die niet op de event loop draait, met een 405 voor elke andere methode dan [methode]. */
+    private fun route(beheer: ManagementInterface, methode: HttpMethod, naam: String, verwerk: (RoutingContext) -> Unit) {
+        beheer.router().route(methode, "$basis/$naam").blockingHandler({ gemaskeerd(it, verwerk) }, false)
 
-        beheer.router().route(pad).handler { context ->
-            context.response().putHeader(HttpHeaders.ALLOW, HttpMethod.GET.name())
-            probleem(context, METHOD_NOT_ALLOWED, "Method Not Allowed", "Dit pad kent alleen GET")
+        beheer.router().route("$basis/$naam").handler { context ->
+            context.response().putHeader(HttpHeaders.ALLOW, methode.name())
+            probleem(context, METHOD_NOT_ALLOWED, "Method Not Allowed", "Dit pad kent alleen ${methode.name()}")
         }
     }
 
@@ -105,13 +111,7 @@ class BeheerportaalRoutes(
 
     /** Het spoor zegt wie iets deed: alleen voor een beheerder of logboekinzage, en het magazijn controleert dat zelf. */
     private fun handelingen(context: RoutingContext) {
-        val beheerder = beheerders.stelVast(context.request().getHeader(BEHEERDER_TOKEN))
-
-        if (beheerder == null || beheerder.rollen.none { it in INZAGE_IN_HANDELINGEN }) {
-            probleem(context, FORBIDDEN, "Forbidden", "Hiervoor is een rol nodig die meer mag dan meekijken")
-
-            return
-        }
+        beheerder(context, INZAGE_IN_HANDELINGEN, "Hiervoor is een rol nodig die meer mag dan meekijken") ?: return
 
         val (pagina, grootte) = paginering(context) ?: return
         val gelezen = handelingen.lees(pagina, grootte)
@@ -125,6 +125,50 @@ class BeheerportaalRoutes(
                 .totalElements(gelezen.totaal)
                 .totalPages(Math.ceilDiv(gelezen.totaal, grootte.toLong())),
         )
+    }
+
+    private fun aanlevering(context: RoutingContext) {
+        val beheerder = beheerder(context, setOf(Beheerrol.BEHEERDER), "Hiervoor is de rol beheerder nodig") ?: return
+
+        val mediatype = context.request().getHeader(HttpHeaders.CONTENT_TYPE)?.substringBefore(';')?.trim()
+
+        if (!mediatype.equals("application/json", ignoreCase = true)) {
+            probleem(context, UNSUPPORTED_MEDIA_TYPE, "Unsupported Media Type", "De body is geen application/json")
+
+            return
+        }
+
+        val bericht = try {
+            metDeHand.leverAan(beheerder, context.body().buffer()?.bytes ?: ByteArray(0))
+        } catch (ex: Exception) {
+            val fout = metDeHand.weigering(ex)
+
+            fout.getHeaderString(RETRY_AFTER)?.let { context.response().putHeader(RETRY_AFTER, it) }
+            schrijf(context, fout.status, PROBLEEM, fout.entity)
+
+            return
+        }
+
+        schrijf(context, CREATED, JSON, Aanlevering().berichtId(bericht.berichtId).publicatietijdstip(bericht.publicatietijdstip))
+    }
+
+    /** De beheerder achter het verzoek; `null` zonder een van de [rollen], en dan is het antwoord al gegeven. */
+    private fun beheerder(context: RoutingContext, rollen: Set<Beheerrol>, weigering: String): Beheerder? {
+        val beheerder = beheerders.stelVast(context.request().getHeader(BEHEERDER_TOKEN))?.takeIf { b -> b.rollen.any { it in rollen } }
+
+        if (beheerder == null) probleem(context, FORBIDDEN, "Forbidden", weigering)
+
+        return beheerder
+    }
+
+    /** Quarkus leest de body vóór de routes, en breekt af zodra hij te groot is; [zetHeaders] draait dan niet. */
+    private fun teGroot(context: RoutingContext) {
+        if (context.statusCode() == TE_GROOT) {
+            headers(context)
+            probleem(context, TE_GROOT, "Content Too Large", "Het verzoek is te groot")
+        } else {
+            context.next()
+        }
     }
 
     private fun instellingen(context: RoutingContext) {
@@ -205,6 +249,11 @@ class BeheerportaalRoutes(
     }
 
     private fun zetHeaders(context: RoutingContext) {
+        headers(context)
+        context.next()
+    }
+
+    private fun headers(context: RoutingContext) {
         context.addHeadersEndHandler {
             val headers = context.response().headers()
 
@@ -212,23 +261,17 @@ class BeheerportaalRoutes(
             headers.set(SecurityHeaders.CACHE_CONTROL, SecurityHeaders.CACHE_CONTROL_DEFAULT)
             headers.set("API-Version", apiVersie)
         }
-
-        context.next()
     }
 
-    private fun antwoord(context: RoutingContext, inhoud: Any) {
+    private fun antwoord(context: RoutingContext, inhoud: Any) = schrijf(context, OK, JSON, inhoud)
+
+    private fun probleem(context: RoutingContext, status: Int, titel: String, detail: String?, instance: URI? = null) =
+        schrijf(context, status, PROBLEEM, Problem.of(titel, status, detail, instance, Foutcode.voorStatus(status).uri))
+
+    private fun schrijf(context: RoutingContext, status: Int, type: String, inhoud: Any) {
         val body = json.writeValueAsString(inhoud)
 
-        context.response().putHeader(HttpHeaders.CONTENT_TYPE, "application/json").end(body)
-    }
-
-    private fun probleem(context: RoutingContext, status: Int, titel: String, detail: String?, instance: URI? = null) {
-        val probleem = Problem.of(titel, status, detail, instance, Foutcode.voorStatus(status).uri)
-
-        context.response()
-            .setStatusCode(status)
-            .putHeader(HttpHeaders.CONTENT_TYPE, "application/problem+json")
-            .end(json.writeValueAsString(probleem))
+        context.response().setStatusCode(status).putHeader(HttpHeaders.CONTENT_TYPE, type).end(body)
     }
 
     private companion object {
@@ -243,10 +286,18 @@ class BeheerportaalRoutes(
 
         val INZAGE_IN_HANDELINGEN = setOf(Beheerrol.BEHEERDER, Beheerrol.LOGBOEKINZAGE)
 
+        const val JSON = "application/json"
+        const val PROBLEEM = "application/problem+json"
+        const val RETRY_AFTER = "Retry-After"
+
+        const val OK = 200
+        const val CREATED = 201
         const val BAD_REQUEST = 400
         const val FORBIDDEN = 403
         const val NOT_FOUND = 404
         const val METHOD_NOT_ALLOWED = 405
+        const val TE_GROOT = 413
+        const val UNSUPPORTED_MEDIA_TYPE = 415
         const val INTERNAL_SERVER_ERROR = 500
     }
 }

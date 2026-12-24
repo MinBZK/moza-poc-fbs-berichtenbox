@@ -40,7 +40,7 @@ import org.junit.jupiter.params.provider.CsvSource
 import org.junit.jupiter.params.provider.ValueSource
 import org.hamcrest.Matchers.equalTo as is_
 
-private const val TOKEN_VAN_BEHEERDER = "kop.inhoud-van-de-beheerder.handtekening"
+const val TOKEN_VAN_BEHEERDER = "kop.inhoud-van-de-beheerder.handtekening"
 
 /** Zet het access token op de identiteit, zoals quarkus-oidc dat na het inloggen doet. */
 @ApplicationScoped

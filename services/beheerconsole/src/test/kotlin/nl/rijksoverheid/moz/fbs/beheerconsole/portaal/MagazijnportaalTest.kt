@@ -6,13 +6,16 @@ import io.quarkus.test.junit.QuarkusTest
 import io.quarkus.test.junit.QuarkusTestProfile
 import io.quarkus.test.junit.TestProfile
 import io.quarkus.test.security.TestSecurity
+import io.restassured.RestAssured
 import io.restassured.RestAssured.given
+import io.restassured.http.ContentType
 import jakarta.enterprise.inject.spi.BeanManager
 import jakarta.inject.Inject
 import nl.rijksoverheid.moz.fbs.beheerconsole.MagazijnportaalStart
 import nl.rijksoverheid.moz.fbs.beheerconsole.Portaal
 import nl.rijksoverheid.moz.fbs.beheerconsole.toegang.Rolvertaling
 import nl.rijksoverheid.moz.fbs.beheerconsole.toegang.Testrollen
+import nl.rijksoverheid.moz.fbs.beheerconsole.wachtrij.Magazijnantwoorden
 import org.eclipse.microprofile.config.ConfigProvider
 import org.hamcrest.Matchers.contains
 import org.hamcrest.Matchers.containsString
@@ -80,6 +83,17 @@ class MagazijnportaalTest {
     }
 
     @Test
+    @TestSecurity(user = "alice", roles = [Testrollen.MAGAZIJN_A_BEHEERDER], augmentors = [Rolvertaling::class])
+    fun `zonder adres van het magazijn zegt aanleveren dat het portaal niet is ingericht`() {
+        given().filter(OpenApiValidationFilter("openapi/beheerconsole-api.yaml"))
+            .header("Origin", RestAssured.baseURI + ":" + RestAssured.port).header("X-Beheerportaal", "scherm").contentType(ContentType.JSON)
+            .body(Magazijnantwoorden.AANLEVERING_KAAL)
+            .`when`().post("/api/v1/aanleveringen").then()
+            .statusCode(502)
+            .body("type", equalTo("urn:fbs:fout:configuratie-mismatch"))
+    }
+
+    @Test
     @TestSecurity(user = "meekijker", roles = [Testrollen.MAGAZIJN_A_MEEKIJKER], augmentors = [Rolvertaling::class])
     fun `zonder FSC-manager zijn de contracten niet ingericht, en dat is geen fout`() {
         given().filter(OpenApiValidationFilter("openapi/beheerconsole-api.yaml"))
@@ -102,8 +116,8 @@ class MagazijnportaalTest {
     fun `de spec beschrijft alleen dit portaal`() {
         val spec = Specboom.gepubliceerd()
 
-        assertEquals(setOf("/aanmeldingen", "/aansluiting", "/certificaten", "/contracten", "/handelingen", "/ik", "/instellingen", "/meldingen", "/openapi.json"), spec.paden)
-        assertEquals(setOf("Aanmeldingen", "Aansluiting", "Certificaten", "Contracten", "Handelingen", "Ik", "Instellingen", "Meldingen", "Specificatie"), spec.tags)
+        assertEquals(setOf("/aanleveringen", "/aanmeldingen", "/aansluiting", "/certificaten", "/contracten", "/handelingen", "/ik", "/instellingen", "/meldingen", "/openapi.json"), spec.paden)
+        assertEquals(setOf("Aanleveringen", "Aanmeldingen", "Aansluiting", "Certificaten", "Contracten", "Handelingen", "Ik", "Instellingen", "Meldingen", "Specificatie"), spec.tags)
         assertTrue(spec.componenten.none { "Stelsel" in it }, spec.componenten.toString())
         assertTrue("schemas/Aanmeldingenlijst" in spec.componenten)
     }
@@ -150,6 +164,7 @@ class MagazijnportaalTest {
         assertTrue("api/v1/contracten" in app, "de bundel leest de contracten van het magazijn niet")
         assertTrue("api/v1/certificaten" in app, "de bundel leest de certificaten van het magazijn niet")
         assertTrue("api/v1/handelingen" in app, "de bundel leest de handelingen bij het magazijn niet")
+        assertTrue("api/v1/aanleveringen" in app, "de bundel levert niet aan bij het magazijn")
         assertTrue("api/v1/instellingen" in app, "de bundel leest de instellingen van het magazijn niet")
     }
 

@@ -55,7 +55,7 @@ class AansluitingResourceTest {
 
         aansluiting()
             .statusCode(200)
-            .header("API-Version", "0.1.0")
+            .header("API-Version", "0.2.0")
             .body("oin", equalTo(Testrollen.MAGAZIJN_A))
             .body("verificatie.status", equalTo("GELDIG"))
             .body("inschrijving.naam", equalTo("Eigen"))

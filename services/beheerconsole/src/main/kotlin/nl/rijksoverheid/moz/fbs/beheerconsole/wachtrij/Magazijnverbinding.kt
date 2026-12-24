@@ -5,6 +5,7 @@ import io.quarkus.runtime.StartupEvent
 import jakarta.enterprise.context.ApplicationScoped
 import jakarta.enterprise.event.Observes
 import nl.rijksoverheid.moz.fbs.beheerconsole.Portaal
+import nl.rijksoverheid.moz.fbs.beheerconsole.aanleveren.Aanleverclient
 import nl.rijksoverheid.moz.fbs.common.BeheerpoortToegang
 import nl.rijksoverheid.moz.fbs.common.BeheerpoortTransport
 import org.eclipse.microprofile.config.Config
@@ -49,7 +50,7 @@ class Magazijnverbinding(
 
     fun controleer(@Observes start: StartupEvent) {
         if (!ingericht) {
-            log.warnf("%s: geen MAGAZIJN_BEHEERPOORT_URL; de wachtrij en de instellingen van het magazijn zijn niet te zien", NIET_INGERICHT)
+            log.warnf("%s: geen MAGAZIJN_BEHEERPOORT_URL; de wachtrij, de instellingen en de handelingen van het magazijn zijn niet te zien, en aanleveren kan niet", NIET_INGERICHT)
 
             return
         }
@@ -63,7 +64,7 @@ class Magazijnverbinding(
         }
 
         if (schema == "https") {
-            val gebreken = Certificaatcontrole(config).uitgezetDoor(MagazijnClient.CONFIG)
+            val gebreken = listOf(MagazijnClient.CONFIG, Aanleverclient.CONFIG).flatMap(Certificaatcontrole(config)::uitgezetDoor).distinct()
 
             require(gebreken.isEmpty()) {
                 "De client controleert het certificaat van het magazijn niet (${gebreken.joinToString()}): het token kan dan bij " +
@@ -78,7 +79,7 @@ class Magazijnverbinding(
                 "https, of zet FBS_BEHEERPOORT_TLS=$PODNETWERK als dat bewust is."
         }
 
-        log.warnf("%s: het token voor het magazijn gaat zonder TLS over het pod-netwerk", BeheerpoortTransport.ONVERSLEUTELD)
+        log.warnf("%s: tokens en met de hand aangeleverde berichten gaan zonder TLS over het pod-netwerk naar het magazijn", BeheerpoortTransport.ONVERSLEUTELD)
     }
 
     // Op de waarde zoals de client hem leest, dus zonder trim: een newline eromheen maakt het adres onbruikbaar.

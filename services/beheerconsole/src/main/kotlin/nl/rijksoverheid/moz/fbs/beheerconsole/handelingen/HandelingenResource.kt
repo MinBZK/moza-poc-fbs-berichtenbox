@@ -32,7 +32,7 @@ class HandelingenResource(
         val paginagrootte = pageSize ?: STANDAARD_PAGINAGROOTTE
         val beheerder = identiteit.getCredential(AccessTokenCredential::class.java)?.token
 
-        val lijst = magazijn.lees(WAT, TOEGANGSMIDDEL) { handelingen(it, beheerder, pagina, paginagrootte) }
+        val lijst = magazijn.lees(WAT, Magazijnlezer.BEIDE_TOKENS) { handelingen(it, beheerder, pagina, paginagrootte) }
 
         return Handelingenlijst(
             lijst.handelingen.verplicht().map { handeling(it.verplicht()) },
@@ -60,7 +60,5 @@ class HandelingenResource(
     private companion object {
         const val WAT = "Handelingen"
         const val STANDAARD_PAGINAGROOTTE = 20
-        const val TOEGANGSMIDDEL =
-            "het token van het portaal (BEHEERPORTAAL_TOKEN) of van de beheerder (BEHEERPORTAAL_OIDC_ISSUER en BEHEERPORTAAL_OIDC_CLIENT_ID van het magazijn)"
     }
 }

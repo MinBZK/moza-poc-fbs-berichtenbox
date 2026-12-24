@@ -42,7 +42,7 @@ class BerichtOpslagService(
      * logboek kwam, mag geen bericht (en dus ook geen publicatie-levering) achterlaten.
      *
      * Gooit [DomainValidationException] (→ 400) bij een ongeldig identificatienummer of
-     * bijlage-MIME-type, en [ToestemmingGeweigerdException] (→ 403) zonder abonnement.
+     * bijlage-MIME-type, en [ToestemmingGeweigerdException] (→ 403, via het portaal 409) zonder abonnement.
      *
      * **Eigen circuit, want hier ligt een tweede afhankelijkheidsgrens.** De
      * abonnementscontrole belt de Profiel-service; die call zit bewust buiten de
@@ -152,7 +152,7 @@ class BerichtOpslagService(
         ],
     )
     // rollbackOn: zonder legt de interceptor de opslag vast als er een checked exception uit
-    // komt, en schrijft de resource daarna "mislukt" over een bericht dat er staat.
+    // komt, en schrijft de aanroeper daarna "mislukt" over een bericht dat er staat.
     @Transactional(rollbackOn = [Exception::class])
     fun slaBerichtOp(bericht: Bericht, bijlagen: List<BijlageInvoer> = emptyList()) {
         try {

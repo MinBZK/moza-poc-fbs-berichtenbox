@@ -33,6 +33,7 @@ meer te doen.
 
 ## Wat er nog niet is
 
-- Een handeling die iets vastlegt: de eerste is het aanleveren met de hand (#1916).
+- Een handeling die iets vastlegt: de eerste is het aanleveren met de hand (#1916), zie
+  [het plan daarvan](2026-12-24-met-de-hand-aanleveren.md).
 - Het stelselportaal: dat heeft nog geen handelingen en geen database. Volgt bij #1485.
 - Inzage in het logboek die zelf in het logboek komt: volgt bij #1494.

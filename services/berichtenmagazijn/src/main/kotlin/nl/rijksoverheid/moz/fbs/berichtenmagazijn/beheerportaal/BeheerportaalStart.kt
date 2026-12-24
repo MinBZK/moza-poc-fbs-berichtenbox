@@ -48,7 +48,7 @@ class BeheerportaalStart(
 
         if (onversleuteld) {
             log.warnf(
-                "%s: het token van de beheerportaal-API gaat zonder TLS over het pod-netwerk (fbs.beheerpoort.tls=podnetwerk)",
+                "%s: tokens en met de hand aangeleverde berichten gaan zonder TLS over het pod-netwerk (fbs.beheerpoort.tls=podnetwerk)",
                 BeheerpoortTransport.ONVERSLEUTELD,
             )
         }

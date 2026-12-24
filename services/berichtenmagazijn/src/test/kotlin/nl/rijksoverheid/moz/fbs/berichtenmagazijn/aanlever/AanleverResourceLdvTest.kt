@@ -82,10 +82,12 @@ class AanleverResourceLdvTest {
     }
 
     private val resource = AanleverResource(
-        opslagService = opslagService,
-        logboekContext = logboekContext,
-        processingHandler = processingHandler,
-        publicatieConfig = publicatieConfig,
+        aanlevering = Berichtaanlevering(
+            opslagService = opslagService,
+            logboekContext = logboekContext,
+            processingHandler = processingHandler,
+            publicatieConfig = publicatieConfig,
+        ),
         halBasis = HalBasis("/"),
         httpHeaders = httpHeaders,
     )
@@ -451,7 +453,8 @@ class AanleverResourceLdvTest {
 
             override fun close() = Unit
         }
-        val logger = Logger.getLogger(AanleverResource::class.java.name)
+
+        val logger = Logger.getLogger(Berichtaanlevering::class.java.name)
         val meting = SimpleMeterRegistry()
         logger.addHandler(handler)
         Metrics.globalRegistry.add(meting)
@@ -471,11 +474,11 @@ class AanleverResourceLdvTest {
 
         assertEquals(
             1.0,
-            meting.get("fbs.logboek.waarschuwing").tag("code", AanleverResource.OPSLAG_ONZEKER_ALERT_TOKEN).counter().count(),
+            meting.get("fbs.logboek.waarschuwing").tag("code", Berichtaanlevering.OPSLAG_ONZEKER_ALERT_TOKEN).counter().count(),
         )
 
         val melding = records.single { it.level == Level.WARNING }.message
-        assertTrue(melding.startsWith(AanleverResource.OPSLAG_ONZEKER_ALERT_TOKEN), melding)
+        assertTrue(melding.startsWith(Berichtaanlevering.OPSLAG_ONZEKER_ALERT_TOKEN), melding)
         assertTrue(melding.contains(gevalideerdBericht.berichtId.toString()), melding)
         assertTrue(melding.contains("08006"), melding)
         assertFalse(melding.contains("999993653"), "geen BSN in de applicatielog — was: $melding")

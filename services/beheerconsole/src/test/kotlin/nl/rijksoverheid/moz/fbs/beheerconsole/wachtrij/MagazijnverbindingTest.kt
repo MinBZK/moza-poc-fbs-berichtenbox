@@ -91,6 +91,7 @@ class MagazijnverbindingTest {
             "quarkus.rest-client.magazijn-beheerpoort.verify-host=false",
             "quarkus.rest-client.verify-host=0",
             "quarkus.rest-client.magazijn-beheerpoort.verify-host=no",
+            "quarkus.rest-client.magazijn-aanlevering.verify-host=false",
             "quarkus.rest-client.magazijn-beheerpoort.hostname-verifier=io.quarkus.restclient.NoopHostnameVerifier",
         ],
     )

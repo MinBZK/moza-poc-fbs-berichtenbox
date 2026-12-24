@@ -68,7 +68,7 @@ class WebappQuarkusTest {
 
     @Test
     fun `de API draagt zijn versie`() {
-        given().`when`().get("/api/v1/bestaat-niet").then().header("API-Version", "0.1.0")
+        given().`when`().get("/api/v1/bestaat-niet").then().header("API-Version", "0.2.0")
     }
 
     @Test

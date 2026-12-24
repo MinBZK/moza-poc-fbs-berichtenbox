@@ -71,7 +71,7 @@ class WachtrijResourceTest {
 
         given().filter(spec).`when`().get(WACHTEND).then()
             .statusCode(200)
-            .header("API-Version", "0.1.0")
+            .header("API-Version", "0.2.0")
             .body("aanmeldingen", empty<Any>())
             .body("totalElements", is_(0))
             .body("totalPages", is_(0))
@@ -203,7 +203,7 @@ class WachtrijResourceTest {
 
     @Test
     fun `een magazijn dat te lang wacht wordt een 502`() {
-        magazijnGeeft(okJson(Magazijnantwoorden.LEEG).withFixedDelay(1500))
+        magazijnGeeft(okJson(Magazijnantwoorden.LEEG).withFixedDelay(5000))
 
         given().filter(spec).`when`().get(WACHTEND).then().statusCode(502).body("type", is_("urn:fbs:fout:keten-fout"))
     }

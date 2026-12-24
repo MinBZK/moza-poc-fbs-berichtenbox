@@ -109,6 +109,11 @@ certificaten verlopen. Die laatste leest het portaal zelf, door TLS op te zetten
 certificaat te bekijken; het heeft er geen sleutel voor nodig en bouwt nooit een verbinding op.
 De FSC-contracten staan er ook, gelezen bij de FSC-manager.
 
+Onder `/aanleveren` levert een beheerder met de hand een bericht aan. Het portaal geeft het door aan de
+beheerpoort van het magazijn, met hetzelfde adres en token als de wachtrij; het magazijn controleert de rol
+en het bericht. Een verzoek dat iets verandert, neemt het portaal alleen aan van zijn eigen schermen
+(`toegang/Herkomstcontrole`): met de header `X-Beheerportaal` en een `Origin` gelijk aan het eigen adres.
+
 Onder `/handelingen` staat wie iets veranderde in het magazijnportaal. Het portaal geeft daarvoor het access
 token van de gebruiker door; het magazijn controleert dat zelf
 ([`docs/beheerportaal-api.md`](../../docs/beheerportaal-api.md), "Besluit: vastleggen wie wat deed").
@@ -132,7 +137,7 @@ halve minuut, tot de gebruiker dat pauzeert:
 | `MAGAZIJN_CERTIFICATEN` | leeg | Adressen waarvan het magazijnportaal het certificaat leest, naast het adres in het stelseldocument: `<naam>=<host>:<poort>`, met komma's ertussen. Een regel die niet klopt, houdt de start tegen |
 | `MAGAZIJN_BEHEERPOORT_URL` | `http://localhost:28090` | De beheerpoort van het eigen magazijn. Leeg buiten dev: het portaal start, het scherm zegt dat de instellingen niet kloppen en de start logt `WACHTRIJ_NIET_INGERICHT` |
 | `BEHEERPORTAAL_TOKEN` | leeg | Hetzelfde token als bij het magazijn. Buiten dev en test verplicht zodra er een adres is |
-| `FBS_BEHEERPOORT_TLS` | leeg | `podnetwerk` staat buiten dev en test een `http://`-adres toe; elke start logt dan `BEHEERPOORT_ONVERSLEUTELD` |
+| `FBS_BEHEERPOORT_TLS` | leeg | `podnetwerk` staat buiten dev en test een `http://`-adres toe; elke start logt dan `BEHEERPOORT_ONVERSLEUTELD`. Ook met de hand aangeleverde berichten gaan dan zonder TLS |
 
 Geeft het magazijn geen lijst, dan antwoordt de API met een 502: `keten-fout` bij een storing,
 `configuratie-mismatch` als het adres ontbreekt of het magazijn het token weigert.

@@ -103,6 +103,15 @@ class BeheerhandelingenTest {
         assertNull(vastgelegd.betreft)
     }
 
+    @Test
+    fun `ook na een Error staat de handeling als mislukt in het spoor`() {
+        assertThrows<OutOfMemoryError> {
+            handelingen.voerUit<Unit>(alice, Handelingsoort.BERICHT_AANGELEVERD, { null }) { throw OutOfMemoryError("nagebootst") }
+        }
+
+        assertEquals(Handelinguitkomst.MISLUKT, opslag.lees(0, 10).handelingen.single().uitkomst)
+    }
+
     // De handeling draait zijn eigen transactie terug; het spoor hoort dan te blijven staan.
     @Test
     fun `het spoor overleeft een transactie die wordt teruggedraaid`() {

@@ -13,7 +13,7 @@ import jakarta.ws.rs.ext.ExceptionMapper
 import jakarta.ws.rs.ext.Provider
 import nl.mijnoverheidzakelijk.ldv.logboekdataverwerking.LogboekWriteException
 import nl.mijnoverheidzakelijk.ldv.repository.SpanStorageException
-import nl.rijksoverheid.moz.fbs.berichtenmagazijn.aanlever.AanleverResource
+import nl.rijksoverheid.moz.fbs.berichtenmagazijn.aanlever.Berichtaanlevering
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.retention.HardDeleteService
 import nl.rijksoverheid.moz.fbs.common.exception.UncaughtExceptionMapper
 import org.jboss.logging.Logger
@@ -30,7 +30,7 @@ object LogboekMeting {
 
     enum class Waarschuwing(val code: String) {
         UITKOMST_ONTBREEKT(MislukteUitkomst.ALERT_TOKEN),
-        OPSLAG_ONZEKER(AanleverResource.OPSLAG_ONZEKER_ALERT_TOKEN),
+        OPSLAG_ONZEKER(Berichtaanlevering.OPSLAG_ONZEKER_ALERT_TOKEN),
         ZONDER_LOGREGEL(ZONDER_LOGREGEL_TOKEN),
         WISSEN_ONTBREEKT(HardDeleteService.LDV_ALERT_TOKEN),
     }
@@ -79,7 +79,7 @@ object LogboekMeting {
 
     internal fun geweigerdTeller(registry: MeterRegistry): Counter =
         Counter.builder("fbs.logboek.geweigerd")
-            .description("Verzoeken met een 500 omdat het logboek de verwerking niet kon vastleggen")
+            .description("Verzoeken die geweigerd zijn omdat het logboek de verwerking niet kon vastleggen")
             .register(registry)
 }
 

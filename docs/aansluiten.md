@@ -30,7 +30,19 @@ Wat deelname oplevert:
 
 Bij alle drie blijven jullie verantwoordelijk voor de berichten. Jullie bepalen wat erin staat, wanneer ze verstuurd worden en hoe lang ze bewaard blijven, en jullie leveren ze aan bij het magazijn.
 
-Bij het FBS-magazijn hoort een beheerportaal, het magazijnportaal. Het draait naast het magazijn en toont alleen gegevens van de eigen organisatie. Het is nog in ontwikkeling (zie [Open punten](#open-punten)).
+Bij het FBS-magazijn hoort een beheerportaal, het magazijnportaal. Het draait naast het magazijn en toont alleen gegevens van de eigen organisatie. Een beheerder kan er ook [met de hand een bericht aanleveren](#met-de-hand-aanleveren). Het is nog in ontwikkeling (zie [Open punten](#open-punten)).
+
+### Met de hand aanleveren
+
+Normaal levert jullie eigen systeem de berichten aan bij het magazijn. Kan dat een keer niet, of gaat het om een enkel bericht, dan doet een beheerder het in het magazijnportaal, onder *Bericht aanleveren*:
+
+- **Invullen:** het nummer van de ontvanger (BSN, RSIN, KVK-nummer of OIN), het onderwerp en de tekst. Daarnaast, als dat nodig is, bijlagen (pdf, samen hoogstens 25 MB) en het moment waarop de ontvanger het bericht krijgt.
+- **Afzender:** altijd jullie eigen organisatie.
+- **Controles:** dezelfde als bij aanleveren door een systeem. Klopt er iets niet, zoals een ongeldig BSN, of ontvangt de ontvanger geen berichten van jullie, dan zegt het portaal waarom het bericht niet is aangeleverd.
+- **Daarna:** het bericht staat in de Berichtenbox zoals elk ander bericht. Terughalen kan niet.
+- **Wie:** alleen wie de rol beheerder heeft bij jullie magazijn. Onder *Handelingen* staat een jaar lang wie wanneer welk bericht aanleverde, zonder de ontvanger.
+
+Voor grotere aantallen is het niet bedoeld: het gaat per bericht.
 
 ## Wat een magazijn doet in het stelsel
 
@@ -151,7 +163,7 @@ Bij een eigen magazijn, en bij het FBS-magazijn zelf gehost:
 
 Zelf gehost en door het MOZa-team gehost:
 
-- **Aanleveren.** Berichten komen in het magazijn via de aanlever-API, met jullie OIN als afzender, de ontvanger (BSN, RSIN, KvK-nummer of OIN), een onderwerp en de tekst van het bericht. De tekst is hoogstens 1 MiB; bijlagen mogen mee, elk hoogstens 25 MiB. Jullie kunnen de API aanroepen vanuit een eigen systeem, maar een koppeling met interne systemen is niet verplicht. Een scherm in het magazijnportaal om berichten met de hand aan te leveren is er nog niet ([#1916](https://github.com/MinBZK/MijnOverheidZakelijk/issues/1916)).
+- **Aanleveren.** Berichten komen in het magazijn via de aanlever-API, met jullie OIN als afzender, de ontvanger (BSN, RSIN, KvK-nummer of OIN), een onderwerp en de tekst van het bericht. De tekst is hoogstens 1 MiB; bijlagen mogen mee, elk hoogstens 25 MiB. Jullie kunnen de API aanroepen vanuit een eigen systeem, maar een koppeling met interne systemen is niet verplicht. Een enkel bericht kan ook in het magazijnportaal (zie [Met de hand aanleveren](#met-de-hand-aanleveren)).
 - **Alleen jullie leveren aan.** Het magazijn controleert nog niet wie er aanlevert (zie [Open punten](#open-punten)). Zorg dat alleen jullie het punt voor aanleveren kunnen bereiken.
 - **Verwijzingen naar het verwerkingsregister.** Het magazijn verwerkt persoonsgegevens bij vijf activiteiten: aanleveren, ophalen, beheren (status bijwerken en verwijderen), een nieuw bericht melden, en definitief wissen. Het logboek legt er vier vast en verwijst bij elke regel naar de verwerking; het definitief wissen staat nog alleen in de applicatielog. Voor aanleveren en melden stellen jullie in naar welke regel in jullie register die verwijzing wijst; ophalen, beheren en wissen hebben nog een vaste aanduiding (zie [Open punten](#open-punten)).
 - **Bewaartermijn.** Standaard bewaart het magazijn een verwijderd bericht nog zeven jaar.
@@ -259,7 +271,7 @@ Een paar onderdelen liggen nog niet vast. Per punt staat wat het betekent voor e
 
 ### Bij het FBS-magazijn
 
-- **Het magazijnportaal** ([#1366](https://github.com/MinBZK/MijnOverheidZakelijk/issues/1366), [#1368](https://github.com/MinBZK/MijnOverheidZakelijk/issues/1368)) is in ontwikkeling. Nu toont het de lopende meldingen, de publicatie-wachtrij en de aansluiting van jullie magazijn: de inschrijving in het stelseldocument, de FSC-contracten, de certificaten en de beveiligingen die uit staan. Het houdt een jaar bij welke beheerder iets veranderde. Er is nog geen installatiepakket om het zelf naast het magazijn te draaien. *Gevolg:* beheer en inzage gaan voorlopig buiten het portaal om.
+- **Het magazijnportaal** ([#1366](https://github.com/MinBZK/MijnOverheidZakelijk/issues/1366), [#1368](https://github.com/MinBZK/MijnOverheidZakelijk/issues/1368)) is in ontwikkeling. Nu toont het de lopende meldingen, de publicatie-wachtrij en de aansluiting van jullie magazijn: de inschrijving in het stelseldocument, de FSC-contracten, de certificaten en de beveiligingen die uit staan. Een beheerder kan er met de hand een bericht aanleveren. Het houdt een jaar bij welke beheerder iets veranderde. Er is nog geen installatiepakket om het zelf naast het magazijn te draaien. *Gevolg:* beheer en inzage gaan voorlopig buiten het portaal om.
 - **Verwijzingen naar het verwerkingsregister** ([#1910](https://github.com/MinBZK/MijnOverheidZakelijk/issues/1910)). Alleen voor aanleveren en melden is in te stellen naar welke regel in jullie register het logboek verwijst. Ophalen, beheren en definitief wissen hebben een vaste aanduiding van het FBS, zoals `urn:nl:moz:fbs:verwerkingsactiviteit:berichtenmagazijn:ophalen`. Hoe de verwijzing naar het register van een organisatie in de praktijk moet werken, ligt nog niet vast. *Gevolg:* die regels in het logboek verwijzen niet naar jullie eigen register. Omdat er in de pilot alleen testgegevens door de keten gaan, vraagt dat nu niets van jullie.
 - **Definitief wissen in het logboek** ([#549](https://github.com/MinBZK/MijnOverheidZakelijk/issues/549)). Het magazijn legt het definitief wissen van een bericht vast in zijn applicatielog, niet in het Logboek Dataverwerkingen. *Gevolg:* een inzageverzoek vindt het wissen niet in het logboek, en de applicatielog noemt wel het bericht, maar niet de ontvanger.
 - **Versies bij zelf hosten.** Er zijn nog geen genummerde versies: bij elke wijziging komt er een nieuwe versie van de container. Ook ligt nog niet vast hoe het MOZa-team nieuwe versies en beveiligingsupdates aankondigt, en hoe lang het een versie ondersteunt. *Gevolg:* spreek bij het aanmelden af met welke versie jullie beginnen, en hoe jullie van een nieuwe versie horen.

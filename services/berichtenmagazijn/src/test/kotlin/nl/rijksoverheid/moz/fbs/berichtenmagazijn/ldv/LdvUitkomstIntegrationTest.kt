@@ -5,6 +5,8 @@ import io.micrometer.core.instrument.simple.SimpleMeterRegistry
 import io.mockk.every
 import io.mockk.mockk
 import io.opentelemetry.api.OpenTelemetry
+import io.micrometer.core.instrument.Metrics
+import io.quarkus.arc.Arc
 import io.quarkus.test.junit.QuarkusMock
 import io.quarkus.test.junit.QuarkusTest
 import io.quarkus.test.junit.TestProfile
@@ -14,9 +16,13 @@ import jakarta.enterprise.inject.Instance
 import jakarta.inject.Inject
 import nl.mijnoverheidzakelijk.ldv.logboekdataverwerking.LogboekWriteException
 import nl.mijnoverheidzakelijk.ldv.logboekdataverwerking.ProcessingHandler
-import nl.rijksoverheid.moz.fbs.berichtenmagazijn.aanlever.AanleverResource
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.aanlever.BerichtOpslagService
+import nl.rijksoverheid.moz.fbs.berichtenmagazijn.aanlever.Berichtaanlevering
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.aanlever.BijlageInvoer
+import nl.rijksoverheid.moz.fbs.berichtenmagazijn.beheerportaal.MetDeHandAanleveren
+import nl.rijksoverheid.moz.fbs.berichtenmagazijn.handelingen.Beheerder
+import nl.rijksoverheid.moz.fbs.berichtenmagazijn.handelingen.Beheerhandelingen
+import nl.rijksoverheid.moz.fbs.berichtenmagazijn.handelingen.Beheerrol
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.opslag.Bericht
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.publicatie.CloudEvent
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.publicatie.CloudEventBuilder
@@ -28,6 +34,7 @@ import nl.rijksoverheid.moz.fbs.berichtenmagazijn.publicatie.PublicatieConfig
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.publicatie.PublicatieStream
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.publicatie.Publicatiedoel
 import nl.rijksoverheid.moz.fbs.common.LdvFoutSamenvatting
+import nl.rijksoverheid.moz.fbs.kern.exception.DomainValidationException
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -78,6 +85,9 @@ class LdvUitkomstIntegrationTest {
     @Inject
     lateinit var objectMapper: ObjectMapper
 
+    @Inject
+    lateinit var metDeHand: MetDeHandAanleveren
+
     private var ontvanger: String? = null
     private var afnemer: DownstreamHttpServer? = null
     private var stubClient: DownstreamClient? = null
@@ -92,6 +102,7 @@ class LdvUitkomstIntegrationTest {
         try {
             voerUit("DROP TRIGGER IF EXISTS $WEIGER_TRIGGER ON logboek_dataverwerkingen")
             voerUit("DROP TRIGGER IF EXISTS $WEIGER_TRIGGER ON publicatie_deliveries")
+            voerUit("DROP TRIGGER IF EXISTS $WEIGER_TRIGGER ON beheerhandelingen")
             voerUit("DROP FUNCTION IF EXISTS $WEIGER_TRIGGER()")
             ontvanger?.let { bsn ->
                 voerUit("DELETE FROM logboek_dataverwerkingen WHERE attributes->>'dpl.core.data_subject_id' = '$bsn'")
@@ -122,6 +133,110 @@ class LdvUitkomstIntegrationTest {
         assertEquals("java.lang.IllegalStateException", uitkomst.foutMessage)
         assertEquals(LdvFoutSamenvatting::class.java.name, uitkomst.foutType)
         assertGeenPersoonsgegevensBuitenBetrokkene(bsn, "uitkering", "Failing row")
+    }
+
+    // Zoals op de beheerpoort: geen request context, en geen filter dat de standaardwaarden zet.
+    @Test
+    fun `met de hand aanleveren schrijft dezelfde logregel als de aanlever-API`() {
+        val viaApi = gebruik(ONTVANGER_AANLEVEREN)
+
+        leverAan(viaApi).then().statusCode(201)
+
+        val verwacht = logregels(viaApi, "aanleveren-bericht").single()
+        leverMetDeHandAan(viaApi)
+
+        val metDeHand = logregels(viaApi, "aanleveren-bericht").single { it.spanId != verwacht.spanId }
+
+        assertEquals(verwacht.activiteit, metDeHand.activiteit)
+        assertEquals(verwacht.subjectType, metDeHand.subjectType)
+        assertEquals("UNSET", metDeHand.status)
+        assertEquals(2, aantalBerichtenVoor(viaApi))
+    }
+
+    @Test
+    fun `faalt met de hand aanleveren voor de ontvanger vaststaat, dan heeft de logregel toch een betrokkene`() {
+        val vooraf = logregels("unknown", "aanleveren-bericht").map { it.spanId }.toSet()
+
+        assertThrows<DomainValidationException> { leverMetDeHandAan("999993654") }
+
+        val rij = logregels("unknown", "aanleveren-bericht").single { it.spanId !in vooraf }
+
+        assertEquals("ERROR", rij.status)
+        assertEquals("system", rij.subjectType)
+    }
+
+    @Test
+    fun `is de opslag onzeker, dan zegt het spoor niet dat de handeling mislukte`() {
+        val bsn = gebruik(ONTVANGER_COMMIT_ONZEKER)
+        weigerBijCommit("publicatie_deliveries", sqlState = SQLSTATE_VERBINDING_WEG)
+
+        val meldingen = vangMeldingen(Beheerhandelingen::class.java) { assertThrows<Exception> { leverMetDeHandAan(bsn) } }
+
+        assertTrue(meldingen.any { Beheerhandelingen.NIET_AFGEROND in it && "niet zeker" in it }, "was: $meldingen")
+        assertEquals("BEGONNEN", uitkomstVanLaatsteHandeling())
+    }
+
+    @Test
+    fun `wijst de database de opslag af, dan zegt het spoor dat de handeling mislukte`() {
+        val bsn = gebruik(ONTVANGER_COMMIT_AFGEWEZEN)
+        weigerBijCommit("publicatie_deliveries", sqlState = "23514")
+
+        assertThrows<Exception> { leverMetDeHandAan(bsn) }
+
+        assertEquals("MISLUKT", uitkomstVanLaatsteHandeling())
+    }
+
+    @Test
+    fun `faalt pas de commit van het afronden, dan telt de aanlevering, met een melding`() {
+        val bsn = gebruik(ONTVANGER_GESLAAGD)
+        weigerBijCommit("beheerhandelingen", sqlState = "23514", gebeurtenis = "UPDATE")
+
+        val meldingen = vangMeldingen(Beheerhandelingen::class.java) { leverMetDeHandAan(bsn) }
+
+        assertTrue(meldingen.any { Beheerhandelingen.NIET_AFGEROND in it }, "was: $meldingen")
+        assertEquals("BEGONNEN", uitkomstVanLaatsteHandeling())
+    }
+
+    @Test
+    fun `weigert het logboek, dan is met de hand aanleveren een 503 die meetelt`() {
+        val bsn = gebruik(ONTVANGER_FAIL_CLOSED)
+        val vooraf = LogboekMeting.geweigerdTeller(Metrics.globalRegistry).count()
+        val aantal = aantalBerichtenVoor(bsn)
+        weigerInserts("logboek_dataverwerkingen", voorwaarde = "true")
+
+        val fout = assertThrows<Exception> { leverMetDeHandAan(bsn) }
+
+        assertEquals(503, metDeHand.weigering(fout).status)
+        assertEquals(vooraf + 1, LogboekMeting.geweigerdTeller(Metrics.globalRegistry).count())
+        assertEquals(aantal, aantalBerichtenVoor(bsn))
+        assertEquals("MISLUKT", uitkomstVanLaatsteHandeling())
+    }
+
+    /** Op een eigen thread, want op die van de test staat al een request context open. */
+    private fun leverMetDeHandAan(bsn: String) {
+        val alice = Beheerder("alice", setOf(Beheerrol.BEHEERDER))
+        val body = """{"ontvanger": {"type": "BSN", "waarde": "$bsn"}, "onderwerp": "o", "inhoud": "i"}"""
+        var fout: Throwable? = null
+
+        // Een gewone Thread neemt de classloader van de test over; een pool-thread niet.
+        val thread = Thread {
+            fout = runCatching {
+                assertFalse(Arc.container().requestContext().isActive)
+                metDeHand.leverAan(alice, body.toByteArray())
+            }.exceptionOrNull()
+        }
+
+        thread.start()
+        thread.join(10_000)
+        assertFalse(thread.isAlive, "de aanlevering hangt")
+        fout?.let { throw it }
+    }
+
+    private fun uitkomstVanLaatsteHandeling(): String = dataSource.connection.use { connection ->
+        connection.createStatement().executeQuery("SELECT uitkomst FROM beheerhandelingen ORDER BY id DESC LIMIT 1").use { rij ->
+            rij.next()
+            rij.getString(1)
+        }
     }
 
     @Test
@@ -164,7 +279,7 @@ class LdvUitkomstIntegrationTest {
         weigerBijCommit("publicatie_deliveries", sqlState = SQLSTATE_VERBINDING_WEG)
         var uitkomstMeldingen = emptyList<String>()
 
-        val opslagMeldingen = vangMeldingen(AanleverResource::class.java) {
+        val opslagMeldingen = vangMeldingen(Berichtaanlevering::class.java) {
             uitkomstMeldingen = vangMeldingen(MislukteUitkomst::class.java) {
                 leverAan(bsn).then().statusCode(500)
             }
@@ -175,8 +290,8 @@ class LdvUitkomstIntegrationTest {
         assertEquals("UNSET", rij.status)
         // Zonder deze twee is "bewust weggelaten" niet te onderscheiden van "schrijven mislukt".
         assertTrue(
-            opslagMeldingen.any { it.contains(AanleverResource.OPSLAG_ONZEKER_ALERT_TOKEN) },
-            "verwacht ${AanleverResource.OPSLAG_ONZEKER_ALERT_TOKEN} — was: $opslagMeldingen",
+            opslagMeldingen.any { it.contains(Berichtaanlevering.OPSLAG_ONZEKER_ALERT_TOKEN) },
+            "verwacht ${Berichtaanlevering.OPSLAG_ONZEKER_ALERT_TOKEN} — was: $opslagMeldingen",
         )
         assertTrue(uitkomstMeldingen.isEmpty(), "er is geen uitkomst geprobeerd — was: $uitkomstMeldingen")
     }
@@ -448,10 +563,10 @@ class LdvUitkomstIntegrationTest {
      * constraint-trigger vuurt pas daar. Zo ontstaat de fout-keten van een mislukte
      * `connection.commit()` zonder de verbinding echt te verbreken.
      */
-    private fun weigerBijCommit(tabel: String, sqlState: String) {
+    private fun weigerBijCommit(tabel: String, sqlState: String, gebeurtenis: String = "INSERT") {
         maakWeigerFunctie(sqlState)
         voerUit(
-            "CREATE CONSTRAINT TRIGGER $WEIGER_TRIGGER AFTER INSERT ON $tabel " +
+            "CREATE CONSTRAINT TRIGGER $WEIGER_TRIGGER AFTER $gebeurtenis ON $tabel " +
                 "DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION $WEIGER_TRIGGER()",
         )
     }
