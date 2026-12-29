@@ -3,7 +3,6 @@ package nl.rijksoverheid.moz.fbs.berichtensessiecache.magazijn
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties
 import com.fasterxml.jackson.annotation.JsonProperty
 import nl.rijksoverheid.moz.fbs.kern.identificatie.Identificatienummer
-import nl.rijksoverheid.moz.fbs.kern.identificatie.IdentificatienummerType
 import nl.rijksoverheid.moz.fbs.berichtensessiecache.berichten.Bericht
 import nl.rijksoverheid.moz.fbs.berichtensessiecache.berichten.BijlageSamenvatting
 import nl.rijksoverheid.moz.fbs.berichtensessiecache.berichten.Leesstatus
@@ -43,7 +42,7 @@ internal data class MagazijnBericht(
         // Het magazijn levert ontvanger als {type, waarde}; aan de cache-grens bouwen we het
         // gevalideerde domeintype (elfproef/lengte afgedwongen). Ongeldige magazijn-data faalt
         // hier hard i.p.v. ongemerkt het cache-domein in te stromen.
-        ontvanger = Identificatienummer.of(IdentificatienummerType.valueOf(ontvanger.type), ontvanger.waarde),
+        ontvanger = Identificatienummer.vanTypenaam(ontvanger.type, ontvanger.waarde),
         onderwerp = onderwerp,
         publicatietijdstip = publicatietijdstip,
         magazijnId = magazijnId,

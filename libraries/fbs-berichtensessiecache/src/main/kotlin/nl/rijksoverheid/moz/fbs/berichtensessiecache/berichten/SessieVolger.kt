@@ -101,7 +101,10 @@ internal class SessieVolger(
                 .subscribe().with(
                     { gebeurtenis -> gebeurtenis?.let { emitter.emit(it) } },
                     { fout ->
-                        log.warnf(Foutspoor.van(fout), "Gemeld bericht niet te lezen; gevolgde sessie afgebroken")
+                        // De melding van deze fout is vast en noemt alleen het veld.
+                        val veld = (fout as? CacheCorruptedException)?.message ?: "geen onleesbaar veld"
+
+                        log.warnf(Foutspoor.van(fout), "Gemeld bericht niet te lezen (%s); gevolgde sessie afgebroken", veld)
                         emitter.fail(fout)
                     },
                 )
@@ -160,7 +163,7 @@ internal class SessieVolger(
             .subscribe().with(
                 { loopt -> if (loopt) emitter.emit(SessieGebeurtenis.Hartslag) else beeindig(emitter) },
                 { fout ->
-                    log.warnf(fout, "Hartslag van een gevolgde sessie mislukt; stream afgebroken")
+                    log.warnf(Foutspoor.van(fout), "Hartslag van een gevolgde sessie mislukt; stream afgebroken")
                     emitter.fail(fout)
                 },
             )

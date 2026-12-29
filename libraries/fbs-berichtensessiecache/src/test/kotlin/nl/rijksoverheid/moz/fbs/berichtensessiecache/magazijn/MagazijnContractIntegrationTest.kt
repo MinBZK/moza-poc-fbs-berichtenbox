@@ -29,6 +29,8 @@ import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.CsvSource
 import java.time.Instant
 
 /**
@@ -248,12 +250,19 @@ class MagazijnContractIntegrationTest {
 
     // Jackson zet het stuk antwoord dat niet paste in zijn melding, en in een berichtenlijst staan
     // de ontvanger en het onderwerp.
-    @Test
-    fun `een onleesbaar magazijnantwoord is mislukt, zonder het antwoord in de log`() {
+    @ParameterizedTest
+    @CsvSource(
+        delimiter = ';',
+        value = [
+            """{"berichten": [{"berichtId": "Aanslag voor BSN"}]}; Aanslag; veld=berichten[0].berichtId""",
+            """{"berichten": [{"berichtId": "a1b2c3d4-e5f6-7890-abcd-ef1234567890", "onderwerp": DwangsomBSN}]}; Dwangsom; positie=1:""",
+        ],
+    )
+    fun `een onleesbaar magazijnantwoord is mislukt, zonder het antwoord in de log`(antwoord: String, woord: String, plek: String) {
         WireMockMagazijnResource.serverA!!.stubFor(
             get(urlPathEqualTo("/api/v1/berichten")).willReturn(
                 aResponse().withStatus(200).withHeader("Content-Type", "application/json")
-                    .withBody("""{"berichten": [{"berichtId": "Aanslag voor $ontvangerWaarde", "onderwerp": Dwangsom$ontvangerWaarde}]}"""),
+                    .withBody(antwoord.replace("BSN", ontvangerWaarde)),
             ),
         )
         stubMinimaal(WireMockMagazijnResource.serverB!!, "b2c3d4e5-f6a7-8901-bcde-f12345678901")
@@ -263,7 +272,8 @@ class MagazijnContractIntegrationTest {
         assertTrue(events.any { it is MagazijnBevragingMislukt }, "$events")
         assertTrue("leverde onleesbare JSON-respons" in log, log)
         assertTrue("com.fasterxml.jackson" in log, "het type van de oorzaak hoort in het spoor: $log")
-        (herkenbareDelen(ontvangerWaarde) + listOf("Aanslag", "Dwangsom")).forEach { deel -> assertFalse(deel in log, "'$deel' in: $log") }
+        assertTrue(plek in log, log)
+        (herkenbareDelen(ontvangerWaarde) + woord).forEach { deel -> assertFalse(deel in log, "'$deel' in: $log") }
     }
 
     @Test

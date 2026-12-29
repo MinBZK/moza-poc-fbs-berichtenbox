@@ -8,10 +8,12 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.Timeout
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.CsvSource
 import org.junit.jupiter.params.provider.ValueSource
 import java.io.IOException
 import java.sql.SQLException
 import java.util.concurrent.TimeUnit
+import javax.net.ssl.SSLHandshakeException
 
 /**
  * Een logger drukt van een meegegeven exceptie ook de message af, en die van elke cause en
@@ -78,6 +80,18 @@ class FoutspoorTest {
         val spoor = Foutspoor.van(SQLException("fout", "08\n$pii"))
 
         assertEquals("java.sql.SQLException", spoor.message)
+    }
+
+    @ParameterizedTest
+    @CsvSource(
+        "Received fatal alert: bad_certificate, javax.net.ssl.SSLHandshakeException (TLS-alert=bad_certificate)",
+        "(unknown_ca) Received fatal alert: unknown_ca, javax.net.ssl.SSLHandshakeException (TLS-alert=unknown_ca)",
+        "Received fatal alert: 999993653, javax.net.ssl.SSLHandshakeException",
+        "Certificaat van 999993653 past niet, javax.net.ssl.SSLHandshakeException",
+        ", javax.net.ssl.SSLHandshakeException",
+    )
+    fun `van een TLS-fout gaat alleen de alert van de andere kant mee`(melding: String?, verwacht: String) {
+        assertEquals(verwacht, Foutspoor.van(SSLHandshakeException(melding)).message)
     }
 
     @Test

@@ -9,6 +9,7 @@ import nl.rijksoverheid.moz.fbs.berichtensessiecache.Sessiecache
 import nl.rijksoverheid.moz.fbs.berichtenuitvraag.api.model.Bericht
 import nl.rijksoverheid.moz.fbs.common.exception.FbsFoutException
 import nl.rijksoverheid.moz.fbs.common.exception.Foutcode
+import nl.rijksoverheid.moz.fbs.kern.exception.Foutspoor
 import nl.rijksoverheid.moz.fbs.kern.identificatie.Identificatienummer
 import org.jboss.logging.Logger
 import java.io.IOException
@@ -149,7 +150,7 @@ class BerichtOphaalService(
             // Altijd loggen vóór re-throw.
             if (status == null || status !in 400..499) {
                 log.errorf(
-                    e,
+                    Foutspoor.van(e),
                     "magazijn-bijlage upstream-fout (status=%s) → 502 (berichtId=%s magazijnId=%s)",
                     status?.toString() ?: "geen response",
                     berichtId,
@@ -161,7 +162,7 @@ class BerichtOphaalService(
 
             throw magazijnFout(status)
         } catch (e: ProcessingException) {
-            log.errorf(e, "magazijn-bijlage transport-fout → 502 (berichtId=%s magazijnId=%s)", berichtId, bericht.magazijnId)
+            log.errorf(Foutspoor.van(e), "magazijn-bijlage transport-fout → 502 (berichtId=%s magazijnId=%s)", berichtId, bericht.magazijnId)
 
             throw magazijnFout(502)
         }
@@ -229,7 +230,7 @@ class BerichtOphaalService(
     private fun leesfout(e: Exception, berichtId: UUID, magazijnId: String): WebApplicationException {
         val logregel = Span.current().spanContext
         log.errorf(
-            e,
+            Foutspoor.van(e),
             "magazijn-bijlage body-read mislukt (afgekapte/corrupte stream) → 502 (berichtId=%s magazijnId=%s) [%s:%s]",
             berichtId,
             magazijnId,

@@ -259,11 +259,14 @@ class SessieVolgerTest {
         )
     }
 
-    @Test
-    fun `een leesfout op een gewijzigd bericht breekt de stream af`() {
+    @ParameterizedTest
+    @ValueSource(booleans = [true, false])
+    fun `een leesfout op een gewijzigd bericht breekt de stream af`(corrupt: Boolean) {
+        val oorzaak = IllegalStateException("onleesbaar: 999993653")
+        val leesfout = if (corrupt) CacheCorruptedException.onleesbareWaarde("bijlagen", oorzaak) else oorzaak
         val falendeCache = object : BerichtenCache by cache {
             override fun getById(sleutel: BerichtSleutel, ontvanger: Identificatienummer): Uni<Bericht?> =
-                Uni.createFrom().failure(IllegalStateException("onleesbaar: 999993653"))
+                Uni.createFrom().failure(leesfout)
         }
         val volgerMetFout = SessieVolger(falendeCache, aanmeldingen, sessies, HARTSLAG, MAX_DUUR, LEES_TIMEOUT)
         startSessie(ontvanger)
@@ -277,6 +280,8 @@ class SessieVolgerTest {
         }
 
         assertTrue("Gemeld bericht niet te lezen" in log, log)
+        assertTrue(IllegalStateException::class.java.name in log, log)
+        assertEquals(corrupt, "bijlagen" in log, log)
         herkenbareDelen("999993653").forEach { deel -> assertFalse(deel in log, "'$deel' in: $log") }
         wachtTotAfgemeld(BerichtenCache.cacheKey(ontvanger))
     }

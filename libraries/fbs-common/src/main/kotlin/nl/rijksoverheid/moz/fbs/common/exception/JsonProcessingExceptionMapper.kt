@@ -80,11 +80,11 @@ private fun isEigenFout(exception: JsonProcessingException): Boolean =
     exception is InvalidDefinitionException || exception is StreamWriteException
 
 /** Het veld dat niet paste, zoals het in de log mag; `geen` als Jackson het niet kent. */
-internal fun jsonVeld(exception: JsonProcessingException): String =
+fun jsonVeld(exception: JsonProcessingException): String =
     (exception as? JsonMappingException)?.let { fout -> Veldpad.van(fout.path.map { it.fieldName ?: it.index }) } ?: "geen"
 
 /** Regel en kolom in de body; nooit de bron zelf, die Jackson in `location.toString` kan opnemen. */
-internal fun jsonPositie(exception: JsonProcessingException): String =
+fun jsonPositie(exception: JsonProcessingException): String =
     exception.location?.let { "${it.lineNr}:${it.columnNr}" } ?: "onbekend"
 
 /**

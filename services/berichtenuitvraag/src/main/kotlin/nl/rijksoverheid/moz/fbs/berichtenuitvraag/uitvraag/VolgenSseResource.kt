@@ -117,6 +117,7 @@ class VolgenSseResource(
         return stream
             .map { naarVolgGebeurtenis(it) }
             .onFailure().invoke { fout -> meldAfgebroken(fout, ontvanger) }
+            .onFailure().transform(::streamfout)
             .onTermination().invoke { -> geefVrij(ontvanger) }
     }
 

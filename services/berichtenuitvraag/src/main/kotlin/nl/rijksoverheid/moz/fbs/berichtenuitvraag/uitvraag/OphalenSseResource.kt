@@ -102,7 +102,7 @@ class OphalenSseResource(
                 logStreamFout(error, ontvangerId)
                 ophaalUitkomst.legVast(logregel, LdvFoutSamenvatting.van(error), kenmerken)
 
-                if (!emitter.isCancelled) emitter.fail(error)
+                if (!emitter.isCancelled) emitter.fail(streamfout(error))
             },
             {
                 streamAfgerond.set(true)

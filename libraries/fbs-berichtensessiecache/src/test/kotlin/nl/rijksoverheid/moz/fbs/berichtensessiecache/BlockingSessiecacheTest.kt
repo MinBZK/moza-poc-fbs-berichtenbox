@@ -787,7 +787,7 @@ class BlockingSessiecacheTest {
     }
 
     @Test
-    fun `onverwachte fout geeft Onbereikbaar`() {
+    fun `onverwachte fout geeft Onbereikbaar, zonder de ontvanger in de log`() {
         every { service.getAggregationStatus(ontvanger) } returns
             Uni.createFrom().failure(IllegalStateException("Syntax error near ${ontvanger.waarde}"))
 
@@ -795,7 +795,7 @@ class BlockingSessiecacheTest {
             assertThrows<SessiecacheException.Onbereikbaar> { facade.lijst(ontvanger) }
         }
 
-        assertTrue(regels.any { "Cache-operatie mislukt" in it }, "$regels")
+        assertTrue(regels.any { "Cache-operatie mislukt" in it && IllegalStateException::class.java.name in it }, "$regels")
         regels.forEach { regel -> assertFalse(ontvanger.waarde in regel, "ontvanger in de log: $regel") }
     }
 
