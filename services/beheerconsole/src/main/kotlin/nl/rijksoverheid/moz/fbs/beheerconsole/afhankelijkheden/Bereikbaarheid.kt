@@ -19,13 +19,12 @@ internal class Bereikbaarheid(private val bron: Bronlezer) {
     private fun telling(gelezen: Prometheusreeks?): Telling {
         val reeks = bron.verplicht(gelezen)
         val labels = bron.verplicht(reeks.metric)
-        val aantal = reeks.value?.getOrNull(1)?.toDoubleOrNull()?.takeIf { it.isFinite() && it >= 0 }
 
         return Telling(
             bron.verplicht(labels["afhankelijkheid"]),
             bron.verplicht(Kant.entries.firstOrNull { it.label == labels["kant"] }),
             bron.verplicht(labels["oorzaak"]),
-            bron.verplicht(aantal),
+            bron.verplicht(reeks.getal()),
         )
     }
 

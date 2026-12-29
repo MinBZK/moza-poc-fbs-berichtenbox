@@ -28,4 +28,8 @@ data class Prometheusantwoord(val status: String?, val warnings: List<String?>?,
 data class Prometheusdata(val resultType: String?, val result: List<Prometheusreeks?>?)
 
 /** [metric] zijn de labels; [value] is het tijdstip en de waarde, die laatste als tekst. */
-data class Prometheusreeks(val metric: Map<String, String>?, val value: List<String?>?)
+data class Prometheusreeks(val metric: Map<String, String>?, val value: List<String?>?) {
+
+    /** `null` als er geen eindig getal van nul of meer staat; iets anders meet het magazijn niet. */
+    fun getal(): Double? = value?.getOrNull(1)?.toDoubleOrNull()?.takeIf { it.isFinite() && it >= 0 }
+}

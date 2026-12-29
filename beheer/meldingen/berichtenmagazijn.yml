@@ -215,7 +215,7 @@ groups:
           description: "Een bericht dat aan beide bewaardrempels voldoet, had al twee rondes (de cron draait dagelijks) gewist moeten zijn. Wat te doen: kijk naar fbs_retentie_fouten_total per soort en de log van HardDeleteJob."
           runbook_url: https://github.com/MinBZK/moza-poc-fbs-berichtenbox/blob/main/docs/operator-handleiding.md#meldingen
 
-      # De achterstand wordt alleen bij een ronde gemeten; valt de cron stil, dan bevriest hij. Deze
+      # De achterstand wordt bij een start en na een ronde gemeten; valt de cron stil, dan bevriest hij. Deze
       # regel kijkt naar de ronde zelf: 36 uur is de dagelijkse cron plus een halve dag marge. De laatste
       # ronde staat in het geheugen van de pod en is na een herstart 0; het maximum over drie dagen houdt
       # hem vast, ook als de pods bij elke uitrol herstarten. Een magazijn dat er 36 uur geleden nog niet
