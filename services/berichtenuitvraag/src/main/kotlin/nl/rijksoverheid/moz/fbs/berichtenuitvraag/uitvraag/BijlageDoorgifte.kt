@@ -11,6 +11,7 @@ import org.jboss.logging.Logger
 import java.io.IOException
 import java.io.InterruptedIOException
 import java.util.concurrent.atomic.AtomicBoolean
+import nl.rijksoverheid.moz.fbs.kern.exception.Foutspoor
 
 /**
  * Het antwoord op een bijlage-download, zodra [BerichtOphaalService.haalBijlage] het begin heeft
@@ -78,7 +79,7 @@ class BijlageDoorgifte(
                 bijlage.schrijfNaar(doel) { verzoek.response().closed() }
             } catch (e: BijlageOverdrachtAfgebroken) {
                 log.errorf(
-                    e,
+                    Foutspoor.van(e),
                     "magazijn-bijlage: overdracht afgebroken nadat het antwoord begonnen was (%s) [%s:%s]",
                     kenmerken,
                     logregel.traceId,
@@ -101,7 +102,7 @@ class BijlageDoorgifte(
                         logregel.spanId,
                     )
                     generateSequence<Throwable>(e) { it.cause }.any { it is InterruptedIOException } ->
-                        log.warnf(e, "magazijn-bijlage: overdracht onderbroken (%s) [%s:%s]", kenmerken, logregel.traceId, logregel.spanId)
+                        log.warnf(Foutspoor.van(e), "magazijn-bijlage: overdracht onderbroken (%s) [%s:%s]", kenmerken, logregel.traceId, logregel.spanId)
                     // Meestal annuleerde de afnemer: geen fout van de verwerking, dus niet op error.
                     else -> log.debugf("afnemer brak de bijlage-download af (%s)", kenmerken)
                 }

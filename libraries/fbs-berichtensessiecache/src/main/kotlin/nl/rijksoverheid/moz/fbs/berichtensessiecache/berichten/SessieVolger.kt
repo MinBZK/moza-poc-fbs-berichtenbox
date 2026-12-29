@@ -8,6 +8,7 @@ import io.smallrye.mutiny.subscription.Cancellable
 import io.smallrye.mutiny.subscription.MultiEmitter
 import jakarta.enterprise.context.ApplicationScoped
 import nl.rijksoverheid.moz.fbs.berichtensessiecache.sessie.SessieRegister
+import nl.rijksoverheid.moz.fbs.kern.exception.Foutspoor
 import nl.rijksoverheid.moz.fbs.kern.identificatie.Identificatienummer
 import org.eclipse.microprofile.config.inject.ConfigProperty
 import org.jboss.logging.Logger
@@ -100,7 +101,10 @@ internal class SessieVolger(
                 .subscribe().with(
                     { gebeurtenis -> gebeurtenis?.let { emitter.emit(it) } },
                     { fout ->
-                        log.warnf(fout, "Gemeld bericht niet te lezen; gevolgde sessie afgebroken")
+                        // Alleen de melding van CacheCorruptedException is vast; elke andere kan het bericht citeren.
+                        val reden = (fout as? CacheCorruptedException)?.message ?: "geen onleesbaar veld"
+
+                        log.warnf(Foutspoor.van(fout), "Gemeld bericht niet te lezen (%s); gevolgde sessie afgebroken", reden)
                         emitter.fail(fout)
                     },
                 )
@@ -159,7 +163,7 @@ internal class SessieVolger(
             .subscribe().with(
                 { loopt -> if (loopt) emitter.emit(SessieGebeurtenis.Hartslag) else beeindig(emitter) },
                 { fout ->
-                    log.warnf(fout, "Hartslag van een gevolgde sessie mislukt; stream afgebroken")
+                    log.warnf(Foutspoor.van(fout), "Hartslag van een gevolgde sessie mislukt; stream afgebroken")
                     emitter.fail(fout)
                 },
             )

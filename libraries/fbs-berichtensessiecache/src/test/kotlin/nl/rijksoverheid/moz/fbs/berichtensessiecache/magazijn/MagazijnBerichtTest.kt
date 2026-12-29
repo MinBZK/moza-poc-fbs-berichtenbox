@@ -1,9 +1,12 @@
 package nl.rijksoverheid.moz.fbs.berichtensessiecache.magazijn
 
 import nl.rijksoverheid.moz.fbs.berichtensessiecache.berichten.Leesstatus
+import nl.rijksoverheid.moz.fbs.kern.exception.DomainValidationException
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 import java.time.Instant
 import java.util.UUID
 
@@ -45,5 +48,15 @@ class MagazijnBerichtTest {
         val bericht = magazijnBericht(null).toBericht("magazijn-a", "Magazijn A")
 
         assertNull(bericht.status)
+    }
+
+    // De melding gaat als reden de log in als het bericht wordt overgeslagen.
+    @Test
+    fun `verwisselde ontvangervelden zetten het nummer niet in de melding`() {
+        val verwisseld = magazijnBericht(null).copy(ontvanger = MagazijnBericht.MagazijnOntvanger("999993653", "BSN"))
+
+        val fout = assertThrows<DomainValidationException> { verwisseld.toBericht("magazijn-a", "Magazijn A") }
+
+        assertFalse("999993653" in fout.stackTraceToString(), fout.message)
     }
 }

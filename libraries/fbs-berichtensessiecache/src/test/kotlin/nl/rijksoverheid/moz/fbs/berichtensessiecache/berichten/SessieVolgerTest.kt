@@ -9,6 +9,8 @@ import nl.rijksoverheid.moz.fbs.berichtensessiecache.sessie.StartUitkomst
 import nl.rijksoverheid.moz.fbs.berichtensessiecache.sessie.VeegKandidaat
 import nl.rijksoverheid.moz.fbs.kern.identificatie.Bsn
 import nl.rijksoverheid.moz.fbs.kern.identificatie.Identificatienummer
+import nl.rijksoverheid.moz.fbs.testhulp.Logvanger
+import nl.rijksoverheid.moz.fbs.testhulp.herkenbareDelen
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -257,20 +259,30 @@ class SessieVolgerTest {
         )
     }
 
-    @Test
-    fun `een leesfout op een gewijzigd bericht breekt de stream af`() {
+    @ParameterizedTest
+    @ValueSource(booleans = [true, false])
+    fun `een leesfout op een gewijzigd bericht breekt de stream af`(corrupt: Boolean) {
+        val oorzaak = IllegalStateException("onleesbaar: 999993653")
+        val leesfout = if (corrupt) CacheCorruptedException.onleesbareWaarde("bijlagen", oorzaak) else oorzaak
         val falendeCache = object : BerichtenCache by cache {
             override fun getById(sleutel: BerichtSleutel, ontvanger: Identificatienummer): Uni<Bericht?> =
-                Uni.createFrom().failure(IllegalStateException("redis weg"))
+                Uni.createFrom().failure(leesfout)
         }
         val volgerMetFout = SessieVolger(falendeCache, aanmeldingen, sessies, HARTSLAG, MAX_DUUR, LEES_TIMEOUT)
         startSessie(ontvanger)
         val volgend = volgerMetFout.volg(ontvanger, SESSIE).subscribe().withSubscriber(AssertSubscriber.create(Long.MAX_VALUE))
         volgend.wachtTot { it.isNotEmpty() }
 
-        volger.meld(ontvanger, BerichtSleutel("00000001003214345000", UUID.randomUUID()), Berichtwijziging.GEWIJZIGD).await().indefinitely()
+        val log = Logvanger().use { vanger ->
+            volger.meld(ontvanger, BerichtSleutel("00000001003214345000", UUID.randomUUID()), Berichtwijziging.GEWIJZIGD).await().indefinitely()
+            volgend.awaitFailure()
+            vanger.tekst()
+        }
 
-        volgend.awaitFailure()
+        assertTrue("Gemeld bericht niet te lezen" in log, log)
+        assertTrue(IllegalStateException::class.java.name in log, log)
+        assertEquals(corrupt, "bijlagen" in log, log)
+        herkenbareDelen("999993653").forEach { deel -> assertFalse(deel in log, "'$deel' in: $log") }
         wachtTotAfgemeld(BerichtenCache.cacheKey(ontvanger))
     }
 
@@ -336,14 +348,22 @@ class SessieVolgerTest {
         // Een storing is geen verlopen sessie: SessieVerlopen zou de gebruiker laten uitloggen. Een
         // hartslag melden toont een levende sessie die intussen afloopt. Afbreken laat de afnemer
         // opnieuw verbinden, en die krijgt dan een eerlijke 503.
-        val fout = IllegalStateException("EVAL geweigerd")
+        val fout = IllegalStateException("EVAL geweigerd voor 999993653")
         startSessie(ontvanger)
         // De controle bij het starten slaagt nog; de eerste hartslag niet.
         sessies.leesFoutNa(1, fout)
 
+        val vanger = Logvanger()
         val volgend = snel.volg(ontvanger, SESSIE).subscribe().withSubscriber(AssertSubscriber.create(Long.MAX_VALUE))
 
-        volgend.awaitFailure(Duration.ofSeconds(5))
+        val log = vanger.use {
+            volgend.awaitFailure(Duration.ofSeconds(5))
+            it.tekst()
+        }
+
+        assertTrue("Hartslag van een gevolgde sessie mislukt" in log, log)
+        assertTrue(IllegalStateException::class.java.name in log, log)
+        herkenbareDelen("999993653").forEach { deel -> assertFalse(deel in log, "'$deel' in: $log") }
         assertEquals(fout, volgend.failure)
         assertEquals(listOf(SessieGebeurtenis.VolgenGestart), volgend.items, "geen hartslag of SessieVerlopen na een mislukte controle")
         wachtTotAfgemeld(BerichtenCache.cacheKey(ontvanger))

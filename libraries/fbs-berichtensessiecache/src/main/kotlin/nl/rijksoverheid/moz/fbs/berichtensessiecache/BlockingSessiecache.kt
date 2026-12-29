@@ -27,6 +27,7 @@ import nl.rijksoverheid.moz.fbs.berichtensessiecache.sessie.SessieRegister
 import nl.rijksoverheid.moz.fbs.berichtensessiecache.sessie.SessieStart
 import nl.rijksoverheid.moz.fbs.berichtensessiecache.sessie.StartUitkomst
 import nl.rijksoverheid.moz.fbs.berichtensessiecache.sessie.VeegKandidaat
+import nl.rijksoverheid.moz.fbs.kern.exception.Foutspoor
 import nl.rijksoverheid.moz.fbs.kern.identificatie.Identificatienummer
 import nl.rijksoverheid.moz.fbs.kern.identificatie.Oin
 import nl.rijksoverheid.moz.fbs.magazijnregister.Magazijnregister
@@ -447,7 +448,7 @@ internal class BlockingSessiecache(
         // discard verbergt prestatie-regressies in Redis. `atMost` gooit Mutiny's eigen
         // TimeoutException, en die is geen subklasse van die uit de JDK.
         is java.util.concurrent.TimeoutException, is io.smallrye.mutiny.TimeoutException -> {
-            log.warnf(e, "Cache-operatie overschreed timeout van %s; onbereikbaar naar caller", timeout)
+            log.warnf(Foutspoor.van(e), "Cache-operatie overschreed timeout van %s; onbereikbaar naar aanroeper", timeout)
             SessiecacheException.Onbereikbaar("Cache niet bereikbaar. Probeer het later opnieuw", e)
         }
         // Transiente schrijf-contentie: bron logt al op warn. Retriable onbereikbaar
@@ -479,7 +480,8 @@ internal class BlockingSessiecache(
             SessiecacheException.Onbereikbaar("Nieuwe berichten volgen kan nu niet. Probeer het straks opnieuw.", e)
         }
         else -> {
-            log.errorf(e, "Cache-operatie mislukt")
+            // Een Redis-fout kan de zoekvraag citeren, en daarin staat de ontvanger.
+            log.errorf(Foutspoor.van(e), "Cache-operatie mislukt")
             SessiecacheException.Onbereikbaar("Cache niet bereikbaar.", e)
         }
     }

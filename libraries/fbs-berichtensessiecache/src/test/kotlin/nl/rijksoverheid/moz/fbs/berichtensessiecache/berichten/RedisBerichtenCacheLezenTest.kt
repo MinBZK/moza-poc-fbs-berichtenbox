@@ -25,6 +25,16 @@ class RedisBerichtenCacheLezenTest {
 
     private val redis = mockk<ReactiveRedisDataSource>(relaxed = false)
 
+    private val cache = RedisBerichtenCache(
+        redis = redis,
+        objectMapper = ObjectMapper(),
+        sessieConfig = TestSessieConfig(),
+        aggregationLockTtl = Duration.ofMinutes(2),
+        startupRedisearchTimeoutSeconds = 5,
+        redisBatchgrootte = 256,
+        maxWaitingHandlers = 2048,
+    )
+
     @Test
     fun `getById leest alleen de hash en stuurt geen TTL-commando`() {
         val berichtId = UUID.randomUUID()
@@ -45,16 +55,6 @@ class RedisBerichtenCacheLezenTest {
                 "magazijnId" to "00000001800866472000",
                 "aantalBijlagen" to "0",
             ),
-        )
-
-        val cache = RedisBerichtenCache(
-            redis = redis,
-            objectMapper = ObjectMapper(),
-            sessieConfig = TestSessieConfig(),
-            aggregationLockTtl = Duration.ofMinutes(2),
-            startupRedisearchTimeoutSeconds = 5,
-            redisBatchgrootte = 256,
-            maxWaitingHandlers = 2048,
         )
 
         val bericht = cache.getById(BerichtSleutel("00000001800866472000", berichtId), ontvanger).await().indefinitely()

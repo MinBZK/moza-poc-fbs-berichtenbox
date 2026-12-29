@@ -16,16 +16,19 @@ import nl.rijksoverheid.moz.fbs.berichtensessiecache.magazijn.MagazijnPaginaLeze
 import nl.rijksoverheid.moz.fbs.berichtensessiecache.magazijn.MagazijnResolver
 import nl.rijksoverheid.moz.fbs.berichtensessiecache.sessie.SessieRegister
 import nl.rijksoverheid.moz.fbs.berichtensessiecache.magazijn.MagazijnResponseOverflow
+import nl.rijksoverheid.moz.fbs.testhulp.Logvanger
+import nl.rijksoverheid.moz.fbs.testhulp.herkenbareDelen
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.EnumSource
 import org.junit.jupiter.params.provider.ValueSource
 
 /**
- * Direct-tests op `classifyMagazijnFault` en `isAfbreking` — buiten de end-to-end
+ * Direct-tests op `classifyMagazijnFault`, `logMagazijnFault` en `isAfbreking` — buiten de end-to-end
  * SSE-pipeline om. Pinnen alle enum-takken inclusief edge-cases (WAE met null Response,
  * status onder 300, 3xx) en cause-walking via geneste exceptions.
  */
@@ -49,6 +52,63 @@ class ClassifyMagazijnFaultTest {
         sessies = mockk<SessieRegister>(),
         aggregationLockTtl = java.time.Duration.ofMinutes(2),
     ).also { it.valideerTimeouts() }
+
+    @ParameterizedTest
+    @EnumSource(MagazijnFault::class)
+    internal fun `geen enkele fout zet zijn melding in de log`(fault: MagazijnFault) {
+        val fout = ProcessingException("antwoord voor 999993653", IllegalStateException("oorzaak 999993653"))
+
+        val log = Logvanger().use { vanger ->
+            service.logMagazijnFault(fout, "00000001823288444000", "Magazijn A", fault)
+            vanger.tekst()
+        }
+
+        assertTrue("00000001823288444000" in log, log)
+
+        // Een overgeslagen magazijn is geen fout en logt er dus geen; elke andere houdt zijn type.
+        if (fault != MagazijnFault.CIRCUIT_OPEN) assertTrue(ProcessingException::class.java.name in log, log)
+
+        herkenbareDelen("999993653").forEach { deel -> assertFalse(deel in log, "'$deel' in: $log") }
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = [301, 403, 503])
+    fun `een http-fout noemt de status in de log`(status: Int) {
+        val fout = WebApplicationException(Response.status(status).build())
+
+        val log = Logvanger().use { vanger ->
+            service.logMagazijnFault(fout, "00000001823288444000", "Magazijn A", service.classifyMagazijnFault(fout))
+            vanger.tekst()
+        }
+
+        assertTrue("(status=$status)" in log, log)
+    }
+
+    @Test
+    fun `een antwoord met een ander mediatype heet niet onbereikbaar`() {
+        val log = logVan(ProcessingException("Response could not be mapped to type"))
+
+        assertTrue("gaf een antwoord dat niet te verwerken is" in log, log)
+        assertFalse("niet bereikbaar" in log, log)
+    }
+
+    @Test
+    fun `een verbindingsfout en een annulering heten wel onbereikbaar`() {
+        listOf(
+            ProcessingException(java.net.ConnectException("refused")),
+            java.util.concurrent.CancellationException("weg"),
+        ).forEach { fout ->
+            val log = logVan(fout)
+
+            assertTrue("niet bereikbaar" in log, log)
+        }
+    }
+
+    private fun logVan(fout: Throwable): String = Logvanger().use { vanger ->
+        service.logMagazijnFault(fout, "00000001823288444000", "Magazijn A", service.classifyMagazijnFault(fout))
+
+        vanger.tekst()
+    }
 
     @Test
     fun `TimeoutException direct = TIMEOUT`() {

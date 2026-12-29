@@ -1,5 +1,6 @@
 package nl.rijksoverheid.moz.fbs.berichtenuitvraag.uitvraag
 
+import com.fasterxml.jackson.core.JsonParseException
 import io.quarkus.test.junit.QuarkusTest
 import io.quarkus.test.junit.TestProfile
 import io.restassured.RestAssured.given
@@ -25,6 +26,7 @@ import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.Arguments
 import org.junit.jupiter.params.provider.MethodSource
 import kotlin.reflect.KClass
+import nl.rijksoverheid.moz.fbs.testhulp.Logvanger
 
 /**
  * Coverage voor [OphalenSseResource]: het endpoint is jaxrs-spec-extern en wordt
@@ -336,7 +338,7 @@ class OphalenSseTest {
         // de stream termineert — geen hang, geen half frame.
         sessiecache.ophalenEvents = Multi.createBy().concatenating().streams(
             Multi.createFrom().item(MagazijnBevragingGestart(magazijnId = "magazijn-a", naam = "Magazijn A")),
-            Multi.createFrom().failure(IllegalStateException("aggregatie-pijplijn brak")),
+            Multi.createFrom().failure(IllegalStateException("aggregatie-pijplijn brak", JsonParseException(null, "bericht voor 999990019"))),
         )
 
         val url = java.net.URI("http://localhost:${io.restassured.RestAssured.port}/api/v1/berichten/_ophalen").toURL()
@@ -348,6 +350,8 @@ class OphalenSseTest {
             connectTimeout = 2000
             readTimeout = 2000
         }
+
+        val vanger = Logvanger()
 
         try {
             val status = conn.responseCode
@@ -365,7 +369,9 @@ class OphalenSseTest {
 
             assertTrue(frames <= 1, "verwacht hooguit het ene geleverde frame, body: $body")
             assertFalse(body.contains("data: data:"), "dubbel-geframed: $body")
+            assertAfgebrokenZonderMelding(vanger)
         } finally {
+            vanger.close()
             conn.disconnect()
         }
     }

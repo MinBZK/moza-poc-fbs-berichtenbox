@@ -1,5 +1,6 @@
 package nl.rijksoverheid.moz.fbs.kern.exception
 
+import java.io.IOException
 import java.sql.SQLException
 import java.util.Collections
 import java.util.IdentityHashMap
@@ -15,8 +16,9 @@ import java.util.IdentityHashMap
  * volstaat niet, want dat laat vrije tekst ongemoeid.
  *
  * De stack blijft behouden, als throwable: log-pipelines die op het `thrown`-veld filteren
- * blijven werken. Van een [SQLException] gaat de SQLState mee; dat is een vaste code en
- * vaak het enige dat de oorzaak nog onderscheidt.
+ * blijven werken. Waar het type de oorzaak niet onderscheidt, gaat een vaste code mee: de
+ * SQLState van een [SQLException], de foutcode van Redis, en de alert waarmee de andere kant
+ * een TLS-connection afbrak.
  *
  * Hoort bij de regels die stelsel en demo delen: ook de demo-diensten krijgen invoer met een
  * BSN, en hangen niet aan `fbs-common`.
@@ -30,7 +32,34 @@ class Foutspoor private constructor(beschrijving: String, oorzaak: Foutspoor?) :
 
         private const val SQLSTATE_LENGTE = 5
 
+        /** Op naam, net als [VERTX_FOUT]: deze library hangt niet aan de Redis-client. */
+        private const val REDIS_FOUT = "io.vertx.redis.client.impl.types.ErrorType"
+
+        /** Een gesloten lijst, want de rest van de melding citeert het commando. */
+        private val REDIS_CODES = setOf(
+            "ERR", "NOAUTH", "WRONGPASS", "NOPERM", "OOM", "READONLY", "LOADING", "MISCONF", "MASTERDOWN", "CLUSTERDOWN",
+            "NOREPLICAS", "BUSY", "NOSCRIPT", "WRONGTYPE", "EXECABORT", "MOVED", "ASK", "TRYAGAIN", "CROSSSLOT",
+            "CONNECTION_CLOSED",
+        )
+
+        /** Oorzaken die Redis en RediSearch zonder eigen code melden, of met het algemene `ERR`. */
+        private val REDIS_ZINSDELEN = listOf(
+            "no such index", "index already exists", "not loaded nor in schema", "unknown command", "invalid password",
+            "max number of clients reached",
+        )
+
+        /** Heeft geen stack: zonder zijn melding zegt hij niets. */
+        private const val VERTX_FOUT = "io.vertx.core.impl.NoStackTraceThrowable"
+
+        private val VERTX_MELDINGEN = setOf("Redis waiting queue is full", "Connection is closed")
+
+        // Bij TLS 1.3 verpakt de REST-client de alert als tekst in een kale IOException.
+        private val TLS_ALERT = Regex("Received fatal alert: ([a-z_]{1,40})$")
+
         fun van(fout: Throwable): Foutspoor {
+            // Een spoor van een spoor zou de types en codes vervangen door zijn eigen klassenaam.
+            if (fout is Foutspoor) return fout
+
             // Op identiteit: equals van een vreemde exceptieklasse zegt hier niets.
             val gezien = Collections.newSetFromMap(IdentityHashMap<Throwable, Boolean>())
 
@@ -51,15 +80,27 @@ class Foutspoor private constructor(beschrijving: String, oorzaak: Foutspoor?) :
         }
 
         private fun beschrijving(fout: Throwable): String {
-            val type = fout.javaClass.name
-            val sqlState = (fout as? SQLException)?.sqlState
+            if (fout is Foutspoor) return fout.message.orEmpty()
 
-            // Alleen een SQLState in de vaste vorm; de driver bepaalt wat erin staat.
-            if (sqlState == null || sqlState.length != SQLSTATE_LENGTE || !sqlState.all(Char::isLetterOrDigit)) {
-                return type
+            val type = fout.javaClass.name
+
+            val code = when {
+                fout is SQLException -> sqlState(fout)
+                fout is IOException -> fout.message?.let(TLS_ALERT::find)?.let { "TLS-alert=${it.groupValues[1]}" }
+                type == REDIS_FOUT -> redisCode(fout.message.orEmpty())?.let { "Redis=$it" }
+                type == VERTX_FOUT -> fout.message?.takeIf { it in VERTX_MELDINGEN }
+                else -> null
             }
 
-            return "$type (SQLState=$sqlState)"
+            return if (code == null) type else "$type ($code)"
         }
+
+        /** Alleen een SQLState in de vaste vorm; de driver bepaalt wat erin staat. */
+        private fun sqlState(fout: SQLException): String? =
+            fout.sqlState?.takeIf { it.length == SQLSTATE_LENGTE && it.all(Char::isLetterOrDigit) }?.let { "SQLState=$it" }
+
+        private fun redisCode(melding: String): String? =
+            REDIS_ZINSDELEN.firstOrNull { melding.contains(it, ignoreCase = true) }
+                ?: melding.substringBefore(' ').takeIf { it in REDIS_CODES }
     }
 }

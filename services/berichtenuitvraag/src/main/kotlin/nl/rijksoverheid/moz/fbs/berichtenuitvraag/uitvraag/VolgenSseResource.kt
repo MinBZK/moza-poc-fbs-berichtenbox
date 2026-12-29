@@ -25,6 +25,7 @@ import nl.rijksoverheid.moz.fbs.berichtenuitvraag.api.model.BerichtSamenvatting
 import nl.rijksoverheid.moz.fbs.berichtenuitvraag.api.model.BerichtStatus
 import nl.rijksoverheid.moz.fbs.common.exception.FbsFoutException
 import nl.rijksoverheid.moz.fbs.common.exception.Foutcode
+import nl.rijksoverheid.moz.fbs.kern.exception.Foutspoor
 import nl.rijksoverheid.moz.fbs.kern.identificatie.Identificatienummer
 import org.eclipse.microprofile.config.inject.ConfigProperty
 import org.jboss.logging.Logger
@@ -117,19 +118,21 @@ class VolgenSseResource(
         return stream
             .map { naarVolgGebeurtenis(it) }
             .onFailure().invoke { fout -> meldAfgebroken(fout, ontvanger) }
+            // Quarkus REST logt deze fout zelf nog eens, met de meldingen van de hele keten.
+            .onFailure().transform(Foutspoor::van)
             .onTermination().invoke { -> geefVrij(ontvanger) }
     }
 
     /**
-     * Ná het openen is de status al 200, dus zonder deze regel verdwijnt de oorzaak uit de log. Het
-     * logboek ziet hem evenmin: dat sluit zijn registratie af zodra de stream is teruggegeven (zie
-     * het open punt over LDV bij lange streams in het ontwerp). Zelfde vorm als bij `_ophalen`: een
+     * Ná het openen is de status al 200. Quarkus REST logt de afgebroken stream zelf op error, maar
+     * zonder `errorId` en ontvangertype; deze regel voegt die toe. Het logboek ziet de fout niet: dat
+     * sluit zijn registratie af zodra de stream is teruggegeven (zie het open punt over LDV bij lange
+     * streams in het ontwerp). Zelfde vorm als bij `_ophalen`: een
      * `errorId` om de regel aan een melding te koppelen, en alleen klassenamen, want de cause-keten
      * kan een URL met de ontvanger bevatten.
      *
      * Op `warn` en niet op `error` zoals daar: valt Redis of het abonnement van een pod weg, dan
-     * breken al zijn streams tegelijk af, en de oorzaak staat dan al met stack in de log van de
-     * sessiecache. Per stream een error-regel zou één incident als honderden laten lezen.
+     * breken al zijn streams tegelijk af. Een tweede error-regel per stream voegt dan niets toe.
      */
     private fun meldAfgebroken(fout: Throwable, ontvanger: Identificatienummer) {
         log.warnf(

@@ -1,5 +1,6 @@
 package nl.rijksoverheid.moz.fbs.berichtenuitvraag.uitvraag
 
+import com.fasterxml.jackson.core.JsonParseException
 import io.quarkus.test.junit.QuarkusTest
 import io.quarkus.test.junit.TestProfile
 import io.restassured.RestAssured
@@ -28,6 +29,7 @@ import java.net.URI
 import java.time.Duration
 import java.time.Instant
 import java.util.UUID
+import nl.rijksoverheid.moz.fbs.testhulp.Logvanger
 
 /**
  * Coverage en wire-vorm van [VolgenSseResource]: het endpoint valt buiten codegen en wordt alleen
@@ -193,10 +195,11 @@ class VolgenSseTest {
             Multi.createFrom().item(SessieGebeurtenis.VolgenGestart),
             Uni.createFrom().nullItem<SessieGebeurtenis>()
                 .onItem().delayIt().by(Duration.ofMillis(300))
-                .onItem().failWith { _ -> IllegalStateException("abonnement weg") }
+                .onItem().failWith { _ -> IllegalStateException("abonnement weg", JsonParseException(null, "bericht voor 999990019")) }
                 .toMulti(),
         )
 
+        val vanger = Logvanger()
         val connection = open()
 
         try {
@@ -213,7 +216,9 @@ class VolgenSseTest {
             }
 
             assertEquals(listOf("""{"event":"volgen-gestart"}"""), frames(regels.joinToString("\n")))
+            assertAfgebrokenZonderMelding(vanger)
         } finally {
+            vanger.close()
             connection.disconnect()
         }
     }
