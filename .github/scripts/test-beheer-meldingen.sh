@@ -321,7 +321,7 @@ muteer "magazijnen samengenomen" berichtenmagazijn.yml 'min by (omgeving, magazi
 muteer "4xx telt als uitval" berichtenuitvraag.yml 'outcome=~"SERVER_ERROR|UNKNOWN"' 'outcome!="SUCCESS"'
 muteer "wisronde zonder geheugen" berichtenmagazijn.yml '(max_over_time(fbs_retentie_laatste_ronde_seconds{dienst="berichtenmagazijn", omgeving!~"pr-.*"}[3d]))' '(fbs_retentie_laatste_ronde_seconds{dienst="berichtenmagazijn", omgeving!~"pr-.*"})'
 muteer "stilgevallen vernieuwing achter een gezonde pod" stelselregister.yml 'time() - min by (omgeving)' 'time() - max by (omgeving)'
-muteer "registerverschil zonder uitvraag in die omgeving" stelselregister.yml ' and on (omgeving) fbs_magazijnregister_magazijn{dienst="berichtenuitvraag", omgeving!~"pr-.*"} and on (omgeving) fbs_magazijnregister_magazijn{dienst="stelselregister", omgeving!~"pr-.*"}' ''
+muteer "registerverschil terwijl één dienst geen meetgegevens levert" stelselregister.yml ' and on (omgeving) fbs_magazijnregister_magazijn{dienst="berichtenuitvraag", omgeving!~"pr-.*"} and on (omgeving) fbs_magazijnregister_magazijn{dienst="stelselregister", omgeving!~"pr-.*"}' ''
 muteer "herstarts zonder drempel" berichtenmagazijn.yml '[1h])) >= 3' '[1h])) >= 1'
 muteer "verdwenen magazijn telt bij de wisronde" berichtenmagazijn.yml ' and on (omgeving, magazijn) group by (omgeving, magazijn) (process_uptime_seconds{dienst="berichtenmagazijn", omgeving!~"pr-.*"})
         for: 15m' '

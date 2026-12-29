@@ -76,8 +76,9 @@ class BeheerbestandenTest {
     }
 
     // Een regel die een andere dienst of ook de previews meet, meldt over iets anders dan hij zegt.
+    // Alleen een meetwaarde uit VERGELEKEN_MET mag ook van een andere dienst komen.
     @Test
-    fun `elke selector in de regels kiest deze dienst en sluit previews uit`() {
+    fun `elke selector in de regels kiest deze dienst of een vergeleken dienst, en sluit previews uit`() {
         val fouten = regelExpressies().flatMap(::selectors)
             .filter { it.naam !in PROMETHEUS_EIGEN }
             .filterNot { s ->
@@ -86,7 +87,7 @@ class BeheerbestandenTest {
             }
             .map { it.naam }
 
-        assertEquals(emptyList<String>(), fouten, "selector zonder dienst=\"$DIENST\" en omgeving!~\"pr-.*\"")
+        assertEquals(emptyList<String>(), fouten, "selector zonder dienst=\"$DIENST\" (of een vergeleken dienst) en omgeving!~\"pr-.*\"")
     }
 
     // De dashboards en regels kiezen op deze labels; zonder ze tellen alle diensten en omgevingen door elkaar.

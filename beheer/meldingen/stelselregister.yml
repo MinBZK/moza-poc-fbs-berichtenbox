@@ -64,7 +64,7 @@ groups:
           description: "Een afnemer die het document na het verlopen ophaalt, weigert het. Wat te doen: zoek 'Het stelseldocument is niet ververst' in de log (sleutel, register); 0 betekent geen geldend exemplaar en een 503. Zie 'Bewaken' in de handleiding."
           runbook_url: https://github.com/MinBZK/moza-poc-fbs-berichtenbox/blob/main/docs/operator-handleiding-stelselregister.md#meldingen
 
-      # Vernieuwen gebeurt elk uur; drie uur is twee gemiste rondes. Een waarde 0 (geen geldend exemplaar)
+      # Vernieuwen gebeurt elk uur; drie uur plus de for is drie gemiste rondes. Een waarde 0 (geen geldend exemplaar)
       # hoort bij StelseldocumentVerloopt.
       - alert: StelseldocumentNietVernieuwd
         expr: time() - min by (omgeving) (fbs_stelseldocument_uitgegeven_op_seconds{dienst="stelselregister", omgeving!~"pr-.*"} > 0) > 10800
@@ -73,12 +73,12 @@ groups:
           severity: warning
         annotations:
           summary: Het stelseldocument is al drie uur niet vernieuwd
-          description: "Het vorige exemplaar geldt nog, dus afnemers merken nog niets; na 24 uur wel. Wat te doen: zoek 'Het stelseldocument is niet ververst' of 'De klok staat vóór de vorige uitgifte' in de log. Staat stelseldocument.verversen op meer dan een uur, pas dan deze drempel aan."
+          description: "Het vorige exemplaar geldt nog, dus afnemers merken nog niets; dat houdt op 24 uur na de laatste uitgifte, of eerder als de sleutelketen verloopt. Wat te doen: zoek 'Het stelseldocument is niet ververst' in de log. Staat die er niet, zoek dan een andere fout van de geplande taak, en controleer of de klok van de dienst gelijkloopt met die van Prometheus. Staat stelseldocument.verversen op meer dan een uur, pas dan deze drempel aan."
           runbook_url: https://github.com/MinBZK/moza-poc-fbs-berichtenbox/blob/main/docs/operator-handleiding-stelselregister.md#meldingen
 
       # Legt het register van de uitvraag naast dat van deze dienst, in beide richtingen. Alleen als beide
       # diensten in die omgeving meetgegevens leveren: valt er één weg, dan meldt …Verdwenen dat. Een
-      # kwartier, omdat de diensten na elkaar uitgerold worden. Vervalt zodra ze één bron delen.
+      # kwartier, omdat de diensten na elkaar uitgerold worden.
       - alert: MagazijnregistersVerschillen
         expr: ((group by (omgeving, oin, naam, dienst) (fbs_magazijnregister_magazijn{dienst="berichtenuitvraag", omgeving!~"pr-.*"}) unless on (omgeving, oin, naam) fbs_magazijnregister_magazijn{dienst="stelselregister", omgeving!~"pr-.*"}) or (group by (omgeving, oin, naam, dienst) (fbs_magazijnregister_magazijn{dienst="stelselregister", omgeving!~"pr-.*"}) unless on (omgeving, oin, naam) fbs_magazijnregister_magazijn{dienst="berichtenuitvraag", omgeving!~"pr-.*"})) and on (omgeving) fbs_magazijnregister_magazijn{dienst="berichtenuitvraag", omgeving!~"pr-.*"} and on (omgeving) fbs_magazijnregister_magazijn{dienst="stelselregister", omgeving!~"pr-.*"}
         for: 15m

@@ -64,12 +64,11 @@ class BeheerpoortTest {
     }
 
     // De alertregel MagazijnregistersVerschillen in beheer/meldingen/stelselregister.yml leest deze reeksen.
+    // Geen toets op het aantal: de registry overleeft in één JVM een herstart met een ander testregister.
     @Test
     fun `elk ingeschreven magazijn staat met OIN en naam in de meetgegevens`() {
         val reeksen = given().`when`().get(meetgegevens).then().statusCode(200).extract().asString().lines()
             .filter { it.startsWith("fbs_magazijnregister_magazijn{") }
-
-        assertEquals(2, reeksen.size, reeksen.toString())
 
         for ((oin, naam) in listOf("00000000000000100000" to "RVO", "00000001823288444000" to "Belastingdienst")) {
             assertTrue(

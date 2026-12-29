@@ -13,8 +13,8 @@ import nl.rijksoverheid.moz.fbs.magazijnregister.registreerMeting
  * volgen vóórdat afnemers een verlopen document weigeren. Tijdstippen in seconden sinds 1970;
  * 0 betekent dat er geen geldend exemplaar is.
  *
- * Elke gauge leest bij de scrape de levende toestand, dus geen eigen bijgehouden kopie die kan
- * achterlopen. Welke magazijnen zijn ingeschreven, meet [registreerMeting].
+ * Elke gauge hier leest bij de scrape de levende toestand, dus geen eigen bijgehouden kopie die kan
+ * achterlopen. De reeksen per magazijn uit [registreerMeting] liggen vast vanaf de start.
  */
 @ApplicationScoped
 class StelseldocumentMeting(

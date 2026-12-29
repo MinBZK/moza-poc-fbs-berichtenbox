@@ -74,7 +74,7 @@ gezond magazijn een vastgelopen magazijn niet verbergt.
 | Wisronde > 36 uur geleden | Dezelfde cron plus een halve dag marge; de achterstand wordt alleen bij een ronde gemeten en bevriest dus als de cron stilvalt. De laatste ronde telt over drie dagen, zodat een herstart (die hem in het geheugen op 0 zet) hem niet wist |
 | Drie herstarts in een uur | Een pod die steeds omvalt, levert tussendoor meetgegevens en ontloopt de regels op het ontbreken ervan. Een uur, omdat de backoff van Kubernetes (tot vijf minuten) in een halfuur te weinig herstarts laat passen; een uitrol met nieuwe pods telt niet |
 | `…Verdwenen`: zeven dagen | Lang genoeg voor een weekend; daarna lost de melding vanzelf op |
-| Stelseldocument > 3 uur niet vernieuwd | Vernieuwen gebeurt elk uur (`stelseldocument.verversen`); twee gemiste rondes is geen toeval, en er is dan nog bijna een dag om in te grijpen |
+| Stelseldocument > 3 uur niet vernieuwd | Vernieuwen gebeurt elk uur (`stelseldocument.verversen`); drie gemiste rondes is geen toeval, en er is dan nog bijna een dag om in te grijpen |
 | Registers verschillen > 15 min | De uitvraag en het stelselregister worden na elkaar uitgerold; zo lang mogen ze verschillen |
 | Stelseldocument < 1 uur geldig | Het document is 24 uur geldig en wordt ruim eerder vernieuwd |
 | Sleutelketen < 30 dagen | Gelijk aan de waarschuwing in de log van de dienst |

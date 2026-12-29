@@ -43,13 +43,13 @@
             <artifactId>jakarta.annotation-api</artifactId>
             <scope>provided</scope>
         </dependency>
-        <!-- StartupEvent voor de fail-fast-validatie bij boot. -->
         <!-- De meting per ingeschreven magazijn. De registry komt van de dienst die hem aanroept. -->
         <dependency>
             <groupId>io.micrometer</groupId>
             <artifactId>micrometer-core</artifactId>
             <scope>provided</scope>
         </dependency>
+        <!-- StartupEvent voor de fail-fast-validatie bij boot. -->
         <dependency>
             <groupId>io.quarkus</groupId>
             <artifactId>quarkus-core</artifactId>
