@@ -8,16 +8,11 @@ import "@nldd/design-system/rich-text";
 import "@nldd/design-system/spacer";
 import { useState } from "react";
 import { datumVan } from "../../shell/datum";
+import { Oordeelbanner } from "../../shell/oordeel";
 import { useVerversen, Verversknop } from "../../shell/verversen";
 import { Voortgang } from "../../shell/Voortgang";
 import { haalAfhankelijkheden, type Afhankelijkheid, type Afhankelijkhedenlijst } from "./api";
-
-// Een magazijn kan meer bestemmingen hebben; die staan er onder de naam die het magazijn zelf gebruikt.
-const DIENSTEN: Record<string, [naam: string, gevolg: string]> = {
-  profielservice: ["Profielservice", "Zonder deze dienst lukt het aanleveren van berichten aan burgers en bedrijven niet"],
-  aanmeld: ["Berichtenuitvraag", "Lukt het aanmelden niet, dan ziet de ontvanger een nieuw bericht pas na opnieuw ophalen"],
-  notificatie: ["Notificatieservice", "Lukt het aanmelden niet, dan komt de notificatie later of helemaal niet"],
-};
+import { DIENSTEN, naam, oordeel } from "./oordeel";
 
 const OORZAKEN: Record<string, string> = {
   http_fout: "Er kwam een foutantwoord",
@@ -29,8 +24,6 @@ const OORZAKEN: Record<string, string> = {
   configuratiefout: "De instellingen van het magazijn kloppen niet",
   onverwacht: "Er ging iets mis in het magazijn zelf",
 };
-
-const naam = (a: Afhankelijkheid) => DIENSTEN[a.naam]?.[0] ?? a.naam;
 
 const oorzaak = (a: Afhankelijkheid) => (a.oorzaak ? (OORZAKEN[a.oorzaak] ?? `Oorzaak: ${a.oorzaak}`) : undefined);
 
@@ -95,7 +88,7 @@ export function AfhankelijkhedenPagina() {
           supporting-text={stand && heeftRijen ? `${fout}. Hieronder de stand van ${datumVan(stand.opgehaaldOm)}.` : fout}
         />
       )}
-      {!fout && lijst && <Oordeel lijst={lijst} />}
+      {!fout && lijst && <Oordeelbanner oordeel={oordeel(lijst)} />}
       <Voortgang laadt={!fout && !stand} bezig="De afhankelijkheden worden opgehaald." klaar={fout ? "" : "De afhankelijkheden zijn opgehaald."} />
       {heeftRijen && (
         <>
@@ -127,40 +120,4 @@ export function AfhankelijkhedenPagina() {
       )}
     </nldd-simple-section>
   );
-}
-
-function Oordeel({ lijst: { ingericht, omgeving, afhankelijkheden } }: { lijst: Afhankelijkhedenlijst }) {
-  const met = (gezocht: (a: Afhankelijkheid) => boolean) => afhankelijkheden.filter(gezocht).map(naam).join(", ");
-
-  if (!ingericht) {
-    return (
-      <nldd-banner
-        variant="neutral"
-        text="De afhankelijkheden zijn hier niet te zien"
-        supporting-text="Dit portaal heeft geen verbinding met de monitoring. Stel BEHEERPORTAAL_PROMETHEUS_URL in."
-      />
-    );
-  }
-
-  if (afhankelijkheden.length === 0) {
-    return (
-      <nldd-banner
-        variant="warning"
-        text="Er zijn geen meetgegevens van je magazijn"
-        supporting-text={`De monitoring meet nu niets in de omgeving ${omgeving}. Staat het magazijn aan, en leest de monitoring deze omgeving?`}
-      />
-    );
-  }
-
-  const stuk = met((a) => a.stand === "STORING_BIJ_DIENST" || a.stand === "FOUT_IN_KOPPELING");
-  const deels = met((a) => a.stand === "BEREIKBAAR" && (a.percentageMislukt ?? 0) > 0);
-  const onbekend = met((a) => a.stand === "GEEN_AANROEPEN");
-
-  if (stuk) return <nldd-banner variant="critical" text="Bij een of meer diensten mislukten de laatste aanroepen" supporting-text={stuk} />;
-
-  if (deels) return <nldd-banner variant="warning" text="Een deel van de aanroepen mislukte" supporting-text={deels} />;
-
-  if (onbekend) return <nldd-banner variant="neutral" text="Niet van elke dienst is bekend of hij bereikbaar was" supporting-text={onbekend} />;
-
-  return <nldd-banner variant="success" text="Alle diensten waren het laatste kwartier bereikbaar" />;
 }

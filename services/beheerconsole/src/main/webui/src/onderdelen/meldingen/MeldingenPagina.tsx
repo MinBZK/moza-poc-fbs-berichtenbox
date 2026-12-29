@@ -8,11 +8,10 @@ import "@nldd/design-system/badge";
 import "@nldd/design-system/link";
 import "@nldd/design-system/spacer";
 import { useState } from "react";
+import { Oordeelbanner } from "../../shell/oordeel";
 import { useVerversen, Verversknop } from "../../shell/verversen";
 import { haalMeldingen, type Melding, type Meldingenoverzicht } from "./api";
-
-// De hartslag van de monitoring komt elke minuut; tien minuten stilte is geen toeval meer.
-const HARTSLAG_MAX_MS = 10 * 60_000;
+import { letterlijk, oordeel } from "./oordeel";
 
 const datum = (iso?: string) => {
   if (!iso) return "";
@@ -23,13 +22,6 @@ const datum = (iso?: string) => {
 
   return new Intl.DateTimeFormat("nl-NL", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Amsterdam" }).format(d);
 };
-
-const tijd = (iso: string) =>
-  new Intl.DateTimeFormat("nl-NL", { timeStyle: "short", timeZone: "Europe/Amsterdam" }).format(new Date(iso));
-
-// NLDD maakt `**…**` in een tekstattribuut vet; tekst van buiten hoort letterlijk te blijven. Een
-// woordscheiding zonder breedte tussen de sterretjes breekt die opmaak zonder iets te laten zien.
-const letterlijk = (tekst?: string) => tekst?.replaceAll("**", "*\u200B*");
 
 // Waar de melding speelt, in de volgorde waarin een beheerder zoekt.
 const waar = (labels: Record<string, string>) =>
@@ -59,21 +51,6 @@ export function MeldingenPagina() {
   });
 
   const meldingen = overzicht?.meldingen;
-  const lopend = meldingen?.filter((m) => m.status === "ACTIEF").length ?? 0;
-  // Afgezet tegen het moment van ophalen en niet tegen nu: na een lange pauze is de stand oud, en zou de
-  // monitoring ten onrechte zwijgen tot het verse antwoord er is.
-  const toen = opgehaaldOm ? new Date(opgehaaldOm).getTime() : 0;
-  // Kort na een herstart van de console kan een lopende melding nog ontbreken.
-  const onvolledig = overzicht !== undefined && toen < new Date(overzicht.volledigVanaf).getTime();
-  const hartslag = overzicht?.laatsteHartslag;
-  const monitoringStil = hartslag !== undefined && toen - new Date(hartslag).getTime() > HARTSLAG_MAX_MS;
-  // Nooit een hartslag sinds de start: na de herhaaltermijn en nog tien minuten is dat geen opstarten
-  // meer maar een keten die zwijgt (een fout token, een ontbrekende netwerkregel).
-  const nooitHartslag =
-    overzicht !== undefined &&
-    hartslag === undefined &&
-    toen > new Date(overzicht.volledigVanaf).getTime() + HARTSLAG_MAX_MS;
-
   return (
     <nldd-simple-section>
       <nldd-title size="display-2">
@@ -89,33 +66,9 @@ export function MeldingenPagina() {
         />
       )}
       {!fout && !overzicht && <p>De meldingen worden opgehaald.</p>}
-      {!fout && monitoringStil && hartslag && (
-        <nldd-banner
-          variant="critical"
-          text={`De monitoring zwijgt sinds ${tijd(hartslag)}`}
-          supporting-text="Prometheus of Alertmanager staat mogelijk stil: zolang komt er van geen enkele regel een melding."
-        />
-      )}
-      {!fout && overzicht && !onvolledig && hartslag === undefined && (
-        <nldd-banner
-          variant={nooitHartslag ? "critical" : "neutral"}
-          text="Nog geen hartslag van de monitoring"
-          supporting-text="Sinds de start kwam er geen teken van leven van Alertmanager. Zonder monitoring komen hier geen meldingen."
-        />
-      )}
-      {!fout && overzicht && lopend > 0 && (
-        <nldd-banner variant="warning" text={lopend === 1 ? "Er loopt een melding" : `Er lopen ${lopend} meldingen`} />
-      )}
-      {!fout && overzicht && onvolledig && (
-        <nldd-banner
-          variant="neutral"
-          text="De lijst is mogelijk nog niet volledig"
-          supporting-text={`De console is net gestart. Lopende meldingen komen uiterlijk om ${tijd(overzicht.volledigVanaf)} opnieuw binnen.`}
-        />
-      )}
-      {!fout && overzicht && !onvolledig && !monitoringStil && hartslag !== undefined && lopend === 0 && (
-        <nldd-banner variant="success" text="Er lopen geen meldingen" />
-      )}
+      {/* Afgezet tegen het moment van ophalen en niet tegen nu: na een lange pauze is de stand oud, en zou de
+          monitoring ten onrechte zwijgen tot het verse antwoord er is. */}
+      {!fout && overzicht && opgehaaldOm && oordeel(overzicht, new Date(opgehaaldOm)).map((o) => <Oordeelbanner key={o.tekst} oordeel={o} />)}
       {meldingen && meldingen.length > 0 && <Tabel meldingen={meldingen} />}
     </nldd-simple-section>
   );

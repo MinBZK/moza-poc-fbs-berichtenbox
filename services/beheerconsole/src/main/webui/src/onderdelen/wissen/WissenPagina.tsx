@@ -8,70 +8,17 @@ import "@nldd/design-system/rich-text";
 import "@nldd/design-system/spacer";
 import { useState } from "react";
 import { datum, datumVan } from "../../shell/datum";
+import { Oordeelbanner } from "../../shell/oordeel";
 import { useVerversen, Verversknop } from "../../shell/verversen";
 import { Voortgang } from "../../shell/Voortgang";
 import { haalWissen, type Wisfout, type Wisoverzicht } from "./api";
+import { oordeel } from "./oordeel";
 
 const SOORTEN: Record<string, string> = {
   wissen: "bericht niet gewist, of dat is onbekend",
   logboek: "bericht gewist zonder registratie in het logboek",
   ronde: "ronde voortijdig gestopt",
 };
-
-const GEVOLGEN: [soort: string, gevolg: string][] = [
-  [
-    "wissen",
-    "Een bericht dat niet gewist is, komt de volgende ronde weer aan de beurt. Staat er LDV_WISSEN_ONTBREEKT in de log, dan kan het toch gewist zijn, zonder registratie in het logboek.",
-  ],
-  ["logboek", "Van een gewist bericht ontbreekt de registratie in het logboek; die komt niet vanzelf."],
-  ["ronde", "Een ronde stopte voortijdig; de volgende gaat verder waar deze bleef."],
-];
-
-const ZOEK = "Laat de technisch beheerder in de log van het magazijn zoeken op hard-delete";
-
-const TE_LANG = "Er kunnen berichten langer bewaard blijven dan de bewaartermijn.";
-
-type Melding = [variant: "success" | "warning" | "critical" | "neutral", text: string, toelichting?: string];
-
-function oordeel({ ingericht, omgeving, stand, fouten = [] }: Wisoverzicht): Melding {
-  if (!ingericht) {
-    return [
-      "neutral",
-      "Het wissen is hier niet te zien",
-      "Dit portaal heeft geen verbinding met de monitoring. Stel BEHEERPORTAAL_PROMETHEUS_URL in.",
-    ];
-  }
-
-  const gevolgen = GEVOLGEN.filter(([soort]) => fouten.some((f) => f.soort === soort)).map(([, gevolg]) => gevolg);
-
-  switch (stand) {
-    case "LOOPT":
-      return ["success", "Het wissen loopt"];
-    case "FOUTEN": {
-      const uitleg = fouten.length === 0 ? ["De laatste ronde had fouten; in het laatste etmaal zijn er geen gemeten."] : gevolgen;
-
-      return ["warning", "Bij het wissen ging iets mis", [...uitleg, `${ZOEK} en LDV_WISSEN_ONTBREEKT.`].join(" ")];
-    }
-    case "LOOPT_ACHTER":
-      return ["critical", "Het wissen loopt meer dan twee dagen achter", [TE_LANG, ...gevolgen, `${ZOEK} en LDV_WISSEN_ONTBREEKT.`].join(" ")];
-    case "STAAT_STIL":
-      return [
-        "critical",
-        "Het wissen staat stil",
-        [TE_LANG, ...gevolgen, `${ZOEK}. Staat daar niets van de laatste nacht, dan is de ronde niet gestart of niet afgemaakt.`].join(" "),
-      ];
-    case "NOG_GEEN_RONDE":
-      return ["neutral", "Er is nog geen ronde gemeten", "Waarschijnlijk draait het magazijn nog maar kort."];
-    case "GEEN_MEETGEGEVENS":
-      return [
-        "warning",
-        "Er zijn geen meetgegevens van je magazijn",
-        `De monitoring meet nu niets in de omgeving ${omgeving}. Staat het magazijn aan, en leest de monitoring deze omgeving?`,
-      ];
-    default:
-      return ["warning", "Dit scherm kent de stand van het wissen niet", "Ververs de pagina; mogelijk is er een nieuwe versie."];
-  }
-}
 
 const aantal = (n: number, een: string, meer: string) => (n === 1 ? `1 ${een}` : `${n.toLocaleString("nl-NL")} ${meer}`);
 
@@ -134,7 +81,7 @@ export function WissenPagina() {
 
   const wissen = stand?.wissen;
   const heeftCijfers = wissen?.stand !== undefined && wissen.stand !== "GEEN_MEETGEGEVENS";
-  const [variant, tekst, toelichting] = wissen ? oordeel(wissen) : [];
+  const uitkomst = wissen && oordeel(wissen);
 
   return (
     <nldd-simple-section>
@@ -153,11 +100,11 @@ export function WissenPagina() {
         <nldd-banner
           variant="critical"
           text="De gegevens over het wissen zijn niet opgehaald"
-          supporting-text={stand && heeftCijfers ? `${fout}. Hieronder de stand van ${datumVan(stand.opgehaaldOm)}: ${tekst}.` : fout}
+          supporting-text={stand && heeftCijfers ? `${fout}. Hieronder de stand van ${datumVan(stand.opgehaaldOm)}: ${uitkomst?.tekst}.` : fout}
         />
       )}
       {/* Met een key: een schermlezer meldt een ernstiger stand alleen zeker als de banner nieuw is. */}
-      {!fout && wissen && <nldd-banner key={variant} variant={variant} text={tekst} supporting-text={toelichting} />}
+      {!fout && uitkomst && <Oordeelbanner key={uitkomst.variant} oordeel={uitkomst} />}
       <Voortgang laadt={!fout && !stand} bezig="De gegevens over het wissen worden opgehaald." klaar={fout ? "" : "De gegevens over het wissen zijn opgehaald."} />
       {wissen && heeftCijfers && (
         <>

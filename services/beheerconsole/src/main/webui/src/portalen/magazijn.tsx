@@ -9,11 +9,13 @@ import { wissen } from "../onderdelen/wissen/onderdeel";
 import { wachtrij } from "../onderdelen/wachtrij/onderdeel";
 import type { Portaal } from "./portaal";
 
+const onderdelen = [meldingen, wachtrij, aanleveren, afhankelijkheden, aansluiting, wissen, handelingen];
+
 /** Het portaal van een organisatie met een berichtenmagazijn, dat naast dat magazijn draait. */
 export const portaal: Portaal = {
   titel: "Berichtenmagazijn",
   ondertitel: "Beheer",
   paginatitel: "Beheer berichtenmagazijn",
-  onderdelen: [magazijnStart, meldingen, wachtrij, aanleveren, afhankelijkheden, aansluiting, wissen, handelingen],
+  onderdelen: [magazijnStart(onderdelen), ...onderdelen],
   haalOrganisatie,
 };

@@ -403,7 +403,7 @@ minuut binnen, en blijft hij tien minuten uit, dan meldt het portaal dat de moni
 melding binnen (§9b). Na een herstart van het portaal zijn de meldingen weg tot Alertmanager ze bij
 zijn volgende herhaling opnieuw stuurt (elke 5 minuten).
 
-**De magazijnportalen** hebben de startpagina ("Beheer van het berichtenmagazijn"), de wachtrij, de
+**De magazijnportalen** hebben de startpagina ("Beheer van het berichtenmagazijn", met van elk onderdeel de stand van nu), de wachtrij, de
 aansluiting, de afhankelijkheden, het wissen, de meldingen en de handelingen. *Wachtrij* leest de publicatie-wachtrij van het eigen magazijn: zet in het bedieningspaneel
 de notificatiedienst of de aanmelding uit, lever een bericht aan, en de aanmelding staat er binnen een
 halve minuut bij, met de oorzaak; zet hem weer aan en hij verdwijnt. Dat werkt hier wel en op ZAD nog

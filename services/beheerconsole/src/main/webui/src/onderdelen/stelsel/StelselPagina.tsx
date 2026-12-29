@@ -6,13 +6,9 @@ import "@nldd/design-system/text-cell";
 import "@nldd/design-system/rich-text";
 import { useEffect, useState } from "react";
 import { langeDatum } from "../../shell/datum";
-import { GeenStelseldocument, haalStelseloverzicht, type Stelseloverzicht } from "./api";
-
-const VERIFICATIE = {
-  GELDIG: { variant: "success", tekst: "Het stelseldocument is geldig" },
-  ONGELDIG: { variant: "critical", tekst: "Het stelseldocument is niet geldig" },
-  NIET_GETOETST: { variant: "warning", tekst: "Het stelseldocument is niet getoetst" },
-} as const;
+import { Oordeelbanner } from "../../shell/oordeel";
+import { haalStelseloverzicht, type Stelseloverzicht } from "./api";
+import { foutkop, oordeel } from "./oordeel";
 
 export function StelselPagina() {
   const [overzicht, setOverzicht] = useState<Stelseloverzicht>();
@@ -22,15 +18,12 @@ export function StelselPagina() {
     haalStelseloverzicht().then(setOverzicht, setFout);
   }, []);
 
-  // Alleen een 502 zegt iets over het stelseldocument; sessie, netwerk en andere fouten niet.
-  const kop = fout instanceof GeenStelseldocument ? "Geen stelseldocument" : "Overzicht niet geladen";
-
   return (
     <nldd-simple-section>
       <nldd-title size="display-2">
         <h1>Aangesloten magazijnen</h1>
       </nldd-title>
-      {fout && <nldd-banner variant="critical" text={kop} supporting-text={fout.message} />}
+      {fout && <nldd-banner variant="critical" text={foutkop(fout)} supporting-text={fout.message} />}
       {!fout && !overzicht && <p>Het stelseldocument wordt opgehaald.</p>}
       {overzicht && <Overzicht overzicht={overzicht} />}
     </nldd-simple-section>
@@ -38,12 +31,11 @@ export function StelselPagina() {
 }
 
 function Overzicht({ overzicht }: { overzicht: Stelseloverzicht }) {
-  const { verificatie, document, ondertekening, organisaties } = overzicht;
-  const melding = VERIFICATIE[verificatie.status];
+  const { document, ondertekening, organisaties } = overzicht;
 
   return (
     <>
-      <nldd-banner variant={melding.variant} text={melding.tekst} supporting-text={verificatie.reden} />
+      <Oordeelbanner oordeel={oordeel(overzicht)} />
       {document && (
         <nldd-rich-text>
           <p>

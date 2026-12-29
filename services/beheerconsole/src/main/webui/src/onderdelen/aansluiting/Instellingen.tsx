@@ -3,7 +3,9 @@ import "@nldd/design-system/table";
 import "@nldd/design-system/text-cell";
 import "@nldd/design-system/spacer";
 import { useEffect, useState } from "react";
+import { Oordeelbanner } from "../../shell/oordeel";
 import { haalInstellingen, type Instelling } from "./api";
+import { instellingenoordeel } from "./oordeel";
 
 // Per alert-token van het magazijn: wat er aan de hand is, en wat dat betekent.
 const MELDINGEN: Record<string, [melding: string, gevolg: string]> = {
@@ -43,7 +45,7 @@ export function Instellingen() {
 
   return (
     <>
-      <Oordeel meldingen={meldingen} />
+      <Oordeelbanner oordeel={instellingenoordeel(meldingen)} />
       {meldingen.length > 0 && (
         <>
           <nldd-spacer size="16" />
@@ -66,25 +68,5 @@ export function Instellingen() {
         </>
       )}
     </>
-  );
-}
-
-function Oordeel({ meldingen }: { meldingen: Instelling[] }) {
-  const onveilig = meldingen.filter((m) => m.soort === "ONVEILIG").length;
-
-  if (onveilig > 0) {
-    return (
-      <nldd-banner
-        variant="critical"
-        text={onveilig === 1 ? "Er staat 1 beveiliging uit" : `Er staan ${onveilig} beveiligingen uit`}
-        supporting-text="Dat kan een bewuste keuze zijn. Controleer of die nog klopt."
-      />
-    );
-  }
-
-  return meldingen.length > 0 ? (
-    <nldd-banner variant="warning" text="Er staat geen beveiliging uit, maar niet alles is ingesteld" />
-  ) : (
-    <nldd-banner variant="success" text="Het magazijn meldt geen onveilige instellingen" />
   );
 }

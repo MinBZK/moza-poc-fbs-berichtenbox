@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import type { Ik, Rol } from "./ik";
+import type { Stand } from "./oordeel";
 
 /**
  * Eén scherm van een onderdeel. Het pad is relatief aan het basispad van de app. [rol] is de rol die
@@ -12,6 +13,8 @@ export interface Scherm {
   menutekst: string;
   icoon?: string;
   inhoud: ReactNode;
+  /** Staat het scherm met zijn stand op de startpagina, dan hoe die op te halen is. */
+  stand?: Stand;
 }
 
 /**
