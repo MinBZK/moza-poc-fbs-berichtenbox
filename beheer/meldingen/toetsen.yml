@@ -6,8 +6,8 @@
 # promtool begint de tijd op 0: `time()` is in deze toetsen het aantal seconden sinds de start. De
 # annotaties vult het script aan uit de regel zelf; een toets noemt alleen de labels.
 #
-# De laatste twee toetsen gaan niet over een alertregel, maar over de vragen die de schermen Afhankelijkheden en
-# Wissen van het magazijnportaal stellen. AfhankelijkhedenResourceTest en WissenResourceTest eisen dat het dezelfde
+# De laatste drie toetsen gaan niet over een alertregel, maar over de vragen die de schermen Afhankelijkheden en
+# Controle op wissen van het magazijnportaal stellen. AfhankelijkhedenResourceTest en WissenResourceTest eisen dat het dezelfde
 # vragen zijn.
 rule_files:
   - berichtenmagazijn.yml

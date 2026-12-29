@@ -1,4 +1,4 @@
-# Scherm Wissen in het magazijnportaal
+# Scherm Controle op wissen in het magazijnportaal
 
 **Status:** Uitgevoerd
 

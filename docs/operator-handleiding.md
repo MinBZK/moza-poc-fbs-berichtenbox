@@ -380,7 +380,7 @@ jullie eigen Prometheus:
 | `BEHEERPORTAAL_GRAFANA_URL` | Adres van Grafana in de browser van de beheerder, voor de link naar het dashboard; mag leeg |
 | `FBS_MEETGEGEVENS_OMGEVING` | Dezelfde waarde als bij het magazijn |
 
-Met dezelfde instellingen toont *Wissen* of verwijderde berichten op tijd definitief gewist worden: wanneer de
+Met dezelfde instellingen toont *Controle op wissen* of verwijderde berichten op tijd definitief gewist worden: wanneer de
 laatste ronde was, wat er gewist is en wat nog wacht. Het scherm gebruikt de grenzen van de meldingen
 `MagazijnWissenStaatStil` en `MagazijnWisrondeBlijftUit`. Het gaat uit van een ronde per dag; draait
 `retentie.hard-delete.cron` bij jullie minder vaak, dan staat er ten onrechte dat het wissen stilstaat. Bewaart

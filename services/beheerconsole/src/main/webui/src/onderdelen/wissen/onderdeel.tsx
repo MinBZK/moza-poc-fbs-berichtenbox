@@ -3,5 +3,5 @@ import { WissenPagina } from "./WissenPagina";
 
 export const wissen: Onderdeel = {
   naam: "wissen",
-  schermen: [{ pad: "/wissen", rol: "meekijker", menutekst: "Wissen", icoon: "trash", inhoud: <WissenPagina /> }],
+  schermen: [{ pad: "/wissen", rol: "meekijker", menutekst: "Controle op wissen", icoon: "check-list", inhoud: <WissenPagina /> }],
 };

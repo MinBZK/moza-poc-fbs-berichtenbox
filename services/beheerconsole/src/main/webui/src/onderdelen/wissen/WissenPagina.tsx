@@ -131,7 +131,7 @@ export function WissenPagina() {
   return (
     <nldd-simple-section>
       <nldd-title size="display-2">
-        <h1>Wissen</h1>
+        <h1>Controle op wissen</h1>
       </nldd-title>
       <nldd-rich-text>
         <p>
