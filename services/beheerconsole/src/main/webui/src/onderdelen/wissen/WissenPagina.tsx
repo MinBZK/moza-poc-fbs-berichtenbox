@@ -13,18 +13,23 @@ import { Voortgang } from "../../shell/Voortgang";
 import { haalWissen, type Wisfout, type Wisoverzicht } from "./api";
 
 const SOORTEN: Record<string, string> = {
-  wissen: "bericht niet te wissen",
+  wissen: "bericht niet gewist, of dat is onbekend",
   logboek: "bericht gewist zonder registratie in het logboek",
   ronde: "ronde voortijdig gestopt",
 };
 
 const GEVOLGEN: [soort: string, gevolg: string][] = [
-  ["wissen", "Een bericht dat niet te wissen was, komt de volgende ronde weer aan de beurt."],
+  [
+    "wissen",
+    "Een bericht dat niet gewist is, komt de volgende ronde weer aan de beurt. Staat er LDV_WISSEN_ONTBREEKT in de log, dan kan het toch gewist zijn, zonder registratie in het logboek.",
+  ],
   ["logboek", "Van een gewist bericht ontbreekt de registratie in het logboek; die komt niet vanzelf."],
   ["ronde", "Een ronde stopte voortijdig; de volgende gaat verder waar deze bleef."],
 ];
 
 const ZOEK = "Laat de technisch beheerder in de log van het magazijn zoeken op hard-delete";
+
+const TE_LANG = "Er kunnen berichten langer bewaard blijven dan de bewaartermijn.";
 
 type Melding = [variant: "success" | "warning" | "critical" | "neutral", text: string, toelichting?: string];
 
@@ -37,20 +42,23 @@ function oordeel({ ingericht, omgeving, stand, fouten = [] }: Wisoverzicht): Mel
     ];
   }
 
+  const gevolgen = GEVOLGEN.filter(([soort]) => fouten.some((f) => f.soort === soort)).map(([, gevolg]) => gevolg);
+
   switch (stand) {
     case "LOOPT":
       return ["success", "Het wissen loopt"];
     case "FOUTEN": {
-      const gevolgen = GEVOLGEN.filter(([soort]) => fouten.some((f) => f.soort === soort)).map(([, gevolg]) => gevolg);
-      const uitleg = fouten.length === 0 ? ["De laatste ronde had fouten, langer dan een etmaal geleden."] : gevolgen;
+      const uitleg = fouten.length === 0 ? ["De laatste ronde had fouten; in het laatste etmaal zijn er geen gemeten."] : gevolgen;
 
       return ["warning", "Bij het wissen ging iets mis", [...uitleg, `${ZOEK} en LDV_WISSEN_ONTBREEKT.`].join(" ")];
     }
+    case "LOOPT_ACHTER":
+      return ["critical", "Het wissen loopt meer dan twee dagen achter", [TE_LANG, ...gevolgen, `${ZOEK} en LDV_WISSEN_ONTBREEKT.`].join(" ")];
     case "STAAT_STIL":
       return [
         "critical",
         "Het wissen staat stil",
-        `Er kunnen berichten langer bewaard blijven dan de bewaartermijn. ${ZOEK}. Staat daar niets van de laatste nacht, dan is de ronde niet gestart.`,
+        [TE_LANG, ...gevolgen, `${ZOEK}. Staat daar niets van de laatste nacht, dan is de ronde niet gestart of niet afgemaakt.`].join(" "),
       ];
     case "NOG_GEEN_RONDE":
       return ["neutral", "Er is nog geen ronde gemeten", "Waarschijnlijk draait het magazijn nog maar kort."];
@@ -101,7 +109,7 @@ function rijen(w: Wisoverzicht): [vraag: string, antwoord: string, toelichting?:
 function foutenlijst(fouten?: Wisfout[]): string {
   if (!fouten) return NIET_BEKEND;
 
-  if (fouten.length === 0) return "Geen";
+  if (fouten.length === 0) return "Geen gemeten";
 
   return fouten.map((f) => `${f.aantal} × ${SOORTEN[f.soort] ?? `andere fout (${f.soort})`}`).join("; ");
 }

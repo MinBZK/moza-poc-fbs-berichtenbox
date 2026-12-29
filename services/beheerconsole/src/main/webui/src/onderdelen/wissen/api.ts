@@ -9,7 +9,7 @@ export interface Wisfout {
 export interface Wisoverzicht {
   ingericht: boolean;
   omgeving: string;
-  stand?: "LOOPT" | "FOUTEN" | "STAAT_STIL" | "NOG_GEEN_RONDE" | "GEEN_MEETGEGEVENS";
+  stand?: "LOOPT" | "FOUTEN" | "LOOPT_ACHTER" | "STAAT_STIL" | "NOG_GEEN_RONDE" | "GEEN_MEETGEGEVENS";
   laatsteRondeOp?: string;
   laatsteGeslaagdeRondeOp?: string;
   aantalWachtend?: number;

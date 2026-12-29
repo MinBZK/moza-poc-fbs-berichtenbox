@@ -81,6 +81,23 @@ class WissenResourceTest {
             .body("_links.self.href", is_("/api/v1/wissen"))
     }
 
+    @Test
+    fun `een ronde van 37 uur geleden is een stilstand`() {
+        val ronde = Instant.now().epochSecond - 37 * 3600
+
+        lees(
+            antwoord(
+                """"meting":"gemeten"""" to "1",
+                """"meting":"ronde"""" to "$ronde",
+                """"meting":"geslaagd"""" to "$ronde",
+                """"meting":"wachtend"""" to "0",
+                """"meting":"achterstand"""" to "0",
+                """"meting":"gewist"""" to "7",
+                """"meting":"fouten","soort":"wissen"""" to "0",
+            ),
+        ).statusCode(200).body("stand", is_("STAAT_STIL"))
+    }
+
     // Promtool rekent daar na wat de vraag betekent, dus het moet dezelfde vraag zijn.
     @Test
     fun `de toets in beheer rekent deze vraag na, voor het eigen magazijn in de eigen omgeving`() {

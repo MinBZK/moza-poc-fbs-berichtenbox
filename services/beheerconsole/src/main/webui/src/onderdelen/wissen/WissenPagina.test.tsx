@@ -1,5 +1,5 @@
 import { beforeEach, expect, test, vi } from "vitest";
-import { bootsApiNa, json, tekst, toon, uitgesteld, wacht } from "../../test/scherm";
+import { bootsApiNa, json, klikIn, tekst, toon, uitgesteld, wacht } from "../../test/scherm";
 import { WissenPagina } from "./WissenPagina";
 
 const HALVE_MINUUT = 30_000;
@@ -34,6 +34,47 @@ beforeEach(() => {
   vi.useFakeTimers({ now: new Date("2026-06-01T12:00:00Z") });
 });
 
+test("lukt het eerste verzoek niet, dan staat er een fout en geen tabel", async () => {
+  bootsApiNa(() => json({}, 500));
+
+  const scherm = await toon(<WissenPagina />);
+
+  expect(banners(scherm)).toEqual([
+    ["critical", "De gegevens over het wissen zijn niet opgehaald", "het portaal kon de gegevens over het wissen niet ophalen (500)"],
+  ]);
+  expect(scherm.querySelector("nldd-table")).toBeNull();
+  expect(tekst(scherm)).not.toContain("worden opgehaald");
+  expect(tekst(scherm)).not.toContain("zijn opgehaald.");
+});
+
+test("in de pauze staat er van wanneer de stand is, en na een fout hoe het verder kan", async () => {
+  const pauzeer = (scherm: Element) => klikIn(scherm.querySelector("nldd-button"), "button");
+  const goed = await toonMet();
+
+  await pauzeer(goed);
+
+  expect(tekst(goed)).toContain("Je ziet de stand van 1 jun 2026, 14:00;");
+  expect(tekst(goed)).toContain("zijn opgehaald.");
+
+  bootsApiNa(() => json({}, 500));
+
+  const stuk = await toon(<WissenPagina />);
+
+  await pauzeer(stuk);
+
+  expect(tekst(stuk)).toContain("Hervat het verversen om het opnieuw te proberen.");
+});
+
+test("de laatste ronde en de laatste zonder fouten staan elk op hun eigen rij", async () => {
+  const scherm = await toonMet({ stand: "FOUTEN", laatsteGeslaagdeRondeOp: "2026-05-30T01:00:04Z" });
+
+  expect(rijen(scherm).slice(0, 2)).toEqual([
+    ["Laatste ronde", "1 jun 2026, 03:00", null],
+    ["Laatste ronde zonder fouten", "30 mei 2026, 03:00", null],
+  ]);
+  expect(scherm.querySelector("nldd-link")).toBeNull();
+});
+
 test("een gezond magazijn toont een groene stand en zijn cijfers", async () => {
   const scherm = await toonMet({ dashboardUrl: "https://grafana.example/d/x" });
 
@@ -43,10 +84,11 @@ test("een gezond magazijn toont een groene stand en zijn cijfers", async () => {
     ["Laatste ronde zonder fouten", "1 jun 2026, 03:00", null],
     ["Definitief gewist", "1.280 berichten", "In de laatste zeven dagen, bij benadering"],
     ["Wacht nog op wissen", "0 berichten", "Geteld na de laatste ronde of bij de laatste start"],
-    ["Fouten in het laatste etmaal", "Geen", null],
+    ["Fouten in het laatste etmaal", "Geen gemeten", null],
   ]);
   expect(tekst(scherm)).toContain("Gemeten in de omgeving test.");
   expect(scherm.querySelector("nldd-link")?.getAttribute("href")).toBe("https://grafana.example/d/x");
+  expect(scherm.querySelector("nldd-link")?.rel).toBe("noopener noreferrer");
 });
 
 test("fouten en wachtende berichten staan er met uitleg, ook een soort die dit scherm niet kent", async () => {
@@ -71,7 +113,7 @@ test("fouten en wachtende berichten staan er met uitleg, ook een soort die dit s
     ["Wacht nog op wissen", "1 bericht", "Het oudste had 25 uur eerder gewist moeten zijn. Geteld na de laatste ronde of bij de laatste start"],
     [
       "Fouten in het laatste etmaal",
-      "1 × bericht gewist zonder registratie in het logboek; 3 × andere fout (nieuw); 1 × ronde voortijdig gestopt; 2 × bericht niet te wissen",
+      "1 × bericht gewist zonder registratie in het logboek; 3 × andere fout (nieuw); 1 × ronde voortijdig gestopt; 2 × bericht niet gewist, of dat is onbekend",
       null,
     ],
   ]);
@@ -81,11 +123,19 @@ test("elke soort fout krijgt zijn eigen gevolg", async () => {
   const toelichting = async (...soorten: string[]) =>
     banners(await toonMet({ stand: "FOUTEN", fouten: soorten.map((soort) => ({ soort, aantal: 1 })) }))[0][2] as string;
 
-  expect(await toelichting("wissen")).toMatch(/^Een bericht dat niet te wissen was.*beurt\. Laat.*LDV_WISSEN_ONTBREEKT\.$/);
+  expect(await toelichting("wissen")).toMatch(/^Een bericht dat niet gewist is.*beurt\. Staat er LDV_WISSEN_ONTBREEKT.*logboek\. Laat.*LDV_WISSEN_ONTBREEKT\.$/);
   expect(await toelichting("logboek")).toMatch(/^Van een gewist bericht.*niet vanzelf\. Laat/);
   expect(await toelichting("logboek", "ronde")).toMatch(/^Van een gewist bericht.*Een ronde stopte.*Laat/);
-  expect(await toelichting()).toMatch(/^De laatste ronde had fouten, langer dan een etmaal geleden\. Laat/);
+  expect(await toelichting()).toMatch(/^De laatste ronde had fouten; in het laatste etmaal zijn er geen gemeten\. Laat/);
   expect(await toelichting("nieuw")).toMatch(/^Laat/);
+});
+
+test.each(["LOOPT_ACHTER", "STAAT_STIL"])("ook bij de stand %s staat wat een fout betekent", async (stand) => {
+  const [[, , metFout]] = banners(await toonMet({ stand, fouten: [{ soort: "logboek", aantal: 1 }] }));
+  const [[, , zonderFout]] = banners(await toonMet({ stand }));
+
+  expect(metFout).toMatch(/langer bewaard.*registratie in het logboek; die komt niet vanzelf\. Laat/);
+  expect(zonderFout).toMatch(/langer bewaard blijven dan de bewaartermijn\. Laat/);
 });
 
 test("een cijfer dat ontbreekt leest niet als 0 of Geen", async () => {
@@ -127,6 +177,7 @@ test.each([
 
 test.each([
   ["STAAT_STIL", "critical", "Het wissen staat stil"],
+  ["LOOPT_ACHTER", "critical", "Het wissen loopt meer dan twee dagen achter"],
   ["NOG_GEEN_RONDE", "neutral", "Er is nog geen ronde gemeten"],
 ])("de stand %s heeft een eigen melding, met de cijfers eronder", async (stand, variant, tekst) => {
   const scherm = await toonMet({ stand });
