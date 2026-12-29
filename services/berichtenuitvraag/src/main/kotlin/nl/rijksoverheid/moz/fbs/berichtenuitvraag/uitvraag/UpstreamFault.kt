@@ -1,12 +1,12 @@
 package nl.rijksoverheid.moz.fbs.berichtenuitvraag.uitvraag
 
-import io.vertx.core.http.HttpClosedException
 import jakarta.ws.rs.ProcessingException
 import jakarta.ws.rs.WebApplicationException
 import jakarta.ws.rs.core.Response
 import nl.rijksoverheid.moz.fbs.berichtensessiecache.SessiecacheException
 import nl.rijksoverheid.moz.fbs.common.exception.FbsFoutException
 import nl.rijksoverheid.moz.fbs.common.exception.Foutcode
+import nl.rijksoverheid.moz.fbs.common.exception.isAfgebrokenAntwoord
 import nl.rijksoverheid.moz.fbs.kern.exception.Foutspoor
 import org.jboss.logging.Logger
 import java.time.Duration
@@ -44,8 +44,9 @@ internal inline fun <T> mapUpstreamFout(log: Logger, context: String, block: () 
         throw upstreamBadGateway(context)
     } catch (e: ProcessingException) {
         throw transportfout(log, context, e)
-    } catch (e: HttpClosedException) {
-        // De connection viel weg tijdens het antwoord; de client geeft die van Vert.x kaal door.
+    } catch (e: RuntimeException) {
+        if (!isAfgebrokenAntwoord(e)) throw e
+
         throw transportfout(log, context, e)
     }
 

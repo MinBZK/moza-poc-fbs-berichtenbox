@@ -3,6 +3,7 @@ package nl.rijksoverheid.moz.fbs.berichtenuitvraag.uitvraag
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
+import io.netty.handler.codec.PrematureChannelClosureException
 import jakarta.ws.rs.NotFoundException
 import jakarta.ws.rs.ProcessingException
 import jakarta.ws.rs.WebApplicationException
@@ -390,6 +391,34 @@ class BerichtOphaalServiceTest {
         }
 
         assertEquals(502, ex.response.status)
+    }
+
+    @Test
+    fun `een magazijn dat tijdens de headers wegvalt geeft 502, bij de tekst en bij een bijlage`() {
+        val berichtId = UUID.randomUUID()
+        val bijlageId = UUID.randomUUID()
+        stubBerichtLookup(berichtId)
+        every { magazijn.bericht("BSN:999990019", berichtId) } throws PrematureChannelClosureException("weg")
+        every { magazijn.bijlage("BSN:999990019", berichtId, bijlageId) } throws PrematureChannelClosureException("weg")
+
+        val fouten = listOf(
+            assertThrows(WebApplicationException::class.java) { service.haalBericht("BSN:999990019", "magazijn-a", berichtId) },
+            assertThrows(WebApplicationException::class.java) { service.haalBijlage("BSN:999990019", "magazijn-a", berichtId, bijlageId) },
+        )
+
+        assertEquals(listOf(502, 502), fouten.map { it.response.status })
+    }
+
+    @Test
+    fun `een eigen fout bij het ophalen van een bijlage wordt geen 502`() {
+        val berichtId = UUID.randomUUID()
+        val bijlageId = UUID.randomUUID()
+        stubBerichtLookup(berichtId)
+        every { magazijn.bijlage("BSN:999990019", berichtId, bijlageId) } throws IllegalStateException("Client is closed")
+
+        assertThrows(IllegalStateException::class.java) {
+            service.haalBijlage("BSN:999990019", "magazijn-a", berichtId, bijlageId)
+        }
     }
 
     @Test

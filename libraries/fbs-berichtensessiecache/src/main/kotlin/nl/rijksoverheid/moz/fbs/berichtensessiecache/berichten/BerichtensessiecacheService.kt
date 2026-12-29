@@ -5,7 +5,6 @@ import io.smallrye.mutiny.Multi
 import io.smallrye.mutiny.Uni
 import io.quarkus.runtime.StartupEvent
 import io.smallrye.mutiny.infrastructure.Infrastructure
-import io.vertx.core.http.HttpClosedException
 import jakarta.annotation.PostConstruct
 import jakarta.enterprise.context.ApplicationScoped
 import jakarta.enterprise.event.Observes
@@ -30,6 +29,7 @@ import nl.rijksoverheid.moz.fbs.berichtensessiecache.magazijn.MagazijnResult
 import nl.rijksoverheid.moz.fbs.berichtensessiecache.magazijn.circuitActieVoor
 import nl.rijksoverheid.moz.fbs.berichtensessiecache.sessie.ALERT_OPRUIMEN_NA_SCHRIJVEN
 import nl.rijksoverheid.moz.fbs.berichtensessiecache.sessie.SessieRegister
+import nl.rijksoverheid.moz.fbs.common.exception.isAfgebrokenAntwoord
 import nl.rijksoverheid.moz.fbs.common.exception.jsonPositie
 import nl.rijksoverheid.moz.fbs.common.exception.jsonVeld
 import nl.rijksoverheid.moz.fbs.kern.exception.Foutspoor
@@ -1277,8 +1277,7 @@ internal class BerichtensessiecacheService(
             chain.bevatTimeout() -> MagazijnFault.TIMEOUT
             chain.hasCauseOf(JsonProcessingException::class.java) -> MagazijnFault.MALFORMED
             chain.hasCauseOf(ConnectException::class.java) -> MagazijnFault.NETWORK
-            // De connection viel weg tijdens het antwoord; de client geeft die van Vert.x kaal door.
-            chain.hasCauseOf(HttpClosedException::class.java) -> MagazijnFault.NETWORK
+            chain.any(::isAfgebrokenAntwoord) -> MagazijnFault.NETWORK
             webEx != null -> faultVoorStatus(webEx.response?.status ?: 0)
             chain.hasCauseOf(ProcessingException::class.java) -> MagazijnFault.NETWORK
             // Annulering (bv. bij pod-shutdown of upstream-cancel) is geen magazijn-bug.
@@ -1310,7 +1309,7 @@ internal class BerichtensessiecacheService(
         val verwerking = chain.findCauseOf<ProcessingException>()
 
         return when {
-            chain.hasCauseOf(HttpClosedException::class.java) -> "verbrak de verbinding vóór het einde van zijn antwoord"
+            chain.any(::isAfgebrokenAntwoord) -> "verbrak de verbinding vóór het einde van zijn antwoord"
             verwerking != null && verwerking.cause == null -> "gaf een antwoord dat niet te verwerken is (ander of geen mediatype?)"
             else -> "niet bereikbaar (network/processing)"
         }

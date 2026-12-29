@@ -308,9 +308,11 @@ class MagazijnContractIntegrationTest {
         )
         stubMinimaal(WireMockMagazijnResource.serverB!!, "b2c3d4e5-f6a7-8901-bcde-f12345678901")
 
-        val (events, log) = Logvanger().use { vanger -> ophaalEvents() to vanger.tekst() }
+        val (events, log, regels) = Logvanger().use { vanger -> Triple(ophaalEvents(), vanger.tekst(), vanger.regels()) }
+        val magazijnregels = regels.filter { reden in it.message + it.parameters?.joinToString() }
 
         assertTrue(events.any { it is MagazijnBevragingMislukt && it.fout == MagazijnFoutStatus.FOUT }, "$events")
+        assertEquals(listOf("WARN"), magazijnregels.map { it.level.name.replace("WARNING", "WARN") }, log)
         assertFalse("Onverwachte fout bij magazijn" in log, log)
         assertTrue("(WireMock Magazijn A) $reden" in log, log)
     }

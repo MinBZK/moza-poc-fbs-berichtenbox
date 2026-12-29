@@ -2,6 +2,7 @@ package nl.rijksoverheid.moz.fbs.berichtensessiecache.berichten
 
 import com.fasterxml.jackson.core.JsonParseException
 import io.mockk.mockk
+import io.quarkus.rest.client.reactive.QuarkusRestClientBuilder
 import io.quarkus.test.junit.QuarkusTest
 import io.quarkus.test.junit.TestProfile
 import io.smallrye.mutiny.TimeoutException
@@ -11,6 +12,7 @@ import jakarta.ws.rs.WebApplicationException
 import jakarta.ws.rs.core.Response
 import nl.rijksoverheid.moz.fbs.berichtensessiecache.magazijn.MagazijnAggregatieBulkhead
 import nl.rijksoverheid.moz.fbs.berichtensessiecache.magazijn.MagazijnCircuitBreaker
+import nl.rijksoverheid.moz.fbs.berichtensessiecache.magazijn.MagazijnClient
 import nl.rijksoverheid.moz.fbs.berichtensessiecache.magazijn.MagazijnClientFactory
 import nl.rijksoverheid.moz.fbs.berichtensessiecache.magazijn.MagazijnFault
 import nl.rijksoverheid.moz.fbs.berichtensessiecache.magazijn.MagazijnPaginaLezer
@@ -24,6 +26,7 @@ import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.EnumSource
 import org.junit.jupiter.params.provider.ValueSource
@@ -150,12 +153,41 @@ class ClassifyMagazijnFaultTest {
         assertEquals(MagazijnFault.NETWORK, service.classifyMagazijnFault(ProcessingException("net")))
     }
 
+    /** Met een echte socket, omdat de client per moment van wegvallen een ander type fout geeft. */
+    @ParameterizedTest
+    @ValueSource(
+        strings = [
+            "HTTP/1.1 200 OK\r\nContent-Type: applic",
+            "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 500\r\n\r\n",
+            "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 500\r\n\r\n{\"berichten\": [",
+        ],
+    )
+    fun `een magazijn dat midden in de headers of de body stopt = NETWORK, ook diep gewrapt`(begin: String) {
+        val fout = AfbrekendeServer(begin).use { server ->
+            val client = QuarkusRestClientBuilder.newBuilder().baseUri(server.url).build(MagazijnClient::class.java)
+
+            assertThrows<RuntimeException> { client.getBerichten("BSN:999993653", null, 0, 20) }
+        }
+
+        listOf(fout, RuntimeException(RuntimeException(fout))).forEach { variant ->
+            assertEquals(MagazijnFault.NETWORK, service.classifyMagazijnFault(variant), "$variant")
+
+            val log = logVan(variant)
+
+            assertTrue("verbrak de verbinding vóór het einde van zijn antwoord" in log, log)
+            assertFalse("niet bereikbaar" in log, log)
+        }
+    }
+
     @Test
-    fun `een connection die tijdens het antwoord wegvalt = NETWORK, ook diep gewrapt`() {
+    fun `een afgebroken antwoord gaat voor een status, maar niet voor een timeout`() {
         val gesloten = HttpClosedException("Connection was closed")
 
-        assertEquals(MagazijnFault.NETWORK, service.classifyMagazijnFault(gesloten))
-        assertEquals(MagazijnFault.NETWORK, service.classifyMagazijnFault(RuntimeException(RuntimeException(gesloten))))
+        assertEquals(
+            MagazijnFault.NETWORK,
+            service.classifyMagazijnFault(WebApplicationException(gesloten, Response.status(200).build())),
+        )
+        assertEquals(MagazijnFault.TIMEOUT, service.classifyMagazijnFault(TimeoutException().apply { initCause(gesloten) }))
     }
 
     @Test
