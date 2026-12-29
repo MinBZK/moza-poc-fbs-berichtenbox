@@ -533,7 +533,7 @@ class BerichtensessiecacheServiceTest {
         val logger = java.util.logging.Logger.getLogger(BerichtensessiecacheService::class.java.name)
         val vanger = object : java.util.logging.Handler() {
             override fun publish(record: java.util.logging.LogRecord) {
-                regels += String.format(record.message, *(record.parameters ?: emptyArray()))
+                regels += String.format(record.message, *(record.parameters ?: emptyArray())) + record.thrown?.stackTraceToString().orEmpty()
             }
 
             override fun flush() = Unit
@@ -1254,8 +1254,8 @@ class BerichtensessiecacheServiceTest {
 
         stubAggregatie(client)
         every { client.getBerichten(any(), any(), any(), any()) } returns MagazijnBerichtenResponse(emptyList())
-        every { berichtenCache.slaRondeOp(cacheKey, any(), any(), any()) } returns Uni.createFrom().failure(RuntimeException("Redis store down"))
-        every { berichtenCache.sluitRondeAf(cacheKey, any(), any()) } returns Uni.createFrom().failure(RuntimeException("Redis status ook down"))
+        every { berichtenCache.slaRondeOp(cacheKey, any(), any(), any()) } returns Uni.createFrom().failure(RuntimeException("store voor ${ontvanger.waarde}"))
+        every { berichtenCache.sluitRondeAf(cacheKey, any(), any()) } returns Uni.createFrom().failure(RuntimeException("status voor ${ontvanger.waarde}"))
 
         if (markerenFaalt) every { sessies.markeerVoorVeeg(ontvanger) } returns Uni.createFrom().failure(RuntimeException("Redis weg"))
 
@@ -1267,6 +1267,9 @@ class BerichtensessiecacheServiceTest {
 
         verify(exactly = 1) { sessies.markeerVoorVeeg(ontvanger) }
         assertEquals(if (markerenFaalt) 1 else 0, regels.count { it.contains(ALERT_OPRUIMEN) }, "Log: $regels")
+        listOf("Fout bij opslaan in cache", "[ALERT cache_doublefail]").forEach { soort ->
+            assertTrue(regels.any { soort in it && RuntimeException::class.java.name in it }, "$soort, met het type van de fout: $regels")
+        }
         assertTrue(regels.none { it.contains(ontvanger.waarde) }, "de BSN hoort niet in de log: $regels")
     }
 

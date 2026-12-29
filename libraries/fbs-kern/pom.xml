@@ -35,6 +35,12 @@
             <version>0.30.0</version>
             <scope>test</scope>
         </dependency>
+        <!-- De echte foutklasse van de Redis-client: Foutspoor herkent hem op naam. -->
+        <dependency>
+            <groupId>io.vertx</groupId>
+            <artifactId>vertx-redis-client</artifactId>
+            <scope>test</scope>
+        </dependency>
         <!-- RuntimeDelegate-implementatie voor `MediaType.valueOf` in de bijlage-tests. -->
         <dependency>
             <groupId>org.jboss.resteasy</groupId>

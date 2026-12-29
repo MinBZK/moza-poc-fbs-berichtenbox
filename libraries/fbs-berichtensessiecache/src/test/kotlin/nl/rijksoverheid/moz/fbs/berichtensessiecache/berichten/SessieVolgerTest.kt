@@ -348,14 +348,22 @@ class SessieVolgerTest {
         // Een storing is geen verlopen sessie: SessieVerlopen zou de gebruiker laten uitloggen. Een
         // hartslag melden toont een levende sessie die intussen afloopt. Afbreken laat de afnemer
         // opnieuw verbinden, en die krijgt dan een eerlijke 503.
-        val fout = IllegalStateException("EVAL geweigerd")
+        val fout = IllegalStateException("EVAL geweigerd voor 999993653")
         startSessie(ontvanger)
         // De controle bij het starten slaagt nog; de eerste hartslag niet.
         sessies.leesFoutNa(1, fout)
 
+        val vanger = Logvanger()
         val volgend = snel.volg(ontvanger, SESSIE).subscribe().withSubscriber(AssertSubscriber.create(Long.MAX_VALUE))
 
-        volgend.awaitFailure(Duration.ofSeconds(5))
+        val log = vanger.use {
+            volgend.awaitFailure(Duration.ofSeconds(5))
+            it.tekst()
+        }
+
+        assertTrue("Hartslag van een gevolgde sessie mislukt" in log, log)
+        assertTrue(IllegalStateException::class.java.name in log, log)
+        herkenbareDelen("999993653").forEach { deel -> assertFalse(deel in log, "'$deel' in: $log") }
         assertEquals(fout, volgend.failure)
         assertEquals(listOf(SessieGebeurtenis.VolgenGestart), volgend.items, "geen hartslag of SessieVerlopen na een mislukte controle")
         wachtTotAfgemeld(BerichtenCache.cacheKey(ontvanger))

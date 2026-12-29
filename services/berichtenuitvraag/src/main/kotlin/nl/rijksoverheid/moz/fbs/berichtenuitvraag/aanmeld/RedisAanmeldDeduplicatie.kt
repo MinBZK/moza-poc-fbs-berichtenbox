@@ -5,6 +5,7 @@ import io.quarkus.redis.datasource.value.SetArgs
 import io.smallrye.mutiny.TimeoutException as MutinyTimeoutException
 import jakarta.enterprise.context.ApplicationScoped
 import jakarta.ws.rs.WebApplicationException
+import nl.rijksoverheid.moz.fbs.kern.exception.Foutspoor
 import org.jboss.logging.Logger
 import java.util.concurrent.CompletionException
 import java.util.concurrent.TimeoutException as JucTimeoutException
@@ -66,7 +67,7 @@ class RedisAanmeldDeduplicatie(
     private fun vertaal(actie: String, oorzaak: Throwable): WebApplicationException {
         val isTimeout = oorzaak is MutinyTimeoutException || oorzaak is JucTimeoutException
         val melding = if (isTimeout) "timeout" else oorzaak.javaClass.simpleName
-        log.warnf(oorzaak, "Aanmeld-deduplicatie (%s) faalde: %s; 503 naar caller", actie, melding)
+        log.warnf(Foutspoor.van(oorzaak), "Aanmeld-deduplicatie (%s) faalde: %s; 503 naar aanroeper", actie, melding)
 
         return WebApplicationException("Idempotentie-store niet bereikbaar. Probeer het later opnieuw.", 503)
     }

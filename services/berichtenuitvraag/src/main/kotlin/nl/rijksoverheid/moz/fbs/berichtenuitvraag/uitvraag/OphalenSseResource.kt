@@ -20,6 +20,7 @@ import nl.rijksoverheid.moz.fbs.berichtensessiecache.berichten.MagazijnEvent
 import nl.rijksoverheid.moz.fbs.berichtenuitvraag.ApiInfo
 import nl.rijksoverheid.moz.fbs.berichtenuitvraag.ProcessingActivities
 import nl.rijksoverheid.moz.fbs.common.LdvFoutSamenvatting
+import nl.rijksoverheid.moz.fbs.kern.exception.Foutspoor
 import nl.rijksoverheid.moz.fbs.kern.identificatie.Identificatienummer
 import org.jboss.logging.Logger
 import org.jboss.resteasy.reactive.ResponseHeader
@@ -102,7 +103,8 @@ class OphalenSseResource(
                 logStreamFout(error, ontvangerId)
                 ophaalUitkomst.legVast(logregel, LdvFoutSamenvatting.van(error), kenmerken)
 
-                if (!emitter.isCancelled) emitter.fail(streamfout(error))
+                // Quarkus REST logt deze fout zelf nog eens, met de meldingen van de hele keten.
+                if (!emitter.isCancelled) emitter.fail(Foutspoor.van(error))
             },
             {
                 streamAfgerond.set(true)
@@ -128,8 +130,8 @@ class OphalenSseResource(
 
     /**
      * Async-aggregatie-fouten ná SSE-stream-open hebben geen JAX-RS-mapper-
-     * pad meer (response-headers zijn al verzonden); zonder log hier verdwijnt
-     * de fout uit server-side observability. ontvanger.type i.p.v. waarde
+     * pad meer (response-headers zijn al verzonden). Quarkus REST logt de fout wel,
+     * maar zonder errorId en ontvangertype. ontvanger.type i.p.v. waarde
      * (BSN/RSIN PII; type-context volstaat voor incident-triage). Géén
      * stacktrace meelgeven: cause-chain van lagere clients kan upstream-URL
      * met BSN bevatten (precedent: ProfielServiceFoutExceptionMapper).

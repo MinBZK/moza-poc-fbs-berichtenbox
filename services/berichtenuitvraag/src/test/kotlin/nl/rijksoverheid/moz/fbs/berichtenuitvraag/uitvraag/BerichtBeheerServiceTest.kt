@@ -225,6 +225,7 @@ class BerichtBeheerServiceTest {
         val log = Logvanger().use { vanger ->
             assertThrows(WebApplicationException::class.java) { service.patch(ontvanger, id, magazijnId, patch) }
             assertThrows(WebApplicationException::class.java) { service.verwijder(ontvanger, id, magazijnId) }
+
             // Per regel: een regel zonder spoor valt anders weg achter een die het wel heeft.
             listOfNotNull("cache-PATCH", "cache-DELETE", "compensatie-invalidate".takeIf { storing }).forEach { soort ->
                 val regels = vanger.regels().filter { soort in it.message }
