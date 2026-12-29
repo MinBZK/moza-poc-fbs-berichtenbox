@@ -170,7 +170,22 @@ class ClassifyMagazijnFaultTest {
             "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 500\r\n\r\n{\"berichten\": [",
         ],
     )
-    fun `een magazijn dat midden in de headers of de body stopt = NETWORK, ook diep gewrapt`(begin: String) {
+    fun `een magazijn dat midden in de headers of de body stopt = NETWORK, ook diep gewrapt`(begin: String) =
+        assertStoring(begin, "verbrak de verbinding vóór het einde van zijn antwoord")
+
+    @ParameterizedTest
+    @ValueSource(
+        strings = [
+            "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nTransfer-Encoding: chunked\r\n\r\nZZ\r\n",
+            "HTTP/1.1 200 OK\r\nContent-Length: abc\r\n\r\n",
+            "HTTP/1.1 abc OK\r\n\r\n",
+            "onzin\r\n\r\n",
+        ],
+    )
+    fun `een magazijn dat ongeldige HTTP stuurt = NETWORK, en geen eigen fout`(begin: String) =
+        assertStoring(begin, "stuurde geen geldige HTTP")
+
+    private fun assertStoring(begin: String, reden: String) {
         val fout = AfbrekendeServer(begin).use { server ->
             val client = QuarkusRestClientBuilder.newBuilder().baseUri(server.url).build(MagazijnClient::class.java)
 
@@ -182,7 +197,7 @@ class ClassifyMagazijnFaultTest {
 
             val log = logVan(variant)
 
-            assertTrue("verbrak de verbinding vóór het einde van zijn antwoord" in log, log)
+            assertTrue(reden in log, log)
             assertFalse("niet bereikbaar" in log, log)
         }
     }
@@ -194,6 +209,7 @@ class ClassifyMagazijnFaultTest {
             val register = mockk<Magazijnregister> {
                 every { alle() } returns listOf(Magazijninschrijving(Oin("00000001823288444000"), server.url, "Magazijn A"))
             }
+
             val factory = MagazijnClientFactory(register, 2000, READ_TIMEOUT_MS, testTlsRegistry()).apply { init() }
             val client = factory.getAllClients().values.single()
 
@@ -201,8 +217,8 @@ class ClassifyMagazijnFaultTest {
                 val start = System.nanoTime()
                 val fout = assertThrows<RuntimeException> { client.getBerichten("BSN:999993653", null, 0, 20) }
 
-                // Pas ná de read-timeout, anders heet een traag magazijn een verbroken connection.
-                assertTrue(Duration.ofNanos(System.nanoTime() - start).toMillis() > READ_TIMEOUT_MS)
+                // Ruim ná de read-timeout, anders heet een traag magazijn een verbroken connection.
+                assertTrue(Duration.ofNanos(System.nanoTime() - start).toMillis() >= READ_TIMEOUT_MS * 3 / 2)
 
                 fout
             }
@@ -342,7 +358,7 @@ class ClassifyMagazijnFaultTest {
     }
 
     private companion object {
-        const val READ_TIMEOUT_MS = 500L
+        const val READ_TIMEOUT_MS = 1000L
 
         const val HALF_ANTWOORD = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 500\r\n\r\n{"
     }

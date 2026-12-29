@@ -4,6 +4,7 @@ import io.quarkus.runtime.StartupEvent
 import jakarta.enterprise.context.ApplicationScoped
 import jakarta.enterprise.event.Observes
 import nl.rijksoverheid.moz.fbs.common.OutboundTlsValidator
+import nl.rijksoverheid.moz.fbs.common.STANDAARD_READ_TIMEOUT
 import org.eclipse.microprofile.config.inject.ConfigProperty
 
 /**
@@ -23,7 +24,7 @@ import org.eclipse.microprofile.config.inject.ConfigProperty
 class ProfielServiceEndpointValidator(
     @param:ConfigProperty(name = "quarkus.rest-client.profiel-service.url") private val endpoint: String,
     @param:ConfigProperty(name = "quarkus.profile") private val profile: String,
-    @param:ConfigProperty(name = ProfielClientOpties.READ_TIMEOUT, defaultValue = "${ProfielClientOpties.STANDAARD_READ_TIMEOUT}")
+    @param:ConfigProperty(name = ProfielClientOpties.READ_TIMEOUT, defaultValue = "${STANDAARD_READ_TIMEOUT}")
     private val readTimeout: Long,
 ) {
 

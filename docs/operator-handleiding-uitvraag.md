@@ -60,7 +60,8 @@ vrijgeeft. Draai je het om, dan blijft een hangend magazijn de worker-thread bez
 De read-timeout stopt zodra de headers binnen zijn. Valt een magazijn daarna stil, dan sluit de
 uitvraag de connection na **twee keer** de read-timeout. Dat geldt ook voor het openen, bijwerken en
 verwijderen van een bericht (`magazijn-router.read-timeout`); bijlagen hebben hun eigen grens,
-`berichtenuitvraag.bijlage.max-stilstand`.
+`berichtenuitvraag.bijlage.max-stilstand`. De grens telt vanaf het laatste ontvangen stuk: een
+antwoord dat blijft druppelen, breekt de uitvraag niet af.
 
 **Profiel-keten** — `profiel.resolver.outer-await-seconds` MOET groter zijn dan
 `profiel.resolver.inner-timeout-seconds`, anders slaat de buitenste als eerste aan en verliest de

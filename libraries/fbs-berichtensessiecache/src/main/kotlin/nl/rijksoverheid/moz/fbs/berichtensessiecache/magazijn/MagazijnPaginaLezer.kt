@@ -3,7 +3,6 @@ package nl.rijksoverheid.moz.fbs.berichtensessiecache.magazijn
 import io.quarkus.runtime.StartupEvent
 import jakarta.enterprise.context.ApplicationScoped
 import jakarta.enterprise.event.Observes
-import jakarta.ws.rs.ProcessingException
 import org.eclipse.microprofile.config.inject.ConfigProperty
 import org.jboss.logging.Logger
 import java.time.Duration
@@ -143,9 +142,8 @@ internal class MagazijnPaginaLezer(
 
     /** Eén pagina, met de contract-check: méér dan gevraagd is niet te pagineren en onbegrensd. */
     private fun haalPagina(client: MagazijnClient, ontvanger: String, paginaNummer: Int): MagazijnBerichtenResponse {
-        // Een 204 of de body `null`. Zonder cause, zoals de client zelf een antwoord meldt dat hij niet kan verwerken.
         val respons = client.getBerichten(ontvanger, null, paginaNummer, paginaGrootte)
-            ?: throw ProcessingException("Magazijn gaf een leeg antwoord")
+            ?: throw LeegMagazijnAntwoord()
 
         if (respons.berichten.size > paginaGrootte) {
             throw MagazijnResponseOverflow()

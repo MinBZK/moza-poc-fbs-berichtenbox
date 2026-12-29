@@ -31,8 +31,8 @@ import java.util.concurrent.TimeUnit
  * infrastructuur-probleem dat naar buiten geen 500 verdient (we kennen het
  * probleem, maar de upstream-topologie klopt niet).
  *
- * Fail-fast bij boot (leeg register, ongeldige OIN-key of URL) is belegd in
- * de register-library zelf; deze router hoeft alleen nog te routeren.
+ * Fail-fast bij boot op het register (leeg, ongeldige OIN-key of URL) is belegd in
+ * de register-library zelf; deze router controleert alleen zijn eigen read-timeout.
  */
 @Startup
 @ApplicationScoped
@@ -58,8 +58,8 @@ class MagazijnRouter(
      * bijlage houdt zijn connection vast zolang de afnemer leest; in een gedeelde pool zouden trage
      * downloads het openen, bijwerken en verwijderen van berichten bij dat magazijn verdringen.
      *
-     * Met [BijlageConfig.maxStilstand] als grens op stilstand, ruimer dan die van de andere aanroepen:
-     * die geldt ook voor een afnemer die een grote bijlage langzaam leest.
+     * Met [BijlageConfig.maxStilstand] als grens op stilstand en niet twee keer de read-timeout: een
+     * download ligt ook stil als de afnemer even niet leest.
      */
     fun voorBijlagen(magazijnId: String): MagazijnClient =
         bijlageClients.computeIfAbsent(magazijnId) { id -> bouw(id, voorBijlagen = true) }

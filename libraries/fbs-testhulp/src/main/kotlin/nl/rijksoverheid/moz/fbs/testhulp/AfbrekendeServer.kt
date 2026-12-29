@@ -4,6 +4,7 @@ import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
 import java.net.URI
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CountDownLatch
 import kotlin.concurrent.thread
 
@@ -16,6 +17,7 @@ class AfbrekendeServer(private val begin: String, private val valtStil: Boolean 
 
     private val socket = ServerSocket(0, WACHTRIJ, InetAddress.getLoopbackAddress())
     private val gesloten = CountDownLatch(1)
+    private val connections = ConcurrentHashMap.newKeySet<Socket>()
 
     val url: URI = URI("http://${socket.inetAddress.hostAddress}:${socket.localPort}")
 
@@ -25,8 +27,10 @@ class AfbrekendeServer(private val begin: String, private val valtStil: Boolean 
             runCatching {
                 while (true) {
                     val connection = socket.accept()
+                    connections.add(connection)
 
-                    thread(isDaemon = true) { connection.use(::antwoord) }
+                    // Een connection die close() of de client onder het lezen sluit, geeft een IOException.
+                    thread(isDaemon = true) { runCatching { connection.use(::antwoord) } }
                 }
             }
         }
@@ -48,6 +52,7 @@ class AfbrekendeServer(private val begin: String, private val valtStil: Boolean 
     override fun close() {
         gesloten.countDown()
         socket.close()
+        connections.forEach(Socket::close)
     }
 
     private companion object {

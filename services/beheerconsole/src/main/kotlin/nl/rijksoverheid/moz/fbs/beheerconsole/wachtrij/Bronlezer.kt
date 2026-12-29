@@ -5,7 +5,7 @@ import jakarta.ws.rs.WebApplicationException
 import jakarta.ws.rs.core.Response
 import nl.rijksoverheid.moz.fbs.common.exception.FbsFoutException
 import nl.rijksoverheid.moz.fbs.common.exception.Foutcode
-import nl.rijksoverheid.moz.fbs.common.exception.isAfgebrokenAntwoord
+import nl.rijksoverheid.moz.fbs.common.exception.duidKapotAntwoord
 import org.jboss.logging.Logger
 
 /**
@@ -25,7 +25,7 @@ class Bronlezer(private val bron: String, private val wat: String, private val t
     } catch (e: ProcessingException) {
         throw ketenfout("was niet bereikbaar of gaf een onleesbaar antwoord", e)
     } catch (e: RuntimeException) {
-        throw if (isAfgebrokenAntwoord(e)) ketenfout("verbrak de verbinding vóór het einde van zijn antwoord", e) else e
+        throw duidKapotAntwoord(e)?.let { ketenfout(it, e) } ?: e
     } ?: throw ketenfout("gaf een leeg antwoord")
 
     /** Een verplicht veld uit het antwoord. */

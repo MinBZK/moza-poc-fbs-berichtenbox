@@ -8,7 +8,7 @@ import jakarta.ws.rs.WebApplicationException
 import jakarta.ws.rs.core.Response
 import nl.rijksoverheid.moz.fbs.common.afhankelijkheid.Aanroepuitkomst
 import nl.rijksoverheid.moz.fbs.common.afhankelijkheid.Afhankelijkheidmeting
-import nl.rijksoverheid.moz.fbs.common.exception.isAfgebrokenAntwoord
+import nl.rijksoverheid.moz.fbs.common.exception.isKapotAntwoord
 import nl.rijksoverheid.moz.fbs.common.fsc.FscFoutcode
 import nl.rijksoverheid.moz.fbs.common.fsc.ProfielFscOutwayHeadersFilter
 import nl.rijksoverheid.moz.fbs.kern.exception.Foutspoor
@@ -72,7 +72,7 @@ object ProfielAanroep {
         } catch (ex: RuntimeException) {
             uitkomst = duidVeilig(ex)
 
-            throw if (isAfgebrokenAntwoord(ex)) ProcessingException(ex) else ex
+            throw if (isKapotAntwoord(ex)) ProcessingException(ex) else ex
         } finally {
             val duur = Duration.ofNanos(System.nanoTime() - start)
 
@@ -92,7 +92,7 @@ object ProfielAanroep {
     internal fun duid(ex: RuntimeException, viaOutway: Boolean): Aanroepuitkomst = when {
         ex is WebApplicationException -> duidAntwoord(ex.response)
         ex is ProcessingException -> duidVerwerkingsfout(ex, viaOutway)
-        isAfgebrokenAntwoord(ex) -> Aanroepuitkomst.DIENST_NETWERKFOUT
+        isKapotAntwoord(ex) -> Aanroepuitkomst.DIENST_NETWERKFOUT
         else -> Aanroepuitkomst.KOPPELING_ONVERWACHT
     }
 

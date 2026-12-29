@@ -10,7 +10,7 @@ import nl.rijksoverheid.moz.fbs.berichtensessiecache.berichten.Bericht as Gecach
 import nl.rijksoverheid.moz.fbs.berichtenuitvraag.api.model.Bericht
 import nl.rijksoverheid.moz.fbs.common.exception.FbsFoutException
 import nl.rijksoverheid.moz.fbs.common.exception.Foutcode
-import nl.rijksoverheid.moz.fbs.common.exception.isAfgebrokenAntwoord
+import nl.rijksoverheid.moz.fbs.common.exception.isKapotAntwoord
 import nl.rijksoverheid.moz.fbs.kern.exception.Foutspoor
 import nl.rijksoverheid.moz.fbs.kern.identificatie.Identificatienummer
 import org.jboss.logging.Logger
@@ -194,7 +194,7 @@ class BerichtOphaalService(
      * rauw terug. De statusgebaseerde mapping gebeurt daarom in [haalBijlage] op
      * `response.status` (de niet-2xx-tak), níet hier. Deze functie dekt alleen de
      * randgevallen waarin de client tóch gooit: een transport-storing vóór het
-     * HTTP-antwoord of een afgebroken antwoord, en een proxy-/client-laag kan een
+     * HTTP-antwoord of een kapot antwoord, en een proxy-/client-laag kan een
      * WebApplicationException gooien. In beide gevallen sluiten we de eventuele
      * upstream-response (connectie-lek) en mappen 4xx status-behoudend / rest → 502.
      */
@@ -230,7 +230,7 @@ class BerichtOphaalService(
 
             throw magazijnFout(status)
         } catch (e: RuntimeException) {
-            if (e !is ProcessingException && !isAfgebrokenAntwoord(e)) throw e
+            if (e !is ProcessingException && !isKapotAntwoord(e)) throw e
 
             log.errorf(Foutspoor.van(e), "magazijn-bijlage transport-fout → 502 (berichtId=%s magazijnId=%s)", bericht.berichtId, bericht.magazijnId)
 

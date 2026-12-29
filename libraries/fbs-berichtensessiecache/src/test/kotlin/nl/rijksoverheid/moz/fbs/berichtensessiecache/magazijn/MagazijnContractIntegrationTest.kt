@@ -5,6 +5,7 @@ import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule
 import com.fasterxml.jackson.module.kotlin.KotlinModule
 import com.github.tomakehurst.wiremock.client.WireMock.aResponse
 import com.github.tomakehurst.wiremock.client.WireMock.get
+import com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor
 import com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo
 import com.github.tomakehurst.wiremock.http.Fault
 import io.quarkus.test.common.QuarkusTestResource
@@ -119,15 +120,22 @@ class MagazijnContractIntegrationTest {
 
     @ParameterizedTest
     @CsvSource("204,", "200, null")
-    fun `een leeg antwoord heet een antwoord dat niet te verwerken is`(status: Int, body: String?) {
+    fun `een leeg antwoord is een inhoudsfout, en sluit het magazijn niet af voor anderen`(status: Int, body: String?) {
         val antwoord = aResponse().withStatus(status).withHeader("Content-Type", "application/json")
         body?.let(antwoord::withBody)
         WireMockMagazijnResource.serverA!!.stubFor(get(urlPathEqualTo("/api/v1/berichten")).willReturn(antwoord))
 
-        val (events, log) = Logvanger().use { vanger -> ophaalEvents() to vanger.tekst() }
+        // De drempel van het circuit is drie; de vierde ronde moet het magazijn dus nog bevragen.
+        val (rondes, log) = Logvanger().use { vanger ->
+            listOf("999993653", "999990019", "999991772", "999996915").map { ophaalEvents(Bsn(it)) } to vanger.tekst()
+        }
 
-        assertTrue(events.any { it is MagazijnBevragingMislukt && it.fout == MagazijnFoutStatus.FOUT }, "$events")
-        assertTrue("gaf een antwoord dat niet te verwerken is" in log, log)
+        rondes.forEach { events ->
+            assertTrue(events.any { it is MagazijnBevragingMislukt && it.fout == MagazijnFoutStatus.FOUT }, "$events")
+        }
+
+        WireMockMagazijnResource.serverA!!.verify(4, getRequestedFor(urlPathEqualTo("/api/v1/berichten")))
+        assertTrue("gaf een leeg antwoord" in log, log)
         assertFalse("Onverwachte fout bij magazijn" in log, log)
     }
 
@@ -349,8 +357,8 @@ class MagazijnContractIntegrationTest {
         )
     }
 
-    private fun ophaalEvents(): List<MagazijnEvent> =
-        sessiecache.ophalen(ontvanger).collect().asList().await().atMost(java.time.Duration.ofSeconds(15))
+    private fun ophaalEvents(voor: Bsn = ontvanger): List<MagazijnEvent> =
+        sessiecache.ophalen(voor).collect().asList().await().atMost(java.time.Duration.ofSeconds(15))
 
     private fun stubMinimaal(server: com.github.tomakehurst.wiremock.WireMockServer, berichtId: String) {
         server.stubFor(

@@ -64,7 +64,8 @@ class BerichtOpslagService(
      *    REST Reactive verpakt ze allemaal als `ClientWebApplicationException`. Ook een
      *    5xx komt meteen terug, dus hij geeft geen latency-amplificatie — en dát is wat
      *    de breaker hier moet wegnemen. Een 5xx is daarmee geen gezond antwoord, maar
-     *    wel een goedkoop antwoord.
+     *    wel een goedkoop antwoord. Uitzondering: valt de body van zo'n foutantwoord stil,
+     *    dan komt het pas na de grens op stilstand terug, en telt het nog steeds niet mee.
      *  - [ProfielServiceFoutException]: de validatie werpt die voor een 404 die geen
      *    "partij niet gevonden" is. Dat is óók een HTTP-antwoord dat meteen terugkomt, dus
      *    om dezelfde reden geen kandidaat voor de breaker.

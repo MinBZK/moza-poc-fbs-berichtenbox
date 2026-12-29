@@ -29,10 +29,10 @@ import java.time.Instant
 @ApplicationScoped
 @RestClient
 class StubStelselregister : StelselregisterClient {
-    override fun stelseldocument(): String = antwoord()
+    override fun stelseldocument(): String? = antwoord()
 
     companion object {
-        var antwoord: () -> String = { error("geen antwoord ingesteld") }
+        var antwoord: () -> String? = { error("geen antwoord ingesteld") }
     }
 }
 
@@ -126,6 +126,15 @@ class StelselResourceTest {
 
             assertTrue("stelselregister verbrak de verbinding" in log, log)
         }
+    }
+
+    @Test
+    fun `een leeg antwoord van het stelselregister is een ketenfout`() {
+        StubStelselregister.antwoord = { null }
+
+        given().`when`().get("/api/v1/stelsel").then()
+            .statusCode(502)
+            .body("type", equalTo("urn:fbs:fout:keten-fout"))
     }
 
     @Test

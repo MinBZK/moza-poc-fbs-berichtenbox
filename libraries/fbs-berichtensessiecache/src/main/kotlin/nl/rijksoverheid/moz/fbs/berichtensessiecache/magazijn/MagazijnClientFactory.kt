@@ -79,7 +79,8 @@ internal class MagazijnClientFactory(
      * zetten: de REST-client leest 0 als "onbegrensd wachten". Een hangend magazijn houdt dan
      * een socket en een worker-thread vast tot de andere kant iets doet. De read-timeout wordt
      * daarnaast in [nl.rijksoverheid.moz.fbs.berichtensessiecache.berichten.BerichtensessiecacheService]
-     * tegen de query-timeout gekruisvalideerd; die check dekt de ondergrens niet.
+     * tegen de query-timeout gekruisvalideerd; die check dekt de ondergrens niet. Voor de read-timeout geldt ook een
+     * bovengrens, zie [stilstandgrens].
      */
     internal fun valideerTimeouts() {
         require(connectTimeoutMs > 0) {

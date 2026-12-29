@@ -17,23 +17,43 @@ class AfbrekendeServerTest {
 
     @Test
     fun `een server die stilvalt stuurt het begin en houdt de connection open tot hij sluit`() {
-        val server = AfbrekendeServer("half", valtStil = true)
+        AfbrekendeServer("half", valtStil = true).use { server ->
+            verzoek(server).use { connection ->
+                assertEquals("half", connection.getInputStream().readNBytes(4).decodeToString())
 
-        verzoek(server).use { connection ->
-            assertEquals("half", connection.getInputStream().readNBytes(4).decodeToString())
+                connection.soTimeout = 200
 
-            connection.soTimeout = 200
+                assertThrows(SocketTimeoutException::class.java) { connection.getInputStream().read() }
 
-            assertThrows(SocketTimeoutException::class.java) { connection.getInputStream().read() }
+                server.close()
+                connection.soTimeout = RUIM_MS
 
-            server.close()
-            connection.soTimeout = 5000
-
-            assertEquals(-1, connection.getInputStream().read())
+                assertEquals(-1, connection.getInputStream().read())
+            }
         }
     }
 
-    private fun verzoek(server: AfbrekendeServer) = Socket(server.url.host, server.url.port).apply {
+    @Test
+    fun `sluiten laat ook een connection los waarover nooit een verzoek kwam`() {
+        AfbrekendeServer("half").use { server ->
+            verbind(server).use { zonderVerzoek ->
+                // Dit antwoord bewijst dat de eerdere connection al geaccepteerd is.
+                verzoek(server).use { it.getInputStream().readAllBytes() }
+
+                server.close()
+
+                assertEquals(-1, zonderVerzoek.getInputStream().read())
+            }
+        }
+    }
+
+    private fun verbind(server: AfbrekendeServer) = Socket(server.url.host, server.url.port).apply { soTimeout = RUIM_MS }
+
+    private fun verzoek(server: AfbrekendeServer) = verbind(server).apply {
         getOutputStream().write("GET / HTTP/1.1\r\n\r\n".toByteArray())
+    }
+
+    private companion object {
+        const val RUIM_MS = 5000
     }
 }

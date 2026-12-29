@@ -136,6 +136,13 @@ internal fun circuitActieVoor(result: MagazijnResult): CircuitActie = when (resu
 internal class MagazijnResponseOverflow : RuntimeException("Magazijn leverde meer berichten dan de gevraagde paginagrootte")
 
 /**
+ * Marker-exception voor een magazijn dat een 204 of een JSON-`null` geeft waar een berichtenlijst hoort. Een
+ * contractfout en geen storing: het magazijn is bereikbaar, en een magazijn dat zo "geen berichten" meldt voor de ene
+ * ontvanger mag het circuit niet openen voor de andere.
+ */
+internal class LeegMagazijnAntwoord : RuntimeException("Magazijn gaf een leeg antwoord")
+
+/**
  * Marker-exception voor een door de circuit breaker overgeslagen magazijn-call. Draagt de
  * `magazijnId` als `error`-veld van de [MagazijnResult.Failure]; nooit een echte upstream-fout.
  */

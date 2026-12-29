@@ -1,9 +1,11 @@
 package nl.rijksoverheid.moz.fbs.berichtenuitvraag.uitvraag
 
+import io.quarkus.runtime.Startup
 import io.quarkus.test.junit.QuarkusTest
 import io.quarkus.test.junit.TestProfile
 import jakarta.ws.rs.WebApplicationException
 import java.util.UUID
+import nl.rijksoverheid.moz.fbs.common.exception.isKapotAntwoord
 import nl.rijksoverheid.moz.fbs.kern.identificatie.Oin
 import nl.rijksoverheid.moz.fbs.magazijnregister.Magazijninschrijving
 import nl.rijksoverheid.moz.fbs.magazijnregister.Magazijnregister
@@ -81,7 +83,7 @@ class MagazijnRouterTest {
         val id = UUID.randomUUID()
 
         AfbrekendeServer(half, valtStil = true).use { server ->
-            val client = routerMet(oinA to "${server.url}", readTimeout = Duration.ofMillis(500)).forMagazijn(oinA)
+            val client = routerMet(oinA to "${server.url}", readTimeout = Duration.ofSeconds(1)).forMagazijn(oinA)
 
             mapOf(
                 "openen" to { client.bericht("BSN:999993653", id) },
@@ -90,10 +92,13 @@ class MagazijnRouterTest {
             ).forEach { (naam, aanroep) ->
                 val start = System.nanoTime()
 
-                assertTimeoutPreemptively(Duration.ofSeconds(5), { assertThrows(RuntimeException::class.java) { aanroep() } }, naam)
+                val fout = assertTimeoutPreemptively<RuntimeException>(Duration.ofSeconds(15), {
+                    assertThrows(RuntimeException::class.java) { aanroep() }
+                }, naam)
 
                 val duur = Duration.ofNanos(System.nanoTime() - start).toMillis()
-                assertTrue(duur > 500, "$naam brak af na $duur ms, dus vóór de read-timeout")
+                assertTrue(isKapotAntwoord(fout), "$naam: $fout")
+                assertTrue(duur >= 1500, "$naam brak af na $duur ms, te dicht op de read-timeout")
             }
         }
     }
@@ -104,6 +109,7 @@ class MagazijnRouterTest {
         val fout = assertThrows(IllegalArgumentException::class.java) { routerMet(readTimeout = readTimeout) }
 
         assertTrue("magazijn-router.read-timeout" in fout.message!!, fout.message)
+        assertTrue(MagazijnRouter::class.java.isAnnotationPresent(Startup::class.java), "anders faalt pas het eerste verzoek")
     }
 
     @Test

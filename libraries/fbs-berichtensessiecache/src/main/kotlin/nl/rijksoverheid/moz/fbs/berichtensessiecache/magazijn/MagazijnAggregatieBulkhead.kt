@@ -32,8 +32,8 @@ import java.util.concurrent.Semaphore
  * exact: de query-timeout van de aanroeper faalt de `Uni` zonder de blokkerende call te
  * onderbreken, dus tussen query- en read-timeout kan een verlaten thread nog draaien terwijl zijn
  * permit alweer aan een wachtende is gegeven. Het werkelijke plafond ligt daarmee rond
- * `maxConcurrent × read-timeout ÷ query-timeout`, en op het dubbele als magazijnen na de headers
- * stilvallen: dan geldt de grens op stilstand, twee keer de read-timeout.
+ * `maxConcurrent × read-timeout ÷ query-timeout`, en tot het drievoudige als magazijnen na de headers
+ * stilvallen (zie `stilstandgrens`). Een antwoord dat blijft druppelen heeft geen plafond.
  *
  * Het wachten polt in plaats van permits aan een wachtrij van emitters over te dragen. Bij
  * overdracht bestaat een race die lokaal niet te sluiten is: op het moment dat de release een

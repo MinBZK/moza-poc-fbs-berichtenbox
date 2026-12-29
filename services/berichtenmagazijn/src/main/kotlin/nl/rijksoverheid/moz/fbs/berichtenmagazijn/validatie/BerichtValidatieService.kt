@@ -6,6 +6,7 @@ import nl.rijksoverheid.moz.fbs.berichtenmagazijn.aanlever.AanleverMeting
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.aanlever.BijlageInvoer
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.opslag.Bericht
 import nl.rijksoverheid.moz.fbs.kern.exception.DomainValidationException
+import nl.rijksoverheid.moz.fbs.kern.exception.Foutspoor
 import nl.rijksoverheid.moz.fbs.kern.identificatie.IdentificatienummerType
 import nl.rijksoverheid.moz.fbs.common.profiel.PartijRequest
 import nl.rijksoverheid.moz.fbs.common.profiel.Profiel404Duiding
@@ -93,7 +94,7 @@ class BerichtValidatieService(
                 // duiding de log in, nooit de rauwe body — een upstream mag daar het
                 // identificatienummer in echoën.
                 log.errorf(
-                    ex,
+                    Foutspoor.van(ex),
                     "Profiel-service 404 die geen 'partij niet gevonden' is voor ontvangerType=%s afzender=%s (%s) — behandeld als storing",
                     ontvangerType,
                     bericht.afzender.waarde,
