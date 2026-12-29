@@ -181,7 +181,7 @@ of start het stelselregister met een eigen keystore (`docs/operator-handleiding-
 | `src/main/kotlin/` | De backend: security-headers en de API van de schermen, per onderdeel een package (`stelsel/`, `aansluiting/`, `wachtrij/`, `meldingen/`). |
 
 Het magazijnportaal zet in de kop en in de titel van het tabblad van welke organisatie het is: de naam uit het
-stelseldocument, of de OIN als die naam er niet is of het document niet klopt.
+stelseldocument, of de OIN als de app die naam niet kan ophalen of het document niet klopt.
 
 ## Tests van de schermen
 

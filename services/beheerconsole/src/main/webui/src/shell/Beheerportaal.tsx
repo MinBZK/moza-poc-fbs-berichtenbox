@@ -39,7 +39,7 @@ function MetTitel({ scherm, children }: { scherm: Scherm; children: ReactNode })
 }
 
 /**
- * De naam van de organisatie. Is die niet op te halen, dan de OIN: die is altijd bekend, en zonder een van beide
+ * De naam van de organisatie. Is die niet op te halen, dan de OIN: die is in het portaal van een organisatie altijd bekend, en zonder een van beide
  * zien de portalen van twee organisaties er gelijk uit.
  */
 function useOrganisatienaam({ haalOrganisatie }: Portaal, { oin }: Ik) {
@@ -51,7 +51,7 @@ function useOrganisatienaam({ haalOrganisatie }: Portaal, { oin }: Ik) {
     const opOin = oin && `OIN ${oin}`;
 
     haalOrganisatie().then(
-      (gevonden) => setNaam(gevonden ?? opOin),
+      (gevonden) => setNaam(gevonden?.trim() || opOin),
       () => setNaam(opOin),
     );
   }, [haalOrganisatie, oin]);

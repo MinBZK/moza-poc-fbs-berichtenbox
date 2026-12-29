@@ -7,8 +7,9 @@ import kotlin.math.ceil
 
 /**
  * Maakt van de getelde aanroepen de stand per dienst. Kwam de laatste mislukking na de laatste geslaagde aanroep,
- * of lukte er niets, dan is er een storing, en wijst de kant met de meeste mislukkingen aan waar het ligt, bij een
- * gelijke stand onze eigen koppeling. Anders is de dienst bereikbaar.
+ * of lukte er niets, dan is er een storing. Waar die ligt, zeggen de oorzaken die na de laatste geslaagde aanroep nog
+ * voorkwamen: de kant met de meeste mislukkingen in het hele kwartier wint, bij een gelijke stand onze eigen koppeling.
+ * Anders is de dienst bereikbaar.
  *
  * Dat is strenger dan de tegel op het dashboard en de meldingen in `beheer/`: die noemen een dienst pas een storing
  * als er een kwartier lang niets lukte. Een melding mag niet afgaan op één hapering; dit scherm bekijkt iemand juist
@@ -43,7 +44,7 @@ internal class Bereikbaarheid(private val bron: Bronlezer) {
 
         val percentage = percentage(mislukt.sumOf(Telling::aantal), gelukt.sumOf(Telling::aantal))
         val laatstGelukt = gelukt.maxOfOrNull(Telling::laatst)
-        // Wat al voorbij was toen er nog iets lukte, zegt niet waar de storing van nu ligt.
+        // Een oorzaak die na de laatste geslaagde aanroep niet meer voorkwam, zegt niet waar de storing van nu ligt.
         val bepalend = if (laatstGelukt == null) mislukt else mislukt.filter { it.laatst > laatstGelukt }
 
         if (bepalend.isEmpty()) return Afhankelijkheid(dienst, Afhankelijkheid.StandEnum.BEREIKBAAR).percentageMislukt(percentage)

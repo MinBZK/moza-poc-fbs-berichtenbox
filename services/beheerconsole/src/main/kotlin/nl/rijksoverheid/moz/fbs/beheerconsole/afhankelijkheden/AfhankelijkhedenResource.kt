@@ -46,12 +46,17 @@ class AfhankelijkhedenResource(
      * Wanneer er voor het laatst een aanroep bijkwam, in seconden sinds 1970, en 0 als dat dit kwartier niet gebeurde.
      * De vraag vergelijkt elke halve minuut de telling met die van een halve minuut eerder. Geen `increase`: die
      * heeft een venster van minuten nodig, en zolang een geslaagde aanroep daarin valt, lijkt hij recent.
+     *
+     * Na een gat in de metingen telt de eerste meting erna, vandaar het ruime venster. Een lagere telling is een
+     * herstart: staat er dan al iets, dan zijn dat nieuwe aanroepen. Krijgt de herstarte pod een eigen reeks, dan
+     * tellen aanroepen van vóór zijn eerste meting niet mee, net als bij `increase`.
      */
     private fun laatsteKeer(): String {
-        val reeks = reeks() + "[${Meetgegevens.VERS}]"
-        val opgelopen = "last_over_time($reeks) > bool last_over_time($reeks offset 30s)"
+        val reeks = reeks() + "[15m]"
+        val nu = "last_over_time($reeks)"
+        val nieuw = "($nu != bool last_over_time($reeks offset 30s)) * ($nu > bool 0)"
 
-        return "max by (afhankelijkheid, kant, oorzaak) (max_over_time((time() * ($opgelopen))[15m:30s]))"
+        return "max by (afhankelijkheid, kant, oorzaak) (max_over_time((time() * $nieuw)[15m:30s]))"
     }
 
     private fun reeks() = "fbs_afhankelijkheid_aanroep_seconds_count" + meetgegevens.selectie()

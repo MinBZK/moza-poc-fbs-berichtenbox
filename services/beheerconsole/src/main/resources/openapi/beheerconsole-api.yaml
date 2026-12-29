@@ -107,7 +107,7 @@ tags:
       Of de diensten die het eigen magazijn aanroept bereikbaar zijn. Alleen in het magazijnportaal.
 
       `GET /afhankelijkheden` leest in Prometheus hoeveel aanroepen van het eigen magazijn het laatste
-      kwartier lukten en mislukten. Een dienst die niet wordt aangeroepen, heeft de stand
+      kwartier lukten en mislukten, en wanneer dat voor het laatst was. Een dienst die niet wordt aangeroepen, heeft de stand
       `GEEN_AANROEPEN`: dan is niet bekend of hij bereikbaar is.
 
       Heeft het portaal geen Prometheus, dan is het antwoord `200` met `ingericht: false`. Gaf Prometheus geen
@@ -883,16 +883,20 @@ components:
           type: string
           description: |
             `BEREIKBAAR`: er lukte minstens één aanroep, en daarna mislukte er geen. `STORING_BIJ_DIENST` en
-            `FOUT_IN_KOPPELING`: alles mislukte, of de laatste aanroepen mislukten. De meeste van die mislukkingen
-            wijzen naar de dienst of naar de eigen koppeling, bij een gelijk aantal naar de koppeling. Wat er na wat
-            kwam, is op ongeveer een minuut nauwkeurig. `GEEN_AANROEPEN`: er
+            `FOUT_IN_KOPPELING`: alles mislukte, of de laatste aanroepen mislukten. Welke van de twee het is, volgt
+            uit de oorzaken die na de laatste geslaagde aanroep nog voorkwamen: de kant met de meeste mislukkingen in
+            het laatste kwartier wint, bij een gelijk aantal de koppeling. Wat er na wat kwam, is op ongeveer een
+            minuut nauwkeurig. `GEEN_AANROEPEN`: er
             is geen verkeer gemeten; kort na een start van het magazijn kunnen de eerste aanroepen ontbreken.
           enum: [BEREIKBAAR, STORING_BIJ_DIENST, FOUT_IN_KOPPELING, GEEN_AANROEPEN]
         percentageMislukt:
           type: integer
           minimum: 0
           maximum: 100
-          description: Het deel van de aanroepen dat mislukte, naar boven afgerond en alleen 100 als alles mislukte; ontbreekt zonder aanroepen
+          description: |
+            Het deel van de aanroepen in het laatste kwartier dat mislukte, naar boven afgerond en alleen 100 als
+            alles mislukte; ontbreekt zonder aanroepen. Ook bij een storing kan dit laag zijn, als er eerder dat
+            kwartier nog veel lukte
           example: 4
         oorzaak:
           type: string

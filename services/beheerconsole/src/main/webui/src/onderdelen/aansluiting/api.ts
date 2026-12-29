@@ -73,7 +73,10 @@ export const haalAansluiting = () =>
     vorm: "het antwoord was geen aansluiting; log mogelijk opnieuw in",
   });
 
-/** De naam van de eigen organisatie; niet uit een document dat niet klopt, want dan kan de naam vervalst zijn. */
+/**
+ * De naam van de eigen organisatie; niet uit een document dat bij de controle is afgekeurd. Uit een document dat niet
+ * getoetst is wel: het portaal is dan bewust zonder root gestart, en het scherm Aansluiting waarschuwt daarvoor.
+ */
 export const haalOrganisatie = async () => {
   const { verificatie, inschrijving } = await haalAansluiting();
 

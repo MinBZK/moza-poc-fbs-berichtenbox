@@ -5,7 +5,8 @@ import "@nldd/design-system/top-navigation-bar";
 import "@nldd/design-system/menu-bar";
 import "@nldd/design-system/menu-bar-item";
 import "@nldd/design-system/skip-link";
-import type { MouseEvent, ReactNode } from "react";
+import { queryBreakpoints } from "@nldd/design-system/breakpoints";
+import { type MouseEvent, type ReactNode, useSyncExternalStore } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import type { Ik } from "./ik";
 import { magZien, type Onderdeel } from "./onderdeel";
@@ -13,12 +14,22 @@ import { magZien, type Onderdeel } from "./onderdeel";
 interface ShellProps {
   titel: string;
   ondertitel?: string;
-  /** Staat vooraan in de navigatiebalk, op de plek van de titel. */
+  /** Staat dan bovenaan naast het logo, met de titel eronder. */
   organisatie?: string;
   onderdelen: Onderdeel[];
   ik: Ik;
   children: ReactNode;
 }
+
+const smal = () => window.matchMedia(`(max-width: ${queryBreakpoints.smMax})`);
+
+const volgSmal = (gewijzigd: () => void) => {
+  const breedte = smal();
+
+  breedte.addEventListener("change", gewijzigd);
+
+  return () => breedte.removeEventListener("change", gewijzigd);
+};
 
 /**
  * Het paginaraamwerk dat elk beheerportaal deelt: navigatiebalk, inhoud en voet. Kent geen
@@ -28,6 +39,8 @@ interface ShellProps {
 export function Shell({ titel, ondertitel, organisatie, onderdelen, ik, children }: ShellProps) {
   const locatie = useLocation();
   const navigeer = useNavigate();
+  const opSmal = useSyncExternalStore(volgSmal, () => smal().matches);
+  const woordmerk = [organisatie, titel, ondertitel].filter(Boolean);
   const schermen = onderdelen.flatMap((onderdeel) => onderdeel.schermen).filter((scherm) => magZien(ik, scherm));
 
   // De menu-items zijn echte links, zodat openen in een nieuw tabblad blijft werken; een gewone
@@ -46,7 +59,15 @@ export function Shell({ titel, ondertitel, organisatie, onderdelen, ik, children
     <nldd-shell>
       <nldd-page>
         <nldd-skip-link slot="header" href="#inhoud" />
-        <nldd-top-navigation-bar slot="header" logo-title={titel} logo-subtitle={ondertitel} website-title={organisatie ?? titel}>
+        {/* Naast het menu staat de titel op één regel, en een lange organisatienaam drukt dan het menu weg. Naast het
+            logo breekt hij af. Op een smal scherm is het woordmerk er niet, en breekt juist de titelregel af. */}
+        <nldd-top-navigation-bar
+          slot="header"
+          logo-title={woordmerk[0]}
+          logo-subtitle={woordmerk[1]}
+          logo-supporting-text-1={woordmerk[2]}
+          website-title={(opSmal && organisatie) || titel}
+        >
           <nldd-menu-bar slot="global" accessible-label="Hoofdmenu">
             {schermen.map((scherm) => (
               <nldd-menu-bar-item

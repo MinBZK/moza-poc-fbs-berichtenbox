@@ -94,6 +94,32 @@ class BereikbaarheidTest {
     }
 
     @Test
+    fun `een oorzaak van voor de laatste geslaagde aanroep telt niet mee`() {
+        val gelezen = stand(
+            reeks("geen", "geen", "90"),
+            reeks("dienst", "http_fout", "8"),
+            reeks("dienst", "timeout", "2"),
+            laatst = listOf(reeks("geen", "geen", "200"), reeks("dienst", "timeout", "300"), reeks("dienst", "http_fout", "100")),
+        )
+
+        assertEquals(StandEnum.STORING_BIJ_DIENST, gelezen.stand)
+        assertEquals("timeout", gelezen.oorzaak)
+    }
+
+    @Test
+    fun `van de oorzaken die nog voorkwamen telt het hele kwartier, niet welke de laatste was`() {
+        val gelezen = stand(
+            reeks("geen", "geen", "90"),
+            reeks("dienst", "timeout", "5"),
+            reeks("koppeling", "tls_fout", "20"),
+            laatst = listOf(reeks("geen", "geen", "100"), reeks("dienst", "timeout", "300"), reeks("koppeling", "tls_fout", "200")),
+        )
+
+        assertEquals(StandEnum.FOUT_IN_KOPPELING, gelezen.stand)
+        assertEquals("tls_fout", gelezen.oorzaak)
+    }
+
+    @Test
     fun `een tijd geldt alleen voor de eigen dienst`() {
         val gelezen = bereikbaarheid.van(
             listOf("aanmeld", "profielservice").flatMap { listOf(reeks("geen", "geen", "9", it), reeks("dienst", "timeout", "1", it)) },

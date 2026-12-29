@@ -120,7 +120,8 @@ class AfhankelijkhedenResourceTest {
                 "query",
                 equalTo(
                     "max by (afhankelijkheid, kant, oorzaak) (max_over_time((time() * " +
-                        "(last_over_time($REEKS[2m]) > bool last_over_time($REEKS[2m] offset 30s)))[15m:30s]))",
+                        "(last_over_time($REEKS[15m]) != bool last_over_time($REEKS[15m] offset 30s)) * " +
+                        "(last_over_time($REEKS[15m]) > bool 0))[15m:30s]))",
                 ),
             ),
         )
@@ -177,6 +178,7 @@ class AfhankelijkhedenResourceTest {
         val vragen = prometheus.findAll(getRequestedFor(urlPathEqualTo(PAD))).map {
             it.queryParameter("query").firstValue().replace("te\\\\\\\"st", "test").replace(Testrollen.MAGAZIJN_A, "1")
         }
+
         val toetsen = Path.of("../../beheer/meldingen/toetsen.yml").readText()
 
         assertEquals(2, vragen.size)
