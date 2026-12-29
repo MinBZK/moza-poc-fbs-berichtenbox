@@ -59,15 +59,23 @@ sealed interface Identificatienummer {
                 "X-Ontvanger header moet in formaat <TYPE>:<WAARDE> zijn"
             }
 
-            // Lookup via `entries` en niet via `valueOf`: die melding noemt de aangeboden tekst,
-            // ook als cause. Zonder spec-regex ervoor zou een omgedraaide `123456782:BSN` zo een
-            // BSN in foutmelding en log zetten.
-            val type = IdentificatienummerType.entries.firstOrNull { it.name == parts[0] }
+            return vanTypenaam(parts[0], parts[1])
+        }
+
+        /**
+         * Als [of], met het type als tekst van buiten. Gooit [DomainValidationException] bij een
+         * onbekend type.
+         *
+         * Lookup via `entries` en niet via `valueOf`: die melding noemt de aangeboden tekst, ook als
+         * cause. Bij verwisselde velden (`123456782:BSN`) zou zo een BSN in foutmelding en log komen.
+         */
+        fun vanTypenaam(typenaam: String, waarde: String): Identificatienummer {
+            val type = IdentificatienummerType.entries.firstOrNull { it.name == typenaam }
                 ?: throw DomainValidationException(
                     "Onbekend identificatienummer-type; toegestaan: ${IdentificatienummerType.entries.joinToString()}",
                 )
 
-            return of(type, parts[1])
+            return of(type, waarde)
         }
     }
 }

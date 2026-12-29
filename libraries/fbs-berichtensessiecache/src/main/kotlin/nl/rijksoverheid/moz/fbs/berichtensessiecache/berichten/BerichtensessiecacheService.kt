@@ -29,6 +29,8 @@ import nl.rijksoverheid.moz.fbs.berichtensessiecache.magazijn.MagazijnResult
 import nl.rijksoverheid.moz.fbs.berichtensessiecache.magazijn.circuitActieVoor
 import nl.rijksoverheid.moz.fbs.berichtensessiecache.sessie.ALERT_OPRUIMEN_NA_SCHRIJVEN
 import nl.rijksoverheid.moz.fbs.berichtensessiecache.sessie.SessieRegister
+import nl.rijksoverheid.moz.fbs.common.exception.jsonPositie
+import nl.rijksoverheid.moz.fbs.common.exception.jsonVeld
 import nl.rijksoverheid.moz.fbs.kern.exception.Foutspoor
 import nl.rijksoverheid.moz.fbs.kern.identificatie.Identificatienummer
 import nl.rijksoverheid.moz.fbs.common.profiel.ProfielServiceFoutException
@@ -427,28 +429,28 @@ internal class BerichtensessiecacheService(
                 // resolver-pad. Blijft hij staan, dan breekt de await in de cleanup meteen af en
                 // meldt het log ten onrechte dat de lock op zijn TTL leunt.
                 Thread.interrupted()
-                log.warnf(ex, "(errorId=%s) Lock-acquire onderbroken voor key=%s", errorId, ronde.cacheKey)
+                log.warnf(Foutspoor.van(ex), "(errorId=%s) Lock-acquire onderbroken voor key=%s", errorId, ronde.cacheKey)
                 cleanupLockMetFoutStatus(ronde, "lock-acquire interrupted", errorId, afbreking = true)
                 Thread.currentThread().interrupt()
                 WebApplicationException("Service shutdown tijdens ophaalstart", 503)
             }
             LockAcquireError.JSON_SERIALIZATION -> {
-                log.errorf(ex, "(errorId=%s) Lock-acquire JSON-serialisatie-fout voor key=%s", errorId, ronde.cacheKey)
+                log.errorf(Foutspoor.van(ex), "(errorId=%s) Lock-acquire JSON-serialisatie-fout voor key=%s", errorId, ronde.cacheKey)
                 cleanupLockMetFoutStatus(ronde, "json-serialisatie-fout bij lock-acquire", errorId)
                 WebApplicationException("Interne fout bij serialisatie status", 500)
             }
             LockAcquireError.TIMEOUT -> {
-                log.errorf(ex, "(errorId=%s) Lock-acquire timeout voor key=%s", errorId, ronde.cacheKey)
+                log.errorf(Foutspoor.van(ex), "(errorId=%s) Lock-acquire timeout voor key=%s", errorId, ronde.cacheKey)
                 cleanupLockMetFoutStatus(ronde, "lock-acquire timeout", errorId)
                 WebApplicationException("Cache niet bereikbaar bij ophaalstart (timeout)", 503)
             }
             LockAcquireError.IO_FAULT -> {
-                log.errorf(ex, "(errorId=%s) Lock-acquire I/O-fout voor key=%s (cause=%s)", errorId, ronde.cacheKey, ex.javaClass.simpleName)
+                log.errorf(Foutspoor.van(ex), "(errorId=%s) Lock-acquire I/O-fout voor key=%s (cause=%s)", errorId, ronde.cacheKey, ex.javaClass.simpleName)
                 cleanupLockMetFoutStatus(ronde, "lock-acquire I/O-fout: ${ex.javaClass.simpleName}", errorId)
                 WebApplicationException("Cache niet bereikbaar bij ophaalstart", 503)
             }
             LockAcquireError.UNEXPECTED -> {
-                log.errorf(ex, "(errorId=%s) Lock-acquire onverwachte fout voor key=%s (cause=%s)", errorId, ronde.cacheKey, ex.javaClass.simpleName)
+                log.errorf(Foutspoor.van(ex), "(errorId=%s) Lock-acquire onverwachte fout voor key=%s (cause=%s)", errorId, ronde.cacheKey, ex.javaClass.simpleName)
                 cleanupLockMetFoutStatus(ronde, "lock-acquire onverwacht: ${ex.javaClass.simpleName}", errorId)
                 WebApplicationException("Interne fout bij ophaalstart", 500)
             }
@@ -516,7 +518,7 @@ internal class BerichtensessiecacheService(
                 Thread.interrupted()
                 val errorId = UUID.randomUUID()
 
-                log.warnf(ex, "(errorId=%s) Resolver-await onderbroken voor key=%s", errorId, ronde.cacheKey)
+                log.warnf(Foutspoor.van(ex), "(errorId=%s) Resolver-await onderbroken voor key=%s", errorId, ronde.cacheKey)
                 cleanupLockMetFoutStatus(ronde, "resolver-await interrupted", errorId, afbreking = true)
                 Thread.currentThread().interrupt()
                 throw WebApplicationException("Service shutdown tijdens ophalen", 503)
@@ -525,7 +527,7 @@ internal class BerichtensessiecacheService(
                 // Bouw exception eerst zodat errorId via log + cleanup + mapper consistent is.
                 val foutException = ProfielServiceFoutException.resolverMislukt(ex)
 
-                log.errorf(ex, "Resolver await overschreed outer-budget (%ds) (errorId=%s) voor key=%s", outerAwaitSeconds, foutException.errorId, ronde.cacheKey)
+                log.errorf(Foutspoor.van(ex), "Resolver await overschreed outer-budget (%ds) (errorId=%s) voor key=%s", outerAwaitSeconds, foutException.errorId, ronde.cacheKey)
                 cleanupLockMetFoutStatus(ronde, "resolver outer-await timeout", foutException.errorId)
                 throw foutException
             }
@@ -533,7 +535,7 @@ internal class BerichtensessiecacheService(
                 // Eigen-code-bug: 500 (geen Retry-After) zodat client niet retry'd.
                 val errorId = UUID.randomUUID()
 
-                log.errorf(ex, "(errorId=%s) Onverwachte fout in resolver-await voor key=%s (cause=%s)", errorId, ronde.cacheKey, ex.javaClass.simpleName)
+                log.errorf(Foutspoor.van(ex), "(errorId=%s) Onverwachte fout in resolver-await voor key=%s (cause=%s)", errorId, ronde.cacheKey, ex.javaClass.simpleName)
                 cleanupLockMetFoutStatus(ronde, "onverwachte resolver-fout: ${ex.javaClass.simpleName}", errorId)
                 throw WebApplicationException("Interne fout tijdens ophalen", 500)
             }
@@ -579,7 +581,7 @@ internal class BerichtensessiecacheService(
         } catch (ex: Exception) {
             val errorId = UUID.randomUUID()
 
-            log.errorf(ex, "(errorId=%s) Update aggregatie-status (BEZIG, totaalMagazijnen=%d) mislukt voor key=%s", errorId, totaalMagazijnen, ronde.cacheKey)
+            log.errorf(Foutspoor.van(ex), "(errorId=%s) Update aggregatie-status (BEZIG, totaalMagazijnen=%d) mislukt voor key=%s", errorId, totaalMagazijnen, ronde.cacheKey)
             cleanupLockMetFoutStatus(ronde, "update-aggregatie-status mislukt", errorId)
             throw WebApplicationException("Cache niet bereikbaar tijdens initialisatie ophaalsessie.", 503)
         }
@@ -604,7 +606,7 @@ internal class BerichtensessiecacheService(
             val errorId = UUID.randomUUID()
             val ref = errorId.toString()
 
-            log.errorf(ex, "(errorId=%s) Store-fout bij lege magazijn-set voor key=%s", errorId, ronde.cacheKey)
+            log.errorf(Foutspoor.van(ex), "(errorId=%s) Store-fout bij lege magazijn-set voor key=%s", errorId, ronde.cacheKey)
 
             // Ging de FOUT-status niet door omdat de ronde de lock niet meer houdt, dan kan het opslaan
             // in Redis al gelukt zijn terwijl het antwoord uitbleef. Liep er toen geen sessie meer, dan
@@ -731,7 +733,7 @@ internal class BerichtensessiecacheService(
             // en een half-open probe komt via MELD_ONBESLIST terug.
             .onFailure().recoverWithItem { fout ->
                 log.errorf(
-                    fout, "Bevraging van magazijn %s (%s) brak af vóór een uitkomst (cause=%s)",
+                    Foutspoor.van(fout), "Bevraging van magazijn %s (%s) brak af vóór een uitkomst (cause=%s)",
                     magazijnId, naam, fout.javaClass.simpleName,
                 )
 
@@ -992,7 +994,7 @@ internal class BerichtensessiecacheService(
             )
         } else {
             log.errorf(
-                error,
+                Foutspoor.van(error),
                 "(errorId=%s) Fout bij opslaan in cache na aggregatie (key=%s, berichten=%d, geslaagd=%d, mislukt=%d, nietOpgehaald=%d)",
                 errorId, ronde.cacheKey, alleBerichten.size,
                 tellers.geslaagd.get(), tellers.mislukt.get(), tellers.nietOpgehaald.get(),
@@ -1306,6 +1308,20 @@ internal class BerichtensessiecacheService(
     }
 
     /**
+     * De REST-client geeft een antwoord met een ander mediatype dan JSON als [ProcessingException]
+     * zonder cause; elke echte verbindingsfout heeft er wel een. Dat magazijn is juist bereikbaar.
+     */
+    private fun netwerkfout(error: Throwable): String {
+        val verwerking = error.causeChain().findCauseOf<ProcessingException>()
+
+        return if (verwerking != null && verwerking.cause == null) {
+            "gaf een antwoord dat niet te verwerken is (ander mediatype dan JSON?)"
+        } else {
+            "niet bereikbaar (network/processing)"
+        }
+    }
+
+    /**
      * Log-level differentieert eigen-bug (errorf) van transient upstream (warnf) voor alert-routing.
      *
      * De fout gaat als [Foutspoor] de log in: de melding van Jackson citeert het antwoord van het
@@ -1314,12 +1330,20 @@ internal class BerichtensessiecacheService(
     internal fun logMagazijnFault(error: Throwable, magazijnId: String, naam: String?, fault: MagazijnFault) {
         val spoor = Foutspoor.van(error)
         val status = error.causeChain().findCauseOf<WebApplicationException>()?.response?.status
+        val onleesbaar = error.causeChain().findCauseOf<JsonProcessingException>()
 
         when (fault) {
             MagazijnFault.TIMEOUT ->
                 log.warnf(spoor, "Magazijn %s (%s) timeout", magazijnId, naam)
             MagazijnFault.MALFORMED ->
-                log.errorf(spoor, "Magazijn %s (%s) leverde onleesbare JSON-respons (schema-drift?)", magazijnId, naam)
+                log.errorf(
+                    spoor,
+                    "Magazijn %s (%s) leverde onleesbare JSON-respons (schema-drift?; veld=%s, positie=%s)",
+                    magazijnId,
+                    naam,
+                    onleesbaar?.let(::jsonVeld) ?: "geen",
+                    onleesbaar?.let(::jsonPositie) ?: "geen",
+                )
             MagazijnFault.OVERFLOW ->
                 // ErrorF voor alert-routing: een contractbreuk die een beheerder moet zien.
                 log.errorf(spoor, "Magazijn %s (%s) leverde een pagina groter dan gevraagd", magazijnId, naam)
@@ -1338,7 +1362,7 @@ internal class BerichtensessiecacheService(
                     status,
                 )
             MagazijnFault.NETWORK ->
-                log.warnf(spoor, "Magazijn %s (%s) niet bereikbaar (network/processing)", magazijnId, naam)
+                log.warnf(spoor, "Magazijn %s (%s) %s", magazijnId, naam, netwerkfout(error))
             // Bewust overgeslagen door de circuit breaker — geen echte call-fout. Het CIRCUIT_OPEN-
             // pad logt zelf op debug; deze tak is een vangnet mocht een CIRCUIT_OPEN onverwacht
             // via classifyMagazijnFault binnenkomen (kan niet, maar houdt de when exhaustief).

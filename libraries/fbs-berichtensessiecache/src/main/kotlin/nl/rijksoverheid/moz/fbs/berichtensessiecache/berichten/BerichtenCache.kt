@@ -17,7 +17,6 @@ import nl.rijksoverheid.moz.fbs.berichtensessiecache.sessie.SessieConfig
 import nl.rijksoverheid.moz.fbs.berichtensessiecache.sessie.dataTtl
 import nl.rijksoverheid.moz.fbs.kern.exception.Foutspoor
 import nl.rijksoverheid.moz.fbs.kern.identificatie.Identificatienummer
-import nl.rijksoverheid.moz.fbs.kern.identificatie.IdentificatienummerType
 import org.eclipse.microprofile.config.inject.ConfigProperty
 import org.jboss.logging.Logger
 import java.security.MessageDigest
@@ -266,7 +265,7 @@ internal class RedisBerichtenCache(
         return redis.withTransaction { tx -> schrijfLijst(tx, lijst) }
             .replaceWithVoid()
             .invoke { _ -> log.debugf("Opgeslagen %d berichten in cache", berichten.size) }
-            .onFailure().invoke { e -> log.errorf(e, "Redis store mislukt voor key=%s", key) }
+            .onFailure().invoke { e -> log.errorf(Foutspoor.van(e), "Redis store mislukt voor key=%s", key) }
     }
 
     override fun slaRondeOp(key: String, berichten: List<Bericht>, status: AggregationStatus, ronde: String): Uni<Boolean> {
@@ -342,7 +341,7 @@ internal class RedisBerichtenCache(
         return redis.value(String::class.java).set(statusKey, json, SetArgs().px(dataTtl))
             .chain { _ -> redis.key().del(lockKey(key)) }
             .replaceWithVoid()
-            .onFailure().invoke { e -> log.errorf(e, "Redis storeAggregationStatus mislukt voor key=%s", key) }
+            .onFailure().invoke { e -> log.errorf(Foutspoor.van(e), "Redis storeAggregationStatus mislukt voor key=%s", key) }
     }
 
     override fun sluitRondeAf(key: String, status: AggregationStatus, ronde: String): Uni<Boolean> {
@@ -358,7 +357,7 @@ internal class RedisBerichtenCache(
         // status niet tot de TTL van de gegevens (`max-duur` + `vangnet-marge`) laat hangen. De terminale GEREED/FOUT-status volgt wél de TTL van de
         // gegevens, omdat die het gecachte resultaat spiegelt.
         return voerLockScriptUit(ZET_STATUS_ALS_EIGENAAR, key, ronde, json, aggregationLockTtl.toMillis().toString(), "0")
-            .onFailure().invoke { e -> log.errorf(e, "Redis updateAggregationStatus mislukt voor key=%s", key) }
+            .onFailure().invoke { e -> log.errorf(Foutspoor.van(e), "Redis updateAggregationStatus mislukt voor key=%s", key) }
     }
 
     override fun trySetAggregationStatus(key: String, status: AggregationStatus, ronde: String): Uni<Boolean> {
@@ -383,7 +382,7 @@ internal class RedisBerichtenCache(
                             voerLockScriptUit(GEEF_LOCK_VRIJ, key, ronde)
                                 .onFailure().invoke { delErr ->
                                     // ALERT-marker consistent met service-cleanup voor uniforme alert-routing.
-                                    log.fatalf(delErr, "[ALERT cache_doublefail] Lock-rollback na statusKey-fout faalde voor key=%s; lock leunt op TTL", key)
+                                    log.fatalf(Foutspoor.van(delErr), "[ALERT cache_doublefail] Lock-rollback na statusKey-fout faalde voor key=%s; lock leunt op TTL", key)
                                 }
                                 .onFailure().recoverWithNull()
                         }
@@ -392,7 +391,7 @@ internal class RedisBerichtenCache(
                     Uni.createFrom().item(false)
                 }
             }
-            .onFailure().invoke { e -> log.errorf(e, "Redis trySetAggregationStatus mislukt voor key=%s", key) }
+            .onFailure().invoke { e -> log.errorf(Foutspoor.van(e), "Redis trySetAggregationStatus mislukt voor key=%s", key) }
     }
 
     /** KEYS: lock, status. ARGV: het ronde-token, daarna wat [script] verwacht. Antwoord 1 als de ronde de lock hield. */
@@ -404,7 +403,7 @@ internal class RedisBerichtenCache(
         val statusKey = statusKey(key)
         return redis.value(String::class.java).get(statusKey)
             .map { json -> json?.let { objectMapper.readValue(it, AggregationStatus::class.java) } }
-            .onFailure().invoke { e -> log.errorf(e, "Redis getAggregationStatus mislukt voor key=%s", key) }
+            .onFailure().invoke { e -> log.errorf(Foutspoor.van(e), "Redis getAggregationStatus mislukt voor key=%s", key) }
     }
 
     override fun getPage(key: String, page: Int, pageSize: Int, afzender: String?, ontvanger: Identificatienummer?, map: String?): Uni<BerichtenPagina?> {
@@ -576,12 +575,10 @@ internal class RedisBerichtenCache(
      * Herbouwt het getypeerde [Identificatienummer] uit opgeslagen `type` + `waarde` en
      * hervalideert daarbij (elfproef/lengte). Een onbekende type-naam of invariant-schending
      * duidt op cache-corruptie → [CacheCorruptedException] (500), niet "Redis onbereikbaar".
-     * `DomainValidationException` is een `IllegalArgumentException`, dus één catch volstaat
-     * voor zowel `valueOf` (onbekend type) als `of` (elfproef/lengte).
      */
     private fun reconstrueerOntvanger(waarde: String, typeNaam: String): Identificatienummer =
         try {
-            Identificatienummer.of(IdentificatienummerType.valueOf(typeNaam), waarde)
+            Identificatienummer.vanTypenaam(typeNaam, waarde)
         } catch (ex: IllegalArgumentException) {
             throw CacheCorruptedException.onleesbareWaarde("ontvanger", ex)
         }
@@ -913,7 +910,7 @@ internal class RedisBerichtenCache(
         return redis.execute("EVAL", *argumenten.toTypedArray())
             .invoke { uitkomst -> log.debugf("Aangemeld bericht %s: %s", bericht.sleutel, uitkomst) }
             .replaceWithVoid()
-            .onFailure().invoke { e -> log.errorf(e, "Redis createBericht mislukt voor %s", bericht.sleutel) }
+            .onFailure().invoke { e -> log.errorf(Foutspoor.van(e), "Redis createBericht mislukt voor %s", bericht.sleutel) }
     }
 
     override fun delete(sleutel: BerichtSleutel, ontvanger: Identificatienummer): Uni<Void> {
@@ -959,7 +956,7 @@ internal class RedisBerichtenCache(
             // is er geen voorwaarde voor. Zonder deze terugval maakt een Redis-hik op déze lookup
             // van een doodgewone 404 een 503 met `Retry-After`, en gaat de client wachten op een
             // bericht dat nooit bestond.
-            .onFailure().invoke { e -> log.warnf(e, "Tombstone-lookup mislukt; misser blijft onbekend. %s", sleutel) }
+            .onFailure().invoke { e -> log.warnf(Foutspoor.van(e), "Tombstone-lookup mislukt; misser blijft onbekend. %s", sleutel) }
             .onFailure().recoverWithItem(false)
 
     /**
@@ -987,7 +984,7 @@ internal class RedisBerichtenCache(
             // Eigen alert-anker, want de generieke delete-logregel zou beweren dat de delete faalde.
             .onFailure().invoke { e ->
                 log.errorf(
-                    e,
+                    Foutspoor.van(e),
                     "%s tombstone-schrijf faalde ná geslaagde cache-delete; een volgende lookup meldt onbekend i.p.v. verwijderd. %s",
                     ALERT_TOMBSTONE_VERLOREN,
                     sleutel,

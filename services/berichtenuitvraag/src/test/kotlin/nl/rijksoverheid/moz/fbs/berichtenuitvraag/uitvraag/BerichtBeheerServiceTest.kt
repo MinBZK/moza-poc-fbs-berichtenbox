@@ -208,13 +208,13 @@ class BerichtBeheerServiceTest {
         verify(exactly = 0) { sessiecache.verwijder(ontvangerId, any(), any()) }
     }
 
-    // De oorzaak van een cachefout kan een Jackson-fout zijn, en die citeert het bericht uit de cache.
+    // Onder een onleesbare cache zit een Jackson-fout, en die citeert het bericht uit de cache.
     @ParameterizedTest
     @ValueSource(booleans = [true, false])
     fun `een cachefout na een geslaagde wijziging komt zonder zijn oorzaak in de log`(storing: Boolean) {
         val oorzaak = JsonParseException(null, "onleesbaar: 999990019")
         val fout = if (storing) {
-            SessiecacheException.Onbereikbaar("Cache niet bereikbaar.", oorzaak)
+            SessiecacheException.Onleesbaar("Cache-data niet leesbaar.", oorzaak)
         } else {
             SessiecacheException.OngeldigeInvoer("Bericht afgewezen.", oorzaak)
         }
@@ -225,11 +225,17 @@ class BerichtBeheerServiceTest {
         val log = Logvanger().use { vanger ->
             assertThrows(WebApplicationException::class.java) { service.patch(ontvanger, id, magazijnId, patch) }
             assertThrows(WebApplicationException::class.java) { service.verwijder(ontvanger, id, magazijnId) }
+            // Per regel: een regel zonder spoor valt anders weg achter een die het wel heeft.
+            listOfNotNull("cache-PATCH", "cache-DELETE", "compensatie-invalidate".takeIf { storing }).forEach { soort ->
+                val regels = vanger.regels().filter { soort in it.message }
+
+                assertTrue(regels.isNotEmpty(), "geen regel over $soort")
+                regels.forEach { regel -> assertEquals(JsonParseException::class.java.name, regel.thrown?.cause?.message, regel.message) }
+            }
+
             vanger.tekst()
         }
 
-        listOf("cache-PATCH", "cache-DELETE").forEach { regel -> assertTrue(regel in log, log) }
-        assertTrue(JsonParseException::class.java.name in log, log)
         herkenbareDelen("999990019").forEach { deel -> assertFalse(deel in log, "'$deel' in: $log") }
     }
 
