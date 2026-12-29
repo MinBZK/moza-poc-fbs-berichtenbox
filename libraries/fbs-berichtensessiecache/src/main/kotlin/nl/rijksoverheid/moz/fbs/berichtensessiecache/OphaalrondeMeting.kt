@@ -25,11 +25,11 @@ import java.util.concurrent.atomic.AtomicInteger
 internal object OphaalrondeMeting {
 
     enum class Rondeuitkomst(val label: String) {
-        /** Elk magazijn gaf antwoord, ook als het er geen enkel was. Een afgekapte lijst telt hier mee. */
+        /** Elk magazijn leverde zijn berichten, ook als er geen enkel te bevragen was. Een afgekapte lijst telt hier mee. */
         VOLLEDIG("volledig"),
         GEDEELTELIJK("gedeeltelijk"),
 
-        /** Geen enkel magazijn gaf antwoord, of de ronde strandde op de Profiel-service of de opslag. */
+        /** Geen enkel magazijn leverde, of de ronde strandde op de Profiel-service, de configuratie of de opslag. */
         MISLUKT("mislukt"),
 
         /** Geëindigd zonder resultaat omdat er niemand meer op wachtte: uitgelogd tijdens de ronde. */
@@ -48,7 +48,7 @@ internal object OphaalrondeMeting {
         /** Niet bevraagd: de circuit breaker slaat het magazijn over. */
         OVERGESLAGEN("overgeslagen"),
 
-        /** Niet bevraagd: het maximum aantal gelijktijdige bevragingen bleef bereikt. */
+        /** Niet bevraagd: het maximum aantal gelijktijdige bevragingen bleef bereikt, of een eigen fout brak de bevraging af. */
         GEEN_PLEK("geen_plek"),
     }
 
@@ -65,6 +65,7 @@ internal object OphaalrondeMeting {
 
         for (grens in Grens.entries) {
             wachttijdTimer(grens)
+
             vervangGauge("fbs.magazijn.bevraging.wachtend", "grens", grens.label, "Bevragingen die nu op een plek wachten") {
                 wachtenden.getValue(grens).get().toDouble()
             }
@@ -73,6 +74,7 @@ internal object OphaalrondeMeting {
         for (magazijnId in magazijnIds) {
             Bevragingsuitkomst.entries.forEach { bevragingTeller(magazijnId, it) }
             duurTimer(magazijnId)
+
             vervangGauge("fbs.magazijn.circuit", "magazijn", magazijnId, "0 = normaal, 1 = op proef, 2 = overgeslagen") {
                 stand(magazijnId).waarde.toDouble()
             }

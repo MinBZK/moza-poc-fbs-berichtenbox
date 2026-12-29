@@ -160,21 +160,21 @@ class MagazijnCircuitBreakerTest {
         val breaker = Breaker(drempel = 2, openNanos = 100L, klok = { nu })
 
         breaker.meldFout()
-        assertEquals(Circuitstand.NORMAAL, breaker.stand(), "onder de drempel")
+        assertEquals(Circuitstand.CLOSED, breaker.stand(), "onder de drempel")
 
         breaker.meldFout()
-        assertEquals(Circuitstand.OVERGESLAGEN, breaker.stand())
+        assertEquals(Circuitstand.OPEN, breaker.stand())
 
         nu += 100L
-        assertEquals(Circuitstand.OP_PROEF, breaker.stand())
+        assertEquals(Circuitstand.HALF_OPEN, breaker.stand())
         assertTrue(breaker.toegestaan(), "de probe is nog vrij na het lezen van de stand")
-        assertEquals(Circuitstand.OP_PROEF, breaker.stand(), "de probe loopt")
+        assertEquals(Circuitstand.HALF_OPEN, breaker.stand(), "de probe loopt")
 
         breaker.meldFout()
-        assertEquals(Circuitstand.OVERGESLAGEN, breaker.stand())
+        assertEquals(Circuitstand.OPEN, breaker.stand())
 
         breaker.meldSucces()
-        assertEquals(Circuitstand.NORMAAL, breaker.stand())
+        assertEquals(Circuitstand.CLOSED, breaker.stand())
     }
 
     @Test
@@ -183,8 +183,8 @@ class MagazijnCircuitBreakerTest {
 
         cb.meldFout("magazijn-a")
 
-        assertEquals(Circuitstand.OVERGESLAGEN, cb.stand("magazijn-a"))
-        assertEquals(Circuitstand.NORMAAL, cb.stand("magazijn-b"))
+        assertEquals(Circuitstand.OPEN, cb.stand("magazijn-a"))
+        assertEquals(Circuitstand.CLOSED, cb.stand("magazijn-b"))
     }
 
     @Test

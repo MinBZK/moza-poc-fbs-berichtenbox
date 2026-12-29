@@ -770,7 +770,7 @@
     {
       "type": "timeseries",
       "title": "Ophaalrondes per uitkomst",
-      "description": "Aantal per interval. Volledig: elk magazijn gaf antwoord. Gedeeltelijk: minstens één niet. Mislukt: geen enkel, of de ronde strandde op de Profiel-service of de opslag. Afgebroken: de ondernemer logde uit tijdens de ronde.",
+      "description": "Aantal per interval. Volledig: elk magazijn leverde zijn berichten. Gedeeltelijk: minstens één niet. Mislukt: geen enkel, of de ronde strandde op de Profiel-service, de configuratie of de opslag. Afgebroken: de ondernemer logde uit tijdens de ronde.",
       "id": 41,
       "datasource": {
         "type": "prometheus",

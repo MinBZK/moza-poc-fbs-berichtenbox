@@ -51,7 +51,7 @@ class OphaalrondeMetingTest {
     fun `na de start staat elke reeks van elk magazijn klaar op 0`(aantal: Int) {
         val magazijnen = (1..aantal).map { "start-$aantal-$it" }.toSet()
 
-        OphaalrondeMeting.registreer(magazijnen) { Circuitstand.NORMAAL }
+        OphaalrondeMeting.registreer(magazijnen) { Circuitstand.CLOSED }
 
         assertEquals(Rondeuitkomst.entries.map { it.label }.toSet(), registry.find("fbs.ophaalronde").timers().map { it.id.getTag("uitkomst") }.toSet())
 
@@ -67,16 +67,16 @@ class OphaalrondeMetingTest {
 
     @Test
     fun `de circuitstand volgt per magazijn, en na een nieuwe start de nieuwe circuit breaker`() {
-        val standen = mutableMapOf("circuit-a" to Circuitstand.NORMAAL, "circuit-b" to Circuitstand.OP_PROEF)
+        val standen = mutableMapOf("circuit-a" to Circuitstand.CLOSED, "circuit-b" to Circuitstand.HALF_OPEN)
         OphaalrondeMeting.registreer(standen.keys) { standen.getValue(it) }
 
         assertEquals(listOf(0.0, 1.0), listOf(circuit("circuit-a"), circuit("circuit-b")))
 
-        standen["circuit-a"] = Circuitstand.OVERGESLAGEN
+        standen["circuit-a"] = Circuitstand.OPEN
 
         assertEquals(listOf(2.0, 1.0), listOf(circuit("circuit-a"), circuit("circuit-b")))
 
-        OphaalrondeMeting.registreer(standen.keys) { Circuitstand.NORMAAL }
+        OphaalrondeMeting.registreer(standen.keys) { Circuitstand.CLOSED }
 
         assertEquals(listOf(0.0, 0.0), listOf(circuit("circuit-a"), circuit("circuit-b")))
     }
@@ -97,6 +97,7 @@ class OphaalrondeMetingTest {
         assertThrows<IllegalStateException> {
             OphaalrondeMeting.ronde { Multi.createFrom().failure(IllegalStateException("stream")) }.collect().asList().await().indefinitely()
         }
+
         assertThrows<WebApplicationException> { OphaalrondeMeting.ronde { throw WebApplicationException("weg", 503) } }
         assertThrows<IllegalArgumentException> { OphaalrondeMeting.ronde { throw IllegalArgumentException("drift") } }
 
@@ -133,7 +134,7 @@ class OphaalrondeMetingTest {
 
     @Test
     fun `een ronde boven haar grens laat alleen het meerdere wachten, en de rij loopt leeg`() {
-        OphaalrondeMeting.registreer(emptySet()) { Circuitstand.NORMAAL }
+        OphaalrondeMeting.registreer(emptySet()) { Circuitstand.CLOSED }
         val bulkhead = MagazijnAggregatieBulkhead(maxConcurrent = 2, maxParallelPerRonde = 2, maxWachttijdMs = 1000)
         val wachtendTijdensRonde = mutableListOf<Double>()
 
@@ -151,7 +152,7 @@ class OphaalrondeMetingTest {
 
     @Test
     fun `een geannuleerde ronde laat geen wachtenden achter`() {
-        OphaalrondeMeting.registreer(emptySet()) { Circuitstand.NORMAAL }
+        OphaalrondeMeting.registreer(emptySet()) { Circuitstand.CLOSED }
         val bulkhead = MagazijnAggregatieBulkhead(maxConcurrent = 1, maxParallelPerRonde = 1, maxWachttijdMs = 1000)
 
         val volger = bulkhead.ronde(List(4) { Multi.createFrom().nothing<Int>() }).subscribe().withSubscriber(AssertSubscriber.create(10))
@@ -165,7 +166,7 @@ class OphaalrondeMetingTest {
 
     @Test
     fun `een bevraging die op een permit van een andere ronde wacht, is te zien tot haar budget op is`() {
-        OphaalrondeMeting.registreer(emptySet()) { Circuitstand.NORMAAL }
+        OphaalrondeMeting.registreer(emptySet()) { Circuitstand.CLOSED }
         val bulkhead = MagazijnAggregatieBulkhead(maxConcurrent = 1, maxParallelPerRonde = 1, maxWachttijdMs = 200)
         val bezet = bulkhead.begrensd("bezet", { Uni.createFrom().item("verlopen") }, { Uni.createFrom().nothing() })
             .subscribe().with { }

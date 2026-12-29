@@ -64,7 +64,7 @@ internal class MagazijnCircuitBreaker(
     fun toegestaan(magazijnId: String): Boolean = breaker(magazijnId).toegestaan()
 
     /** Voor de meting; claimt anders dan [toegestaan] geen half-open probe. */
-    fun stand(magazijnId: String): Circuitstand = breakers[magazijnId]?.stand() ?: Circuitstand.NORMAAL
+    fun stand(magazijnId: String): Circuitstand = breakers[magazijnId]?.stand() ?: Circuitstand.CLOSED
 
     fun meldSucces(magazijnId: String) {
         // Log alleen de daadwerkelijke open→dicht-overgang (herstel), niet elke geslaagde call.
@@ -94,10 +94,10 @@ internal class MagazijnCircuitBreaker(
 }
 
 /**
- * Hoe de keten een magazijn nu behandelt; [waarde] is wat de meting toont. [OP_PROEF] duurt tot de
- * eerstvolgende bevraging is afgerond, dus zonder verkeer blijft een hersteld magazijn zo staan.
+ * Hoe de keten een magazijn nu behandelt; [waarde] is wat de meting toont. [HALF_OPEN] duurt tot een
+ * bevraging het magazijn bereikt of op een storing eindigt; zonder verkeer blijft een hersteld magazijn zo staan.
  */
-internal enum class Circuitstand(val waarde: Int) { NORMAAL(0), OP_PROEF(1), OVERGESLAGEN(2) }
+internal enum class Circuitstand(val waarde: Int) { CLOSED(0), HALF_OPEN(1), OPEN(2) }
 
 /**
  * Pure, thread-veilige state-machine voor één magazijn. Top-level + [klok]-injecteerbaar
@@ -142,9 +142,9 @@ internal class Breaker(
 
     @Synchronized
     fun stand(): Circuitstand = when {
-        openTot == 0L -> Circuitstand.NORMAAL
-        klok() < openTot -> Circuitstand.OVERGESLAGEN
-        else -> Circuitstand.OP_PROEF
+        openTot == 0L -> Circuitstand.CLOSED
+        klok() < openTot -> Circuitstand.OPEN
+        else -> Circuitstand.HALF_OPEN
     }
 
     /** @return `true` als deze melding een open circuit sloot (herstel-overgang). */

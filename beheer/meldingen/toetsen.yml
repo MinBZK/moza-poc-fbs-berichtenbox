@@ -423,24 +423,48 @@ tests:
     input_series:
       # A wisselt tussen overgeslagen en op proef, op één van twee pods.
       - series: 'fbs_magazijn_circuit{dienst="berichtenuitvraag", omgeving="test", instance="a", magazijn="A"}'
-        values: '0 0 2 1 2 1 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1'
+        values: '0 0 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1'
       - series: 'fbs_magazijn_circuit{dienst="berichtenuitvraag", omgeving="test", instance="b", magazijn="A"}'
-        values: '0x20'
-      # B herstelt na vijf minuten en valt later opnieuw weg.
+        values: '0x40'
+      - series: 'fbs_magazijn_bevraging_total{dienst="berichtenuitvraag", omgeving="test", instance="a", magazijn="A", uitkomst="timeout"}'
+        values: '0+1x40'
+      # B faalde kort en wordt daarna niet meer bevraagd: de stand blijft op proef, zonder bewijs van uitval.
       - series: 'fbs_magazijn_circuit{dienst="berichtenuitvraag", omgeving="test", instance="a", magazijn="B"}'
-        values: '2x5 0 2x13'
+        values: '0 2 1x38'
+      - series: 'fbs_magazijn_bevraging_total{dienst="berichtenuitvraag", omgeving="test", instance="a", magazijn="B", uitkomst="onbereikbaar"}'
+        values: '0 3x39'
+      # C is hersteld: pod b haalt er berichten op, pod a sloeg het nog over.
       - series: 'fbs_magazijn_circuit{dienst="berichtenuitvraag", omgeving="test", instance="a", magazijn="C"}'
-        values: '0x20'
+        values: '1x40'
+      - series: 'fbs_magazijn_circuit{dienst="berichtenuitvraag", omgeving="test", instance="b", magazijn="C"}'
+        values: '0x40'
+      - series: 'fbs_magazijn_bevraging_total{dienst="berichtenuitvraag", omgeving="test", instance="a", magazijn="C", uitkomst="overgeslagen"}'
+        values: '0+1x40'
+      - series: 'fbs_magazijn_bevraging_total{dienst="berichtenuitvraag", omgeving="test", instance="b", magazijn="C", uitkomst="geslaagd"}'
+        values: '0+1x40'
+      # D krijgt weinig verkeer: elke acht minuten een bevraging, die steeds mislukt.
+      - series: 'fbs_magazijn_circuit{dienst="berichtenuitvraag", omgeving="test", instance="a", magazijn="D"}'
+        values: '1x40'
+      - series: 'fbs_magazijn_bevraging_total{dienst="berichtenuitvraag", omgeving="test", instance="a", magazijn="D", uitkomst="foutantwoord"}'
+        values: '0x7 1x7 2x7 3x7 4x7'
+      # E weigert elke aanvraag met een 4xx: bereikbaar, dus het circuit blijft dicht.
+      - series: 'fbs_magazijn_circuit{dienst="berichtenuitvraag", omgeving="test", instance="a", magazijn="E"}'
+        values: '0x40'
+      - series: 'fbs_magazijn_bevraging_total{dienst="berichtenuitvraag", omgeving="test", instance="a", magazijn="E", uitkomst="foutantwoord"}'
+        values: '0+1x40'
       - series: 'fbs_magazijn_circuit{dienst="berichtenuitvraag", omgeving="pr-1", instance="a", magazijn="A"}'
-        values: '2x20'
+        values: '2x40'
+      - series: 'fbs_magazijn_bevraging_total{dienst="berichtenuitvraag", omgeving="pr-1", instance="a", magazijn="A", uitkomst="timeout"}'
+        values: '0+1x40'
     alert_rule_test:
-      - eval_time: 11m
+      - eval_time: 15m
         alertname: UitvraagMagazijnOvergeslagen
         exp_alerts: []
-      - eval_time: 13m
+      - eval_time: 30m
         alertname: UitvraagMagazijnOvergeslagen
         exp_alerts:
           - exp_labels: {severity: warning, omgeving: test, magazijn: A}
+          - exp_labels: {severity: warning, omgeving: test, magazijn: D}
 
   # --- stelseldocument en sleutel ------------------------------------------------------------------------
 

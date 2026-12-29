@@ -645,7 +645,7 @@ internal class BerichtensessiecacheService(
     /**
      * Bouwt de event-stream voor één magazijn: het VOLTOOID-event
      * (OK/TIMEOUT/FOUT/NIET_OPGEHAALD). Het bijbehorende GESTART-event is al vooruitgeschoven in
-     * [haalBerichtenOp], omdat de merge deze stream pas subscribet als het magazijn aan de beurt
+     * [startOphaalronde], omdat de merge deze stream pas subscribet als het magazijn aan de beurt
      * is. De per-magazijn query-timeout levert het primaire TIMEOUT-signaal; de berichten-cap
      * beschermt de heap tegen een rogue magazijn; de fout-classificatie
      * ([classifyMagazijnFault]) bepaalt log-niveau + eindgebruiker-melding. Geslaagde berichten
