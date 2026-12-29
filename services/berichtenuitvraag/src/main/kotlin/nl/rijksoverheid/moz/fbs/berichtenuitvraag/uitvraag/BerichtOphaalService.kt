@@ -97,16 +97,18 @@ class BerichtOphaalService(
             throw e
         }
 
-        // Het contract eist een niet-lege tekst. Levert een magazijn er tóch een, dan is een leeg
+        // Het contract eist een niet-lege tekst. Levert een magazijn er geen (ook een 204), dan is een leeg
         // scherm niet van een leeg bericht te onderscheiden; luid falen is hier het bruikbare
         // signaal, voor de gebruiker en voor de beheerder van dat magazijn.
-        if (detail.inhoud.isBlank()) {
+        val inhoud = detail?.inhoud
+
+        if (inhoud.isNullOrBlank()) {
             log.errorf("%s: magazijn leverde lege berichttekst (berichtId=%s magazijnId=%s) → 502", MAGAZIJN_DETAIL, berichtId, magazijnId)
 
             throw upstreamBadGateway("$MAGAZIJN_DETAIL: lege berichttekst")
         }
 
-        return detail.inhoud
+        return inhoud
     }
 
     fun haalBijlage(xOntvanger: String, magazijnId: String, berichtId: UUID, bijlageId: UUID): BijlageInhoud {

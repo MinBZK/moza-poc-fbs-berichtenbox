@@ -1,6 +1,7 @@
 package nl.rijksoverheid.moz.fbs.berichtensessiecache.berichten
 
 import com.fasterxml.jackson.core.JsonParseException
+import io.mockk.every
 import io.mockk.mockk
 import io.quarkus.rest.client.reactive.QuarkusRestClientBuilder
 import io.quarkus.test.junit.QuarkusTest
@@ -10,6 +11,7 @@ import io.vertx.core.http.HttpClosedException
 import jakarta.ws.rs.ProcessingException
 import jakarta.ws.rs.WebApplicationException
 import jakarta.ws.rs.core.Response
+import java.time.Duration
 import nl.rijksoverheid.moz.fbs.berichtensessiecache.magazijn.MagazijnAggregatieBulkhead
 import nl.rijksoverheid.moz.fbs.berichtensessiecache.magazijn.MagazijnCircuitBreaker
 import nl.rijksoverheid.moz.fbs.berichtensessiecache.magazijn.MagazijnClient
@@ -17,13 +19,19 @@ import nl.rijksoverheid.moz.fbs.berichtensessiecache.magazijn.MagazijnClientFact
 import nl.rijksoverheid.moz.fbs.berichtensessiecache.magazijn.MagazijnFault
 import nl.rijksoverheid.moz.fbs.berichtensessiecache.magazijn.MagazijnPaginaLezer
 import nl.rijksoverheid.moz.fbs.berichtensessiecache.magazijn.MagazijnResolver
+import nl.rijksoverheid.moz.fbs.berichtensessiecache.magazijn.testTlsRegistry
 import nl.rijksoverheid.moz.fbs.berichtensessiecache.sessie.SessieRegister
 import nl.rijksoverheid.moz.fbs.berichtensessiecache.magazijn.MagazijnResponseOverflow
+import nl.rijksoverheid.moz.fbs.kern.identificatie.Oin
+import nl.rijksoverheid.moz.fbs.magazijnregister.Magazijninschrijving
+import nl.rijksoverheid.moz.fbs.magazijnregister.Magazijnregister
+import nl.rijksoverheid.moz.fbs.testhulp.AfbrekendeServer
 import nl.rijksoverheid.moz.fbs.testhulp.Logvanger
 import nl.rijksoverheid.moz.fbs.testhulp.herkenbareDelen
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTimeoutPreemptively
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
@@ -179,6 +187,30 @@ class ClassifyMagazijnFaultTest {
         }
     }
 
+    /** De read-timeout stopt zodra de headers binnen zijn; daarna is er alleen de grens op stilstand. */
+    @Test
+    fun `een magazijn dat na de headers stilvalt houdt de aanroep niet vast, en = NETWORK`() {
+        val fout = AfbrekendeServer(HALF_ANTWOORD, valtStil = true).use { server ->
+            val register = mockk<Magazijnregister> {
+                every { alle() } returns listOf(Magazijninschrijving(Oin("00000001823288444000"), server.url, "Magazijn A"))
+            }
+            val factory = MagazijnClientFactory(register, 2000, READ_TIMEOUT_MS, testTlsRegistry()).apply { init() }
+            val client = factory.getAllClients().values.single()
+
+            assertTimeoutPreemptively<RuntimeException>(Duration.ofSeconds(10)) {
+                val start = System.nanoTime()
+                val fout = assertThrows<RuntimeException> { client.getBerichten("BSN:999993653", null, 0, 20) }
+
+                // Pas ná de read-timeout, anders heet een traag magazijn een verbroken connection.
+                assertTrue(Duration.ofNanos(System.nanoTime() - start).toMillis() > READ_TIMEOUT_MS)
+
+                fout
+            }
+        }
+
+        assertEquals(MagazijnFault.NETWORK, service.classifyMagazijnFault(fout), "$fout")
+    }
+
     @Test
     fun `een afgebroken antwoord gaat voor een status, maar niet voor een timeout`() {
         val gesloten = HttpClosedException("Connection was closed")
@@ -307,5 +339,11 @@ class ClassifyMagazijnFaultTest {
         }
 
         assertNotNull(observer, "geen @Observes StartupEvent-methode: de validatie draait dan pas bij het eerste request")
+    }
+
+    private companion object {
+        const val READ_TIMEOUT_MS = 500L
+
+        const val HALF_ANTWOORD = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 500\r\n\r\n{"
     }
 }

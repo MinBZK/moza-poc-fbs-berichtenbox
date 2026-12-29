@@ -9,6 +9,8 @@ import jakarta.enterprise.context.ApplicationScoped
 import jakarta.enterprise.event.Observes
 import nl.rijksoverheid.moz.fbs.common.fsc.FscOutwayHeadersFilter
 import nl.rijksoverheid.moz.fbs.common.fsc.OutwayTls
+import nl.rijksoverheid.moz.fbs.common.sluitBijStilstand
+import nl.rijksoverheid.moz.fbs.common.stilstandgrens
 import nl.rijksoverheid.moz.fbs.kern.identificatie.Oin
 import nl.rijksoverheid.moz.fbs.magazijnregister.Magazijninschrijving
 import nl.rijksoverheid.moz.fbs.magazijnregister.Magazijnregister
@@ -85,10 +87,7 @@ internal class MagazijnClientFactory(
                 "0 of lager betekent onbegrensd wachten op een verbinding"
         }
 
-        require(readTimeoutMs > 0) {
-            "$READ_TIMEOUT_MS_PROPERTY ($readTimeoutMs) moet groter zijn dan 0; " +
-                "0 of lager betekent onbegrensd wachten op een respons"
-        }
+        stilstandgrens(readTimeoutMs, READ_TIMEOUT_MS_PROPERTY)
     }
 
     fun getAllClients(): Map<String, MagazijnClient> = cachedClients
@@ -111,6 +110,7 @@ internal class MagazijnClientFactory(
             .baseUri(inschrijving.url)
             .connectTimeout(connectTimeoutMs, TimeUnit.MILLISECONDS)
             .readTimeout(readTimeoutMs, TimeUnit.MILLISECONDS)
+            .httpClientOptionsCustomizer { it.sluitBijStilstand(stilstandgrens(readTimeoutMs, READ_TIMEOUT_MS_PROPERTY)) }
 
         fscFilterVoor(inschrijving)?.let { builder.register(it) }
         outwayTlsConfiguratie(inschrijving)?.let { builder.tlsConfiguration(it) }

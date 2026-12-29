@@ -8,6 +8,7 @@ import nl.rijksoverheid.moz.fbs.beheerconsole.api.model.Documentgegevens
 import nl.rijksoverheid.moz.fbs.beheerconsole.api.model.Verificatie
 import nl.rijksoverheid.moz.fbs.common.exception.FbsFoutException
 import nl.rijksoverheid.moz.fbs.common.exception.Foutcode
+import nl.rijksoverheid.moz.fbs.common.exception.isAfgebrokenAntwoord
 import org.eclipse.microprofile.rest.client.inject.RestClient
 import org.jboss.logging.Logger
 import java.time.Clock
@@ -33,6 +34,8 @@ class Stelseldocumentbron(
             throw bronfout(Foutcode.KETEN_FOUT, "antwoordde met ${e.response.status}", e)
         } catch (e: ProcessingException) {
             throw bronfout(Foutcode.KETEN_FOUT, "was niet bereikbaar", e)
+        } catch (e: RuntimeException) {
+            throw if (isAfgebrokenAntwoord(e)) bronfout(Foutcode.KETEN_FOUT, "verbrak de verbinding vóór het einde van zijn antwoord", e) else e
         }
 
         val gelezen = lezer.lees(jws, klok.instant())

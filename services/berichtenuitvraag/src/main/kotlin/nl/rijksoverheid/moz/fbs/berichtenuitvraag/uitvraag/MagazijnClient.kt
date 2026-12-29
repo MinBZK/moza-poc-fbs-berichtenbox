@@ -71,7 +71,7 @@ interface MagazijnClient {
     fun bericht(
         @HeaderParam("X-Ontvanger") xOntvanger: String,
         @PathParam("berichtId") berichtId: UUID,
-    ): MagazijnBerichtInhoud
+    ): MagazijnBerichtInhoud?
 
     @GET
     @Path("/{berichtId}/bijlagen/{bijlageId}")

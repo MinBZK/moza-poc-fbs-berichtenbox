@@ -2,6 +2,8 @@ package nl.rijksoverheid.moz.fbs.common.profiel
 
 import com.fasterxml.jackson.core.JsonParseException
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry
+import io.netty.handler.codec.PrematureChannelClosureException
+import io.vertx.core.http.HttpClosedException
 import jakarta.ws.rs.ProcessingException
 import jakarta.ws.rs.WebApplicationException
 import jakarta.ws.rs.core.Response
@@ -117,6 +119,19 @@ class ProfielAanroepTest {
         }
 
         assertEquals(listOf(kant to "netwerkfout"), geteld())
+    }
+
+    @Test
+    fun `een afgebroken antwoord wordt een ProcessingException en telt als netwerkfout`() {
+        listOf(HttpClosedException("weg"), PrematureChannelClosureException("weg")).forEach { fout ->
+            val gegooid = assertThrows(ProcessingException::class.java) {
+                ProfielAanroep.haalPartij(client { throw fout }, aanvraag, registry)
+            }
+
+            assertSame(fout, gegooid.cause)
+        }
+
+        assertEquals(2, registry.find(Afhankelijkheidmeting.METER).tags("kant", "dienst", "oorzaak", "netwerkfout").timer()?.count()?.toInt())
     }
 
     @Test

@@ -96,6 +96,20 @@ class ProfielServiceRetryWireMockTest {
         wireMock.verify(3, postRequestedFor(urlEqualTo("/api/profielservice/v1/partij")))
     }
 
+    @Test
+    fun `een antwoord dat in de body afbreekt wordt niet geretryd, want het kan ook stilgevallen zijn`() {
+        wireMock.stubFor(
+            post(urlEqualTo("/api/profielservice/v1/partij"))
+                .willReturn(aResponse().withStatus(200).withFault(Fault.MALFORMED_RESPONSE_CHUNK)),
+        )
+
+        assertThrows(ProfielServiceFoutException::class.java) {
+            resolver.resolve(Bsn("999993653")).await().atMost(Duration.ofSeconds(20))
+        }
+
+        wireMock.verify(1, postRequestedFor(urlEqualTo("/api/profielservice/v1/partij")))
+    }
+
     // ── E: abortOn JsonProcessingException — malformed JSON 1 upstream call ──
 
     @ParameterizedTest

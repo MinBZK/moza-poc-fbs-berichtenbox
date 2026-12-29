@@ -3,15 +3,21 @@ package nl.rijksoverheid.moz.fbs.berichtenuitvraag.uitvraag
 import io.quarkus.test.junit.QuarkusTest
 import io.quarkus.test.junit.TestProfile
 import jakarta.ws.rs.WebApplicationException
+import java.util.UUID
 import nl.rijksoverheid.moz.fbs.kern.identificatie.Oin
 import nl.rijksoverheid.moz.fbs.magazijnregister.Magazijninschrijving
 import nl.rijksoverheid.moz.fbs.magazijnregister.Magazijnregister
+import nl.rijksoverheid.moz.fbs.testhulp.AfbrekendeServer
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNotSame
 import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertTimeoutPreemptively
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 import java.net.URI
 import java.time.Duration
 
@@ -29,7 +35,7 @@ class MagazijnRouterTest {
     private val oinA = WireMockBackendsResource.OIN_A
     private val onbekendeOin = "99999999999999999999"
 
-    private fun routerMet(vararg inschrijvingen: Pair<String, String>): MagazijnRouter =
+    private fun routerMet(vararg inschrijvingen: Pair<String, String>, readTimeout: Duration = Duration.ofSeconds(10)): MagazijnRouter =
         MagazijnRouter(
             register = object : Magazijnregister {
                 private val entries = inschrijvingen.map { (oin, url) ->
@@ -41,7 +47,7 @@ class MagazijnRouterTest {
             },
             config = object : MagazijnRouterConfig {
                 override fun connectTimeout(): Duration = Duration.ofSeconds(2)
-                override fun readTimeout(): Duration = Duration.ofSeconds(10)
+                override fun readTimeout(): Duration = readTimeout
             },
             tlsRegistry = testTlsRegistry(),
             bijlageConfig = object : BijlageConfig {
@@ -66,6 +72,38 @@ class MagazijnRouterTest {
         val tweede = router.forMagazijn(oinA)
 
         assertSame(eerste, tweede)
+    }
+
+    /** De read-timeout stopt zodra de headers binnen zijn; daarna is er alleen de grens op stilstand. */
+    @Test
+    fun `een magazijn dat na de headers stilvalt houdt openen, bijwerken en verwijderen niet vast`() {
+        val half = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 500\r\n\r\n{"
+        val id = UUID.randomUUID()
+
+        AfbrekendeServer(half, valtStil = true).use { server ->
+            val client = routerMet(oinA to "${server.url}", readTimeout = Duration.ofMillis(500)).forMagazijn(oinA)
+
+            mapOf(
+                "openen" to { client.bericht("BSN:999993653", id) },
+                "bijwerken" to { client.patchBericht("BSN:999993653", id, UitvraagDtoMapper.MagazijnPatch(null, "map")) },
+                "verwijderen" to { client.verwijderBericht("BSN:999993653", id) },
+            ).forEach { (naam, aanroep) ->
+                val start = System.nanoTime()
+
+                assertTimeoutPreemptively(Duration.ofSeconds(5), { assertThrows(RuntimeException::class.java) { aanroep() } }, naam)
+
+                val duur = Duration.ofNanos(System.nanoTime() - start).toMillis()
+                assertTrue(duur > 500, "$naam brak af na $duur ms, dus vóór de read-timeout")
+            }
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["PT0S", "PT-1S", "P30D"])
+    fun `een read-timeout zonder bruikbare grens houdt de start tegen`(readTimeout: Duration) {
+        val fout = assertThrows(IllegalArgumentException::class.java) { routerMet(readTimeout = readTimeout) }
+
+        assertTrue("magazijn-router.read-timeout" in fout.message!!, fout.message)
     }
 
     @Test

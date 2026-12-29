@@ -32,8 +32,8 @@ class MagazijnClientFactoryTimeoutTest {
     }
 
     @ParameterizedTest
-    @ValueSource(longs = [0, -1, -12000, Long.MIN_VALUE])
-    fun `een read-timeout van nul of lager wordt geweigerd`(waarde: Long) {
+    @ValueSource(longs = [0, -1, -12000, Long.MIN_VALUE, Int.MAX_VALUE / 2L + 1])
+    fun `een read-timeout zonder bruikbare grens wordt geweigerd`(waarde: Long) {
         val ex = assertThrows<IllegalArgumentException> { factory(readTimeoutMs = waarde).valideerTimeouts() }
 
         assertTrue(
@@ -43,7 +43,7 @@ class MagazijnClientFactoryTimeoutTest {
     }
 
     @ParameterizedTest
-    @ValueSource(longs = [1, 2000, Long.MAX_VALUE])
+    @ValueSource(longs = [1, 2000, Int.MAX_VALUE / 2L])
     fun `een positieve timeout komt door`(waarde: Long) {
         assertDoesNotThrow { factory(connectTimeoutMs = waarde, readTimeoutMs = waarde).valideerTimeouts() }
     }

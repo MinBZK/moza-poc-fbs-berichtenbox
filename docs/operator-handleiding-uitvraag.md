@@ -57,6 +57,11 @@ service niet.
 eerste aan en levert een TIMEOUT-event op; de read-timeout is het vangnet dat de socket alsnog
 vrijgeeft. Draai je het om, dan blijft een hangend magazijn de worker-thread bezet houden.
 
+De read-timeout stopt zodra de headers binnen zijn. Valt een magazijn daarna stil, dan sluit de
+uitvraag de connection na **twee keer** de read-timeout. Dat geldt ook voor het openen, bijwerken en
+verwijderen van een bericht (`magazijn-router.read-timeout`); bijlagen hebben hun eigen grens,
+`berichtenuitvraag.bijlage.max-stilstand`.
+
 **Profiel-keten** — `profiel.resolver.outer-await-seconds` MOET groter zijn dan
 `profiel.resolver.inner-timeout-seconds`, anders slaat de buitenste als eerste aan en verliest de
 aanroeper de timeout-classificatie.
@@ -66,6 +71,7 @@ aanroeper de timeout-classificatie.
 | `magazijn-client.connect-timeout-ms` | `MAGAZIJN_CONNECT_TIMEOUT_MS` | `2000` | Hoger bij magazijnen achter een trage outway |
 | `magazijn-client.read-timeout-ms` | `MAGAZIJN_READ_TIMEOUT_MS` | `12000` | Altijd samen met de query-timeout aanpassen; de invariant blijft leidend |
 | `berichtensessiecache.magazijn-query-timeout-seconds` | `MAGAZIJN_QUERY_TIMEOUT_SECONDS` | `10` | Verlaag om een traag magazijn eerder als gedegradeerd te melden |
+| `magazijn-router.read-timeout` | — | `PT10S` | Hoe lang openen, bijwerken en verwijderen op een magazijn wacht. De service start niet met 0 of minder |
 | `profiel.resolver.inner-timeout-seconds` | `PROFIEL_INNER_TIMEOUT` | `18` | Herijken zodra je `PROFIEL_RETRY_JITTER` of de read-timeout verhoogt — de startup-validatie borgt alleen outer > inner, niet inner > retry-budget |
 | `profiel.resolver.outer-await-seconds` | `PROFIEL_OUTER_AWAIT` | `25` | Zie de invariant hierboven |
 | `berichtensessiecache.cache-await-timeout-seconds` | `CACHE_AWAIT_TIMEOUT_SECONDS` | `5` | Max wachttijd op één Redis-commando tijdens de ophaal-orkestratie |

@@ -194,9 +194,9 @@ class WachtrijResourceTest {
     }
 
     @ParameterizedTest
-    @EnumSource(Fault::class, names = ["EMPTY_RESPONSE", "CONNECTION_RESET_BY_PEER"])
+    @EnumSource(Fault::class)
     fun `een verbroken verbinding wordt een 502`(storing: Fault) {
-        magazijnGeeft(aResponse().withFault(storing))
+        magazijnGeeft(aResponse().withStatus(200).withHeader("Content-Type", "application/json").withFault(storing))
 
         given().filter(spec).`when`().get(WACHTEND).then().statusCode(502).body("type", is_("urn:fbs:fout:keten-fout"))
     }

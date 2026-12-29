@@ -117,6 +117,20 @@ class MagazijnContractIntegrationTest {
         assertEquals(null, bericht.status)
     }
 
+    @ParameterizedTest
+    @CsvSource("204,", "200, null")
+    fun `een leeg antwoord heet een antwoord dat niet te verwerken is`(status: Int, body: String?) {
+        val antwoord = aResponse().withStatus(status).withHeader("Content-Type", "application/json")
+        body?.let(antwoord::withBody)
+        WireMockMagazijnResource.serverA!!.stubFor(get(urlPathEqualTo("/api/v1/berichten")).willReturn(antwoord))
+
+        val (events, log) = Logvanger().use { vanger -> ophaalEvents() to vanger.tekst() }
+
+        assertTrue(events.any { it is MagazijnBevragingMislukt && it.fout == MagazijnFoutStatus.FOUT }, "$events")
+        assertTrue("gaf een antwoord dat niet te verwerken is" in log, log)
+        assertFalse("Onverwachte fout bij magazijn" in log, log)
+    }
+
     @Test
     fun `berichttekst in een lijstantwoord belandt niet in het cache-domein`() {
         // Een magazijn dat de tekst tóch meestuurt (oude versie, eigen implementatie) mag

@@ -23,7 +23,7 @@ internal interface MagazijnClient {
         @QueryParam("afzender") afzender: String?,
         @QueryParam("page") page: Int,
         @QueryParam("pageSize") pageSize: Int,
-    ): MagazijnBerichtenResponse
+    ): MagazijnBerichtenResponse?
 
     @GET
     @Path("/berichten/{berichtId}")
