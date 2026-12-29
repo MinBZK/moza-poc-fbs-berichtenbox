@@ -63,6 +63,17 @@ class MagazijnportaalTest {
         given().accept("text/html").`when`().get("/stelsel").then().statusCode(200).body(containsString("<div id=\"root\">"))
     }
 
+    // Ook zonder rol: juist wie bij de verkeerde organisatie zit, moet zien welke het is.
+    @Test
+    @TestSecurity(user = "zonder-rol", roles = [Testrollen.MAGAZIJN_B_MEEKIJKER], augmentors = [Rolvertaling::class])
+    fun `ik noemt de OIN van het magazijn, ook zonder rol`() {
+        given().filter(OpenApiValidationFilter("openapi/beheerconsole-api.yaml"))
+            .`when`().get("/api/v1/ik").then()
+            .statusCode(200)
+            .body("rollen", empty<Any>())
+            .body("oin", equalTo(Testrollen.MAGAZIJN_A))
+    }
+
     @Test
     fun `de API van het stelsel ontbreekt`() {
         given().`when`().get("/api/v1/stelsel").then().statusCode(404)

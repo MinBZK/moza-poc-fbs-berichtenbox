@@ -6,6 +6,8 @@ export type Rol = "meekijker" | "beheerder" | "logboekinzage";
 export interface Ik {
   naam: string;
   rollen: Rol[];
+  /** De OIN van het eigen magazijn; ontbreekt in het stelselportaal. */
+  oin?: string;
 }
 
 export async function haalIk(): Promise<Ik> {

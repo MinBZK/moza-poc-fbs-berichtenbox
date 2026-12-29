@@ -43,10 +43,13 @@ const oorzaakInKoppeling = (a: Afhankelijkheid) =>
     ? "De dienst nam het verzoek niet aan. Controleer het adres, de toegang en het contract"
     : oorzaak(a);
 
+const metVerloop = (a: Afhankelijkheid, tekst?: string) =>
+  a.percentageMislukt !== undefined && a.percentageMislukt < 100 ? [tekst, "Eerder dit kwartier lukte het nog"].filter(Boolean).join(". ") : tekst;
+
 const STAND: Record<Afhankelijkheid["stand"], (a: Afhankelijkheid) => [stand: string, toelichting?: string]> = {
-  BEREIKBAAR: (a) => ["Bereikbaar", a.percentageMislukt ? `${a.percentageMislukt}% van de aanroepen mislukte` : undefined],
-  STORING_BIJ_DIENST: (a) => ["Storing bij de dienst", oorzaakBijDienst(a)],
-  FOUT_IN_KOPPELING: (a) => ["Fout in de eigen koppeling", oorzaakInKoppeling(a)],
+  BEREIKBAAR: (a) => (a.percentageMislukt ? ["Wisselend bereikbaar", `${a.percentageMislukt}% van de aanroepen mislukte`] : ["Bereikbaar"]),
+  STORING_BIJ_DIENST: (a) => ["Storing bij de dienst", metVerloop(a, oorzaakBijDienst(a))],
+  FOUT_IN_KOPPELING: (a) => ["Fout in de eigen koppeling", metVerloop(a, oorzaakInKoppeling(a))],
   GEEN_AANROEPEN: () => ["Niet bekend", "Er zijn geen aanroepen gemeten; kort na een start van het magazijn kunnen de eerste ontbreken"],
 };
 
@@ -78,9 +81,9 @@ export function AfhankelijkhedenPagina() {
       </nldd-title>
       <nldd-rich-text>
         <p>
-          Het magazijn roept andere diensten aan. Hier staat of dat het laatste kwartier lukte, en zo niet, of
-          het waarschijnlijk aan die dienst ligt of aan de eigen koppeling, zoals het certificaat, het contract
-          of de eigen outway.
+          Het magazijn roept andere diensten aan. Hier staat of dat het laatste kwartier lukte. Mislukten de laatste
+          aanroepen, dan staat erbij of het waarschijnlijk aan die dienst ligt of aan de eigen koppeling, zoals het
+          certificaat, het contract of de eigen outway.
         </p>
       </nldd-rich-text>
       <Verversknop verversing={verversing} stand={stand && datumVan(stand.opgehaaldOm)} mislukt={fout !== undefined} />
@@ -153,7 +156,7 @@ function Oordeel({ lijst: { ingericht, omgeving, afhankelijkheden } }: { lijst: 
   const deels = met((a) => a.stand === "BEREIKBAAR" && (a.percentageMislukt ?? 0) > 0);
   const onbekend = met((a) => a.stand === "GEEN_AANROEPEN");
 
-  if (stuk) return <nldd-banner variant="critical" text="Niet elke dienst was het laatste kwartier bereikbaar" supporting-text={stuk} />;
+  if (stuk) return <nldd-banner variant="critical" text="Niet elke dienst is bereikbaar" supporting-text={stuk} />;
 
   if (deels) return <nldd-banner variant="warning" text="Een deel van de aanroepen mislukte" supporting-text={deels} />;
 

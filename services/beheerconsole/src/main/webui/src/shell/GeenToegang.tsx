@@ -1,21 +1,14 @@
 import "@nldd/design-system/simple-section";
 import "@nldd/design-system/title";
 import "@nldd/design-system/rich-text";
-import { useEffect } from "react";
+import { useTabtitel } from "./portaalgegevens";
 
 /**
  * Voor een scherm waarvoor de gebruiker de rol niet heeft. De backend weigert de gegevens ook; dit
  * scherm zegt alleen waarom er niets te zien is, en wat eraan te doen is.
  */
-export function GeenToegang({ naam, paginatitel }: { naam: string; paginatitel: string }) {
-  // Een screenreader leest de titel van het tabblad voor; die moet zeggen dat er geen toegang is.
-  useEffect(() => {
-    document.title = `Geen toegang - ${paginatitel}`;
-
-    return () => {
-      document.title = paginatitel;
-    };
-  }, [paginatitel]);
+export function GeenToegang({ naam }: { naam: string }) {
+  useTabtitel("Geen toegang");
 
   return (
     <nldd-simple-section>

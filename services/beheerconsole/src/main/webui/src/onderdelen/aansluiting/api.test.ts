@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
-import { bootsApiNa } from "../../test/scherm";
-import { haalAansluiting } from "./api";
+import { bootsApiNa, json } from "../../test/scherm";
+import { haalAansluiting, haalOrganisatie } from "./api";
 
 const antwoord = (inhoud: string, status: number, type = "application/json") =>
   new Response(inhoud, { status, headers: { "Content-Type": type } });
@@ -21,4 +21,17 @@ test.each([
 
   await expect(haalAansluiting()).rejects.toThrow(new Error(melding));
   expect(api.mock.calls[0][0]).toMatch(/api\/v1\/aansluiting$/);
+});
+
+const inschrijving = { naam: "RVO", magazijnUrl: "https://magazijn.example" };
+
+test.each([
+  ["GELDIG", inschrijving, "RVO"],
+  ["NIET_GETOETST", inschrijving, "RVO"],
+  ["ONGELDIG", inschrijving, undefined],
+  ["GELDIG", undefined, undefined],
+])("bij een document dat %s is met inschrijving %j heet de organisatie %s", async (status, gegeven, verwacht) => {
+  bootsApiNa(() => json({ oin: "00000001823288444000", verificatie: { status }, inschrijving: gegeven }));
+
+  expect(await haalOrganisatie()).toBe(verwacht);
 });

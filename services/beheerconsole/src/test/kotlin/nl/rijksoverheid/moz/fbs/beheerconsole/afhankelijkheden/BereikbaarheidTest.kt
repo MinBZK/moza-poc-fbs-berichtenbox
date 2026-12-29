@@ -22,7 +22,8 @@ class BereikbaarheidTest {
 
     private val bereikbaarheid = Bereikbaarheid(Bronlezer("Prometheus", "Afhankelijkheden", "het portaal"))
 
-    private fun stand(vararg reeksen: Prometheusreeks): Afhankelijkheid = bereikbaarheid.van(reeksen.toList()).single()
+    private fun stand(vararg reeksen: Prometheusreeks, laatst: List<Prometheusreeks> = emptyList()): Afhankelijkheid =
+        bereikbaarheid.van(reeksen.toList(), laatst).single()
 
     @ParameterizedTest
     @CsvSource(
@@ -54,6 +55,59 @@ class BereikbaarheidTest {
         assertEquals(oorzaak, json["oorzaak"].takeIf { it.isTextual }?.asText())
     }
 
+    // Tijden in seconden; leeg is een reeks die in dat antwoord ontbreekt.
+    @ParameterizedTest
+    @CsvSource(
+        "100, 200, , STORING_BIJ_DIENST, 10, timeout",
+        "100, , 200, FOUT_IN_KOPPELING, 10, tls_fout",
+        "100, 200, 200, STORING_BIJ_DIENST, 10, timeout",
+        "150, 200, 100, STORING_BIJ_DIENST, 10, timeout",
+        "150, 100, 200, FOUT_IN_KOPPELING, 10, tls_fout",
+        "200, 100, 100, BEREIKBAAR, 10,",
+        "200, 200, 200, BEREIKBAAR, 10,",
+        "200, , , BEREIKBAAR, 10,",
+        ", , , BEREIKBAAR, 10,",
+        ", 200, , STORING_BIJ_DIENST, 10, timeout",
+    )
+    fun `mislukten de laatste aanroepen, dan is er een storing, ook als er eerder iets lukte`(
+        gelukt: String?,
+        dienst: String?,
+        koppeling: String?,
+        stand: StandEnum,
+        percentage: Int,
+        oorzaak: String?,
+    ) {
+        val gelezen = stand(
+            reeks("geen", "geen", "90"),
+            reeks("dienst", "timeout", "6"),
+            reeks("koppeling", "tls_fout", "4"),
+            laatst = listOfNotNull(
+                gelukt?.let { reeks("geen", "geen", it) },
+                dienst?.let { reeks("dienst", "timeout", it) },
+                koppeling?.let { reeks("koppeling", "tls_fout", it) },
+            ),
+        )
+
+        assertEquals(stand, gelezen.stand)
+        assertEquals(percentage, gelezen.percentageMislukt)
+        assertEquals(oorzaak, gelezen.oorzaak)
+    }
+
+    @Test
+    fun `een tijd geldt alleen voor de eigen dienst`() {
+        val gelezen = bereikbaarheid.van(
+            listOf("aanmeld", "profielservice").flatMap { listOf(reeks("geen", "geen", "9", it), reeks("dienst", "timeout", "1", it)) },
+            listOf(
+                reeks("geen", "geen", "100", "aanmeld"),
+                reeks("dienst", "timeout", "200", "aanmeld"),
+                reeks("geen", "geen", "300", "profielservice"),
+                reeks("dienst", "timeout", "200", "profielservice"),
+            ),
+        )
+
+        assertEquals(listOf(StandEnum.STORING_BIJ_DIENST, StandEnum.BEREIKBAAR), gelezen.map { it.stand })
+    }
+
     @Test
     fun `de oorzaak is de meest voorkomende van de kant die het bepaalt`() {
         val gelezen = stand(
@@ -68,10 +122,11 @@ class BereikbaarheidTest {
 
     @Test
     fun `zonder reeksen is er geen dienst, en meer diensten staan los van elkaar op naam`() {
-        assertEquals(emptyList<Afhankelijkheid>(), bereikbaarheid.van(emptyList()))
+        assertEquals(emptyList<Afhankelijkheid>(), bereikbaarheid.van(emptyList(), emptyList()))
 
         val gelezen = bereikbaarheid.van(
             listOf(reeks("dienst", "timeout", "3", "profielservice"), reeks("geen", "geen", "3", "aanmeld"), reeks("geen", "geen", "0", "profielservice")),
+            emptyList(),
         )
 
         assertEquals(
@@ -92,9 +147,10 @@ class BereikbaarheidTest {
     @ParameterizedTest
     @MethodSource("onvolledig")
     fun `een reeks die niet klopt is een fout van de bron, en geen stand`(reeks: Prometheusreeks?) {
-        val fout = assertThrows<FbsFoutException> { bereikbaarheid.van(listOf(reeks("geen", "geen", "3"), reeks)) }
+        val goed = listOf(reeks("geen", "geen", "3"))
 
-        assertEquals(Foutcode.KETEN_FOUT, fout.foutcode)
+        assertEquals(Foutcode.KETEN_FOUT, assertThrows<FbsFoutException> { bereikbaarheid.van(goed + reeks, goed) }.foutcode)
+        assertEquals(Foutcode.KETEN_FOUT, assertThrows<FbsFoutException> { bereikbaarheid.van(goed, goed + reeks) }.foutcode)
     }
 
     companion object {

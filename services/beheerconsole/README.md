@@ -79,7 +79,7 @@ Een nieuw scherm of endpoint noemt zijn rol op twee plekken:
   `rijksapps.nl` telt daarvoor als dezelfde site. Geef het eerste endpoint dat iets verandert dus
   CSRF-bescherming mee (`quarkus-rest-csrf`, of een eigen header met een controle op `Origin`).
 - **Schermen:** `rol` in de `Scherm` van het onderdeel; een lijst als een van meer rollen genoeg is. Zonder die rol staat het scherm niet in het
-  menu en toont het "Geen toegang". `GET /api/v1/ik` geeft de app naam en rollen.
+  menu en toont het "Geen toegang". `GET /api/v1/ik` geeft de app naam en rollen, en in het magazijnportaal de OIN.
 
 Tests zetten gebruiker en rollen met
 `@TestSecurity(user = …, roles = [Testrollen.STELSEL_BEHEERDER], augmentors = [Rolvertaling::class])`,
@@ -115,7 +115,9 @@ en het bericht. Een verzoek dat iets verandert, neemt het portaal alleen aan van
 (`toegang/Herkomstcontrole`): met de header `X-Beheerportaal` en een `Origin` gelijk aan het eigen adres.
 
 Onder `/afhankelijkheden` staat of de diensten die het magazijn aanroept het laatste kwartier bereikbaar
-waren, en zo niet, of het waarschijnlijk aan die dienst ligt of aan de eigen koppeling. Het portaal leest dat in Prometheus,
+waren. Mislukten de laatste aanroepen, dan staat er een storing, ook als er eerder dat kwartier nog iets lukte, met
+erbij of het waarschijnlijk aan die dienst ligt of aan de eigen koppeling. Dat is eerder dan de tegel op het dashboard
+en de meldingen, die een kwartier zonder geslaagde aanroep afwachten. Het portaal leest dat in Prometheus,
 met een filter op de eigen OIN; dat is geen afscherming tussen magazijnen.
 
 Onder `/wissen` staat of het magazijn verwijderde berichten op tijd definitief wist, uit dezelfde Prometheus en
@@ -177,6 +179,9 @@ of start het stelselregister met een eigen keystore (`docs/operator-handleiding-
 | `src/main/webui/src/portalen/` | Per portaal de titel en de onderdelen. |
 | `src/main/webui/src/main.tsx` | Start het portaal waarvoor de build is gemaakt (`@portaal`). |
 | `src/main/kotlin/` | De backend: security-headers en de API van de schermen, per onderdeel een package (`stelsel/`, `aansluiting/`, `wachtrij/`, `meldingen/`). |
+
+Het magazijnportaal zet in de kop en in de titel van het tabblad van welke organisatie het is: de naam uit het
+stelseldocument, of de OIN als die naam er niet is of het document niet klopt.
 
 ## Tests van de schermen
 

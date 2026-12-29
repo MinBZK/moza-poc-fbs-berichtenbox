@@ -8,6 +8,7 @@ import com.github.tomakehurst.wiremock.WireMockServer
 import com.github.tomakehurst.wiremock.client.ResponseDefinitionBuilder
 import com.github.tomakehurst.wiremock.client.WireMock.aResponse
 import com.github.tomakehurst.wiremock.client.WireMock.anyUrl
+import com.github.tomakehurst.wiremock.client.WireMock.containing
 import com.github.tomakehurst.wiremock.client.WireMock.equalTo
 import com.github.tomakehurst.wiremock.client.WireMock.get
 import com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor
@@ -29,7 +30,7 @@ import org.hamcrest.Matchers.contains
 import org.hamcrest.Matchers.containsString
 import org.hamcrest.Matchers.empty
 import org.hamcrest.Matchers.not
-import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
@@ -76,8 +77,10 @@ class AfhankelijkhedenResourceTest {
     @BeforeEach
     fun herstel() = prometheus.resetAll()
 
-    private fun lees(antwoord: ResponseDefinitionBuilder): ValidatableResponse {
+    /** Prometheus geeft op beide vragen [antwoord], of op de vraag naar de laatste keer iets anders. */
+    private fun lees(antwoord: ResponseDefinitionBuilder, laatst: ResponseDefinitionBuilder = antwoord): ValidatableResponse {
         prometheus.stubFor(get(urlPathEqualTo(PAD)).willReturn(antwoord))
+        prometheus.stubFor(get(urlPathEqualTo(PAD)).withQueryParam("query", containing("max_over_time")).willReturn(laatst))
 
         return given().filter(OpenApiValidationFilter("openapi/beheerconsole-api.yaml")).`when`().get("/api/v1/afhankelijkheden").then()
     }
@@ -110,6 +113,14 @@ class AfhankelijkhedenResourceTest {
     fun `de vraag gaat alleen over het eigen magazijn in de eigen omgeving`() {
         lees(antwoord()).statusCode(200).body("ingericht", is_(true)).body("afhankelijkheden", empty<Any>())
 
+        prometheus.verify(2, getRequestedFor(anyUrl()))
+        prometheus.verify(
+            1,
+            getRequestedFor(anyUrl()).withQueryParam(
+                "query",
+                equalTo("max by (afhankelijkheid, kant, oorzaak) (max_over_time((time() * (increase($REEKS[2m]) > bool 0))[15m:30s]))"),
+            ),
+        )
         prometheus.verify(
             1,
             getRequestedFor(anyUrl()).withQueryParam(
@@ -121,6 +132,23 @@ class AfhankelijkhedenResourceTest {
                 ),
             ),
         )
+    }
+
+    @Test
+    fun `mislukte de laatste aanroep, dan heet de dienst niet bereikbaar`() {
+        lees(
+            antwoord(reeks("profielservice", "geen", "geen", "97"), reeks("profielservice", "dienst", "timeout", "3")),
+            laatst = antwoord(reeks("profielservice", "geen", "geen", "1766570000"), reeks("profielservice", "dienst", "timeout", "1766570060")),
+        ).statusCode(200)
+            .body("afhankelijkheden.stand", contains("STORING_BIJ_DIENST"))
+            .body("afhankelijkheden[0].percentageMislukt", is_(3))
+            .body("afhankelijkheden[0].oorzaak", is_("timeout"))
+    }
+
+    // Zonder dat antwoord is niet bekend of de dienst nu bereikbaar is.
+    @Test
+    fun `ook een fout op alleen de tweede vraag wordt een 502`() {
+        lees(antwoord(EEN_REEKS), laatst = aResponse().withStatus(503)).statusCode(502).body("type", is_("urn:fbs:fout:keten-fout"))
     }
 
     @ParameterizedTest
@@ -140,14 +168,16 @@ class AfhankelijkhedenResourceTest {
 
     // Promtool rekent daar na wat de vraag betekent, dus het moet dezelfde vraag zijn.
     @Test
-    fun `de toets in beheer rekent deze vraag na`() {
+    fun `de toets in beheer rekent beide vragen na`() {
         lees(antwoord()).statusCode(200)
 
-        val vraag = prometheus.findAll(getRequestedFor(urlPathEqualTo(PAD))).single().queryParameter("query").firstValue()
-            .replace("te\\\\\\\"st", "test")
-            .replace(Testrollen.MAGAZIJN_A, "1")
+        val vragen = prometheus.findAll(getRequestedFor(urlPathEqualTo(PAD))).map {
+            it.queryParameter("query").firstValue().replace("te\\\\\\\"st", "test").replace(Testrollen.MAGAZIJN_A, "1")
+        }
+        val toetsen = Path.of("../../beheer/meldingen/toetsen.yml").readText()
 
-        assertTrue("'$vraag'" in Path.of("../../beheer/meldingen/toetsen.yml").readText(), vraag)
+        assertEquals(2, vragen.size)
+        assertEquals(emptyList<String>(), vragen.filterNot { "'$it'" in toetsen })
     }
 
     @Test

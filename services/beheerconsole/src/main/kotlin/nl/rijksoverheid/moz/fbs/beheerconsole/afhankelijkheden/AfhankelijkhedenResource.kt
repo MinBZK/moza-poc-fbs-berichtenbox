@@ -27,7 +27,7 @@ class AfhankelijkhedenResource(
         Afhankelijkhedenlijst(verbinding.ingericht, verbinding.omgeving, if (verbinding.ingericht) lees() else emptyList(), LINKS)
             .dashboardUrl(verbinding.dashboard())
 
-    private fun lees(): List<Afhankelijkheid> = Bereikbaarheid(bron).van(meetgegevens.lees(bron, vraag()))
+    private fun lees(): List<Afhankelijkheid> = Bereikbaarheid(bron).van(meetgegevens.lees(bron, aantallen()), meetgegevens.lees(bron, laatsteKeer()))
 
     /**
      * `increase` rekent door op oude metingen, dus een magazijn dat wegvalt zou nog een kwartier bereikbaar lijken.
@@ -35,12 +35,22 @@ class AfhankelijkhedenResource(
      * kwartier meetellen, zodat een herstart een storing niet wist. De terugval op 0 is voor een magazijn dat net
      * start: `increase` geeft pas iets bij twee metingen.
      */
-    private fun vraag(): String {
-        val reeks = "fbs_afhankelijkheid_aanroep_seconds_count" + meetgegevens.selectie()
+    private fun aantallen(): String {
+        val reeks = reeks()
         val vers = "$PER_OORZAAK (last_over_time($reeks[${Meetgegevens.VERS}]))"
 
         return "$PER_OORZAAK (increase($reeks[15m])) and $vers or $vers * 0"
     }
+
+    /**
+     * Wanneer er voor het laatst een aanroep bijkwam, in seconden sinds 1970, en 0 als dat dit kwartier niet gebeurde.
+     * Elke halve minuut kijkt de vraag of de telling in de [Meetgegevens.VERS] daarvoor opliep. Hij is dus zo
+     * nauwkeurig als dat venster, dat minstens twee metingen moet bevatten.
+     */
+    private fun laatsteKeer(): String =
+        "max by (afhankelijkheid, kant, oorzaak) (max_over_time((time() * (increase(${reeks()}[${Meetgegevens.VERS}]) > bool 0))[15m:30s]))"
+
+    private fun reeks() = "fbs_afhankelijkheid_aanroep_seconds_count" + meetgegevens.selectie()
 
     private companion object {
         const val PER_OORZAAK = "sum by (afhankelijkheid, kant, oorzaak)"

@@ -72,3 +72,10 @@ export const haalAansluiting = () =>
     portaal: "het portaal kon de aansluiting niet ophalen",
     vorm: "het antwoord was geen aansluiting; log mogelijk opnieuw in",
   });
+
+/** De naam van de eigen organisatie; niet uit een document dat niet klopt, want dan kan de naam vervalst zijn. */
+export const haalOrganisatie = async () => {
+  const { verificatie, inschrijving } = await haalAansluiting();
+
+  return verificatie.status === "ONGELDIG" ? undefined : inschrijving?.naam;
+};

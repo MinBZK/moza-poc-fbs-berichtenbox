@@ -61,6 +61,7 @@ class ToegangTest {
             .header("API-Version", "0.2.0")
             .body("naam", equalTo("zonder-rol"))
             .body("rollen", empty<Any>())
+            .body("containsKey('oin')", equalTo(false))
     }
 
     @Test

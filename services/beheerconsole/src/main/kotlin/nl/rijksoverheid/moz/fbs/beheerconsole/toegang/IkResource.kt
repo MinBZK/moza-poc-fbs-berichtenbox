@@ -24,7 +24,7 @@ class IkResource(private val identiteit: SecurityIdentity, private val voorvoegs
             log.infof("Rollen die in dit portaal niet gelden: %s; hier gelden %s*", teMelden.sorted(), voorvoegsel.waarde)
         }
 
-        return Ik(identiteit.principal.name, rollen.map(Ik.RollenEnum::fromValue).toSet())
+        return Ik(identiteit.principal.name, rollen.map(Ik.RollenEnum::fromValue).toSet()).oin(voorvoegsel.oin)
     }
 
     private companion object {

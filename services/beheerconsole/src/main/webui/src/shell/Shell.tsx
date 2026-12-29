@@ -13,6 +13,8 @@ import { magZien, type Onderdeel } from "./onderdeel";
 interface ShellProps {
   titel: string;
   ondertitel?: string;
+  /** Staat vooraan in de navigatiebalk, op de plek van de titel. */
+  organisatie?: string;
   onderdelen: Onderdeel[];
   ik: Ik;
   children: ReactNode;
@@ -23,7 +25,7 @@ interface ShellProps {
  * FBS-begrippen: titel en ondertitel krijgt hij van de app mee, het menu komt uit de onderdelen. Het
  * menu toont alleen de schermen waarvoor de gebruiker een rol heeft.
  */
-export function Shell({ titel, ondertitel, onderdelen, ik, children }: ShellProps) {
+export function Shell({ titel, ondertitel, organisatie, onderdelen, ik, children }: ShellProps) {
   const locatie = useLocation();
   const navigeer = useNavigate();
   const schermen = onderdelen.flatMap((onderdeel) => onderdeel.schermen).filter((scherm) => magZien(ik, scherm));
@@ -44,7 +46,7 @@ export function Shell({ titel, ondertitel, onderdelen, ik, children }: ShellProp
     <nldd-shell>
       <nldd-page>
         <nldd-skip-link slot="header" href="#inhoud" />
-        <nldd-top-navigation-bar slot="header" logo-title={titel} logo-subtitle={ondertitel} website-title={titel}>
+        <nldd-top-navigation-bar slot="header" logo-title={titel} logo-subtitle={ondertitel} website-title={organisatie ?? titel}>
           <nldd-menu-bar slot="global" accessible-label="Hoofdmenu">
             {schermen.map((scherm) => (
               <nldd-menu-bar-item
