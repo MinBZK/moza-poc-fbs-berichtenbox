@@ -318,6 +318,8 @@ muteer "drempel foutpercentage 50%" berichtenmagazijn.yml 'omgeving!~"pr-.*", st
 muteer "previews niet uitgesloten" stelselregister.yml 'fbs_stelseldocument_geldig_tot_seconds{dienst="stelselregister", omgeving!~"pr-.*"}' 'fbs_stelseldocument_geldig_tot_seconds{dienst="stelselregister"}'
 muteer "429 telt als fout" berichtenuitvraag.yml 'omgeving!~"pr-.*", status=~"5.."}' 'omgeving!~"pr-.*", status=~"[45].."}'
 muteer "magazijnen samengenomen" berichtenmagazijn.yml 'min by (omgeving, magazijn) (fbs_retentie_achterstand_oudste_seconds' 'min by (omgeving) (fbs_retentie_achterstand_oudste_seconds'
+muteer "op proef telt als hersteld" berichtenuitvraag.yml 'fbs_magazijn_circuit{dienst="berichtenuitvraag", omgeving!~"pr-.*"}) > 0' 'fbs_magazijn_circuit{dienst="berichtenuitvraag", omgeving!~"pr-.*"}) > 1'
+muteer "een pod zonder verkeer verbergt een overgeslagen magazijn" berichtenuitvraag.yml 'max by (omgeving, magazijn)' 'min by (omgeving, magazijn)'
 muteer "4xx telt als uitval" berichtenuitvraag.yml 'outcome=~"SERVER_ERROR|UNKNOWN"' 'outcome!="SUCCESS"'
 muteer "wisronde zonder geheugen" berichtenmagazijn.yml '(max_over_time(fbs_retentie_laatste_ronde_seconds{dienst="berichtenmagazijn", omgeving!~"pr-.*"}[3d]))' '(fbs_retentie_laatste_ronde_seconds{dienst="berichtenmagazijn", omgeving!~"pr-.*"})'
 muteer "herstarts zonder drempel" berichtenmagazijn.yml '[1h])) >= 3' '[1h])) >= 1'

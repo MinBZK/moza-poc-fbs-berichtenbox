@@ -155,6 +155,39 @@ class MagazijnCircuitBreakerTest {
     }
 
     @Test
+    fun `de stand volgt het circuit, en kijken claimt geen probe`() {
+        var nu = 1_000L
+        val breaker = Breaker(drempel = 2, openNanos = 100L, klok = { nu })
+
+        breaker.meldFout()
+        assertEquals(Circuitstand.NORMAAL, breaker.stand(), "onder de drempel")
+
+        breaker.meldFout()
+        assertEquals(Circuitstand.OVERGESLAGEN, breaker.stand())
+
+        nu += 100L
+        assertEquals(Circuitstand.OP_PROEF, breaker.stand())
+        assertTrue(breaker.toegestaan(), "de probe is nog vrij na het lezen van de stand")
+        assertEquals(Circuitstand.OP_PROEF, breaker.stand(), "de probe loopt")
+
+        breaker.meldFout()
+        assertEquals(Circuitstand.OVERGESLAGEN, breaker.stand())
+
+        breaker.meldSucces()
+        assertEquals(Circuitstand.NORMAAL, breaker.stand())
+    }
+
+    @Test
+    fun `de stand geldt per magazijn, en een nog niet bevraagd magazijn is normaal`() {
+        val cb = MagazijnCircuitBreaker(drempel = 1, openSeconds = 30L)
+
+        cb.meldFout("magazijn-a")
+
+        assertEquals(Circuitstand.OVERGESLAGEN, cb.stand("magazijn-a"))
+        assertEquals(Circuitstand.NORMAAL, cb.stand("magazijn-b"))
+    }
+
+    @Test
     fun `wrapper isoleert per magazijn`() {
         val cb = MagazijnCircuitBreaker(drempel = 2, openSeconds = 30L)
 

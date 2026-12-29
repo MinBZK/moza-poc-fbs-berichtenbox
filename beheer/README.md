@@ -77,6 +77,7 @@ gezond magazijn een vastgelopen magazijn niet verbergt.
 | Stelseldocument < 1 uur geldig | Het document is 24 uur geldig en wordt ruim eerder vernieuwd |
 | Sleutelketen < 30 dagen | Gelijk aan de waarschuwing in de log van de dienst |
 | Sleutelketen < 7 dagen (critical) | De laatste week |
+| Magazijn > 10 min overgeslagen | De uitvraag slaat een magazijn telkens 30 seconden over en probeert het dan opnieuw; tien minuten is zo'n twintig mislukte pogingen bij gewoon verkeer, en ruim langer dan een herstart |
 | Magazijn: > 50% van de aanroepen zonder antwoord of met een 5xx | Eén mislukte aanroep is geen uitval; de helft wel. Een 403, 404 of 410 is een gewoon antwoord |
 
 ## Toetsen

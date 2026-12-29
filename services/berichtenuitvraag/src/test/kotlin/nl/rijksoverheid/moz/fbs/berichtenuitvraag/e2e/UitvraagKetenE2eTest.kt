@@ -635,6 +635,7 @@ class UitvraagKetenE2eTest {
         stubProfielOptIn(bsn, OIN_A, OIN_B)
         stubMagazijnBericht(magazijnA, berichtId, bsn, "magazijn-a", OIN_A)
         magazijnB.stubFor(get(urlPathMatching("/.*")).willReturn(aResponse().withStatus(500)))
+        val vooraf = ophaalmetingen()
 
         val sse = given()
             .header("X-Ontvanger", "BSN:$bsn")
@@ -648,6 +649,18 @@ class UitvraagKetenE2eTest {
         assertTrue(sse.contains("\"geslaagd\":1"), "Verwacht geslaagd:1 in: $sse")
         assertTrue(sse.contains("\"mislukt\":1"), "Verwacht mislukt:1 in: $sse")
 
+        // Per magazijn zijn eigen uitkomst en duur; wat niet veranderde, staat er niet bij.
+        assertEquals(
+            mapOf(
+                "fbs_ophaalronde_seconds_count gedeeltelijk" to 1.0,
+                "fbs_magazijn_bevraging_total $OIN_A geslaagd" to 1.0,
+                "fbs_magazijn_bevraging_total $OIN_B foutantwoord" to 1.0,
+                "fbs_magazijn_bevraging_duur_seconds_count $OIN_A" to 1.0,
+                "fbs_magazijn_bevraging_duur_seconds_count $OIN_B" to 1.0,
+            ),
+            ophaalmetingen().mapValues { (reeks, waarde) -> waarde - (vooraf[reeks] ?: 0.0) }.filterValues { it != 0.0 },
+        )
+
         given()
             .header("X-Ontvanger", "BSN:$bsn")
             .header("X-Sessie", sessie(bsn))
@@ -660,6 +673,16 @@ class UitvraagKetenE2eTest {
             .body("nietGeleverd.magazijnId", contains(OIN_B))
             .body("nietGeleverd[0].status", equalTo("FOUT"))
     }
+
+    /** De tellers van de ophaalronde, als `<naam> <magazijn> <uitkomst>` zonder de labels van de dienst. */
+    private fun ophaalmetingen(): Map<String, Double> =
+        given().`when`().get(meetgegevens).then().statusCode(200).extract().asString().lines()
+            .filter { regel -> OPHAALTELLERS.any { regel.startsWith(it) } }
+            .associate { regel ->
+                val labels = listOf("magazijn", "uitkomst").mapNotNull { Regex("[{,]$it=\"([^\"]*)\"").find(regel)?.groupValues?.get(1) }
+
+                (listOf(regel.substringBefore('{')) + labels).joinToString(" ") to regel.substringAfterLast(' ').toDouble()
+            }
 
     /**
      * Een organisatie die meer heeft dan ze leverde, blijft dat op de lijst: op elke pagina, in de
@@ -1077,6 +1100,9 @@ class UitvraagKetenE2eTest {
 // de stub-OIN's en de geïnjecteerde register-config gegarandeerd dezelfde waarden zijn.
 private val OIN_A = WireMockBackendsResource.OIN_A
 private val OIN_B = WireMockBackendsResource.OIN_B
+
+private val OPHAALTELLERS =
+    listOf("fbs_ophaalronde_seconds_count{", "fbs_magazijn_bevraging_total{", "fbs_magazijn_bevraging_duur_seconds_count{")
 
 // Gelijk aan `berichtensessiecache.magazijn-page-size`; een grotere stub-pagina wijst de lezer af.
 private const val MAGAZIJN_PAGINA = 100

@@ -68,6 +68,19 @@ groups:
           description: "Ondernemers zien de berichten van dit magazijn niet of onvolledig; de andere magazijnen gaan door. Loopt het verkeer via een FSC-outway, dan is address die outway en meldt deze regel pas als meer dan de helft van alle magazijnen erachter faalt. Wat te doen: de bereikbaarheid van het magazijn, en de FSC-outway als die ertussen zit."
           runbook_url: https://github.com/MinBZK/moza-poc-fbs-berichtenbox/blob/main/docs/operator-handleiding-uitvraag.md#meldingen
 
+      # De circuit breaker per magazijn: 2 = overgeslagen, 1 = de volgende bevraging is de proef. Onder
+      # verkeer wisselt een onbereikbaar magazijn tussen die twee; alleen een geslaagde bevraging zet hem op
+      # 0. De max over de pods: een pod die het magazijn niet bevroeg, staat op 0 en zegt niets.
+      - alert: UitvraagMagazijnOvergeslagen
+        expr: max by (omgeving, magazijn) (fbs_magazijn_circuit{dienst="berichtenuitvraag", omgeving!~"pr-.*"}) > 0
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Magazijn {{ $labels.magazijn }} is al tien minuten onbereikbaar"
+          description: "Na herhaalde storingen (time-out, 5xx of geen verbinding) slaat de uitvraag dit magazijn over; ondernemers zien de berichten ervan niet. Wat te doen: de soort fout staat in het dashboard bij Mislukte bevragingen per magazijn; kijk of het magazijn draait, en naar de FSC-outway als die ertussen zit. Na herstel lost de melding pas op als een ondernemer het magazijn weer bevraagt."
+          runbook_url: https://github.com/MinBZK/moza-poc-fbs-berichtenbox/blob/main/docs/operator-handleiding-uitvraag.md#meldingen
+
       - alert: UitvraagLogboekWeigert
         expr: sum by (omgeving) (increase(fbs_logboek_geweigerd_total{dienst="berichtenuitvraag", omgeving!~"pr-.*"}[5m])) > 0
         for: 0m

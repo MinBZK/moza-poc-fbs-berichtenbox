@@ -418,6 +418,30 @@ tests:
         exp_alerts:
           - exp_labels: {severity: warning, omgeving: test, address: magazijn-a}
 
+  - name: een magazijn wordt overgeslagen
+    interval: 1m
+    input_series:
+      # A wisselt tussen overgeslagen en op proef, op één van twee pods.
+      - series: 'fbs_magazijn_circuit{dienst="berichtenuitvraag", omgeving="test", instance="a", magazijn="A"}'
+        values: '0 0 2 1 2 1 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1'
+      - series: 'fbs_magazijn_circuit{dienst="berichtenuitvraag", omgeving="test", instance="b", magazijn="A"}'
+        values: '0x20'
+      # B herstelt na vijf minuten en valt later opnieuw weg.
+      - series: 'fbs_magazijn_circuit{dienst="berichtenuitvraag", omgeving="test", instance="a", magazijn="B"}'
+        values: '2x5 0 2x13'
+      - series: 'fbs_magazijn_circuit{dienst="berichtenuitvraag", omgeving="test", instance="a", magazijn="C"}'
+        values: '0x20'
+      - series: 'fbs_magazijn_circuit{dienst="berichtenuitvraag", omgeving="pr-1", instance="a", magazijn="A"}'
+        values: '2x20'
+    alert_rule_test:
+      - eval_time: 11m
+        alertname: UitvraagMagazijnOvergeslagen
+        exp_alerts: []
+      - eval_time: 13m
+        alertname: UitvraagMagazijnOvergeslagen
+        exp_alerts:
+          - exp_labels: {severity: warning, omgeving: test, magazijn: A}
+
   # --- stelseldocument en sleutel ------------------------------------------------------------------------
 
   - name: het stelseldocument verloopt

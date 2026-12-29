@@ -3,6 +3,7 @@ package nl.rijksoverheid.moz.fbs.berichtensessiecache.magazijn
 import io.smallrye.mutiny.Multi
 import io.smallrye.mutiny.Uni
 import jakarta.enterprise.context.ApplicationScoped
+import nl.rijksoverheid.moz.fbs.berichtensessiecache.OphaalrondeMeting
 import org.eclipse.microprofile.config.inject.ConfigProperty
 import org.jboss.logging.Logger
 import java.time.Duration
@@ -145,7 +146,10 @@ internal class MagazijnAggregatieBulkhead(
         // De deadline gaat pas bij subscription lopen, niet bij het opbouwen van de `Uni`: een
         // caller die de pijplijn vooruit bouwt zou anders stil wachtbudget verliezen.
         Uni.createFrom().deferred {
-            probeer(label, System.nanoTime(), System.nanoTime() + maxWachttijdMs * NANOS_PER_MILLI, verlopen, taak)
+            val plek = OphaalrondeMeting.wachtplek(OphaalrondeMeting.Grens.TOTAAL)
+
+            probeer(label, plek, System.nanoTime(), System.nanoTime() + maxWachttijdMs * NANOS_PER_MILLI, verlopen, taak)
+                .onTermination().invoke(Runnable { plek.verlaat() })
         }
 
     /**
@@ -167,7 +171,21 @@ internal class MagazijnAggregatieBulkhead(
             bevragingen.size, maxParallelPerRonde, maxOf(0, bevragingen.size - maxParallelPerRonde),
         )
 
-        return Multi.createBy().merging().withConcurrency(maxParallelPerRonde).streams(bevragingen)
+        return Multi.createFrom().deferred {
+            // Wat boven de grens valt, wacht tot de merge het oppakt; eindigt de ronde eerder, dan
+            // verlaat de rest de rij bij de terminatie.
+            val wachtrij = bevragingen.drop(maxParallelPerRonde).map { bevraging ->
+                OphaalrondeMeting.wachtplek(OphaalrondeMeting.Grens.RONDE).also { it.neem() } to bevraging
+            }
+
+            val metWachtplek = wachtrij.map { (plek, bevraging) ->
+                bevraging.onSubscription().invoke(Runnable { plek.verlaat() })
+            }
+
+            Multi.createBy().merging().withConcurrency(maxParallelPerRonde)
+                .streams(bevragingen.take(maxParallelPerRonde) + metWachtplek)
+                .onTermination().invoke(Runnable { wachtrij.forEach { (plek, _) -> plek.verlaat() } })
+        }
     }
 
     /**
@@ -187,6 +205,7 @@ internal class MagazijnAggregatieBulkhead(
      */
     private fun <T> probeer(
         label: String,
+        plek: OphaalrondeMeting.Wachtplek,
         startNanos: Long,
         deadlineNanos: Long,
         verlopen: () -> Uni<T>,
@@ -195,6 +214,7 @@ internal class MagazijnAggregatieBulkhead(
         Uni.createFrom().deferred {
             when {
                 semaphore.tryAcquire() -> {
+                    plek.verlaat()
                     logPermit(label, startNanos)
 
                     metPermit(taak)
@@ -202,6 +222,7 @@ internal class MagazijnAggregatieBulkhead(
                 // Overflow-veilige vergelijking: verstreken zodra het verschil niet-negatief is.
                 System.nanoTime() - deadlineNanos >= 0 -> verlopen()
                 else -> {
+                    plek.neem()
                     log.debugf(
                         "%s wacht op een vrije permit (0 van %d vrij, al %d ms onderweg)",
                         label, maxConcurrent, verstrekenMs(startNanos),
@@ -209,7 +230,7 @@ internal class MagazijnAggregatieBulkhead(
 
                     Uni.createFrom().voidItem()
                         .onItem().delayIt().by(pollInterval)
-                        .onItem().transformToUni { _ -> probeer(label, startNanos, deadlineNanos, verlopen, taak) }
+                        .onItem().transformToUni { _ -> probeer(label, plek, startNanos, deadlineNanos, verlopen, taak) }
                 }
             }
         }

@@ -10,6 +10,7 @@ import jakarta.enterprise.context.ApplicationScoped
 import jakarta.enterprise.event.Observes
 import jakarta.ws.rs.ProcessingException
 import jakarta.ws.rs.WebApplicationException
+import nl.rijksoverheid.moz.fbs.berichtensessiecache.OphaalrondeMeting
 import nl.rijksoverheid.moz.fbs.berichtensessiecache.SessiecacheMeting
 import nl.rijksoverheid.moz.fbs.berichtensessiecache.magazijn.CircuitActie
 import nl.rijksoverheid.moz.fbs.berichtensessiecache.magazijn.GepagineerdeBerichten
@@ -295,7 +296,10 @@ internal class BerichtensessiecacheService(
      * OIN-B2B), slaat ze op in de cache, en retourneert een SSE-compatible Multi met
      * statusevents per magazijn.
      */
-    fun haalBerichtenOp(ontvanger: Identificatienummer): Multi<MagazijnEvent> {
+    fun haalBerichtenOp(ontvanger: Identificatienummer): Multi<MagazijnEvent> =
+        OphaalrondeMeting.ronde { startOphaalronde(ontvanger) }
+
+    private fun startOphaalronde(ontvanger: Identificatienummer): Multi<MagazijnEvent> {
         val ronde = Ronde(ontvanger)
 
         val bezigStatus = AggregationStatus(
@@ -696,6 +700,8 @@ internal class BerichtensessiecacheService(
                         Uni.createFrom().item(result)
                     },
                     taak = {
+                        val startNanos = System.nanoTime()
+
                         // De blokkerende magazijn-call draait op de context-bewuste default-worker-
                         // pool (de downstream-Redis-writes vereisen de Vert.x-duplicated-context, die
                         // een eigen pool niet levert); het bulkhead begrenst enkel de gelijktijdigheid.
@@ -714,7 +720,10 @@ internal class BerichtensessiecacheService(
                                 logMagazijnFault(error, magazijnId, naam, fault)
                                 MagazijnResult.Failure(magazijnId, naam, error, fault)
                             }
-                            .onItem().invoke { result -> registreerCircuit(magazijnId, result, circuitGemeld) }
+                            .onItem().invoke { result ->
+                                OphaalrondeMeting.duur(magazijnId, startNanos)
+                                registreerCircuit(magazijnId, result, circuitGemeld)
+                            }
                     },
                 )
             }
@@ -737,6 +746,7 @@ internal class BerichtensessiecacheService(
                 MagazijnResult.Failure(magazijnId, naam, MagazijnOverbelastException(magazijnId), MagazijnFault.OVERBELAST)
             }
             .onTermination().invoke(Runnable { meldOnbeslistIndienNodig(magazijnId, circuitGemeld) })
+            .onItem().invoke { result -> OphaalrondeMeting.bevraging(result) }
             .toMulti()
             .map { result -> naarVoltooidEvent(result, alleBerichten, tellers) }
     }
