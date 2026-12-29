@@ -3,12 +3,12 @@ package nl.rijksoverheid.moz.fbs.common.profiel
 import com.fasterxml.jackson.core.JacksonException
 import io.micrometer.core.instrument.MeterRegistry
 import io.micrometer.core.instrument.Metrics
-import io.vertx.core.http.HttpClosedException
 import jakarta.ws.rs.ProcessingException
 import jakarta.ws.rs.WebApplicationException
 import jakarta.ws.rs.core.Response
 import nl.rijksoverheid.moz.fbs.common.afhankelijkheid.Aanroepuitkomst
 import nl.rijksoverheid.moz.fbs.common.afhankelijkheid.Afhankelijkheidmeting
+import nl.rijksoverheid.moz.fbs.common.exception.isKapotAntwoord
 import nl.rijksoverheid.moz.fbs.common.fsc.FscFoutcode
 import nl.rijksoverheid.moz.fbs.common.fsc.ProfielFscOutwayHeadersFilter
 import nl.rijksoverheid.moz.fbs.kern.exception.Foutspoor
@@ -72,8 +72,7 @@ object ProfielAanroep {
         } catch (ex: RuntimeException) {
             uitkomst = duidVeilig(ex)
 
-            // De connection viel weg tijdens het antwoord; de client geeft die van Vert.x kaal door.
-            throw if (ex is HttpClosedException) ProcessingException(ex) else ex
+            throw if (isKapotAntwoord(ex)) ProcessingException(ex) else ex
         } finally {
             val duur = Duration.ofNanos(System.nanoTime() - start)
 
@@ -90,10 +89,10 @@ object ProfielAanroep {
         Aanroepuitkomst.KOPPELING_ONVERWACHT
     }
 
-    internal fun duid(ex: RuntimeException, viaOutway: Boolean): Aanroepuitkomst = when (ex) {
-        is WebApplicationException -> duidAntwoord(ex.response)
-        is ProcessingException -> duidVerwerkingsfout(ex, viaOutway)
-        is HttpClosedException -> Aanroepuitkomst.DIENST_NETWERKFOUT
+    internal fun duid(ex: RuntimeException, viaOutway: Boolean): Aanroepuitkomst = when {
+        ex is WebApplicationException -> duidAntwoord(ex.response)
+        ex is ProcessingException -> duidVerwerkingsfout(ex, viaOutway)
+        isKapotAntwoord(ex) -> Aanroepuitkomst.DIENST_NETWERKFOUT
         else -> Aanroepuitkomst.KOPPELING_ONVERWACHT
     }
 

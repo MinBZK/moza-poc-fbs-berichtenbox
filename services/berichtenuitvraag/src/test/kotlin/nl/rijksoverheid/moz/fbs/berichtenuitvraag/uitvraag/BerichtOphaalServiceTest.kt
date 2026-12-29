@@ -14,6 +14,7 @@ import nl.rijksoverheid.moz.fbs.berichtensessiecache.berichten.BijlageSamenvatti
 import nl.rijksoverheid.moz.fbs.common.exception.FbsFoutException
 import nl.rijksoverheid.moz.fbs.common.exception.Foutcode
 import nl.rijksoverheid.moz.fbs.kern.identificatie.Bsn
+import nl.rijksoverheid.moz.fbs.testhulp.ongeldigeHttp
 import org.junit.jupiter.api.Assertions.assertArrayEquals
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertThrows
@@ -394,19 +395,21 @@ class BerichtOphaalServiceTest {
     }
 
     @Test
-    fun `een magazijn dat tijdens de headers wegvalt geeft 502, bij de tekst en bij een bijlage`() {
-        val berichtId = UUID.randomUUID()
-        val bijlageId = UUID.randomUUID()
-        stubBerichtLookup(berichtId)
-        every { magazijn.bericht("BSN:999990019", berichtId) } throws PrematureChannelClosureException("weg")
-        every { magazijn.bijlage("BSN:999990019", berichtId, bijlageId) } throws PrematureChannelClosureException("weg")
+    fun `een magazijn dat tijdens de headers wegvalt of ongeldige HTTP stuurt geeft 502, bij de tekst en bij een bijlage`() {
+        listOf(PrematureChannelClosureException("weg"), ongeldigeHttp()).forEach { fout ->
+            val berichtId = UUID.randomUUID()
+            val bijlageId = UUID.randomUUID()
+            stubBerichtLookup(berichtId)
+            every { magazijn.bericht("BSN:999990019", berichtId) } throws fout
+            every { magazijn.bijlage("BSN:999990019", berichtId, bijlageId) } throws fout
 
-        val fouten = listOf(
-            assertThrows(WebApplicationException::class.java) { service.haalBericht("BSN:999990019", "magazijn-a", berichtId) },
-            assertThrows(WebApplicationException::class.java) { service.haalBijlage("BSN:999990019", "magazijn-a", berichtId, bijlageId) },
-        )
+            val fouten = listOf(
+                assertThrows(WebApplicationException::class.java) { service.haalBericht("BSN:999990019", "magazijn-a", berichtId) },
+                assertThrows(WebApplicationException::class.java) { service.haalBijlage("BSN:999990019", "magazijn-a", berichtId, bijlageId) },
+            )
 
-        assertEquals(listOf(502, 502), fouten.map { it.response.status })
+            assertEquals(listOf(502, 502), fouten.map { it.response.status }, "$fout")
+        }
     }
 
     @Test

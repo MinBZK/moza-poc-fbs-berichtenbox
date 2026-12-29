@@ -1,6 +1,7 @@
 package nl.rijksoverheid.moz.fbs.berichtenuitvraag.uitvraag
 
 import io.quarkus.rest.client.reactive.QuarkusRestClientBuilder
+import io.quarkus.runtime.Startup
 import io.quarkus.tls.TlsConfiguration
 import io.quarkus.tls.TlsConfigurationRegistry
 import jakarta.enterprise.context.ApplicationScoped
@@ -9,6 +10,8 @@ import nl.rijksoverheid.moz.fbs.common.exception.FbsFoutException
 import nl.rijksoverheid.moz.fbs.common.exception.Foutcode
 import nl.rijksoverheid.moz.fbs.common.fsc.FscOutwayHeadersFilter
 import nl.rijksoverheid.moz.fbs.common.fsc.OutwayTls
+import nl.rijksoverheid.moz.fbs.common.sluitBijStilstand
+import nl.rijksoverheid.moz.fbs.common.stilstandgrens
 import nl.rijksoverheid.moz.fbs.kern.identificatie.Oin
 import nl.rijksoverheid.moz.fbs.magazijnregister.Magazijninschrijving
 import nl.rijksoverheid.moz.fbs.magazijnregister.Magazijnregister
@@ -28,9 +31,10 @@ import java.util.concurrent.TimeUnit
  * infrastructuur-probleem dat naar buiten geen 500 verdient (we kennen het
  * probleem, maar de upstream-topologie klopt niet).
  *
- * Fail-fast bij boot (leeg register, ongeldige OIN-key of URL) is belegd in
- * de register-library zelf; deze router hoeft alleen nog te routeren.
+ * Fail-fast bij boot op het register (leeg, ongeldige OIN-key of URL) is belegd in
+ * de register-library zelf; deze router controleert alleen zijn eigen read-timeout.
  */
+@Startup
 @ApplicationScoped
 class MagazijnRouter(
     private val register: Magazijnregister,
@@ -38,6 +42,9 @@ class MagazijnRouter(
     private val tlsRegistry: TlsConfigurationRegistry,
     private val bijlageConfig: BijlageConfig,
 ) {
+
+    // Hier en niet pas bij het bouwen van een client: een onbruikbare instelling hoort de start tegen te houden.
+    private val stilstandMs = stilstandgrens(config.readTimeout().toMillis(), "magazijn-router.read-timeout")
 
     private val clients = ConcurrentHashMap<String, MagazijnClient>()
 
@@ -51,9 +58,8 @@ class MagazijnRouter(
      * bijlage houdt zijn connection vast zolang de afnemer leest; in een gedeelde pool zouden trage
      * downloads het openen, bijwerken en verwijderen van berichten bij dat magazijn verdringen.
      *
-     * Met een idle-timeout van [BijlageConfig.maxStilstand]: de read-timeout stopt zodra de headers
-     * binnen zijn, en zonder deze grens houdt een magazijn dat midden in een bijlage stilvalt zijn
-     * plek in de pool onbeperkt vast.
+     * Met [BijlageConfig.maxStilstand] als grens op stilstand en niet twee keer de read-timeout: een
+     * download ligt ook stil als de afnemer even niet leest.
      */
     fun voorBijlagen(magazijnId: String): MagazijnClient =
         bijlageClients.computeIfAbsent(magazijnId) { id -> bouw(id, voorBijlagen = true) }
@@ -77,12 +83,9 @@ class MagazijnRouter(
             fscFilterVoor(inschrijving)?.let { builder.register(it) }
             outwayTlsConfiguratie(inschrijving)?.let { builder.tlsConfiguration(it) }
 
-            if (voorBijlagen) {
-                builder.httpClientOptionsCustomizer { opties ->
-                    opties.idleTimeout = Math.toIntExact(bijlageConfig.maxStilstand().toMillis())
-                    opties.idleTimeoutUnit = TimeUnit.MILLISECONDS
-                }
-            }
+            val grensMs = if (voorBijlagen) Math.toIntExact(bijlageConfig.maxStilstand().toMillis()) else stilstandMs
+
+            builder.httpClientOptionsCustomizer { it.sluitBijStilstand(grensMs) }
 
             return builder.build(MagazijnClient::class.java)
         } catch (e: Exception) {

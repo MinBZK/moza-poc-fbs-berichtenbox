@@ -6,6 +6,8 @@ import jakarta.ws.rs.Path
 import jakarta.ws.rs.Produces
 import jakarta.ws.rs.QueryParam
 import jakarta.ws.rs.core.MediaType
+import nl.rijksoverheid.moz.fbs.common.StilstandClientOpties
+import org.eclipse.microprofile.rest.client.annotation.RegisterProvider
 import org.eclipse.microprofile.rest.client.inject.RegisterRestClient
 
 /**
@@ -14,6 +16,7 @@ import org.eclipse.microprofile.rest.client.inject.RegisterRestClient
  * De velden zijn die van OpenFSC v2.5.2.
  */
 @RegisterRestClient(configKey = ContractenClient.CONFIG)
+@RegisterProvider(ContractenclientOpties::class)
 @Path("/v1/contracts")
 interface ContractenClient {
 
@@ -52,3 +55,5 @@ data class FscHandtekeningen(
 data class FscHandtekening(val peer: FscNaam?)
 
 data class FscNaam(val name: String?)
+
+class ContractenclientOpties : StilstandClientOpties("quarkus.rest-client.${ContractenClient.CONFIG}.read-timeout")

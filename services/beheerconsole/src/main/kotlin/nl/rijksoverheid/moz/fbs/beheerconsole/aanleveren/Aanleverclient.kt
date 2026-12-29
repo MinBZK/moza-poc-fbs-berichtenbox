@@ -8,6 +8,8 @@ import jakarta.ws.rs.Produces
 import jakarta.ws.rs.core.HttpHeaders
 import jakarta.ws.rs.core.MediaType
 import nl.rijksoverheid.moz.fbs.beheerconsole.api.model.AanleveringRequest
+import nl.rijksoverheid.moz.fbs.common.StilstandClientOpties
+import org.eclipse.microprofile.rest.client.annotation.RegisterProvider
 import org.eclipse.microprofile.rest.client.inject.RegisterRestClient
 import java.time.Instant
 import java.util.UUID
@@ -18,6 +20,7 @@ import java.util.UUID
  * niet of het bericht er staat.
  */
 @RegisterRestClient(configKey = Aanleverclient.CONFIG)
+@RegisterProvider(AanleverclientOpties::class)
 @Path("/q/beheerportaal/v1")
 interface Aanleverclient {
 
@@ -42,3 +45,5 @@ interface Aanleverclient {
 
 /** Nullable, zodat een onvolledig antwoord herkend wordt. */
 data class Magazijnaanlevering(val berichtId: UUID?, val publicatietijdstip: Instant?)
+
+class AanleverclientOpties : StilstandClientOpties("quarkus.rest-client.${Aanleverclient.CONFIG}.read-timeout")

@@ -5,6 +5,7 @@ import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule
 import com.fasterxml.jackson.module.kotlin.KotlinModule
 import com.github.tomakehurst.wiremock.client.WireMock.aResponse
 import com.github.tomakehurst.wiremock.client.WireMock.get
+import com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor
 import com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo
 import com.github.tomakehurst.wiremock.http.Fault
 import io.quarkus.test.common.QuarkusTestResource
@@ -115,6 +116,27 @@ class MagazijnContractIntegrationTest {
         assertEquals(0, bericht.aantalBijlagen)
         assertTrue(bericht.bijlagen.isEmpty())
         assertEquals(null, bericht.status)
+    }
+
+    @ParameterizedTest
+    @CsvSource("204,", "200, null")
+    fun `een leeg antwoord is een inhoudsfout, en sluit het magazijn niet af voor anderen`(status: Int, body: String?) {
+        val antwoord = aResponse().withStatus(status).withHeader("Content-Type", "application/json")
+        body?.let(antwoord::withBody)
+        WireMockMagazijnResource.serverA!!.stubFor(get(urlPathEqualTo("/api/v1/berichten")).willReturn(antwoord))
+
+        // De drempel van het circuit is drie; de vierde ronde moet het magazijn dus nog bevragen.
+        val (rondes, log) = Logvanger().use { vanger ->
+            listOf("999993653", "999990019", "999991772", "999996915").map { ophaalEvents(Bsn(it)) } to vanger.tekst()
+        }
+
+        rondes.forEach { events ->
+            assertTrue(events.any { it is MagazijnBevragingMislukt && it.fout == MagazijnFoutStatus.FOUT }, "$events")
+        }
+
+        WireMockMagazijnResource.serverA!!.verify(4, getRequestedFor(urlPathEqualTo("/api/v1/berichten")))
+        assertTrue("gaf een leeg antwoord" in log, log)
+        assertFalse("Onverwachte fout bij magazijn" in log, log)
     }
 
     @Test
@@ -335,8 +357,8 @@ class MagazijnContractIntegrationTest {
         )
     }
 
-    private fun ophaalEvents(): List<MagazijnEvent> =
-        sessiecache.ophalen(ontvanger).collect().asList().await().atMost(java.time.Duration.ofSeconds(15))
+    private fun ophaalEvents(voor: Bsn = ontvanger): List<MagazijnEvent> =
+        sessiecache.ophalen(voor).collect().asList().await().atMost(java.time.Duration.ofSeconds(15))
 
     private fun stubMinimaal(server: com.github.tomakehurst.wiremock.WireMockServer, berichtId: String) {
         server.stubFor(

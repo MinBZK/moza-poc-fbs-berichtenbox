@@ -14,6 +14,7 @@ import nl.rijksoverheid.moz.fbs.berichtensessiecache.SessiecacheMeting
 import nl.rijksoverheid.moz.fbs.berichtensessiecache.magazijn.CircuitActie
 import nl.rijksoverheid.moz.fbs.berichtensessiecache.magazijn.GepagineerdeBerichten
 import nl.rijksoverheid.moz.fbs.berichtensessiecache.magazijn.IngeschrevenMagazijn
+import nl.rijksoverheid.moz.fbs.berichtensessiecache.magazijn.LeegMagazijnAntwoord
 import nl.rijksoverheid.moz.fbs.berichtensessiecache.magazijn.MagazijnAggregatieBulkhead
 import nl.rijksoverheid.moz.fbs.berichtensessiecache.magazijn.MagazijnBericht
 import nl.rijksoverheid.moz.fbs.berichtensessiecache.magazijn.MagazijnCircuitBreaker
@@ -29,7 +30,8 @@ import nl.rijksoverheid.moz.fbs.berichtensessiecache.magazijn.MagazijnResult
 import nl.rijksoverheid.moz.fbs.berichtensessiecache.magazijn.circuitActieVoor
 import nl.rijksoverheid.moz.fbs.berichtensessiecache.sessie.ALERT_OPRUIMEN_NA_SCHRIJVEN
 import nl.rijksoverheid.moz.fbs.berichtensessiecache.sessie.SessieRegister
-import nl.rijksoverheid.moz.fbs.common.exception.isAfgebrokenAntwoord
+import nl.rijksoverheid.moz.fbs.common.exception.duidKapotAntwoord
+import nl.rijksoverheid.moz.fbs.common.exception.isKapotAntwoord
 import nl.rijksoverheid.moz.fbs.common.exception.jsonPositie
 import nl.rijksoverheid.moz.fbs.common.exception.jsonVeld
 import nl.rijksoverheid.moz.fbs.kern.exception.Foutspoor
@@ -1275,9 +1277,9 @@ internal class BerichtensessiecacheService(
         return when {
             chain.hasCauseOf(MagazijnResponseOverflow::class.java) -> MagazijnFault.OVERFLOW
             chain.bevatTimeout() -> MagazijnFault.TIMEOUT
-            chain.hasCauseOf(JsonProcessingException::class.java) -> MagazijnFault.MALFORMED
+            chain.any { it is JsonProcessingException || it is LeegMagazijnAntwoord } -> MagazijnFault.MALFORMED
             chain.hasCauseOf(ConnectException::class.java) -> MagazijnFault.NETWORK
-            chain.any(::isAfgebrokenAntwoord) -> MagazijnFault.NETWORK
+            chain.any(::isKapotAntwoord) -> MagazijnFault.NETWORK
             webEx != null -> faultVoorStatus(webEx.response?.status ?: 0)
             chain.hasCauseOf(ProcessingException::class.java) -> MagazijnFault.NETWORK
             // Annulering (bv. bij pod-shutdown of upstream-cancel) is geen magazijn-bug.
@@ -1307,12 +1309,19 @@ internal class BerichtensessiecacheService(
     private fun netwerkfout(error: Throwable): String {
         val chain = error.causeChain()
         val verwerking = chain.findCauseOf<ProcessingException>()
+        val kapot = chain.firstNotNullOfOrNull(::duidKapotAntwoord)
 
         return when {
-            chain.any(::isAfgebrokenAntwoord) -> "verbrak de verbinding vóór het einde van zijn antwoord"
+            kapot != null -> kapot
             verwerking != null && verwerking.cause == null -> "gaf een antwoord dat niet te verwerken is (ander of geen mediatype?)"
-            else -> "niet bereikbaar (network/processing)"
+            else -> "niet bereikbaar, of gaf een ongeldig antwoord (network/processing)"
         }
+    }
+
+    private fun inhoudsfout(error: Throwable): String {
+        val onleesbaar = error.causeChain().findCauseOf<JsonProcessingException>() ?: return "gaf een leeg antwoord"
+
+        return "leverde onleesbare JSON-respons (schema-drift?; veld=${jsonVeld(onleesbaar)}, positie=${jsonPositie(onleesbaar)})"
     }
 
     /**
@@ -1324,20 +1333,12 @@ internal class BerichtensessiecacheService(
     internal fun logMagazijnFault(error: Throwable, magazijnId: String, naam: String?, fault: MagazijnFault) {
         val spoor = Foutspoor.van(error)
         val status = error.causeChain().findCauseOf<WebApplicationException>()?.response?.status
-        val onleesbaar = error.causeChain().findCauseOf<JsonProcessingException>()
 
         when (fault) {
             MagazijnFault.TIMEOUT ->
                 log.warnf(spoor, "Magazijn %s (%s) timeout", magazijnId, naam)
             MagazijnFault.MALFORMED ->
-                log.errorf(
-                    spoor,
-                    "Magazijn %s (%s) leverde onleesbare JSON-respons (schema-drift?; veld=%s, positie=%s)",
-                    magazijnId,
-                    naam,
-                    onleesbaar?.let(::jsonVeld) ?: "geen",
-                    onleesbaar?.let(::jsonPositie) ?: "geen",
-                )
+                log.errorf(spoor, "Magazijn %s (%s) %s", magazijnId, naam, inhoudsfout(error))
             MagazijnFault.OVERFLOW ->
                 // ErrorF voor alert-routing: een contractbreuk die een beheerder moet zien.
                 log.errorf(spoor, "Magazijn %s (%s) leverde een pagina groter dan gevraagd", magazijnId, naam)

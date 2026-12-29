@@ -1,22 +1,27 @@
 package nl.rijksoverheid.moz.fbs.beheerconsole.stelsel
 
+import io.netty.handler.codec.PrematureChannelClosureException
 import io.quarkus.test.Mock
 import io.quarkus.test.junit.QuarkusTest
 import io.quarkus.test.junit.QuarkusTestProfile
 import io.quarkus.test.junit.TestProfile
 import io.quarkus.test.security.TestSecurity
 import io.restassured.RestAssured.given
+import io.vertx.core.http.HttpClosedException
 import jakarta.enterprise.context.ApplicationScoped
 import jakarta.ws.rs.ProcessingException
 import jakarta.ws.rs.WebApplicationException
 import nl.rijksoverheid.moz.fbs.beheerconsole.toegang.Rolvertaling
 import nl.rijksoverheid.moz.fbs.beheerconsole.toegang.Testrollen
+import nl.rijksoverheid.moz.fbs.testhulp.Logvanger
+import nl.rijksoverheid.moz.fbs.testhulp.ongeldigeHttp
 import org.eclipse.microprofile.rest.client.inject.RestClient
 import org.hamcrest.Matchers.equalTo
 import org.hamcrest.Matchers.hasSize
 import org.hamcrest.Matchers.notNullValue
 import org.hamcrest.Matchers.nullValue
 import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import java.time.Instant
 
@@ -25,10 +30,10 @@ import java.time.Instant
 @ApplicationScoped
 @RestClient
 class StubStelselregister : StelselregisterClient {
-    override fun stelseldocument(): String = antwoord()
+    override fun stelseldocument(): String? = antwoord()
 
     companion object {
-        var antwoord: () -> String = { error("geen antwoord ingesteld") }
+        var antwoord: () -> String? = { error("geen antwoord ingesteld") }
     }
 }
 
@@ -105,6 +110,41 @@ class StelselResourceTest {
         given().`when`().get("/api/v1/stelsel").then()
             .statusCode(502)
             .body("type", equalTo("urn:fbs:fout:keten-fout"))
+    }
+
+    @Test
+    fun `een afgebroken of ongeldig antwoord van het stelselregister is een ketenfout`() {
+        mapOf(
+            HttpClosedException("weg") to "verbrak de verbinding",
+            PrematureChannelClosureException("weg") to "verbrak de verbinding",
+            ongeldigeHttp() to "stuurde geen geldige HTTP",
+        ).forEach { (fout, reden) ->
+            StubStelselregister.antwoord = { throw fout }
+
+            val log = Logvanger().use { vanger ->
+                given().`when`().get("/api/v1/stelsel").then()
+                    .statusCode(502)
+                    .body("type", equalTo("urn:fbs:fout:keten-fout"))
+
+                vanger.tekst()
+            }
+
+            assertTrue("stelselregister $reden" in log, log)
+        }
+    }
+
+    @Test
+    fun `een leeg antwoord van het stelselregister is een ketenfout`() {
+        StubStelselregister.antwoord = { null }
+
+        given().`when`().get("/api/v1/stelsel").then()
+            .statusCode(502)
+            .body("type", equalTo("urn:fbs:fout:keten-fout"))
+    }
+
+    @Test
+    fun `een eigen fout is geen ketenfout`() {
+        given().`when`().get("/api/v1/stelsel").then().statusCode(500)
     }
 
     @Test

@@ -59,6 +59,24 @@ class StilvallendProfielTest {
         assertEquals(0, assertTimeoutPreemptively<Int>(RUIM) { haalPartij().voorkeuren.size })
     }
 
+    /** Zo'n antwoord faalt meteen, dus een nieuwe poging kost geen tijd en komt vaak bij een andere instantie uit. */
+    @Test
+    fun `een antwoord dat in de headers afbreekt wordt opnieuw geprobeerd en telt als één storing`() {
+        val vooraf = storingen()
+        val verzoeken = StilvallendeProfielservice.verzoeken.get()
+
+        StilvallendeProfielservice.breektAfInHeaders = true
+
+        try {
+            assertThrows(ProcessingException::class.java) { haalPartij() }
+        } finally {
+            StilvallendeProfielservice.breektAfInHeaders = false
+        }
+
+        assertEquals(vooraf + 1, storingen())
+        assertEquals(verzoeken + 3, StilvallendeProfielservice.verzoeken.get())
+    }
+
     private fun haalPartij() = ProfielAanroep.haalPartij(client, PartijRequest("BSN", "999993653"))
 
     private fun storingen(): Long = registry.find(Afhankelijkheidmeting.METER)
@@ -122,6 +140,8 @@ class StilvallendeProfielservice : QuarkusTestResourceLifecycleManager {
 
             verzoeken.incrementAndGet()
 
+            if (breektAfInHeaders) return connection.getOutputStream().write(KOP.take(20).toByteArray())
+
             val body = if (valtStil) ANTWOORD.take(1) else ANTWOORD
 
             connection.getOutputStream().write((KOP + body).toByteArray())
@@ -131,6 +151,9 @@ class StilvallendeProfielservice : QuarkusTestResourceLifecycleManager {
     companion object {
         @Volatile
         var valtStil = false
+
+        @Volatile
+        var breektAfInHeaders = false
 
         val verzoeken = AtomicInteger()
 

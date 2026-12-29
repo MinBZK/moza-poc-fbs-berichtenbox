@@ -143,6 +143,7 @@ internal class MagazijnPaginaLezer(
     /** Eén pagina, met de contract-check: méér dan gevraagd is niet te pagineren en onbegrensd. */
     private fun haalPagina(client: MagazijnClient, ontvanger: String, paginaNummer: Int): MagazijnBerichtenResponse {
         val respons = client.getBerichten(ontvanger, null, paginaNummer, paginaGrootte)
+            ?: throw LeegMagazijnAntwoord()
 
         if (respons.berichten.size > paginaGrootte) {
             throw MagazijnResponseOverflow()

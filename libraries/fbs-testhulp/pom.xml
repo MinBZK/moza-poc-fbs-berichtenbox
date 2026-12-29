@@ -13,7 +13,7 @@
 
     <artifactId>fbs-testhulp</artifactId>
     <name>FBS Testhulp</name>
-    <description>Testhulp die stelsel en demo delen: logregels opvangen en toetsen dat er geen persoonsgegevens in staan</description>
+    <description>Testhulp die stelsel en demo delen: logregels opvangen en toetsen dat er geen persoonsgegevens in staan, en een server die een antwoord afbreekt of laat stilvallen</description>
 
     <!-- Een gewone jar en geen test-jar van fbs-kern: een test-jar ontstaat pas bij `package`, en
          een build die bij `compile` stopt (CodeQL) vindt hem dan niet. De consumers nemen deze

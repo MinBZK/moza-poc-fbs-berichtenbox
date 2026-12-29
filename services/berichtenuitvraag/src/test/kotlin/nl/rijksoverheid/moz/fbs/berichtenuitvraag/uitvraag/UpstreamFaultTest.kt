@@ -6,6 +6,7 @@ import jakarta.ws.rs.ProcessingException
 import jakarta.ws.rs.WebApplicationException
 import nl.rijksoverheid.moz.fbs.testhulp.Logvanger
 import nl.rijksoverheid.moz.fbs.testhulp.herkenbareDelen
+import nl.rijksoverheid.moz.fbs.testhulp.ongeldigeHttp
 import org.jboss.logging.Logger
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -96,6 +97,7 @@ class UpstreamFaultTest {
             ProcessingException("antwoord voor 999993653", IllegalStateException("999993653")),
             HttpClosedException("999993653"),
             PrematureChannelClosureException("999993653"),
+            ongeldigeHttp(),
         )
     }
 }

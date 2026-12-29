@@ -12,7 +12,7 @@ import java.util.concurrent.Semaphore
  * Semaphore-bulkhead die het AANTAL gelijktijdige blokkerende magazijn-aggregatie-calls begrenst.
  *
  * De [MagazijnClient] is een blokkerende JAX-RS-client-interface; elke call houdt een worker-thread
- * vast tot het antwoord of de read-timeout. Zonder begrenzing kan één trage leverancier de
+ * vast tot het antwoord, de read-timeout of de grens op stilstand. Zonder begrenzing kan één trage leverancier de
  * gedeelde Quarkus default-worker-pool laten vollopen en zo ook niet-gerelateerde endpoints
  * (GET/POST /berichten) blokkeren.
  *
@@ -32,7 +32,8 @@ import java.util.concurrent.Semaphore
  * exact: de query-timeout van de aanroeper faalt de `Uni` zonder de blokkerende call te
  * onderbreken, dus tussen query- en read-timeout kan een verlaten thread nog draaien terwijl zijn
  * permit alweer aan een wachtende is gegeven. Het werkelijke plafond ligt daarmee rond
- * `maxConcurrent × read-timeout ÷ query-timeout`.
+ * `maxConcurrent × read-timeout ÷ query-timeout`, en tot het drievoudige als magazijnen na de headers
+ * stilvallen (zie `stilstandgrens`). Een antwoord dat blijft druppelen heeft geen plafond.
  *
  * Het wachten polt in plaats van permits aan een wachtrij van emitters over te dragen. Bij
  * overdracht bestaat een race die lokaal niet te sluiten is: op het moment dat de release een

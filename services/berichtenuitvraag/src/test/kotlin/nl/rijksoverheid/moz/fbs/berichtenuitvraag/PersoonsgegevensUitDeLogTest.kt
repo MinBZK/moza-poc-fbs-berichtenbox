@@ -1,22 +1,31 @@
 package nl.rijksoverheid.moz.fbs.berichtenuitvraag
 
+import io.quarkus.rest.client.reactive.QuarkusRestClientBuilder
 import io.quarkus.test.junit.QuarkusTest
 import io.quarkus.test.junit.TestProfile
 import io.restassured.RestAssured.given
 import io.restassured.response.ExtractableResponse
 import io.restassured.response.Response
+import java.time.Duration
+import java.util.logging.Level
 import nl.rijksoverheid.moz.fbs.berichtenuitvraag.aanmeld.AanmeldMockProfile
+import nl.rijksoverheid.moz.fbs.berichtenuitvraag.uitvraag.MagazijnClient
 import nl.rijksoverheid.moz.fbs.testhulp.ALLES
+import nl.rijksoverheid.moz.fbs.testhulp.AfbrekendeServer
 import nl.rijksoverheid.moz.fbs.testhulp.REST_CLIENT_LOGGING
 import nl.rijksoverheid.moz.fbs.testhulp.REST_CLIENT_MET_ANTWOORD
 import nl.rijksoverheid.moz.fbs.testhulp.Logvanger
 import nl.rijksoverheid.moz.fbs.testhulp.QUARKUS_REST_MET_INVOER
+import nl.rijksoverheid.moz.fbs.testhulp.VERTX_MET_ANTWOORD
 import nl.rijksoverheid.moz.fbs.testhulp.herkenbareDelen
+import org.awaitility.Awaitility.await
 import org.eclipse.microprofile.config.ConfigProvider
+import org.jboss.logmanager.LogContext
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.Arguments
 import org.junit.jupiter.params.provider.MethodSource
@@ -79,7 +88,8 @@ class PersoonsgegevensUitDeLogTest {
     fun `de categorieën die invoer loggen, staan vast op INFO, ook voor een DEBUG op de categorie zelf`() {
         val config = ConfigProvider.getConfig()
 
-        val vast = (QUARKUS_REST_MET_INVOER + REST_CLIENT_MET_ANTWOORD).associateWith { "INFO" } + REST_CLIENT_LOGGING.associateWith { "WARN" }
+        val vast = (QUARKUS_REST_MET_INVOER + REST_CLIENT_MET_ANTWOORD).associateWith { "INFO" } + REST_CLIENT_LOGGING.associateWith { "WARN" } +
+            VERTX_MET_ANTWOORD.associateWith { "OFF" }
 
         vast.forEach { (categorie, niveau) ->
             listOf("level", "min-level").forEach { sleutel ->
@@ -111,6 +121,36 @@ class PersoonsgegevensUitDeLogTest {
 
         assertTrue(bronnen.isNotEmpty(), "de canary lokt niets uit en bewijst dus niets")
         assertTrue(QUARKUS_REST_MET_INVOER.containsAll(bronnen), "ongeklemde categorieën citeren de invoer: ${bronnen - QUARKUS_REST_MET_INVOER.toSet()}")
+    }
+
+    /**
+     * Vert.x logt zelf, buiten de aanroeper om, en via de JBoss-`LogManager`; Quarkus REST logt in de test via de JDK. Eerst met de klem open, tegen een echte
+     * server die een body stuurt waar de statusregel hoort; daarna of de klem in deze dienst dicht staat.
+     */
+    @Test
+    fun `alleen geklemde categorieën citeren een antwoord dat geen geldige HTTP is`() {
+        val waarde = "999993653"
+        val loggers = LogContext.getLogContext()
+
+        val (viaJboss, viaJdk) = AfbrekendeServer("""{"waarde":"$waarde"}""" + "\r\n\r\n").use { server ->
+            Logvanger(open = ALLES).use { jdk ->
+                Logvanger(open = ALLES + VERTX_MET_ANTWOORD, logger = { naam -> loggers.getLogger(naam) }).use { jboss ->
+                    assertThrows<RuntimeException> { QuarkusRestClientBuilder.newBuilder().baseUri(server.url).build(MagazijnClient::class.java).bericht("BSN:999990019", UUID.randomUUID()) }
+
+                    // De regel komt van de event loop, soms pas nadat de aanroeper zijn fout heeft. Komt hij niet, dan
+                    // bewijst deze canary niets en faalt hij hier.
+                    await().atMost(Duration.ofSeconds(5)).until { jboss.bronnenVan(herkenbareDelen(waarde)).isNotEmpty() }
+
+                    jboss.bronnenVan(herkenbareDelen(waarde)) to jdk.bronnenVan(herkenbareDelen(waarde))
+                }
+            }
+        }
+
+        val geklemd = QUARKUS_REST_MET_INVOER + REST_CLIENT_MET_ANTWOORD
+
+        assertEquals(VERTX_MET_ANTWOORD.toSet(), viaJboss)
+        assertTrue(geklemd.containsAll(viaJdk), "ongeklemde categorieën citeren het antwoord: ${viaJdk - geklemd.toSet()}")
+        VERTX_MET_ANTWOORD.forEach { categorie -> assertFalse(loggers.getLogger(categorie).isLoggable(Level.SEVERE), categorie) }
     }
 
     private fun aanmelding(ontvanger: String): String = """

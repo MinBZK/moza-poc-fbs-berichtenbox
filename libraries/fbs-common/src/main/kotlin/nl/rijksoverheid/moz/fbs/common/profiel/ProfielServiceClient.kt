@@ -2,6 +2,7 @@ package nl.rijksoverheid.moz.fbs.common.profiel
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties
 import com.fasterxml.jackson.core.JsonProcessingException
+import io.netty.handler.codec.PrematureChannelClosureException
 import jakarta.ws.rs.Consumes
 import jakarta.ws.rs.POST
 import jakarta.ws.rs.Path
@@ -41,11 +42,11 @@ interface ProfielServiceClient {
 
     /**
      * `@Retry` op transient I/O-fouten zodat een korte hapering of TCP-reset
-     * geen 503 naar de aanleveraar veroorzaakt. Alleen `ProcessingException`
-     * retryen: dat is het JAX-RS-wrapper-type voor connection-resets,
-     * read-timeouts en andere netwerk-fouten waar de upstream geen definitief
-     * antwoord op gaf. Een `WebApplicationException` (4xx/5xx) is een
-     * deterministisch upstream-antwoord en wordt NIET geretryed — anders zou
+     * geen storing voor de aanroeper wordt. Retryen op `ProcessingException`,
+     * het JAX-RS-wrapper-type voor connection-resets, read-timeouts en andere
+     * netwerk-fouten waar de upstream geen definitief antwoord op gaf, en op
+     * `PrematureChannelClosureException` (zie onderaan). Een `WebApplicationException` (4xx/5xx) is een
+     * deterministisch upstream-antwoord en wordt NIET geretryd — anders zou
      * elke onbekende ontvanger 3x worden opgevraagd (retry-storm) en zou een
      * 401/403 (auth-misser) onnodig pogingen veroorzaken op een upstream die
      * een rate-limit of token-lock kan triggeren.
@@ -57,6 +58,10 @@ interface ProfielServiceClient {
      * - `UnknownHostException` — DNS-miss = config-fout (verkeerde hostname of
      *   ontbrekende DNS-record); retry herhaalt dezelfde DNS-lookup en vertraagt
      *   de 503-response zonder zinvolle herstel-kans.
+     *
+     * Een antwoord dat in de headers afbreekt, komt als kale `PrematureChannelClosureException` en wordt
+     * ook geretryd. Breekt het in de body af, dan bewust niet: die `HttpClosedException` is dezelfde als
+     * van een antwoord dat stilviel, en elke poging daarvan duurt twee keer de read-timeout.
      */
     @POST
     @Path("/api/profielservice/v1/partij")
@@ -68,7 +73,7 @@ interface ProfielServiceClient {
     @Retry(
         maxRetries = 2,
         delay = 200,
-        retryOn = [ProcessingException::class],
+        retryOn = [ProcessingException::class, PrematureChannelClosureException::class],
         abortOn = [JsonProcessingException::class, UnknownHostException::class],
     )
     fun getPartij(partijRequest: PartijRequest): PartijResponse

@@ -7,6 +7,8 @@ import jakarta.ws.rs.Produces
 import jakarta.ws.rs.QueryParam
 import jakarta.ws.rs.core.HttpHeaders
 import jakarta.ws.rs.core.MediaType
+import nl.rijksoverheid.moz.fbs.common.StilstandClientOpties
+import org.eclipse.microprofile.rest.client.annotation.RegisterProvider
 import org.eclipse.microprofile.rest.client.inject.RegisterRestClient
 import java.time.Instant
 
@@ -16,6 +18,7 @@ import java.time.Instant
  * houdt deze client daaraan.
  */
 @RegisterRestClient(configKey = MagazijnClient.CONFIG)
+@RegisterProvider(MagazijnclientOpties::class)
 @Path("/q/beheerportaal/v1")
 interface MagazijnClient {
 
@@ -102,3 +105,5 @@ data class Magazijnhandeling(
     val betreft: String?,
     val uitkomst: String?,
 )
+
+class MagazijnclientOpties : StilstandClientOpties("quarkus.rest-client.${MagazijnClient.CONFIG}.read-timeout")

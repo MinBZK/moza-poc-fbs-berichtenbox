@@ -34,6 +34,7 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.CsvSource
 import org.junit.jupiter.params.provider.EnumSource
 import java.time.Instant
 import java.util.UUID
@@ -209,6 +210,24 @@ class ServiceCoverageTest {
         val id = UUID.randomUUID()
         seedBericht(id)
         stubMagazijnDetail(id, "")
+
+        given()
+            .header("X-Ontvanger", "BSN:999990019")
+            .header("X-Sessie", sessie)
+            .`when`()
+            .get("/api/v1/berichten/$id?magazijnId=${WireMockBackendsResource.OIN_A}")
+            .then()
+            .statusCode(502)
+    }
+
+    @ParameterizedTest
+    @CsvSource("204,", "200, null", "200, {}", "200, '{\"inhoud\":null}'")
+    fun `bericht-detail geeft 502 als het magazijn geen berichttekst levert`(status: Int, body: String?) {
+        val id = UUID.randomUUID()
+        seedBericht(id)
+        val antwoord = aResponse().withStatus(status).withHeader("Content-Type", "application/json")
+        body?.let(antwoord::withBody)
+        WireMockBackendsResource.magazijnA.stubFor(get(urlPathEqualTo("/api/v1/berichten/$id")).willReturn(antwoord))
 
         given()
             .header("X-Ontvanger", "BSN:999990019")
