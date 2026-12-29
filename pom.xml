@@ -76,7 +76,7 @@
         <logboekdataverwerking-wrapper.version>2.2.4</logboekdataverwerking-wrapper.version>
         <mockk.version>1.14.13</mockk.version>
         <jazzer-api.version>0.30.0</jazzer-api.version>
-        <wiremock.version>3.13.2</wiremock.version>
+        <wiremock.version>3.13.3</wiremock.version>
         <openapi-request-validator.version>3.0.0</openapi-request-validator.version>
         <!-- Gepind op 2.0.1: openapi-request-validator 3.0.0 is gecompileerd tegen
              json-schema-validator 2.0.1. Zonder deze pin wint WireMock's nabijere
