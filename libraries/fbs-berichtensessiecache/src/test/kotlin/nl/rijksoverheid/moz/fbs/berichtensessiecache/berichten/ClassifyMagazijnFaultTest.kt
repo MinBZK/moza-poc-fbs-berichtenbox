@@ -5,6 +5,7 @@ import io.mockk.mockk
 import io.quarkus.test.junit.QuarkusTest
 import io.quarkus.test.junit.TestProfile
 import io.smallrye.mutiny.TimeoutException
+import io.vertx.core.http.HttpClosedException
 import jakarta.ws.rs.ProcessingException
 import jakarta.ws.rs.WebApplicationException
 import jakarta.ws.rs.core.Response
@@ -147,6 +148,14 @@ class ClassifyMagazijnFaultTest {
     @Test
     fun `ProcessingException zonder cause = NETWORK`() {
         assertEquals(MagazijnFault.NETWORK, service.classifyMagazijnFault(ProcessingException("net")))
+    }
+
+    @Test
+    fun `een connection die tijdens het antwoord wegvalt = NETWORK, ook diep gewrapt`() {
+        val gesloten = HttpClosedException("Connection was closed")
+
+        assertEquals(MagazijnFault.NETWORK, service.classifyMagazijnFault(gesloten))
+        assertEquals(MagazijnFault.NETWORK, service.classifyMagazijnFault(RuntimeException(RuntimeException(gesloten))))
     }
 
     @Test

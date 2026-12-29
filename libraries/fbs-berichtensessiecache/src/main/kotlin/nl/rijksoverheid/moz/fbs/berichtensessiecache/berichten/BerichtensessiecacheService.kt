@@ -5,6 +5,7 @@ import io.smallrye.mutiny.Multi
 import io.smallrye.mutiny.Uni
 import io.quarkus.runtime.StartupEvent
 import io.smallrye.mutiny.infrastructure.Infrastructure
+import io.vertx.core.http.HttpClosedException
 import jakarta.annotation.PostConstruct
 import jakarta.enterprise.context.ApplicationScoped
 import jakarta.enterprise.event.Observes
@@ -1276,22 +1277,9 @@ internal class BerichtensessiecacheService(
             chain.bevatTimeout() -> MagazijnFault.TIMEOUT
             chain.hasCauseOf(JsonProcessingException::class.java) -> MagazijnFault.MALFORMED
             chain.hasCauseOf(ConnectException::class.java) -> MagazijnFault.NETWORK
-            webEx != null -> {
-                val status = webEx.response?.status ?: 0
-
-                when {
-                    status in 500..599 -> MagazijnFault.HTTP_5XX
-                    status >= 400 -> MagazijnFault.HTTP_4XX
-                    // Een 3xx die als fout terugkomt betekent dat de client de doorverwijzing
-                    // niet volgde: het magazijn staat op een ander adres dan wij kennen. Een
-                    // eigen fault i.p.v. HTTP_4XX, zodat het log de werkelijke oorzaak noemt —
-                    // een beheerder die dit ziet moet naar de magazijn-URL kijken, niet naar
-                    // een 4xx die er niet is.
-                    status in 300..399 -> MagazijnFault.HTTP_3XX
-                    // WAE zonder status = raw WAE("oeps") zonder Response → eigen-bug.
-                    else -> MagazijnFault.INTERNAL_BUG
-                }
-            }
+            // De connection viel weg tijdens het antwoord; de client geeft die van Vert.x kaal door.
+            chain.hasCauseOf(HttpClosedException::class.java) -> MagazijnFault.NETWORK
+            webEx != null -> faultVoorStatus(webEx.response?.status ?: 0)
             chain.hasCauseOf(ProcessingException::class.java) -> MagazijnFault.NETWORK
             // Annulering (bv. bij pod-shutdown of upstream-cancel) is geen magazijn-bug.
             // Zonder deze tak valt het in `else -> INTERNAL_BUG` en logt het errorf, wat
@@ -1301,17 +1289,30 @@ internal class BerichtensessiecacheService(
         }
     }
 
+    private fun faultVoorStatus(status: Int): MagazijnFault = when {
+        status in 500..599 -> MagazijnFault.HTTP_5XX
+        status >= 400 -> MagazijnFault.HTTP_4XX
+        // Een 3xx die als fout terugkomt betekent dat de client de doorverwijzing niet volgde: het
+        // magazijn staat op een ander adres dan wij kennen. Een eigen fault i.p.v. HTTP_4XX, zodat
+        // het log de werkelijke oorzaak noemt — een beheerder die dit ziet moet naar de
+        // magazijn-URL kijken, niet naar een 4xx die er niet is.
+        status in 300..399 -> MagazijnFault.HTTP_3XX
+        // WAE zonder status = raw WAE("oeps") zonder Response → eigen-bug.
+        else -> MagazijnFault.INTERNAL_BUG
+    }
+
     /**
      * De REST-client geeft een antwoord met een ander of geen mediatype als [ProcessingException]
      * zonder cause; elke echte verbindingsfout heeft er wel een. Dat magazijn is juist bereikbaar.
      */
     private fun netwerkfout(error: Throwable): String {
-        val verwerking = error.causeChain().findCauseOf<ProcessingException>()
+        val chain = error.causeChain()
+        val verwerking = chain.findCauseOf<ProcessingException>()
 
-        return if (verwerking != null && verwerking.cause == null) {
-            "gaf een antwoord dat niet te verwerken is (ander of geen mediatype?)"
-        } else {
-            "niet bereikbaar (network/processing)"
+        return when {
+            chain.hasCauseOf(HttpClosedException::class.java) -> "verbrak de verbinding vóór het einde van zijn antwoord"
+            verwerking != null && verwerking.cause == null -> "gaf een antwoord dat niet te verwerken is (ander of geen mediatype?)"
+            else -> "niet bereikbaar (network/processing)"
         }
     }
 

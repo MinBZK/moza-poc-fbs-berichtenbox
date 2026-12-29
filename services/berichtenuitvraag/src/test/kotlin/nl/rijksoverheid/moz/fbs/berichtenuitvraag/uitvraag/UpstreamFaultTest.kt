@@ -1,5 +1,6 @@
 package nl.rijksoverheid.moz.fbs.berichtenuitvraag.uitvraag
 
+import io.vertx.core.http.HttpClosedException
 import jakarta.ws.rs.ProcessingException
 import jakarta.ws.rs.WebApplicationException
 import org.jboss.logging.Logger
@@ -52,6 +53,15 @@ class UpstreamFaultTest {
     fun `een ProcessingException wordt 502`() {
         val ex = assertThrows<WebApplicationException> {
             mapUpstreamFout(log, "test") { throw ProcessingException("connect timeout") }
+        }
+
+        assertEquals(502, ex.response.status)
+    }
+
+    @Test
+    fun `een connection die tijdens het antwoord wegvalt wordt 502`() {
+        val ex = assertThrows<WebApplicationException> {
+            mapUpstreamFout(log, "test") { throw HttpClosedException("Connection was closed") }
         }
 
         assertEquals(502, ex.response.status)

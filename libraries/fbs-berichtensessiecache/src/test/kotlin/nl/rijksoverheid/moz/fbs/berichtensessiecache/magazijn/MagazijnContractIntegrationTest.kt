@@ -6,6 +6,7 @@ import com.fasterxml.jackson.module.kotlin.KotlinModule
 import com.github.tomakehurst.wiremock.client.WireMock.aResponse
 import com.github.tomakehurst.wiremock.client.WireMock.get
 import com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo
+import com.github.tomakehurst.wiremock.http.Fault
 import io.quarkus.test.common.QuarkusTestResource
 import io.quarkus.test.junit.QuarkusTest
 import io.quarkus.test.junit.TestProfile
@@ -292,6 +293,26 @@ class MagazijnContractIntegrationTest {
 
         assertTrue(events.any { it is MagazijnBevragingMislukt }, "$events")
         assertTrue("verwijst door (status=301)" in log, log)
+    }
+
+    @ParameterizedTest
+    @CsvSource(
+        "CONNECTION_RESET_BY_PEER, niet bereikbaar",
+        "EMPTY_RESPONSE, niet bereikbaar",
+        "RANDOM_DATA_THEN_CLOSE, niet bereikbaar",
+        "MALFORMED_RESPONSE_CHUNK, verbrak de verbinding vóór het einde van zijn antwoord",
+    )
+    fun `een magazijn dat de verbinding verbreekt telt als netwerkfout, niet als eigen fout`(fout: Fault, reden: String) {
+        WireMockMagazijnResource.serverA!!.stubFor(
+            get(urlPathEqualTo("/api/v1/berichten")).willReturn(aResponse().withStatus(200).withFault(fout)),
+        )
+        stubMinimaal(WireMockMagazijnResource.serverB!!, "b2c3d4e5-f6a7-8901-bcde-f12345678901")
+
+        val (events, log) = Logvanger().use { vanger -> ophaalEvents() to vanger.tekst() }
+
+        assertTrue(events.any { it is MagazijnBevragingMislukt && it.fout == MagazijnFoutStatus.FOUT }, "$events")
+        assertFalse("Onverwachte fout bij magazijn" in log, log)
+        assertTrue("(WireMock Magazijn A) $reden" in log, log)
     }
 
     @Test

@@ -1,6 +1,7 @@
 package nl.rijksoverheid.moz.fbs.berichtenuitvraag.uitvraag
 
 import com.github.tomakehurst.wiremock.client.WireMock.aResponse
+import com.github.tomakehurst.wiremock.client.WireMock.any
 import com.github.tomakehurst.wiremock.client.WireMock.get
 import com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor
 import com.github.tomakehurst.wiremock.client.WireMock.matchingJsonPath
@@ -8,6 +9,7 @@ import com.github.tomakehurst.wiremock.client.WireMock.notMatching
 import com.github.tomakehurst.wiremock.client.WireMock.patch as wmPatch
 import com.github.tomakehurst.wiremock.client.WireMock.patchRequestedFor
 import com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo
+import com.github.tomakehurst.wiremock.client.WireMock.urlPathMatching
 import com.github.tomakehurst.wiremock.client.WireMock.equalTo as wmEqualTo
 import com.github.tomakehurst.wiremock.http.Fault
 import io.quarkus.test.common.QuarkusTestResource
@@ -31,6 +33,8 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.EnumSource
 import java.time.Instant
 import java.util.UUID
 import nl.rijksoverheid.moz.fbs.berichtensessiecache.berichten.Volledigheid
@@ -357,6 +361,29 @@ class ServiceCoverageTest {
             .get("/api/v1/berichten/$berichtId/bijlagen/$bijlageId?magazijnId=${WireMockBackendsResource.OIN_A}")
             .then()
             .statusCode(502)
+    }
+
+    @ParameterizedTest
+    @EnumSource(Fault::class)
+    fun `een magazijn dat de verbinding verbreekt geeft bij elke aanroep 502`(fout: Fault) {
+        val id = UUID.randomUUID()
+        val pad = "/api/v1/berichten/$id"
+        val magazijn = "?magazijnId=${WireMockBackendsResource.OIN_A}"
+        seedBericht(id)
+        WireMockBackendsResource.magazijnA.stubFor(
+            any(urlPathMatching("$pad.*")).willReturn(aResponse().withStatus(200).withFault(fout)),
+        )
+
+        fun verzoek() = given().header("X-Ontvanger", "BSN:999990019").header("X-Sessie", sessie)
+
+        val statussen = mapOf(
+            "detail" to verzoek().get(pad + magazijn).statusCode(),
+            "bijlage" to verzoek().get("$pad/bijlagen/${UUID.randomUUID()}$magazijn").statusCode(),
+            "patch" to verzoek().contentType("application/merge-patch+json").body("""{"status":"gelezen"}""").patch(pad + magazijn).statusCode(),
+            "delete" to verzoek().delete(pad + magazijn).statusCode(),
+        )
+
+        assertEquals(statussen.mapValues { 502 }, statussen)
     }
 
     @Test

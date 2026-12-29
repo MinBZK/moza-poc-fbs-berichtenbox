@@ -1,5 +1,6 @@
 package nl.rijksoverheid.moz.fbs.berichtenuitvraag.uitvraag
 
+import io.vertx.core.http.HttpClosedException
 import jakarta.ws.rs.ProcessingException
 import jakarta.ws.rs.WebApplicationException
 import jakarta.ws.rs.core.Response
@@ -42,10 +43,17 @@ internal inline fun <T> mapUpstreamFout(log: Logger, context: String, block: () 
 
         throw upstreamBadGateway(context)
     } catch (e: ProcessingException) {
-        log.errorf(Foutspoor.van(e), "%s: upstream transport-fout → 502", context)
-
-        throw upstreamBadGateway(context)
+        throw transportfout(log, context, e)
+    } catch (e: HttpClosedException) {
+        // De connection viel weg tijdens het antwoord; de client geeft die van Vert.x kaal door.
+        throw transportfout(log, context, e)
     }
+
+internal fun transportfout(log: Logger, context: String, e: RuntimeException): WebApplicationException {
+    log.errorf(Foutspoor.van(e), "%s: upstream transport-fout → 502", context)
+
+    return upstreamBadGateway(context)
+}
 
 /**
  * Allowlist-predicaat: `true` = upstream-storing (→ 502), `false` = propageerbare
