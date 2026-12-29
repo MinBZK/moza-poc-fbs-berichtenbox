@@ -9,6 +9,8 @@ import nl.rijksoverheid.moz.fbs.berichtensessiecache.sessie.StartUitkomst
 import nl.rijksoverheid.moz.fbs.berichtensessiecache.sessie.VeegKandidaat
 import nl.rijksoverheid.moz.fbs.kern.identificatie.Bsn
 import nl.rijksoverheid.moz.fbs.kern.identificatie.Identificatienummer
+import nl.rijksoverheid.moz.fbs.testhulp.Logvanger
+import nl.rijksoverheid.moz.fbs.testhulp.herkenbareDelen
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -261,16 +263,21 @@ class SessieVolgerTest {
     fun `een leesfout op een gewijzigd bericht breekt de stream af`() {
         val falendeCache = object : BerichtenCache by cache {
             override fun getById(sleutel: BerichtSleutel, ontvanger: Identificatienummer): Uni<Bericht?> =
-                Uni.createFrom().failure(IllegalStateException("redis weg"))
+                Uni.createFrom().failure(IllegalStateException("onleesbaar: 999993653"))
         }
         val volgerMetFout = SessieVolger(falendeCache, aanmeldingen, sessies, HARTSLAG, MAX_DUUR, LEES_TIMEOUT)
         startSessie(ontvanger)
         val volgend = volgerMetFout.volg(ontvanger, SESSIE).subscribe().withSubscriber(AssertSubscriber.create(Long.MAX_VALUE))
         volgend.wachtTot { it.isNotEmpty() }
 
-        volger.meld(ontvanger, BerichtSleutel("00000001003214345000", UUID.randomUUID()), Berichtwijziging.GEWIJZIGD).await().indefinitely()
+        val log = Logvanger().use { vanger ->
+            volger.meld(ontvanger, BerichtSleutel("00000001003214345000", UUID.randomUUID()), Berichtwijziging.GEWIJZIGD).await().indefinitely()
+            volgend.awaitFailure()
+            vanger.tekst()
+        }
 
-        volgend.awaitFailure()
+        assertTrue("Gemeld bericht niet te lezen" in log, log)
+        herkenbareDelen("999993653").forEach { deel -> assertFalse(deel in log, "'$deel' in: $log") }
         wachtTotAfgemeld(BerichtenCache.cacheKey(ontvanger))
     }
 

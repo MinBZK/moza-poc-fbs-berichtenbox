@@ -8,6 +8,7 @@ import io.smallrye.mutiny.subscription.Cancellable
 import io.smallrye.mutiny.subscription.MultiEmitter
 import jakarta.enterprise.context.ApplicationScoped
 import nl.rijksoverheid.moz.fbs.berichtensessiecache.sessie.SessieRegister
+import nl.rijksoverheid.moz.fbs.kern.exception.Foutspoor
 import nl.rijksoverheid.moz.fbs.kern.identificatie.Identificatienummer
 import org.eclipse.microprofile.config.inject.ConfigProperty
 import org.jboss.logging.Logger
@@ -100,7 +101,7 @@ internal class SessieVolger(
                 .subscribe().with(
                     { gebeurtenis -> gebeurtenis?.let { emitter.emit(it) } },
                     { fout ->
-                        log.warnf(fout, "Gemeld bericht niet te lezen; gevolgde sessie afgebroken")
+                        log.warnf(Foutspoor.van(fout), "Gemeld bericht niet te lezen; gevolgde sessie afgebroken")
                         emitter.fail(fout)
                     },
                 )

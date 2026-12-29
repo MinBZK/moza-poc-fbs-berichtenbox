@@ -29,6 +29,7 @@ import nl.rijksoverheid.moz.fbs.berichtensessiecache.magazijn.MagazijnResult
 import nl.rijksoverheid.moz.fbs.berichtensessiecache.magazijn.circuitActieVoor
 import nl.rijksoverheid.moz.fbs.berichtensessiecache.sessie.ALERT_OPRUIMEN_NA_SCHRIJVEN
 import nl.rijksoverheid.moz.fbs.berichtensessiecache.sessie.SessieRegister
+import nl.rijksoverheid.moz.fbs.kern.exception.Foutspoor
 import nl.rijksoverheid.moz.fbs.kern.identificatie.Identificatienummer
 import nl.rijksoverheid.moz.fbs.common.profiel.ProfielServiceFoutException
 import org.eclipse.microprofile.config.inject.ConfigProperty
@@ -1304,26 +1305,40 @@ internal class BerichtensessiecacheService(
         }
     }
 
-    /** Log-level differentieert eigen-bug (errorf) van transient upstream (warnf) voor alert-routing. */
-    private fun logMagazijnFault(error: Throwable, magazijnId: String, naam: String?, fault: MagazijnFault) {
+    /**
+     * Log-level differentieert eigen-bug (errorf) van transient upstream (warnf) voor alert-routing.
+     *
+     * De fout gaat als [Foutspoor] de log in: de melding van Jackson citeert het antwoord van het
+     * magazijn, en daarin staan de ontvanger en het onderwerp van berichten.
+     */
+    internal fun logMagazijnFault(error: Throwable, magazijnId: String, naam: String?, fault: MagazijnFault) {
+        val spoor = Foutspoor.van(error)
+        val status = error.causeChain().findCauseOf<WebApplicationException>()?.response?.status
+
         when (fault) {
             MagazijnFault.TIMEOUT ->
-                log.warnf(error, "Magazijn %s (%s) timeout", magazijnId, naam)
+                log.warnf(spoor, "Magazijn %s (%s) timeout", magazijnId, naam)
             MagazijnFault.MALFORMED ->
-                log.errorf(error, "Magazijn %s (%s) leverde onleesbare JSON-respons (schema-drift?)", magazijnId, naam)
+                log.errorf(spoor, "Magazijn %s (%s) leverde onleesbare JSON-respons (schema-drift?)", magazijnId, naam)
             MagazijnFault.OVERFLOW ->
                 // ErrorF voor alert-routing: een contractbreuk die een beheerder moet zien.
-                log.errorf(error, "Magazijn %s (%s) leverde een pagina groter dan gevraagd", magazijnId, naam)
+                log.errorf(spoor, "Magazijn %s (%s) leverde een pagina groter dan gevraagd", magazijnId, naam)
             MagazijnFault.HTTP_5XX ->
-                log.warnf(error, "Magazijn %s (%s) 5xx", magazijnId, naam)
+                log.warnf(spoor, "Magazijn %s (%s) 5xx (status=%s)", magazijnId, naam, status)
             MagazijnFault.HTTP_4XX ->
-                log.errorf(error, "Magazijn %s (%s) 4xx — configuratie/auth-fout", magazijnId, naam)
+                log.errorf(spoor, "Magazijn %s (%s) 4xx (status=%s) — configuratie/auth-fout", magazijnId, naam, status)
             // Eigen tak, niet samengevoegd met 4xx: wie dit ziet moet de magazijn-URL in het
             // register nakijken, niet naar rechten of een verkeerd pad zoeken.
             MagazijnFault.HTTP_3XX ->
-                log.errorf(error, "Magazijn %s (%s) verwijst door — geconfigureerde URL wijst niet naar het magazijn", magazijnId, naam)
+                log.errorf(
+                    spoor,
+                    "Magazijn %s (%s) verwijst door (status=%s) — geconfigureerde URL wijst niet naar het magazijn",
+                    magazijnId,
+                    naam,
+                    status,
+                )
             MagazijnFault.NETWORK ->
-                log.warnf(error, "Magazijn %s (%s) niet bereikbaar (network/processing)", magazijnId, naam)
+                log.warnf(spoor, "Magazijn %s (%s) niet bereikbaar (network/processing)", magazijnId, naam)
             // Bewust overgeslagen door de circuit breaker — geen echte call-fout. Het CIRCUIT_OPEN-
             // pad logt zelf op debug; deze tak is een vangnet mocht een CIRCUIT_OPEN onverwacht
             // via classifyMagazijnFault binnenkomen (kan niet, maar houdt de when exhaustief).
@@ -1332,9 +1347,9 @@ internal class BerichtensessiecacheService(
             // Bulkhead-saturatie: warnf (capaciteits-/load-signaal voor ops), geen errorf — het is
             // geen eigen-bug maar een overload-conditie.
             MagazijnFault.OVERBELAST ->
-                log.warnf(error, "Aggregatie-bulkhead bleef vol; magazijn %s (%s) niet bevraagd (OVERBELAST)", magazijnId, naam)
+                log.warnf(spoor, "Aggregatie-bulkhead bleef vol; magazijn %s (%s) niet bevraagd (OVERBELAST)", magazijnId, naam)
             MagazijnFault.INTERNAL_BUG ->
-                log.errorf(error, "Onverwachte fout bij magazijn %s (%s) (cause=%s)", magazijnId, naam, error.javaClass.simpleName)
+                log.errorf(spoor, "Onverwachte fout bij magazijn %s (%s) (cause=%s)", magazijnId, naam, error.javaClass.simpleName)
         }
     }
 }

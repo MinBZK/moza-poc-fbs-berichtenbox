@@ -21,6 +21,8 @@ import nl.rijksoverheid.moz.fbs.berichtensessiecache.berichten.MagazijnStatus
 import nl.rijksoverheid.moz.fbs.berichtensessiecache.berichten.OphalenFout
 import nl.rijksoverheid.moz.fbs.berichtensessiecache.berichten.OphalenGereed
 import nl.rijksoverheid.moz.fbs.kern.identificatie.Bsn
+import nl.rijksoverheid.moz.fbs.testhulp.Logvanger
+import nl.rijksoverheid.moz.fbs.testhulp.herkenbareDelen
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
@@ -242,6 +244,26 @@ class MagazijnContractIntegrationTest {
             "Verwacht een FOUT-event voor het magazijn zonder berichten-veld, maar kreeg: $events",
         )
         assertTrue(events.any { it is OphalenGereed })
+    }
+
+    // Jackson zet het stuk antwoord dat niet paste in zijn melding, en in een berichtenlijst staan
+    // de ontvanger en het onderwerp.
+    @Test
+    fun `een onleesbaar magazijnantwoord is mislukt, zonder het antwoord in de log`() {
+        WireMockMagazijnResource.serverA!!.stubFor(
+            get(urlPathEqualTo("/api/v1/berichten")).willReturn(
+                aResponse().withStatus(200).withHeader("Content-Type", "application/json")
+                    .withBody("""{"berichten": [{"berichtId": "Aanslag voor $ontvangerWaarde", "onderwerp": Dwangsom$ontvangerWaarde}]}"""),
+            ),
+        )
+        stubMinimaal(WireMockMagazijnResource.serverB!!, "b2c3d4e5-f6a7-8901-bcde-f12345678901")
+
+        val (events, log) = Logvanger().use { vanger -> ophaalEvents() to vanger.tekst() }
+
+        assertTrue(events.any { it is MagazijnBevragingMislukt }, "$events")
+        assertTrue("leverde onleesbare JSON-respons" in log, log)
+        assertTrue("com.fasterxml.jackson" in log, "het type van de oorzaak hoort in het spoor: $log")
+        (herkenbareDelen(ontvangerWaarde) + listOf("Aanslag", "Dwangsom")).forEach { deel -> assertFalse(deel in log, "'$deel' in: $log") }
     }
 
     @Test

@@ -1,5 +1,6 @@
 package nl.rijksoverheid.moz.fbs.berichtenuitvraag.uitvraag
 
+import com.fasterxml.jackson.core.JsonParseException
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
@@ -17,8 +18,12 @@ import nl.rijksoverheid.moz.fbs.berichtenuitvraag.api.model.BerichtStatus
 import nl.rijksoverheid.moz.fbs.common.exception.FbsFoutException
 import nl.rijksoverheid.moz.fbs.common.exception.Foutcode
 import nl.rijksoverheid.moz.fbs.kern.identificatie.Bsn
+import nl.rijksoverheid.moz.fbs.testhulp.Logvanger
+import nl.rijksoverheid.moz.fbs.testhulp.herkenbareDelen
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
@@ -201,6 +206,31 @@ class BerichtBeheerServiceTest {
 
         assertEquals(Response.Status.BAD_REQUEST.statusCode, ex.response.status)
         verify(exactly = 0) { sessiecache.verwijder(ontvangerId, any(), any()) }
+    }
+
+    // De oorzaak van een cachefout kan een Jackson-fout zijn, en die citeert het bericht uit de cache.
+    @ParameterizedTest
+    @ValueSource(booleans = [true, false])
+    fun `een cachefout na een geslaagde wijziging komt zonder zijn oorzaak in de log`(storing: Boolean) {
+        val oorzaak = JsonParseException(null, "onleesbaar: 999990019")
+        val fout = if (storing) {
+            SessiecacheException.Onbereikbaar("Cache niet bereikbaar.", oorzaak)
+        } else {
+            SessiecacheException.OngeldigeInvoer("Bericht afgewezen.", oorzaak)
+        }
+
+        every { sessiecache.werkBerichtBij(any(), any(), any(), any(), any()) } throws fout
+        every { sessiecache.verwijder(any(), any(), any()) } throws fout
+
+        val log = Logvanger().use { vanger ->
+            assertThrows(WebApplicationException::class.java) { service.patch(ontvanger, id, magazijnId, patch) }
+            assertThrows(WebApplicationException::class.java) { service.verwijder(ontvanger, id, magazijnId) }
+            vanger.tekst()
+        }
+
+        listOf("cache-PATCH", "cache-DELETE").forEach { regel -> assertTrue(regel in log, log) }
+        assertTrue(JsonParseException::class.java.name in log, log)
+        herkenbareDelen("999990019").forEach { deel -> assertFalse(deel in log, "'$deel' in: $log") }
     }
 
     @Test

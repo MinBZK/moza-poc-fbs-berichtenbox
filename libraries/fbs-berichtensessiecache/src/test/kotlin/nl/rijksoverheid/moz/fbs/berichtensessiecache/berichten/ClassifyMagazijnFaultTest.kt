@@ -16,12 +16,15 @@ import nl.rijksoverheid.moz.fbs.berichtensessiecache.magazijn.MagazijnPaginaLeze
 import nl.rijksoverheid.moz.fbs.berichtensessiecache.magazijn.MagazijnResolver
 import nl.rijksoverheid.moz.fbs.berichtensessiecache.sessie.SessieRegister
 import nl.rijksoverheid.moz.fbs.berichtensessiecache.magazijn.MagazijnResponseOverflow
+import nl.rijksoverheid.moz.fbs.testhulp.Logvanger
+import nl.rijksoverheid.moz.fbs.testhulp.herkenbareDelen
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.EnumSource
 import org.junit.jupiter.params.provider.ValueSource
 
 /**
@@ -49,6 +52,33 @@ class ClassifyMagazijnFaultTest {
         sessies = mockk<SessieRegister>(),
         aggregationLockTtl = java.time.Duration.ofMinutes(2),
     ).also { it.valideerTimeouts() }
+
+    @ParameterizedTest
+    @EnumSource(MagazijnFault::class)
+    internal fun `geen enkele fout zet zijn melding in de log`(fault: MagazijnFault) {
+        val fout = ProcessingException("antwoord voor 999993653", IllegalStateException("oorzaak 999993653"))
+
+        val log = Logvanger().use { vanger ->
+            service.logMagazijnFault(fout, "00000001823288444000", "Magazijn A", fault)
+            vanger.tekst()
+        }
+
+        assertTrue("00000001823288444000" in log, log)
+        herkenbareDelen("999993653").forEach { deel -> assertFalse(deel in log, "'$deel' in: $log") }
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = [301, 403, 503])
+    fun `een http-fout noemt de status in de log`(status: Int) {
+        val fout = WebApplicationException(Response.status(status).build())
+
+        val log = Logvanger().use { vanger ->
+            service.logMagazijnFault(fout, "00000001823288444000", "Magazijn A", service.classifyMagazijnFault(fout))
+            vanger.tekst()
+        }
+
+        assertTrue("(status=$status)" in log, log)
+    }
 
     @Test
     fun `TimeoutException direct = TIMEOUT`() {

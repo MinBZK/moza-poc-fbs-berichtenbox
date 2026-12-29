@@ -27,6 +27,7 @@ import nl.rijksoverheid.moz.fbs.berichtensessiecache.sessie.SessieRegister
 import nl.rijksoverheid.moz.fbs.berichtensessiecache.sessie.SessieStart
 import nl.rijksoverheid.moz.fbs.berichtensessiecache.sessie.StartUitkomst
 import nl.rijksoverheid.moz.fbs.berichtensessiecache.sessie.VeegKandidaat
+import nl.rijksoverheid.moz.fbs.kern.exception.Foutspoor
 import nl.rijksoverheid.moz.fbs.kern.identificatie.Identificatienummer
 import nl.rijksoverheid.moz.fbs.kern.identificatie.Oin
 import nl.rijksoverheid.moz.fbs.magazijnregister.Magazijnregister
@@ -479,7 +480,8 @@ internal class BlockingSessiecache(
             SessiecacheException.Onbereikbaar("Nieuwe berichten volgen kan nu niet. Probeer het straks opnieuw.", e)
         }
         else -> {
-            log.errorf(e, "Cache-operatie mislukt")
+            // Een Redis-fout kan de zoekvraag citeren, en daarin staat de ontvanger.
+            log.errorf(Foutspoor.van(e), "Cache-operatie mislukt")
             SessiecacheException.Onbereikbaar("Cache niet bereikbaar.", e)
         }
     }

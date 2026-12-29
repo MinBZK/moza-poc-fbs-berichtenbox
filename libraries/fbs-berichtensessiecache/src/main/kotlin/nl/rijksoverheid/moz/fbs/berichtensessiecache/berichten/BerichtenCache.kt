@@ -15,6 +15,7 @@ import jakarta.annotation.PostConstruct
 import jakarta.enterprise.context.ApplicationScoped
 import nl.rijksoverheid.moz.fbs.berichtensessiecache.sessie.SessieConfig
 import nl.rijksoverheid.moz.fbs.berichtensessiecache.sessie.dataTtl
+import nl.rijksoverheid.moz.fbs.kern.exception.Foutspoor
 import nl.rijksoverheid.moz.fbs.kern.identificatie.Identificatienummer
 import nl.rijksoverheid.moz.fbs.kern.identificatie.IdentificatienummerType
 import org.eclipse.microprofile.config.inject.ConfigProperty
@@ -461,7 +462,7 @@ internal class RedisBerichtenCache(
             .onFailure(com.fasterxml.jackson.core.JsonProcessingException::class.java)
                 .invoke { _ -> /* al gelogd hierboven, geen dubbele log */ }
             .onFailure { ex -> ex !is com.fasterxml.jackson.core.JsonProcessingException }
-                .invoke { e -> log.errorf(e, "Redis getPage mislukt voor key=%s, page=%d", key, page) }
+                .invoke { e -> log.errorf(Foutspoor.van(e), "Redis getPage mislukt voor key=%s, page=%d", key, page) }
     }
 
     private fun getPageFiltered(cacheKey: String, page: Int, pageSize: Int, ontvanger: Identificatienummer, afzender: String?, map: String?): Uni<BerichtenPagina?> {
@@ -494,7 +495,7 @@ internal class RedisBerichtenCache(
             }
             // afzender is user-input zonder spec-pattern in alle gevallen (zie OpenAPI);
             // .length voorkomt log-injectie via CRLF in een rogue query-param.
-            .onFailure().invoke { e -> log.errorf(e, "RediSearch getPageFiltered mislukt (key=%s, afzender.length=%d, map.length=%d)", cacheKey, afzender?.length ?: 0, map?.length ?: 0) }
+            .onFailure().invoke { e -> log.errorf(Foutspoor.van(e), "RediSearch getPageFiltered mislukt (key=%s, afzender.length=%d, map.length=%d)", cacheKey, afzender?.length ?: 0, map?.length ?: 0) }
     }
 
     override fun search(ontvanger: Identificatienummer, q: String, page: Int, pageSize: Int, afzender: String?, map: String?): Uni<BerichtenPagina> {
@@ -522,10 +523,10 @@ internal class RedisBerichtenCache(
             // q.length i.p.v. q-waarde: q is user-controlled (RediSearch-query) en zou
             // log-injectie via CRLF kunnen veroorzaken.
             .onFailure(CacheCorruptedException::class.java).invoke { e ->
-                log.errorf(e, "Cache-document corrupt bij search (key=%s, q.length=%d)", cacheKey, q.length)
+                log.errorf(Foutspoor.van(e), "Cache-document corrupt bij search (key=%s, q.length=%d)", cacheKey, q.length)
             }
             .onFailure { it !is CacheCorruptedException }.invoke { e ->
-                log.errorf(e, "RediSearch query mislukt (key=%s, q.length=%d)", cacheKey, q.length)
+                log.errorf(Foutspoor.van(e), "RediSearch query mislukt (key=%s, q.length=%d)", cacheKey, q.length)
             }
     }
 
@@ -547,7 +548,7 @@ internal class RedisBerichtenCache(
                 val bericht = hashToBericht(fields)
                 if (bericht.ontvanger != ontvanger) null else bericht
             }
-            .onFailure().invoke { e -> log.errorf(e, "Redis getById mislukt voor %s", sleutel) }
+            .onFailure().invoke { e -> log.errorf(Foutspoor.van(e), "Redis getById mislukt voor %s", sleutel) }
     }
 
     private fun berichtToHash(bericht: Bericht): Map<String, String> = buildMap {
@@ -737,7 +738,7 @@ internal class RedisBerichtenCache(
             .onFailure().invoke { e ->
                 // Contentie is al op warn gelogd en is geen echte storing; alleen
                 // overige fouten als error loggen.
-                if (e !is CacheContentieException) log.errorf(e, "Redis update mislukt voor %s", sleutel)
+                if (e !is CacheContentieException) log.errorf(Foutspoor.van(e), "Redis update mislukt voor %s", sleutel)
             }
     }
 
@@ -949,7 +950,7 @@ internal class RedisBerichtenCache(
                         .chain { _ -> schrijfTombstone(sleutel, ontvanger) }
                 }
             }
-            .onFailure().invoke { e -> log.errorf(e, "Redis delete mislukt voor %s", sleutel) }
+            .onFailure().invoke { e -> log.errorf(Foutspoor.van(e), "Redis delete mislukt voor %s", sleutel) }
     }
 
     override fun isVerwijderdVoor(sleutel: BerichtSleutel, ontvanger: Identificatienummer): Uni<Boolean> =

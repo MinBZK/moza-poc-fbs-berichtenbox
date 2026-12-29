@@ -789,9 +789,14 @@ class BlockingSessiecacheTest {
     @Test
     fun `onverwachte fout geeft Onbereikbaar`() {
         every { service.getAggregationStatus(ontvanger) } returns
-            Uni.createFrom().failure(IllegalStateException("redis connection reset"))
+            Uni.createFrom().failure(IllegalStateException("Syntax error near ${ontvanger.waarde}"))
 
-        assertThrows<SessiecacheException.Onbereikbaar> { facade.lijst(ontvanger) }
+        val regels = vangLog(BlockingSessiecache::class.java) {
+            assertThrows<SessiecacheException.Onbereikbaar> { facade.lijst(ontvanger) }
+        }
+
+        assertTrue(regels.any { "Cache-operatie mislukt" in it }, "$regels")
+        regels.forEach { regel -> assertFalse(ontvanger.waarde in regel, "ontvanger in de log: $regel") }
     }
 
     @Test

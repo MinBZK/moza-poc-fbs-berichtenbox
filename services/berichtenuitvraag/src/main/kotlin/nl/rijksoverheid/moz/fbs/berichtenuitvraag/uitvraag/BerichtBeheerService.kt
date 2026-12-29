@@ -9,6 +9,7 @@ import nl.rijksoverheid.moz.fbs.berichtenuitvraag.api.model.Bericht
 import nl.rijksoverheid.moz.fbs.berichtenuitvraag.api.model.BerichtPatch
 import nl.rijksoverheid.moz.fbs.common.exception.FbsFoutException
 import nl.rijksoverheid.moz.fbs.common.exception.Foutcode
+import nl.rijksoverheid.moz.fbs.kern.exception.Foutspoor
 import nl.rijksoverheid.moz.fbs.kern.identificatie.Identificatienummer
 import org.jboss.logging.Logger
 import java.util.UUID
@@ -79,12 +80,12 @@ class BerichtBeheerService(
                 // desyncen tot de volgende ophaalronde of het einde van de laatste sessie — dezelfde
                 // operationele impact als een storing-desync, dus géén stille warnf maar een
                 // alertbare errorf. Status propageert.
-                log.errorf(e, "%s cache-PATCH niet-storing ná geslaagde magazijn-PATCH; magazijn↔cache stale tot de volgende ophaalronde of het einde van de laatste sessie. berichtId=%s magazijnId=%s", ALERT_CACHE_DESYNC, berichtId, magazijnId)
+                log.errorf(Foutspoor.van(e), "%s cache-PATCH niet-storing ná geslaagde magazijn-PATCH; magazijn↔cache stale tot de volgende ophaalronde of het einde van de laatste sessie. berichtId=%s magazijnId=%s", ALERT_CACHE_DESYNC, berichtId, magazijnId)
 
                 throw e.naApiFout()
             }
 
-            log.errorf(e, "cache-PATCH storing na geslaagde magazijn-PATCH; invalidate volgt. berichtId=%s magazijnId=%s", berichtId, magazijnId)
+            log.errorf(Foutspoor.van(e), "cache-PATCH storing na geslaagde magazijn-PATCH; invalidate volgt. berichtId=%s magazijnId=%s", berichtId, magazijnId)
             invalideerCacheNaMagazijnWrite(ontvangerId, magazijnId, berichtId)
             throw badGateway(e)
         }
@@ -124,12 +125,12 @@ class BerichtBeheerService(
             sessiecache.verwijder(ontvangerId, magazijnId, berichtId)
         } catch (e: SessiecacheException) {
             if (!e.isStoring()) {
-                log.errorf(e, "%s cache-DELETE niet-storing ná geslaagde magazijn-DELETE; magazijn↔cache stale tot de volgende ophaalronde of het einde van de laatste sessie. berichtId=%s magazijnId=%s", ALERT_CACHE_DESYNC, berichtId, magazijnId)
+                log.errorf(Foutspoor.van(e), "%s cache-DELETE niet-storing ná geslaagde magazijn-DELETE; magazijn↔cache stale tot de volgende ophaalronde of het einde van de laatste sessie. berichtId=%s magazijnId=%s", ALERT_CACHE_DESYNC, berichtId, magazijnId)
 
                 throw e.naApiFout()
             }
 
-            log.errorf(e, "cache-DELETE storing na geslaagde magazijn-DELETE; invalidate volgt. berichtId=%s magazijnId=%s", berichtId, magazijnId)
+            log.errorf(Foutspoor.van(e), "cache-DELETE storing na geslaagde magazijn-DELETE; invalidate volgt. berichtId=%s magazijnId=%s", berichtId, magazijnId)
             invalideerCacheNaMagazijnWrite(ontvangerId, magazijnId, berichtId)
             throw badGateway(e)
         }
@@ -145,7 +146,7 @@ class BerichtBeheerService(
             // is i.p.v. te verdrinken in warnings. Vooraan een stabiele marker zodat de Loki-alert-
             // rule daarop ankert i.p.v. op de (vertaalbare) proza. Pak bij de volgende
             // project-brede metric-toevoeging een echte counter op.
-            log.errorf(e, "%s compensatie-invalidate faalde ná cache-write-faal; cache stale tot de volgende ophaalronde of het einde van de laatste sessie. berichtId=%s magazijnId=%s", ALERT_CACHE_DESYNC, berichtId, magazijnId)
+            log.errorf(Foutspoor.van(e), "%s compensatie-invalidate faalde ná cache-write-faal; cache stale tot de volgende ophaalronde of het einde van de laatste sessie. berichtId=%s magazijnId=%s", ALERT_CACHE_DESYNC, berichtId, magazijnId)
         }
     }
 
