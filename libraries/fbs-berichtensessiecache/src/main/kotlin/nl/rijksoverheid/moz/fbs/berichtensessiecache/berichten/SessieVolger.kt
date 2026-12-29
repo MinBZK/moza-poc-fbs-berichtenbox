@@ -101,10 +101,10 @@ internal class SessieVolger(
                 .subscribe().with(
                     { gebeurtenis -> gebeurtenis?.let { emitter.emit(it) } },
                     { fout ->
-                        // De melding van deze fout is vast en noemt alleen het veld.
-                        val veld = (fout as? CacheCorruptedException)?.message ?: "geen onleesbaar veld"
+                        // Alleen de melding van CacheCorruptedException is vast; elke andere kan het bericht citeren.
+                        val reden = (fout as? CacheCorruptedException)?.message ?: "geen onleesbaar veld"
 
-                        log.warnf(Foutspoor.van(fout), "Gemeld bericht niet te lezen (%s); gevolgde sessie afgebroken", veld)
+                        log.warnf(Foutspoor.van(fout), "Gemeld bericht niet te lezen (%s); gevolgde sessie afgebroken", reden)
                         emitter.fail(fout)
                     },
                 )

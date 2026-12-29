@@ -27,7 +27,6 @@ import org.junit.jupiter.params.provider.Arguments
 import org.junit.jupiter.params.provider.MethodSource
 import kotlin.reflect.KClass
 import nl.rijksoverheid.moz.fbs.testhulp.Logvanger
-import nl.rijksoverheid.moz.fbs.testhulp.herkenbareDelen
 
 /**
  * Coverage voor [OphalenSseResource]: het endpoint is jaxrs-spec-extern en wordt

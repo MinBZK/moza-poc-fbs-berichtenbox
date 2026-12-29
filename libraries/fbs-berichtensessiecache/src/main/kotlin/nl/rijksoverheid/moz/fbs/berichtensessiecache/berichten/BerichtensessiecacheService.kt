@@ -1029,7 +1029,7 @@ internal class BerichtensessiecacheService(
                     )
                 } else {
                     log.fatalf(
-                        e,
+                        Foutspoor.van(e),
                         "[ALERT cache_doublefail] (errorId=%s) Cache-write FAIL/FAIL (key=%s, berichten=%d, geslaagd=%d, mislukt=%d, nietOpgehaald=%d): Redis onbruikbaar voor sessie, lock leunt op TTL",
                         errorId, ronde.cacheKey, alleBerichten.size,
                         tellers.geslaagd.get(), tellers.mislukt.get(), tellers.nietOpgehaald.get(),
@@ -1168,7 +1168,7 @@ internal class BerichtensessiecacheService(
             // — zonder dit pad zou een Profiel-/resolver-fout + Redis-cleanup-fail
             // onder de radar blijven van de log-aggregator-rules.
             log.fatalf(
-                cleanupEx,
+                Foutspoor.van(cleanupEx),
                 "[ALERT cache_doublefail] Lock-cleanup na fout mislukt (errorId=%s) voor key=%s: %s — lock leunt op TTL",
                 errorId,
                 ronde.cacheKey,
@@ -1287,12 +1287,6 @@ internal class BerichtensessiecacheService(
                     // eigen fault i.p.v. HTTP_4XX, zodat het log de werkelijke oorzaak noemt —
                     // een beheerder die dit ziet moet naar de magazijn-URL kijken, niet naar
                     // een 4xx die er niet is.
-                    //
-                    // LET OP: de REST-client maakt vandaag pas een WebApplicationException vanaf
-                    // status 400, dus via het echte magazijn-pad komt een 301 hier niet aan — die
-                    // strandt eerder op het parsen van de redirect-body en wordt MALFORMED. Deze
-                    // tak is de vangnet-kant van de classificatie; hem sluitend maken vraagt een
-                    // eigen ResponseExceptionMapper op MagazijnClient. TODO(MinBZK/MijnOverheidZakelijk#870)
                     status in 300..399 -> MagazijnFault.HTTP_3XX
                     // WAE zonder status = raw WAE("oeps") zonder Response → eigen-bug.
                     else -> MagazijnFault.INTERNAL_BUG
@@ -1308,14 +1302,14 @@ internal class BerichtensessiecacheService(
     }
 
     /**
-     * De REST-client geeft een antwoord met een ander mediatype dan JSON als [ProcessingException]
+     * De REST-client geeft een antwoord met een ander of geen mediatype als [ProcessingException]
      * zonder cause; elke echte verbindingsfout heeft er wel een. Dat magazijn is juist bereikbaar.
      */
     private fun netwerkfout(error: Throwable): String {
         val verwerking = error.causeChain().findCauseOf<ProcessingException>()
 
         return if (verwerking != null && verwerking.cause == null) {
-            "gaf een antwoord dat niet te verwerken is (ander mediatype dan JSON?)"
+            "gaf een antwoord dat niet te verwerken is (ander of geen mediatype?)"
         } else {
             "niet bereikbaar (network/processing)"
         }

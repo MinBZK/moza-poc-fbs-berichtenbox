@@ -31,6 +31,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.CsvSource
+import org.junit.jupiter.params.provider.ValueSource
 import java.time.Instant
 
 /**
@@ -274,6 +275,23 @@ class MagazijnContractIntegrationTest {
         assertTrue("com.fasterxml.jackson" in log, "het type van de oorzaak hoort in het spoor: $log")
         assertTrue(plek in log, log)
         (herkenbareDelen(ontvangerWaarde) + woord).forEach { deel -> assertFalse(deel in log, "'$deel' in: $log") }
+    }
+
+    // Zonder body ook: de status moet voorgaan op het parsen van het antwoord.
+    @ParameterizedTest
+    @ValueSource(strings = ["", "<html>Verplaatst</html>"])
+    fun `een magazijn dat doorverwijst noemt de status in de log`(body: String) {
+        WireMockMagazijnResource.serverA!!.stubFor(
+            get(urlPathEqualTo("/api/v1/berichten")).willReturn(
+                aResponse().withStatus(301).withHeader("Location", "https://elders.invalid").withHeader("Content-Type", "text/html").withBody(body),
+            ),
+        )
+        stubMinimaal(WireMockMagazijnResource.serverB!!, "b2c3d4e5-f6a7-8901-bcde-f12345678901")
+
+        val (events, log) = Logvanger().use { vanger -> ophaalEvents() to vanger.tekst() }
+
+        assertTrue(events.any { it is MagazijnBevragingMislukt }, "$events")
+        assertTrue("verwijst door (status=301)" in log, log)
     }
 
     @Test

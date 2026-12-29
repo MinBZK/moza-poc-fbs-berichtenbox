@@ -18,7 +18,7 @@ import java.util.concurrent.CountDownLatch
 
 @QuarkusTest
 @TestProfile(MockSessiecacheProfile::class)
-class GevallenFoutenTest {
+class DroppedExceptionLoggerTest {
 
     /** Dezelfde keten als de bevraging van een magazijn, met een antwoord dat pas na de timeout komt. */
     @Test

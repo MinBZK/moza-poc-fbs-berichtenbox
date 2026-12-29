@@ -1,9 +1,11 @@
 package nl.rijksoverheid.moz.fbs.kern.exception
 
+import io.vertx.redis.client.impl.types.ErrorType
 import org.junit.jupiter.api.Assertions.assertArrayEquals
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.Timeout
@@ -92,6 +94,39 @@ class FoutspoorTest {
     )
     fun `van een TLS-fout gaat alleen de alert van de andere kant mee`(melding: String?, verwacht: String) {
         assertEquals(verwacht, Foutspoor.van(SSLHandshakeException(melding)).message)
+    }
+
+    @Test
+    fun `ook een alert die als tekst in een IOException zit gaat mee`() {
+        val fout = IOException("javax.net.ssl.SSLHandshakeException: Received fatal alert: certificate_required")
+
+        assertEquals("java.io.IOException (TLS-alert=certificate_required)", Foutspoor.van(fout).message)
+    }
+
+    @ParameterizedTest
+    @CsvSource(
+        "NOAUTH Authentication required., ' (Redis=NOAUTH)'",
+        "berichten-idx: No such index, ' (Redis=no such index)'",
+        "999993653 is geen veld, ''",
+        "'', ''",
+        ", ''",
+    )
+    fun `van een Redis-fout gaat alleen een vaste code mee`(melding: String?, code: String) {
+        assertEquals("io.vertx.redis.client.impl.types.ErrorType$code", Foutspoor.van(ErrorType.create(melding)).message)
+    }
+
+    @Test
+    fun `een spoor van een spoor houdt de types en codes`() {
+        val spoor = Foutspoor.van(IllegalStateException("commit", SQLException("fout", "08006")))
+
+        assertSame(spoor, Foutspoor.van(spoor))
+
+        val omwikkeld = Foutspoor.van(IOException("laag", spoor))
+
+        assertEquals(
+            listOf("java.io.IOException", "java.lang.IllegalStateException", "java.sql.SQLException (SQLState=08006)"),
+            generateSequence(omwikkeld as Throwable) { it.cause }.map { it.message }.toList(),
+        )
     }
 
     @Test

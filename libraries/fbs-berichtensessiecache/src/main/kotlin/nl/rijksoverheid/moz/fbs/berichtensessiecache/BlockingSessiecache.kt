@@ -448,7 +448,7 @@ internal class BlockingSessiecache(
         // discard verbergt prestatie-regressies in Redis. `atMost` gooit Mutiny's eigen
         // TimeoutException, en die is geen subklasse van die uit de JDK.
         is java.util.concurrent.TimeoutException, is io.smallrye.mutiny.TimeoutException -> {
-            log.warnf(Foutspoor.van(e), "Cache-operatie overschreed timeout van %s; onbereikbaar naar caller", timeout)
+            log.warnf(Foutspoor.van(e), "Cache-operatie overschreed timeout van %s; onbereikbaar naar aanroeper", timeout)
             SessiecacheException.Onbereikbaar("Cache niet bereikbaar. Probeer het later opnieuw", e)
         }
         // Transiente schrijf-contentie: bron logt al op warn. Retriable onbereikbaar

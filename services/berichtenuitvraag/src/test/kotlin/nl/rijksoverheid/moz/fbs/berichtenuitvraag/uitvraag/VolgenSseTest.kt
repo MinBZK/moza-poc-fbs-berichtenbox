@@ -30,8 +30,6 @@ import java.time.Duration
 import java.time.Instant
 import java.util.UUID
 import nl.rijksoverheid.moz.fbs.testhulp.Logvanger
-import nl.rijksoverheid.moz.fbs.testhulp.herkenbareDelen
-import org.junit.jupiter.api.Assertions.assertFalse
 
 /**
  * Coverage en wire-vorm van [VolgenSseResource]: het endpoint valt buiten codegen en wordt alleen

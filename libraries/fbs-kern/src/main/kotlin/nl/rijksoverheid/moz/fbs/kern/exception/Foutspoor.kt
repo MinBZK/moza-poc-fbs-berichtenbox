@@ -1,9 +1,9 @@
 package nl.rijksoverheid.moz.fbs.kern.exception
 
+import java.io.IOException
 import java.sql.SQLException
 import java.util.Collections
 import java.util.IdentityHashMap
-import javax.net.ssl.SSLException
 
 /**
  * Een fout zoals hij de applicatielog in mag: de types en de stack van de hele keten, zonder
@@ -32,21 +32,34 @@ class Foutspoor private constructor(beschrijving: String, oorzaak: Foutspoor?) :
 
         private const val SQLSTATE_LENGTE = 5
 
-        /** Op naam: deze library hangt niet aan de Redis-client. */
+        /** Op naam, net als [VERTX_FOUT]: deze library hangt niet aan de Redis-client. */
         private const val REDIS_FOUT = "io.vertx.redis.client.impl.types.ErrorType"
 
         /** Een gesloten lijst, want de rest van de melding citeert het commando. */
         private val REDIS_CODES = setOf(
             "ERR", "NOAUTH", "WRONGPASS", "NOPERM", "OOM", "READONLY", "LOADING", "MISCONF", "MASTERDOWN", "CLUSTERDOWN",
             "NOREPLICAS", "BUSY", "NOSCRIPT", "WRONGTYPE", "EXECABORT", "MOVED", "ASK", "TRYAGAIN", "CROSSSLOT",
+            "CONNECTION_CLOSED",
         )
 
-        /** RediSearch meldt een ontbrekende index zonder code. */
-        private const val GEEN_INDEX = "no such index"
+        /** Oorzaken die Redis en RediSearch zonder eigen code melden, of met het algemene `ERR`. */
+        private val REDIS_ZINSDELEN = listOf(
+            "no such index", "index already exists", "not loaded nor in schema", "unknown command", "invalid password",
+            "max number of clients reached",
+        )
 
+        /** Heeft geen stack: zonder zijn melding zegt hij niets. */
+        private const val VERTX_FOUT = "io.vertx.core.impl.NoStackTraceThrowable"
+
+        private val VERTX_MELDINGEN = setOf("Redis waiting queue is full", "Connection is closed")
+
+        // Bij TLS 1.3 verpakt de REST-client de alert als tekst in een kale IOException.
         private val TLS_ALERT = Regex("Received fatal alert: ([a-z_]{1,40})$")
 
         fun van(fout: Throwable): Foutspoor {
+            // Een spoor van een spoor zou de types en codes vervangen door zijn eigen klassenaam.
+            if (fout is Foutspoor) return fout
+
             // Op identiteit: equals van een vreemde exceptieklasse zegt hier niets.
             val gezien = Collections.newSetFromMap(IdentityHashMap<Throwable, Boolean>())
 
@@ -67,12 +80,15 @@ class Foutspoor private constructor(beschrijving: String, oorzaak: Foutspoor?) :
         }
 
         private fun beschrijving(fout: Throwable): String {
+            if (fout is Foutspoor) return fout.message.orEmpty()
+
             val type = fout.javaClass.name
 
             val code = when {
                 fout is SQLException -> sqlState(fout)
-                fout is SSLException -> fout.message?.let(TLS_ALERT::find)?.let { "TLS-alert=${it.groupValues[1]}" }
+                fout is IOException -> fout.message?.let(TLS_ALERT::find)?.let { "TLS-alert=${it.groupValues[1]}" }
                 type == REDIS_FOUT -> redisCode(fout.message.orEmpty())?.let { "Redis=$it" }
+                type == VERTX_FOUT -> fout.message?.takeIf { it in VERTX_MELDINGEN }
                 else -> null
             }
 
@@ -84,6 +100,7 @@ class Foutspoor private constructor(beschrijving: String, oorzaak: Foutspoor?) :
             fout.sqlState?.takeIf { it.length == SQLSTATE_LENGTE && it.all(Char::isLetterOrDigit) }?.let { "SQLState=$it" }
 
         private fun redisCode(melding: String): String? =
-            if (melding.contains(GEEN_INDEX, ignoreCase = true)) GEEN_INDEX else melding.substringBefore(' ').takeIf { it in REDIS_CODES }
+            REDIS_ZINSDELEN.firstOrNull { melding.contains(it, ignoreCase = true) }
+                ?: melding.substringBefore(' ').takeIf { it in REDIS_CODES }
     }
 }
