@@ -110,7 +110,7 @@ class PersoonsgegevensUitDeLogTest {
     }
 
     /**
-     * Vert.x logt zelf, buiten de aanroeper om, en via de JBoss-`LogManager`. Eerst met de klem open, tegen een echte
+     * Vert.x logt zelf, buiten de aanroeper om, en via de JBoss-`LogManager`; Quarkus REST logt in de test via de JDK. Eerst met de klem open, tegen een echte
      * server die een body stuurt waar de statusregel hoort; daarna of de klem in deze dienst dicht staat.
      */
     @Test
@@ -118,19 +118,24 @@ class PersoonsgegevensUitDeLogTest {
         val waarde = "999993653"
         val loggers = LogContext.getLogContext()
 
-        val bronnen = AfbrekendeServer("""{"waarde":"$waarde"}""" + "\r\n\r\n").use { server ->
-            Logvanger(open = ALLES + VERTX_MET_ANTWOORD, logger = { naam -> loggers.getLogger(naam) }).use { logvanger ->
-                assertThrows<RuntimeException> { QuarkusRestClientBuilder.newBuilder().baseUri(server.url).build(ProfielServiceClient::class.java).getPartij(PartijRequest.van(Bsn("999990019"))) }
+        val (viaJboss, viaJdk) = AfbrekendeServer("""{"waarde":"$waarde"}""" + "\r\n\r\n").use { server ->
+            Logvanger(open = ALLES).use { jdk ->
+                Logvanger(open = ALLES + VERTX_MET_ANTWOORD, logger = { naam -> loggers.getLogger(naam) }).use { jboss ->
+                    assertThrows<RuntimeException> { QuarkusRestClientBuilder.newBuilder().baseUri(server.url).build(ProfielServiceClient::class.java).getPartij(PartijRequest.van(Bsn("999990019"))) }
 
-                // De regel komt van de event loop, soms pas nadat de aanroeper zijn fout heeft. Komt hij niet, dan
-                // bewijst deze canary niets en faalt hij hier.
-                await().atMost(Duration.ofSeconds(5)).until { logvanger.bronnenVan(herkenbareDelen(waarde)).isNotEmpty() }
+                    // De regel komt van de event loop, soms pas nadat de aanroeper zijn fout heeft. Komt hij niet, dan
+                    // bewijst deze canary niets en faalt hij hier.
+                    await().atMost(Duration.ofSeconds(5)).until { jboss.bronnenVan(herkenbareDelen(waarde)).isNotEmpty() }
 
-                logvanger.bronnenVan(herkenbareDelen(waarde))
+                    jboss.bronnenVan(herkenbareDelen(waarde)) to jdk.bronnenVan(herkenbareDelen(waarde))
+                }
             }
         }
 
-        assertEquals(VERTX_MET_ANTWOORD.toSet(), bronnen)
+        val geklemd = QUARKUS_REST_MET_INVOER + REST_CLIENT_MET_ANTWOORD
+
+        assertEquals(VERTX_MET_ANTWOORD.toSet(), viaJboss)
+        assertTrue(geklemd.containsAll(viaJdk), "ongeklemde categorieën citeren het antwoord: ${viaJdk - geklemd.toSet()}")
         VERTX_MET_ANTWOORD.forEach { categorie -> assertFalse(loggers.getLogger(categorie).isLoggable(Level.SEVERE), categorie) }
     }
 

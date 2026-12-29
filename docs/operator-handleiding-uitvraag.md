@@ -518,7 +518,8 @@ oplost, is geen herstel; zet bij een bewust opgeheven of hernoemde omgeving een 
   antwoord met body op INFO, en de Profiel-aanvraag draagt het BSN. Het verkeer van de client is
   daardoor niet in de log te krijgen, ook niet met `quarkus.rest-client.logging.scope`.
   `io.vertx.core.net.impl.ConnectionBase` staat uit: die citeert een antwoord dat geen geldige HTTP is. De
-  dienst meldt zo'n antwoord zelf, zonder de inhoud. Zet de root niet op DEBUG: andere bibliotheken zijn niet nagelopen. Een `415`
+  dienst meldt zo'n antwoord zelf, zonder de inhoud. Stuurt een bron een te kleine `Content-Length`, dan is het
+  antwoord afgekapt en staat daar niets over in de log. Zet de root niet op DEBUG: andere bibliotheken zijn niet nagelopen. Een `415`
   noemt de reden niet: die staat op DEBUG in `RequestDeserializeHandler`, en die categorie is bewust
   niet open te zetten.
 - **Meetgegevens** staan op de beheerpoort (28086), niet via het publieke adres:

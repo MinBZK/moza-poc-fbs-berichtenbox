@@ -2,6 +2,7 @@ package nl.rijksoverheid.moz.fbs.berichtenuitvraag
 
 import com.fasterxml.jackson.core.JsonProcessingException
 import io.quarkus.runtime.StartupEvent
+import io.smallrye.mutiny.CompositeException
 import io.smallrye.mutiny.infrastructure.Infrastructure
 import jakarta.enterprise.context.ApplicationScoped
 import jakarta.enterprise.event.Observes
@@ -34,7 +35,11 @@ class DroppedExceptionLogger {
         }
     }
 
+    // Gooit een eigen handler zelf een fout, dan bundelt Mutiny die met de oorspronkelijke, en alleen de eerste is de cause.
     private fun isStoringElders(fout: Throwable): Boolean =
+        if (fout is CompositeException) fout.causes.all(::isStoringInKeten) else isStoringInKeten(fout)
+
+    private fun isStoringInKeten(fout: Throwable): Boolean =
         generateSequence(fout) { it.cause }.take(MAX_OORZAKEN).any { oorzaak ->
             when (oorzaak) {
                 // Een onleesbaar antwoord is bij Jackson ook een IOException, maar wijst op een contractfout.

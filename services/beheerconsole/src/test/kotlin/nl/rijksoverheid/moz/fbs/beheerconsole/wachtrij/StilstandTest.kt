@@ -1,9 +1,12 @@
 package nl.rijksoverheid.moz.fbs.beheerconsole.wachtrij
 
+import io.quarkus.arc.Arc
 import io.quarkus.rest.client.reactive.QuarkusRestClientBuilder
+import io.quarkus.runtime.StartupEvent
 import io.quarkus.test.junit.QuarkusTest
 import io.quarkus.test.junit.TestProfile
 import io.vertx.core.http.HttpClientOptions
+import nl.rijksoverheid.moz.fbs.beheerconsole.Wachttijden
 import nl.rijksoverheid.moz.fbs.beheerconsole.aanleveren.Aanleverclient
 import nl.rijksoverheid.moz.fbs.beheerconsole.afhankelijkheden.PrometheusClient
 import nl.rijksoverheid.moz.fbs.beheerconsole.stelsel.StelselregisterClient
@@ -14,6 +17,7 @@ import org.eclipse.microprofile.rest.client.annotation.RegisterProvider
 import org.eclipse.microprofile.rest.client.inject.RegisterRestClient
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTimeoutPreemptively
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.params.ParameterizedTest
@@ -37,6 +41,13 @@ class StilstandTest {
         val grens = (opties.java.getDeclaredConstructor().newInstance() as StilstandClientOpties).getContext(HttpClientOptions::class.java)
 
         assertEquals(2 * readTimeout, grens.idleTimeout)
+    }
+
+    @Test
+    fun `de read-timeouts worden bij de start getoetst`() {
+        val klassen = Arc.container().beanManager().resolveObserverMethods(StartupEvent()).map { it.beanClass }
+
+        assertTrue(Wachttijden::class.java in klassen, "$klassen")
     }
 
     @Test

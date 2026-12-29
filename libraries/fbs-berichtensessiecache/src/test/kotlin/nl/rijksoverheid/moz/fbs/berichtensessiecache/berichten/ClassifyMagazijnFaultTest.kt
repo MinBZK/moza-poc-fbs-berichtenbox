@@ -3,6 +3,7 @@ package nl.rijksoverheid.moz.fbs.berichtensessiecache.berichten
 import com.fasterxml.jackson.core.JsonParseException
 import io.mockk.every
 import io.mockk.mockk
+import io.netty.handler.codec.DecoderException
 import io.quarkus.rest.client.reactive.QuarkusRestClientBuilder
 import io.quarkus.test.junit.QuarkusTest
 import io.quarkus.test.junit.TestProfile
@@ -12,6 +13,7 @@ import jakarta.ws.rs.ProcessingException
 import jakarta.ws.rs.WebApplicationException
 import jakarta.ws.rs.core.Response
 import java.time.Duration
+import javax.net.ssl.SSLException
 import nl.rijksoverheid.moz.fbs.berichtensessiecache.magazijn.MagazijnAggregatieBulkhead
 import nl.rijksoverheid.moz.fbs.berichtensessiecache.magazijn.MagazijnCircuitBreaker
 import nl.rijksoverheid.moz.fbs.berichtensessiecache.magazijn.MagazijnClient
@@ -203,6 +205,17 @@ class ClassifyMagazijnFaultTest {
             assertTrue(reden in log, log)
             assertFalse("niet bereikbaar" in log, log)
         }
+    }
+
+    @Test
+    fun `een TLS-fout tijdens de body = NETWORK`() {
+        val fout = DecoderException(SSLException("bad record MAC"))
+
+        assertEquals(MagazijnFault.NETWORK, service.classifyMagazijnFault(fout))
+
+        val log = logVan(fout)
+
+        assertTrue("op de TLS-laag niet te lezen" in log, log)
     }
 
     /** De read-timeout stopt zodra de headers binnen zijn; daarna is er alleen de grens op stilstand. */

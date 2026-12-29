@@ -8,6 +8,7 @@ import io.netty.handler.codec.PrematureChannelClosureException
 import io.netty.handler.codec.http.DefaultHttpHeaders
 import io.netty.handler.codec.http.HttpClientCodec
 import io.vertx.core.http.HttpClosedException
+import javax.net.ssl.SSLException
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
@@ -45,6 +46,11 @@ class KapotAntwoordTest {
     }
 
     @Test
+    fun `een fout uit de TLS-laag is geen eigen fout`() {
+        assertEquals("stuurde een antwoord dat op de TLS-laag niet te lezen was", duidKapotAntwoord(DecoderException(SSLException("x"))))
+    }
+
+    @Test
     fun `een eigen fout is geen kapot antwoord, ook niet als Netty hem gooit`() {
         val eigenHeader = assertThrows<IllegalArgumentException> { DefaultHttpHeaders().add("X-Test", "a\r\nb") }
 
@@ -52,7 +58,7 @@ class KapotAntwoordTest {
             stackTrace = arrayOf(StackTraceElement("io.vertx.core.http.impl.Http1xClientConnection", "createStream", null, -1))
         }
 
-        listOf(eigenHeader, gesloten, IllegalArgumentException("x"), NumberFormatException("x"), IllegalStateException("x"), DecoderException("x")).forEach { fout ->
+        listOf(eigenHeader, gesloten, IllegalArgumentException("x"), NumberFormatException("x"), IllegalStateException("x"), DecoderException("x"), DecoderException(IllegalStateException("x"))).forEach { fout ->
             assertNull(duidKapotAntwoord(fout), "$fout")
             assertFalse(isKapotAntwoord(fout), "$fout")
         }

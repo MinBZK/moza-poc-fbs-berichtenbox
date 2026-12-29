@@ -4,6 +4,7 @@ import io.netty.handler.codec.DecoderException
 import io.netty.handler.codec.PrematureChannelClosureException
 import io.netty.handler.codec.http.HttpObjectDecoder
 import io.vertx.core.http.HttpClosedException
+import javax.net.ssl.SSLException
 
 /**
  * Wat er mis was met een HTTP-antwoord dat niet compleet of niet geldig was, als vervolg op de naam van de bron, of
@@ -12,12 +13,14 @@ import io.vertx.core.http.HttpClosedException
  *
  * - De connection sloot tijdens de body ([HttpClosedException], ook als onze eigen grens op stilstand hem sloot) of
  *   tijdens de headers ([PrematureChannelClosureException]).
+ * - De TLS-laag kon het antwoord niet lezen: een [DecoderException] met een [SSLException] als cause.
  * - Het antwoord was geen geldige HTTP. Netty gooit daarvoor een [DecoderException] of een gewone
  *   [IllegalArgumentException], en Vert.x bij een onbekende HTTP-versie een [IllegalStateException]; alleen aan de
  *   stacktrace is te zien dat het geen eigen fout is.
  */
 fun duidKapotAntwoord(fout: Throwable): String? = when {
     fout is HttpClosedException || fout is PrematureChannelClosureException -> "verbrak de verbinding vóór het einde van zijn antwoord"
+    fout is DecoderException && fout.cause is SSLException -> "stuurde een antwoord dat op de TLS-laag niet te lezen was"
     isDecoderfout(fout) || isOnbekendeHttpVersie(fout) -> "stuurde geen geldige HTTP"
     else -> null
 }

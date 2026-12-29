@@ -3,6 +3,7 @@ package nl.rijksoverheid.moz.fbs.berichtenuitvraag
 import com.fasterxml.jackson.core.JsonParseException
 import io.quarkus.test.junit.QuarkusTest
 import io.quarkus.test.junit.TestProfile
+import io.smallrye.mutiny.CompositeException
 import io.smallrye.mutiny.Uni
 import io.smallrye.mutiny.infrastructure.Infrastructure
 import io.vertx.core.http.HttpClosedException
@@ -44,7 +45,9 @@ class DroppedExceptionLoggerTest {
             ProcessingException(TimeoutException("traag")),
             ProcessingException(SocketException("reset")),
             ProcessingException("ander mediatype"),
-            WebApplicationException(503),
+            WebApplicationException(500),
+            WebApplicationException(599),
+            CompositeException(HttpClosedException("weg"), SocketException("reset")),
             ongeldigeHttp(),
         ).forEach { fout ->
             val (niveau, log) = logVanTeLateFout(fout)
@@ -55,7 +58,12 @@ class DroppedExceptionLoggerTest {
 
     @Test
     fun `een eigen fout of een 4xx na de timeout blijft een fout`() {
-        listOf(IllegalStateException("bug"), ProcessingException(IllegalStateException("bug")), WebApplicationException(403)).forEach { fout ->
+        listOf(
+            IllegalStateException("bug"),
+            ProcessingException(IllegalStateException("bug")),
+            WebApplicationException(499),
+            CompositeException(HttpClosedException("weg"), IllegalStateException("bug in de handler")),
+        ).forEach { fout ->
             val (niveau, log) = logVanTeLateFout(fout)
 
             assertTrue(niveau.intValue() >= Level.SEVERE.intValue(), "$niveau: $log")

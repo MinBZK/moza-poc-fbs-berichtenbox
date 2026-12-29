@@ -182,7 +182,8 @@ per status en bestemming, en de leeftijd van de oudste aanmelding die al had mog
   antwoord met body op INFO, en de Profiel-aanvraag draagt het BSN. Het verkeer van de client is
   daardoor niet in de log te krijgen, ook niet met `quarkus.rest-client.logging.scope`.
   `io.vertx.core.net.impl.ConnectionBase` staat uit: die citeert een antwoord dat geen geldige HTTP is. De
-  dienst meldt zo'n antwoord zelf, zonder de inhoud. Ook
+  dienst meldt zo'n antwoord zelf, zonder de inhoud. Stuurt een bron een te kleine `Content-Length`, dan is het
+  antwoord afgekapt en staat daar niets over in de log. Ook
   `org.hibernate.orm.core`, `org.hibernate.orm.jdbc.bind`, `org.hibernate.orm.jdbc.extract` en
   `org.postgresql.core.v3.QueryExecutorImpl` staan vast op INFO: die loggen de rijen zelf, met
   ontvanger en berichttekst. Voor onderzoek aan query's is er `org.hibernate.SQL` op DEBUG, die de
