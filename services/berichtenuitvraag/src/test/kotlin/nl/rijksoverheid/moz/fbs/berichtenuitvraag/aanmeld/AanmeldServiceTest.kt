@@ -27,7 +27,7 @@ class AanmeldServiceTest {
     private val dedup = mockk<AanmeldDeduplicatie>()
     private val index = mockk<AfzenderMagazijnIndex>()
     private val logboek = mockk<LogboekContext>(relaxed = true)
-    private val service = AanmeldService(sessiecache, dedup, index, logboek)
+    private val service = AanmeldService(sessiecache, dedup, index, logboek, mockk(relaxed = true))
 
     private val afzender = "00000001003214345000"
     private val ontvangerBsn = "999990019"

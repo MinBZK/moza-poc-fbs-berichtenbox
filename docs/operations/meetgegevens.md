@@ -106,6 +106,9 @@ Eigen meetwaarden:
 | Meetwaarde | Dienst | Labels | Betekenis |
 |---|---|---|---|
 | `fbs_publicatie_aflevering_seconds_*` | magazijn | `doel`, `uitkomst`, `status` | Elke poging om een CloudEvent bij de aanmeldservice of notificatieservice af te leveren. `doel` is de key uit `magazijn.publicatie.downstreams`, of `_onbekend` voor een doel dat niet (meer) geconfigureerd is. `uitkomst`: `geslaagd`, `http_fout`, `timeout`, `netwerkfout`, `configuratiefout`, `serialisatiefout`, `opbouwfout`. `status`: de statusklasse (`2xx`, `4xx`, `5xx`) of `geen`. |
+| `fbs_aanmelding_total` | uitvraag | `afzender`, `uitkomst` | Elke aanmelding van een nieuw bericht (`POST /aanmeldingen`), één keer. `afzender`: de OIN uit het magazijnregister, of `onbekend` als de afzender daar niet in staat of niet te lezen was. `uitkomst`: `bijgeschreven`, `geen_lijst` (geaccepteerd, maar de ontvanger heeft geen opgehaalde lijst; het normale geval), `dubbel`, `geweigerd` (4xx), `mislukt` (5xx, het magazijn biedt opnieuw aan), `afgebroken` (het magazijn wachtte het antwoord niet af). Dubbel wordt alleen herkend na `bijgeschreven`: zonder lijst telt een herhaling weer als `geen_lijst`. Vanaf de start op 0. |
+| `fbs_aanmelding_geweigerd_total` | uitvraag | `reden` | De geweigerde aanmeldingen per reden: `onleesbaar`, `te_groot`, `ongeldige_envelop`, `ongeldige_gegevens`, `onbekende_afzender` (staat niet in ons magazijnregister). Zonder afzender, zodat het aantal reeksen per magazijn klein blijft. |
+| `fbs_aanmelding_doorgezet_total` | uitvraag | — | Aangemelde berichten die naar een open berichtenbox gingen. Telt per open venster, op de pod waar dat openstaat: het aantal kan dus hoger zijn dan het aantal aanmeldingen. |
 | `fbs_stelseldocument_geldig_tot_seconds`, `fbs_stelseldocument_uitgegeven_op_seconds` | stelselregister | — | Einde van de geldigheid en moment van uitgifte van het geldende stelseldocument, in seconden sinds 1970; `0` als er geen geldend exemplaar is. |
 | `fbs_stelseldocument_organisaties` | stelselregister | — | Organisaties in het geldende document; `0` als er geen geldend exemplaar is. |
 | `fbs_stelseldocument_sleutel_geldig_tot_seconds` | stelselregister | `herkomst` (`keystore`, `wegwerp`) | Het vroegste einde van de certificaatketen van de ondertekensleutel. Een melding hoort te volgen ruim vóór dit moment; de dienst waarschuwt in de log vanaf 30 dagen, alleen bij een sleutel uit een keystore. |
@@ -150,6 +153,9 @@ is. Labels hebben alleen begrensde waarden. De tests (`BeheerpoortTest` per dien
 - **`address` per magazijn.** De magazijnclients labelen elk magazijn met zijn host. Dat is geen
   persoonsgegeven, maar het aantal reeksen groeit met het aantal aangesloten magazijnen. Of dat
   mag, of het label naar één waarde moet, beslist #1472.
+- **`afzender` op de aanmeldingen.** Zes reeksen per ingeschreven magazijn, plus zes voor `onbekend`.
+  Een OIN is openbaar, maar ook dit aantal groeit met het register. Kiest #1472 anders, dan vervalt
+  het label.
 - **Waar te kijken.** Op ZAD komt het transport uit de dienst `metrics-scraper` (zie "Op ZAD"). Of
   wij bij de Grafana van ODC-Noord kunnen, of dashboards en alertregels kunnen aanleveren, is
   een vraag aan het ZAD-team; dat beslist de rest van #1473.

@@ -7,6 +7,8 @@ import nl.mijnoverheidzakelijk.ldv.logboekdataverwerking.LogboekContext
 import nl.rijksoverheid.moz.fbs.berichtensessiecache.Sessiecache
 import nl.rijksoverheid.moz.fbs.berichtensessiecache.SessiecacheException
 import nl.rijksoverheid.moz.fbs.berichtensessiecache.berichten.Bericht
+import nl.rijksoverheid.moz.fbs.berichtenuitvraag.aanmeld.AanmeldMeting.Uitkomst
+import nl.rijksoverheid.moz.fbs.berichtenuitvraag.aanmeld.AanmeldMeting.Weigering
 import nl.rijksoverheid.moz.fbs.berichtenuitvraag.uitvraag.naApiFout
 import nl.rijksoverheid.moz.fbs.kern.exception.DomainValidationException
 import nl.rijksoverheid.moz.fbs.kern.identificatie.Identificatienummer
@@ -35,15 +37,20 @@ class AanmeldService(
     private val deduplicatie: AanmeldDeduplicatie,
     private val afzenderIndex: AfzenderMagazijnIndex,
     private val logboekContext: LogboekContext,
+    private val meting: AanmeldMeting,
 ) {
 
     private val log = Logger.getLogger(AanmeldService::class.java)
 
     fun verwerk(event: AangemeldCloudEvent) {
+        // Vóór de controles, zodat ook een geweigerde aanmelding bij haar afzender telt.
+        meting.afzender(event.data?.afzender)
+
         val gepubliceerd = parse(event)
 
         if (!deduplicatie.eerstgezien(gepubliceerd.magazijnId, gepubliceerd.eventId)) {
             log.debug("Aanmeld-event al eerder verwerkt; overgeslagen (idempotentie)")
+            meting.geaccepteerd(Uitkomst.DUBBEL)
 
             return
         }
@@ -89,18 +96,22 @@ class AanmeldService(
 
         try {
             sessiecache.schrijfBericht(event.ontvanger, bericht)
+            meting.geaccepteerd(Uitkomst.BIJGESCHREVEN)
 
             return true
         } catch (ignored: SessiecacheException.GeenLijstInCache) {
             // Geen opgehaalde lijst is het normale geval (de meeste ontvangers zijn niet ingelogd):
             // geaccepteerd-maar-overgeslagen, geen fout. Bewust geen detail loggen.
             log.debug("Geen opgehaalde lijst voor ontvanger; aanmelding overgeslagen")
+            meting.geaccepteerd(Uitkomst.GEEN_LIJST)
 
             return false
         } catch (e: SessiecacheException) {
             // Overige cache-fouten (ongeldige invoer, opslag onbereikbaar, onleesbaar)
             // status-behoudend naar de webhook-caller: naApiFout reproduceert dezelfde
             // status (400/503/500) die de facade voorheen zelf gooide.
+            if (e is SessiecacheException.OngeldigeInvoer) meting.geweigerd(Weigering.ONGELDIGE_GEGEVENS)
+
             throw e.naApiFout()
         }
     }
@@ -112,18 +123,18 @@ class AanmeldService(
      * hier zodat een onbekende bron al vóór de idempotentie-claim afketst.
      */
     private fun parse(event: AangemeldCloudEvent): GepubliceerdBerichtEvent {
-        vereis(!event.id.isNullOrBlank(), "CloudEvent mist 'id'.")
-        vereis(event.specversion == SPEC_VERSION, "Niet-ondersteunde CloudEvents specversion.")
-        vereis(event.source?.startsWith(NLD_NAMESPACE) == true, "CloudEvent 'source' moet de urn:nld: namespace gebruiken.")
-        vereis(event.type == EVENT_TYPE, "Onverwacht CloudEvent-type.")
+        vereis(!event.id.isNullOrBlank(), Weigering.ONGELDIGE_ENVELOP, "CloudEvent mist 'id'.")
+        vereis(event.specversion == SPEC_VERSION, Weigering.ONGELDIGE_ENVELOP, "Niet-ondersteunde CloudEvents specversion.")
+        vereis(event.source?.startsWith(NLD_NAMESPACE) == true, Weigering.ONGELDIGE_ENVELOP, "CloudEvent 'source' moet de urn:nld: namespace gebruiken.")
+        vereis(event.type == EVENT_TYPE, Weigering.ONGELDIGE_ENVELOP, "Onverwacht CloudEvent-type.")
 
-        val data = event.data ?: throw badRequest("CloudEvent mist 'data'.")
+        val data = event.data ?: throw weiger(Weigering.ONGELDIGE_ENVELOP, "CloudEvent mist 'data'.")
 
-        val berichtId = data.berichtId ?: throw badRequest("data.berichtId ontbreekt.")
-        vereis(!data.afzender.isNullOrBlank(), "data.afzender ontbreekt.")
-        val ontvangerDto = data.ontvanger ?: throw badRequest("data.ontvanger ontbreekt.")
-        vereis(!data.onderwerp.isNullOrBlank(), "data.onderwerp ontbreekt.")
-        val publicatietijdstip = data.publicatietijdstip ?: throw badRequest("data.publicatietijdstip ontbreekt.")
+        val berichtId = data.berichtId ?: throw weiger(Weigering.ONGELDIGE_GEGEVENS, "data.berichtId ontbreekt.")
+        vereis(!data.afzender.isNullOrBlank(), Weigering.ONGELDIGE_GEGEVENS, "data.afzender ontbreekt.")
+        val ontvangerDto = data.ontvanger ?: throw weiger(Weigering.ONGELDIGE_GEGEVENS, "data.ontvanger ontbreekt.")
+        vereis(!data.onderwerp.isNullOrBlank(), Weigering.ONGELDIGE_GEGEVENS, "data.onderwerp ontbreekt.")
+        val publicatietijdstip = data.publicatietijdstip ?: throw weiger(Weigering.ONGELDIGE_GEGEVENS, "data.publicatietijdstip ontbreekt.")
 
         val afzender = parseAfzender(data.afzender!!)
         val bron = afzenderIndex.magazijnVoor(afzender) ?: run {
@@ -136,7 +147,7 @@ class AanmeldService(
                 afzender.waarde,
             )
 
-            throw badRequest("Afzender hoort bij geen geconfigureerd magazijn.")
+            throw weiger(Weigering.ONBEKENDE_AFZENDER, "Afzender hoort bij geen geconfigureerd magazijn.")
         }
 
         return GepubliceerdBerichtEvent(
@@ -155,30 +166,33 @@ class AanmeldService(
         try {
             return Oin(afzender)
         } catch (e: DomainValidationException) {
-            throw badRequest("Afzender is geen geldig OIN.", e)
+            throw weiger(Weigering.ONGELDIGE_GEGEVENS, "Afzender is geen geldig OIN.", e)
         }
     }
 
     private fun parseOntvanger(ontvanger: AangemeldOntvanger): Identificatienummer {
         val type = IdentificatienummerType.entries.firstOrNull { it.name == ontvanger.type }
-            ?: throw badRequest("Onbekend of ontbrekend identificatienummer-type voor ontvanger.")
+            ?: throw weiger(Weigering.ONGELDIGE_GEGEVENS, "Onbekend of ontbrekend identificatienummer-type voor ontvanger.")
 
         val waarde = ontvanger.waarde
-        vereis(!waarde.isNullOrBlank(), "data.ontvanger.waarde ontbreekt.")
+        vereis(!waarde.isNullOrBlank(), Weigering.ONGELDIGE_GEGEVENS, "data.ontvanger.waarde ontbreekt.")
 
         try {
             return Identificatienummer.of(type, waarde!!)
         } catch (e: DomainValidationException) {
-            throw badRequest("Ontvanger is geen geldig identificatienummer.", e)
+            throw weiger(Weigering.ONGELDIGE_GEGEVENS, "Ontvanger is geen geldig identificatienummer.", e)
         }
     }
 
-    private fun vereis(voorwaarde: Boolean, melding: String) {
-        if (!voorwaarde) throw badRequest(melding)
+    private fun vereis(voorwaarde: Boolean, reden: Weigering, melding: String) {
+        if (!voorwaarde) throw weiger(reden, melding)
     }
 
-    private fun badRequest(melding: String, oorzaak: Throwable? = null): WebApplicationException =
-        WebApplicationException(melding, oorzaak, Response.Status.BAD_REQUEST)
+    private fun weiger(reden: Weigering, melding: String, oorzaak: Throwable? = null): WebApplicationException {
+        meting.geweigerd(reden)
+
+        return WebApplicationException(melding, oorzaak, Response.Status.BAD_REQUEST)
+    }
 
     companion object {
         const val SPEC_VERSION = "1.0"

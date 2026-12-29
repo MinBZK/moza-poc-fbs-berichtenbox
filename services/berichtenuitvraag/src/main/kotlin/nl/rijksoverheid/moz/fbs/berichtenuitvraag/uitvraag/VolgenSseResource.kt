@@ -21,6 +21,7 @@ import nl.rijksoverheid.moz.fbs.berichtensessiecache.berichten.SessieGebeurtenis
 import nl.rijksoverheid.moz.fbs.berichtensessiecache.berichten.toSamenvatting
 import nl.rijksoverheid.moz.fbs.berichtenuitvraag.ApiInfo
 import nl.rijksoverheid.moz.fbs.berichtenuitvraag.ProcessingActivities
+import nl.rijksoverheid.moz.fbs.berichtenuitvraag.aanmeld.AanmeldMeting
 import nl.rijksoverheid.moz.fbs.berichtenuitvraag.api.model.BerichtSamenvatting
 import nl.rijksoverheid.moz.fbs.berichtenuitvraag.api.model.BerichtStatus
 import nl.rijksoverheid.moz.fbs.common.exception.FbsFoutException
@@ -60,6 +61,7 @@ class VolgenSseResource(
     private val sessiecache: Sessiecache,
     private val afzendernamen: Afzendernamen,
     private val logboekContext: LogboekContext,
+    private val aanmeldMeting: AanmeldMeting,
     @param:ConfigProperty(name = "berichtenuitvraag.volgen.max-connections", defaultValue = "2000")
     private val maxConnections: Int,
     // Per pod: een paar tabbladen en apparaten tegelijk, geen honderden.
@@ -116,6 +118,7 @@ class VolgenSseResource(
 
         return stream
             .map { naarVolgGebeurtenis(it) }
+            .onItem().invoke { gebeurtenis -> if (gebeurtenis.event == VolgEventType.BERICHT_BIJGEKOMEN) aanmeldMeting.doorgezet() }
             .onFailure().invoke { fout -> meldAfgebroken(fout, ontvanger) }
             .onTermination().invoke { -> geefVrij(ontvanger) }
     }
