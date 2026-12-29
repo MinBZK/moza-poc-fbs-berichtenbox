@@ -6,9 +6,11 @@ import jakarta.ws.rs.ProcessingException
 import jakarta.ws.rs.WebApplicationException
 import jakarta.ws.rs.core.Response
 import nl.rijksoverheid.moz.fbs.berichtensessiecache.Sessiecache
+import nl.rijksoverheid.moz.fbs.berichtensessiecache.berichten.Bericht as GecachetBericht
 import nl.rijksoverheid.moz.fbs.berichtenuitvraag.api.model.Bericht
 import nl.rijksoverheid.moz.fbs.common.exception.FbsFoutException
 import nl.rijksoverheid.moz.fbs.common.exception.Foutcode
+import nl.rijksoverheid.moz.fbs.common.exception.isAfgebrokenAntwoord
 import nl.rijksoverheid.moz.fbs.kern.exception.Foutspoor
 import nl.rijksoverheid.moz.fbs.kern.identificatie.Identificatienummer
 import org.jboss.logging.Logger
@@ -123,49 +125,7 @@ class BerichtOphaalService(
         // naam de deur uit — of ze bestaan, blijft het oordeel van het magazijn.
         val bestandsnaam = bericht.bijlagen.firstOrNull { it.bijlageId == bijlageId }?.naam
 
-        // `bijlage` heeft een `Response`-returntype: dán past de Quarkus REST-client
-        // géén default exception-mapper toe en geeft elke upstream-status (ook >=400)
-        // rauw terug. De statusgebaseerde mapping gebeurt daarom hieronder op
-        // `response.status` (de niet-2xx-tak), níet hier. Dit try/catch dekt alleen de
-        // randgevallen waarin de client tóch gooit: een transport-storing vóór het
-        // HTTP-antwoord komt als ProcessingException, en een proxy-/client-laag kan een
-        // WebApplicationException gooien. In beide gevallen sluiten we de eventuele
-        // upstream-response (connectie-lek) en mappen 4xx status-behoudend / rest → 502.
-        val response = try {
-            magazijn.bijlage(xOntvanger, berichtId, bijlageId)
-        } catch (e: WebApplicationException) {
-            val status = e.response?.status
-
-            // Sluit de upstream-response: een WAE van de REST-client kan een open
-            // verbinding/stream vasthouden; niet sluiten lekt connecties uit de pool
-            // bij fout-traffic. Een falende close mag de re-throw van de echte fout niet
-            // overschaduwen — vandaar runCatching — maar wordt op debug gelogd zodat een
-            // pool-lek bij diagnose (dev/test, of prod met verhoogd logniveau) zichtbaar is.
-            runCatching { e.response?.close() }
-                .onFailure { log.debugf(it, "kon upstream-response niet sluiten na magazijn-bijlage-WAE") }
-
-            // Allowlist (consistent met isUpstreamStoring in [UpstreamFault]):
-            // alleen een echte 4xx propageert status-behoudend; geen response
-            // (transport-fout) én elke non-4xx-status (3xx/5xx/onverwacht) → 502.
-            // Altijd loggen vóór re-throw.
-            if (status == null || status !in 400..499) {
-                log.errorf(
-                    Foutspoor.van(e),
-                    "magazijn-bijlage upstream-fout (status=%s) → 502 (berichtId=%s magazijnId=%s)",
-                    status?.toString() ?: "geen response",
-                    berichtId,
-                    bericht.magazijnId,
-                )
-
-                throw magazijnFout(502)
-            }
-
-            throw magazijnFout(status)
-        } catch (e: ProcessingException) {
-            log.errorf(Foutspoor.van(e), "magazijn-bijlage transport-fout → 502 (berichtId=%s magazijnId=%s)", berichtId, bericht.magazijnId)
-
-            throw magazijnFout(502)
-        }
+        val response = vraagBijlage(magazijn, xOntvanger, bericht, bijlageId)
 
         // Bij het doorgeven van de rest gaat de response mee in de BijlageInhoud, die hem dan sluit.
         var doorgegeven = false
@@ -223,6 +183,56 @@ class BerichtOphaalService(
                 runCatching { response.close() }
                     .onFailure { log.warnf(it, "kon upstream-response niet sluiten na magazijn-bijlage-read (mogelijk connectie-pool-lek)") }
             }
+        }
+    }
+
+    /**
+     * `bijlage` heeft een `Response`-returntype: dán past de Quarkus REST-client
+     * géén default exception-mapper toe en geeft elke upstream-status (ook >=400)
+     * rauw terug. De statusgebaseerde mapping gebeurt daarom in [haalBijlage] op
+     * `response.status` (de niet-2xx-tak), níet hier. Deze functie dekt alleen de
+     * randgevallen waarin de client tóch gooit: een transport-storing vóór het
+     * HTTP-antwoord of een afgebroken antwoord, en een proxy-/client-laag kan een
+     * WebApplicationException gooien. In beide gevallen sluiten we de eventuele
+     * upstream-response (connectie-lek) en mappen 4xx status-behoudend / rest → 502.
+     */
+    private fun vraagBijlage(magazijn: MagazijnClient, xOntvanger: String, bericht: GecachetBericht, bijlageId: UUID): Response {
+        return try {
+            magazijn.bijlage(xOntvanger, bericht.berichtId, bijlageId)
+        } catch (e: WebApplicationException) {
+            val status = e.response?.status
+
+            // Sluit de upstream-response: een WAE van de REST-client kan een open
+            // verbinding/stream vasthouden; niet sluiten lekt connecties uit de pool
+            // bij fout-traffic. Een falende close mag de re-throw van de echte fout niet
+            // overschaduwen — vandaar runCatching — maar wordt op debug gelogd zodat een
+            // pool-lek bij diagnose (dev/test, of prod met verhoogd logniveau) zichtbaar is.
+            runCatching { e.response?.close() }
+                .onFailure { log.debugf(it, "kon upstream-response niet sluiten na magazijn-bijlage-WAE") }
+
+            // Allowlist (consistent met isUpstreamStoring in [UpstreamFault]):
+            // alleen een echte 4xx propageert status-behoudend; geen response
+            // (transport-fout) én elke non-4xx-status (3xx/5xx/onverwacht) → 502.
+            // Altijd loggen vóór re-throw.
+            if (status == null || status !in 400..499) {
+                log.errorf(
+                    Foutspoor.van(e),
+                    "magazijn-bijlage upstream-fout (status=%s) → 502 (berichtId=%s magazijnId=%s)",
+                    status?.toString() ?: "geen response",
+                    bericht.berichtId,
+                    bericht.magazijnId,
+                )
+
+                throw magazijnFout(502)
+            }
+
+            throw magazijnFout(status)
+        } catch (e: RuntimeException) {
+            if (e !is ProcessingException && !isAfgebrokenAntwoord(e)) throw e
+
+            log.errorf(Foutspoor.van(e), "magazijn-bijlage transport-fout → 502 (berichtId=%s magazijnId=%s)", bericht.berichtId, bericht.magazijnId)
+
+            throw magazijnFout(502)
         }
     }
 

@@ -6,6 +6,7 @@ import jakarta.ws.rs.core.Response
 import nl.rijksoverheid.moz.fbs.berichtensessiecache.SessiecacheException
 import nl.rijksoverheid.moz.fbs.common.exception.FbsFoutException
 import nl.rijksoverheid.moz.fbs.common.exception.Foutcode
+import nl.rijksoverheid.moz.fbs.common.exception.isAfgebrokenAntwoord
 import nl.rijksoverheid.moz.fbs.kern.exception.Foutspoor
 import org.jboss.logging.Logger
 import java.time.Duration
@@ -42,10 +43,18 @@ internal inline fun <T> mapUpstreamFout(log: Logger, context: String, block: () 
 
         throw upstreamBadGateway(context)
     } catch (e: ProcessingException) {
-        log.errorf(Foutspoor.van(e), "%s: upstream transport-fout → 502", context)
+        throw transportfout(log, context, e)
+    } catch (e: RuntimeException) {
+        if (!isAfgebrokenAntwoord(e)) throw e
 
-        throw upstreamBadGateway(context)
+        throw transportfout(log, context, e)
     }
+
+internal fun transportfout(log: Logger, context: String, e: RuntimeException): WebApplicationException {
+    log.errorf(Foutspoor.van(e), "%s: upstream transport-fout → 502", context)
+
+    return upstreamBadGateway(context)
+}
 
 /**
  * Allowlist-predicaat: `true` = upstream-storing (→ 502), `false` = propageerbare

@@ -4,6 +4,7 @@ import com.github.tomakehurst.wiremock.client.WireMock.aResponse
 import com.github.tomakehurst.wiremock.client.WireMock.get
 import com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor
 import com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo
+import com.github.tomakehurst.wiremock.http.Fault
 import io.quarkus.test.common.QuarkusTestResource
 import io.quarkus.test.junit.QuarkusTest
 import io.quarkus.test.junit.TestProfile
@@ -22,7 +23,8 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertInstanceOf
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
-import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.CsvSource
 import java.time.Duration
 
 /**
@@ -58,10 +60,13 @@ class MagazijnCircuitBreakerIntegrationTest {
         circuitBreaker.herstelAlles()
     }
 
-    @Test
-    fun `magazijn met herhaalde storingen wordt overgeslagen terwijl gezond magazijn beschikbaar blijft`() {
-        // Magazijn-A faalt structureel (5xx), magazijn-B is gezond.
-        serverA.stubFor(get(urlPathEqualTo("/api/v1/berichten")).willReturn(aResponse().withStatus(500)))
+    @ParameterizedTest
+    @CsvSource("500,", "200, MALFORMED_RESPONSE_CHUNK")
+    fun `magazijn met herhaalde storingen wordt overgeslagen terwijl gezond magazijn beschikbaar blijft`(status: Int, afbreking: Fault?) {
+        // Magazijn-A faalt structureel (5xx, of een antwoord dat afbreekt), magazijn-B is gezond.
+        val storing = aResponse().withStatus(status)
+        afbreking?.let(storing::withFault)
+        serverA.stubFor(get(urlPathEqualTo("/api/v1/berichten")).willReturn(storing))
         stubSucces()
 
         // Drie verschillende ontvangers (elk een eigen ophaal-lock) → drie echte A-calls die
