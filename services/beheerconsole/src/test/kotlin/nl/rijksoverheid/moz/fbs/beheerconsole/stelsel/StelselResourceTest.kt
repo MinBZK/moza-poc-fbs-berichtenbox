@@ -14,6 +14,7 @@ import jakarta.ws.rs.WebApplicationException
 import nl.rijksoverheid.moz.fbs.beheerconsole.toegang.Rolvertaling
 import nl.rijksoverheid.moz.fbs.beheerconsole.toegang.Testrollen
 import nl.rijksoverheid.moz.fbs.testhulp.Logvanger
+import nl.rijksoverheid.moz.fbs.testhulp.ongeldigeHttp
 import org.eclipse.microprofile.rest.client.inject.RestClient
 import org.hamcrest.Matchers.equalTo
 import org.hamcrest.Matchers.hasSize
@@ -112,8 +113,12 @@ class StelselResourceTest {
     }
 
     @Test
-    fun `een afgebroken antwoord van het stelselregister is een ketenfout`() {
-        listOf(HttpClosedException("weg"), PrematureChannelClosureException("weg")).forEach { fout ->
+    fun `een afgebroken of ongeldig antwoord van het stelselregister is een ketenfout`() {
+        mapOf(
+            HttpClosedException("weg") to "verbrak de verbinding",
+            PrematureChannelClosureException("weg") to "verbrak de verbinding",
+            ongeldigeHttp() to "stuurde geen geldige HTTP",
+        ).forEach { (fout, reden) ->
             StubStelselregister.antwoord = { throw fout }
 
             val log = Logvanger().use { vanger ->
@@ -124,7 +129,7 @@ class StelselResourceTest {
                 vanger.tekst()
             }
 
-            assertTrue("stelselregister verbrak de verbinding" in log, log)
+            assertTrue("stelselregister $reden" in log, log)
         }
     }
 

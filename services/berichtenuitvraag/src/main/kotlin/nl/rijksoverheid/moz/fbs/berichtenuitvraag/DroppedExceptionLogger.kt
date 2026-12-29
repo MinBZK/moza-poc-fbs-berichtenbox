@@ -5,6 +5,8 @@ import io.quarkus.runtime.StartupEvent
 import io.smallrye.mutiny.infrastructure.Infrastructure
 import jakarta.enterprise.context.ApplicationScoped
 import jakarta.enterprise.event.Observes
+import jakarta.ws.rs.ProcessingException
+import jakarta.ws.rs.WebApplicationException
 import nl.rijksoverheid.moz.fbs.common.exception.isKapotAntwoord
 import nl.rijksoverheid.moz.fbs.kern.exception.Foutspoor
 import org.jboss.logging.Logger
@@ -17,7 +19,7 @@ import java.util.concurrent.TimeoutException
  * onleesbaar antwoord geeft. De handler die Quarkus hiervoor zet, logt de fout zelf, en de melding
  * van Jackson citeert dan het antwoord.
  *
- * Een netwerkfout staat op WARN: het magazijn is dan al als timeout gemeld, en ERROR zou op een eigen fout wijzen.
+ * Een storing bij een ander staat op WARN: wie wachtte, kreeg al een timeout, en ERROR zou op een eigen fout wijzen.
  */
 @ApplicationScoped
 class DroppedExceptionLogger {
@@ -26,20 +28,29 @@ class DroppedExceptionLogger {
 
     fun registreer(@Observes start: StartupEvent) {
         Infrastructure.setDroppedExceptionHandler { fout ->
-            val niveau = if (isNetwerkfout(fout)) Logger.Level.WARN else Logger.Level.ERROR
+            val niveau = if (isStoringElders(fout)) Logger.Level.WARN else Logger.Level.ERROR
 
             log.logf(niveau, Foutspoor.van(fout), "Fout nadat er niemand meer op het resultaat wachtte")
         }
     }
 
-    private fun isNetwerkfout(fout: Throwable): Boolean =
-        generateSequence(fout) { it.cause }.take(MAX_OORZAKEN).any {
-            // Ook een onleesbaar antwoord is bij Jackson een IOException.
-            it is TimeoutException || (it is IOException && it !is JsonProcessingException) || isKapotAntwoord(it)
+    private fun isStoringElders(fout: Throwable): Boolean =
+        generateSequence(fout) { it.cause }.take(MAX_OORZAKEN).any { oorzaak ->
+            when (oorzaak) {
+                // Een onleesbaar antwoord is bij Jackson ook een IOException, maar wijst op een contractfout.
+                is JsonProcessingException -> false
+                is TimeoutException, is IOException -> true
+                is WebApplicationException -> oorzaak.response.status in SERVERFOUTEN
+                // Zonder cause: een antwoord met een ander of geen mediatype.
+                is ProcessingException -> oorzaak.cause == null
+                else -> isKapotAntwoord(oorzaak)
+            }
         }
 
     private companion object {
         /** Een keten van oorzaken kan in zichzelf teruglopen. */
         const val MAX_OORZAKEN = 10
+
+        val SERVERFOUTEN = 500..599
     }
 }

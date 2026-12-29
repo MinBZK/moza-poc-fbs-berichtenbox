@@ -178,7 +178,10 @@ class ClassifyMagazijnFaultTest {
         strings = [
             "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nTransfer-Encoding: chunked\r\n\r\nZZ\r\n",
             "HTTP/1.1 200 OK\r\nContent-Length: abc\r\n\r\n",
+            "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nTransfer-Encoding: chunked\r\n\r\n2\r\n{}XX\r\n",
+            "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nTransfer-Encoding: chunked\r\n\r\n2\n{}\n0\n\n",
             "HTTP/1.1 abc OK\r\n\r\n",
+            "HTTP/9.9 200 OK\r\nContent-Length: 2\r\n\r\n{}",
             "onzin\r\n\r\n",
         ],
     )

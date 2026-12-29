@@ -20,11 +20,19 @@ import java.util.logging.Logger
  * gezet zou de vanger een lek melden dat de klem in `application.properties` in een draaiende dienst
  * tegenhoudt. Juist dat maakt [open] bruikbaar als canary: wat er dan lekt, moet uit een geklemde
  * categorie komen.
+ *
+ * Vert.x en Netty loggen ook in de test-JVM via de JBoss-`LogManager`, buiten de JDK om. Wie die regels wil zien,
+ * geeft met [logger] de loggers daarvan mee (`LogContext.getLogContext().getLogger(naam)`); daar geldt de
+ * logconfiguratie van Quarkus wel.
  */
-class Logvanger(categorie: String = "nl.rijksoverheid.moz", open: List<String> = emptyList()) : AutoCloseable {
+class Logvanger(
+    categorie: String = "nl.rijksoverheid.moz",
+    open: List<String> = emptyList(),
+    logger: (String) -> Logger = Logger::getLogger,
+) : AutoCloseable {
 
-    private val root: Logger = Logger.getLogger("")
-    private val opengezet: List<Logger> = (listOf(categorie) + open).map { Logger.getLogger(it) }
+    private val root: Logger = logger("")
+    private val opengezet: List<Logger> = (listOf(categorie) + open).map(logger)
     private val vorigeNiveaus: List<Level?> = opengezet.map { it.level }
     private val regels = mutableListOf<LogRecord>()
 
@@ -117,6 +125,13 @@ val REST_CLIENT_LOGGING = listOf(
 val REST_CLIENT_MET_ANTWOORD = listOf(
     "io.quarkus.rest.client.reactive.jackson.runtime.serialisers.ClientJacksonMessageBodyReader",
 )
+
+/**
+ * De categorie waarin Vert.x een fout op een connection meldt, op ERROR en met de melding van Netty, die bij ongeldige
+ * HTTP citeert wat de andere kant stuurde. Diensten met een REST-client zetten haar uit (`OFF`, met `level` en
+ * `min-level`): de aanroeper krijgt dezelfde fout en logt hem zonder melding.
+ */
+val VERTX_MET_ANTWOORD = listOf("io.vertx.core.net.impl.ConnectionBase")
 
 /**
  * De categorieën van quarkus-oidc die melden dat een token de controle niet doorstaat. De eerste

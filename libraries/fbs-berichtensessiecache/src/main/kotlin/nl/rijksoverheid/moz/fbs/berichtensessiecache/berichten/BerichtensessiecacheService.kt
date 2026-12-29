@@ -1314,7 +1314,7 @@ internal class BerichtensessiecacheService(
         return when {
             kapot != null -> kapot
             verwerking != null && verwerking.cause == null -> "gaf een antwoord dat niet te verwerken is (ander of geen mediatype?)"
-            else -> "niet bereikbaar (network/processing)"
+            else -> "niet bereikbaar, of gaf een ongeldig antwoord (network/processing)"
         }
     }
 

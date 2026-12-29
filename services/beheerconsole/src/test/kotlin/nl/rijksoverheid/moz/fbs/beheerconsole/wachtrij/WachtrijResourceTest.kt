@@ -14,28 +14,36 @@ import com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor
 import com.github.tomakehurst.wiremock.client.WireMock.okJson
 import com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo
 import com.github.tomakehurst.wiremock.http.Fault
+import io.quarkus.rest.client.reactive.QuarkusRestClientBuilder
 import io.quarkus.test.junit.QuarkusTest
 import io.quarkus.test.junit.TestProfile
 import io.quarkus.test.security.TestSecurity
 import io.restassured.RestAssured.given
+import java.time.Duration
+import java.util.logging.Level
 import nl.rijksoverheid.moz.fbs.beheerconsole.toegang.Rolvertaling
 import nl.rijksoverheid.moz.fbs.beheerconsole.toegang.Testrollen
 import nl.rijksoverheid.moz.fbs.testhulp.ALLES
+import nl.rijksoverheid.moz.fbs.testhulp.AfbrekendeServer
 import nl.rijksoverheid.moz.fbs.testhulp.Logvanger
 import nl.rijksoverheid.moz.fbs.testhulp.QUARKUS_REST_MET_INVOER
 import nl.rijksoverheid.moz.fbs.testhulp.REST_CLIENT_LOGGING
+import nl.rijksoverheid.moz.fbs.testhulp.VERTX_MET_ANTWOORD
 import nl.rijksoverheid.moz.fbs.testhulp.herkenbareDelen
+import org.awaitility.Awaitility.await
 import org.eclipse.microprofile.config.ConfigProvider
 import org.hamcrest.Matchers.contains
 import org.hamcrest.Matchers.containsString
 import org.hamcrest.Matchers.empty
 import org.hamcrest.Matchers.not
 import org.hamcrest.Matchers.nullValue
+import org.jboss.logmanager.LogContext
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.CsvSource
 import org.junit.jupiter.params.provider.EnumSource
@@ -284,13 +292,39 @@ class WachtrijResourceTest {
     fun `de categorieën die invoer of headers loggen, staan vast`() {
         val config = ConfigProvider.getConfig()
 
-        val vast = QUARKUS_REST_MET_INVOER.associateWith { "INFO" } + REST_CLIENT_LOGGING.associateWith { "WARN" }
+        val vast = QUARKUS_REST_MET_INVOER.associateWith { "INFO" } + REST_CLIENT_LOGGING.associateWith { "WARN" } +
+            VERTX_MET_ANTWOORD.associateWith { "OFF" }
 
         vast.forEach { (categorie, niveau) ->
             listOf("level", "min-level").forEach { sleutel ->
                 assertEquals(niveau, config.getValue("quarkus.log.category.\"$categorie\".$sleutel", String::class.java), "$categorie $sleutel")
             }
         }
+    }
+
+    /**
+     * Vert.x logt zelf, buiten de aanroeper om, en via de JBoss-`LogManager`. Eerst met de klem open, tegen een echte
+     * server die een body stuurt waar de statusregel hoort; daarna of de klem in deze dienst dicht staat.
+     */
+    @Test
+    fun `alleen geklemde categorieën citeren een antwoord dat geen geldige HTTP is`() {
+        val waarde = "999993653"
+        val loggers = LogContext.getLogContext()
+
+        val bronnen = AfbrekendeServer("""{"waarde":"$waarde"}""" + "\r\n\r\n").use { server ->
+            Logvanger(open = ALLES + VERTX_MET_ANTWOORD, logger = { naam -> loggers.getLogger(naam) }).use { logvanger ->
+                assertThrows<RuntimeException> { QuarkusRestClientBuilder.newBuilder().baseUri(server.url).build(MagazijnClient::class.java).instellingen(null) }
+
+                // De regel komt van de event loop, soms pas nadat de aanroeper zijn fout heeft. Komt hij niet, dan
+                // bewijst deze canary niets en faalt hij hier.
+                await().atMost(Duration.ofSeconds(5)).until { logvanger.bronnenVan(herkenbareDelen(waarde)).isNotEmpty() }
+
+                logvanger.bronnenVan(herkenbareDelen(waarde))
+            }
+        }
+
+        assertEquals(VERTX_MET_ANTWOORD.toSet(), bronnen)
+        VERTX_MET_ANTWOORD.forEach { categorie -> assertFalse(loggers.getLogger(categorie).isLoggable(Level.SEVERE), categorie) }
     }
 
     // De root staat open, dus dit vindt ook een categorie die een nieuwe Quarkus-versie toevoegt.

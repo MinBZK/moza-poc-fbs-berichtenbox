@@ -1,21 +1,32 @@
 package nl.rijksoverheid.moz.fbs.berichtenmagazijn
 
+import io.quarkus.rest.client.reactive.QuarkusRestClientBuilder
 import io.quarkus.test.junit.QuarkusTest
 import io.restassured.RestAssured.given
 import io.restassured.http.ContentType
 import io.restassured.response.ExtractableResponse
 import io.restassured.response.Response
+import java.time.Duration
+import java.util.logging.Level
+import nl.rijksoverheid.moz.fbs.common.profiel.PartijRequest
+import nl.rijksoverheid.moz.fbs.common.profiel.ProfielServiceClient
+import nl.rijksoverheid.moz.fbs.kern.identificatie.Bsn
 import nl.rijksoverheid.moz.fbs.testhulp.ALLES
+import nl.rijksoverheid.moz.fbs.testhulp.AfbrekendeServer
 import nl.rijksoverheid.moz.fbs.testhulp.REST_CLIENT_LOGGING
 import nl.rijksoverheid.moz.fbs.testhulp.REST_CLIENT_MET_ANTWOORD
 import nl.rijksoverheid.moz.fbs.testhulp.Logvanger
 import nl.rijksoverheid.moz.fbs.testhulp.QUARKUS_REST_MET_INVOER
+import nl.rijksoverheid.moz.fbs.testhulp.VERTX_MET_ANTWOORD
 import nl.rijksoverheid.moz.fbs.testhulp.herkenbareDelen
+import org.awaitility.Awaitility.await
 import org.eclipse.microprofile.config.ConfigProvider
+import org.jboss.logmanager.LogContext
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.Arguments
 import org.junit.jupiter.params.provider.MethodSource
@@ -84,7 +95,8 @@ class PersoonsgegevensUitDeLogTest {
     fun `de categorieën die invoer loggen, staan vast op INFO, ook voor een DEBUG op de categorie zelf`() {
         val config = ConfigProvider.getConfig()
 
-        val vast = (QUARKUS_REST_MET_INVOER + REST_CLIENT_MET_ANTWOORD).associateWith { "INFO" } + REST_CLIENT_LOGGING.associateWith { "WARN" }
+        val vast = (QUARKUS_REST_MET_INVOER + REST_CLIENT_MET_ANTWOORD).associateWith { "INFO" } + REST_CLIENT_LOGGING.associateWith { "WARN" } +
+            VERTX_MET_ANTWOORD.associateWith { "OFF" }
 
         vast.forEach { (categorie, niveau) ->
             listOf("level", "min-level").forEach { sleutel ->
@@ -95,6 +107,31 @@ class PersoonsgegevensUitDeLogTest {
         val gemaskeerd = config.getValue("quarkus.rest-client.logging.masked-headers", String::class.java).split(',')
 
         assertTrue(gemaskeerd.containsAll(listOf("X-Ontvanger", "X-Sessie")), gemaskeerd.toString())
+    }
+
+    /**
+     * Vert.x logt zelf, buiten de aanroeper om, en via de JBoss-`LogManager`. Eerst met de klem open, tegen een echte
+     * server die een body stuurt waar de statusregel hoort; daarna of de klem in deze dienst dicht staat.
+     */
+    @Test
+    fun `alleen geklemde categorieën citeren een antwoord dat geen geldige HTTP is`() {
+        val waarde = "999993653"
+        val loggers = LogContext.getLogContext()
+
+        val bronnen = AfbrekendeServer("""{"waarde":"$waarde"}""" + "\r\n\r\n").use { server ->
+            Logvanger(open = ALLES + VERTX_MET_ANTWOORD, logger = { naam -> loggers.getLogger(naam) }).use { logvanger ->
+                assertThrows<RuntimeException> { QuarkusRestClientBuilder.newBuilder().baseUri(server.url).build(ProfielServiceClient::class.java).getPartij(PartijRequest.van(Bsn("999990019"))) }
+
+                // De regel komt van de event loop, soms pas nadat de aanroeper zijn fout heeft. Komt hij niet, dan
+                // bewijst deze canary niets en faalt hij hier.
+                await().atMost(Duration.ofSeconds(5)).until { logvanger.bronnenVan(herkenbareDelen(waarde)).isNotEmpty() }
+
+                logvanger.bronnenVan(herkenbareDelen(waarde))
+            }
+        }
+
+        assertEquals(VERTX_MET_ANTWOORD.toSet(), bronnen)
+        VERTX_MET_ANTWOORD.forEach { categorie -> assertFalse(loggers.getLogger(categorie).isLoggable(Level.SEVERE), categorie) }
     }
 
     /**

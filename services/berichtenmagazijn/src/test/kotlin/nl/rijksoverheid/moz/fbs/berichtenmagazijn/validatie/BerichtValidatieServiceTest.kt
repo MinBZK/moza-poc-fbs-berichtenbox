@@ -27,9 +27,13 @@ import nl.rijksoverheid.moz.fbs.common.profiel.ProfielServiceFoutException
 import nl.rijksoverheid.moz.fbs.common.profiel.ScopeResponse
 import nl.rijksoverheid.moz.fbs.common.profiel.ToestemmingGeweigerdException
 import nl.rijksoverheid.moz.fbs.common.profiel.VoorkeurResponse
+import nl.rijksoverheid.moz.fbs.testhulp.Logvanger
+import nl.rijksoverheid.moz.fbs.testhulp.herkenbareDelen
 import org.junit.jupiter.api.Assertions.assertDoesNotThrow
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
@@ -340,12 +344,16 @@ class BerichtValidatieServiceTest {
         // Een verschoven pad of een gateway ertussen geeft een kale 404. Als weigering
         // gelezen krijgt de aanleveraar een definitief klinkend toestemmingsoordeel op wat
         // een storing is — en die weigering wordt niet opnieuw geprobeerd.
-        every { profielServiceClient.getPartij(any()) } throws profiel404(body = null)
+        every { profielServiceClient.getPartij(any()) } throws profiel404(body = null, melding = "geen profiel voor 999993653")
 
-        val ex = assertThrows(ProfielServiceFoutException::class.java) {
-            service.valideer(maakBericht(), listOf(pdfBijlage()))
+        val (ex, log) = Logvanger().use { vanger ->
+            assertThrows(ProfielServiceFoutException::class.java) {
+                service.valideer(maakBericht(), listOf(pdfBijlage()))
+            } to vanger.tekst()
         }
 
+        assertTrue("behandeld als storing" in log, log)
+        herkenbareDelen("999993653").forEach { deel -> assertFalse(deel in log, "'$deel' in: $log") }
         assertEquals(ProfielServiceFoutException.Categorie.UPSTREAM_ERROR, ex.categorie)
         assertEquals(404, ex.httpStatus)
     }
@@ -361,7 +369,7 @@ class BerichtValidatieServiceTest {
     }
 
     /** 404-respons van de Profiel-service met [body] als problem+json. */
-    private fun profiel404(body: String?): WebApplicationException {
+    private fun profiel404(body: String?, melding: String = "HTTP 404 Not Found"): WebApplicationException {
         val response = mockk<Response>()
 
         every { response.status } returns 404
@@ -369,7 +377,7 @@ class BerichtValidatieServiceTest {
         every { response.statusInfo } returns Response.Status.NOT_FOUND
         every { response.readEntity(String::class.java) } returns body
 
-        return WebApplicationException(response)
+        return WebApplicationException(melding, response)
     }
 
     @Test

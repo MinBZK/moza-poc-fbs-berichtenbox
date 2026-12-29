@@ -9,6 +9,7 @@ import jakarta.ws.rs.WebApplicationException
 import jakarta.ws.rs.core.Response
 import nl.rijksoverheid.moz.fbs.common.afhankelijkheid.Aanroepuitkomst
 import nl.rijksoverheid.moz.fbs.common.afhankelijkheid.Afhankelijkheidmeting
+import nl.rijksoverheid.moz.fbs.testhulp.ongeldigeHttp
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertThrows
@@ -122,8 +123,8 @@ class ProfielAanroepTest {
     }
 
     @Test
-    fun `een afgebroken antwoord wordt een ProcessingException en telt als netwerkfout`() {
-        listOf(HttpClosedException("weg"), PrematureChannelClosureException("weg")).forEach { fout ->
+    fun `een afgebroken of ongeldig antwoord wordt een ProcessingException en telt als netwerkfout`() {
+        listOf(HttpClosedException("weg"), PrematureChannelClosureException("weg"), ongeldigeHttp()).forEach { fout ->
             val gegooid = assertThrows(ProcessingException::class.java) {
                 ProfielAanroep.haalPartij(client { throw fout }, aanvraag, registry)
             }
@@ -131,7 +132,7 @@ class ProfielAanroepTest {
             assertSame(fout, gegooid.cause)
         }
 
-        assertEquals(2, registry.find(Afhankelijkheidmeting.METER).tags("kant", "dienst", "oorzaak", "netwerkfout").timer()?.count()?.toInt())
+        assertEquals(3, registry.find(Afhankelijkheidmeting.METER).tags("kant", "dienst", "oorzaak", "netwerkfout").timer()?.count()?.toInt())
     }
 
     @Test

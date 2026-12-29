@@ -7,11 +7,13 @@ import io.smallrye.mutiny.Uni
 import io.smallrye.mutiny.infrastructure.Infrastructure
 import io.vertx.core.http.HttpClosedException
 import jakarta.ws.rs.ProcessingException
+import jakarta.ws.rs.WebApplicationException
 import java.util.concurrent.TimeoutException
 import java.util.logging.Level
 import nl.rijksoverheid.moz.fbs.berichtenuitvraag.uitvraag.MockSessiecacheProfile
 import nl.rijksoverheid.moz.fbs.testhulp.Logvanger
 import nl.rijksoverheid.moz.fbs.testhulp.herkenbareDelen
+import nl.rijksoverheid.moz.fbs.testhulp.ongeldigeHttp
 import org.awaitility.Awaitility.await
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -36,15 +38,27 @@ class DroppedExceptionLoggerTest {
     }
 
     @Test
-    fun `een netwerkfout na de timeout is geen eigen fout`() {
+    fun `een storing elders die na de timeout binnenkomt is geen eigen fout`() {
         listOf(
             HttpClosedException("weg"),
             ProcessingException(TimeoutException("traag")),
             ProcessingException(SocketException("reset")),
+            ProcessingException("ander mediatype"),
+            WebApplicationException(503),
+            ongeldigeHttp(),
         ).forEach { fout ->
             val (niveau, log) = logVanTeLateFout(fout)
 
             assertTrue(niveau.intValue() in Level.INFO.intValue() + 1 until Level.SEVERE.intValue(), "$niveau: $log")
+        }
+    }
+
+    @Test
+    fun `een eigen fout of een 4xx na de timeout blijft een fout`() {
+        listOf(IllegalStateException("bug"), ProcessingException(IllegalStateException("bug")), WebApplicationException(403)).forEach { fout ->
+            val (niveau, log) = logVanTeLateFout(fout)
+
+            assertTrue(niveau.intValue() >= Level.SEVERE.intValue(), "$niveau: $log")
         }
     }
 
