@@ -56,7 +56,7 @@ test("elke stand heeft zijn eigen tekst, en een onbekende dienst of oorzaak blij
 
   expect(rijen(scherm)).toEqual([
     ["Profielservice", expect.stringContaining("aanleveren"), "Bereikbaar", null],
-    ["Berichtenuitvraag", expect.stringContaining("opnieuw ophalen"), "Wisselend bereikbaar", "4% van de aanroepen mislukte; daarna lukte het weer"],
+    ["Berichtenuitvraag", expect.stringContaining("opnieuw ophalen"), "Wisselend bereikbaar", "4% van de aanroepen mislukte"],
     ["Notificatieservice", expect.stringContaining("notificatie"), "Storing bij de dienst", "Er kwam niet op tijd een antwoord"],
     ["archief", null, "Fout in de eigen koppeling", "Oorzaak: nieuw"],
     ["postkamer", null, "Fout in de eigen koppeling", "Er kwam geen verbinding tot stand, of ze viel weg"],

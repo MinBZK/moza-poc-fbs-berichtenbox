@@ -47,7 +47,7 @@ const metVerloop = (a: Afhankelijkheid, tekst?: string) =>
   a.percentageMislukt !== undefined && a.percentageMislukt < 100 ? [tekst, "Eerder dit kwartier lukte het nog"].filter(Boolean).join(". ") : tekst;
 
 const STAND: Record<Afhankelijkheid["stand"], (a: Afhankelijkheid) => [stand: string, toelichting?: string]> = {
-  BEREIKBAAR: (a) => (a.percentageMislukt ? ["Wisselend bereikbaar", `${a.percentageMislukt}% van de aanroepen mislukte; daarna lukte het weer`] : ["Bereikbaar"]),
+  BEREIKBAAR: (a) => (a.percentageMislukt ? ["Wisselend bereikbaar", `${a.percentageMislukt}% van de aanroepen mislukte`] : ["Bereikbaar"]),
   STORING_BIJ_DIENST: (a) => ["Storing bij de dienst", metVerloop(a, oorzaakBijDienst(a))],
   FOUT_IN_KOPPELING: (a) => ["Fout in de eigen koppeling", metVerloop(a, oorzaakInKoppeling(a))],
   GEEN_AANROEPEN: () => ["Niet bekend", "Er zijn geen aanroepen gemeten; kort na een start van het magazijn kunnen de eerste ontbreken"],
