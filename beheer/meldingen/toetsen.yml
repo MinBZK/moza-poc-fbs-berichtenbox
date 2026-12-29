@@ -2023,7 +2023,7 @@ tests:
         exp_samples: []
 
   # Per reeks wanneer er voor het laatst een aanroep bijkwam. Het beheerportaal leest daaruit of de laatste aanroep
-  # mislukte; de uitkomst loopt hoogstens het venster van twee minuten achter.
+  # mislukte.
   - name: afhankelijkheden, wanneer er voor het laatst een aanroep lukte of mislukte
     interval: 30s
     input_series:
@@ -2040,20 +2040,25 @@ tests:
       # Nooit een aanroep.
       - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="1", instance="1", afhankelijkheid="notificatie", kant="geen", oorzaak="geen"}'
         values: '0x20'
+      # De meting op 5m30s mislukt, precies toen er een aanroep bijkwam.
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="1", instance="1", afhankelijkheid="notificatie", kant="dienst", oorzaak="timeout"}'
+        values: '0x10 stale 1x9'
     promql_expr_test:
-      - expr: 'max by (afhankelijkheid, kant, oorzaak) (max_over_time((time() * (increase(fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="1"}[2m]) > bool 0))[15m:30s]))'
+      - expr: 'max by (afhankelijkheid, kant, oorzaak) (max_over_time((time() * (last_over_time(fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="1"}[2m]) > bool last_over_time(fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="1"}[2m] offset 30s)))[15m:30s]))'
         eval_time: 10m
         exp_samples:
           - labels: '{afhankelijkheid="aanmeld", kant="geen", oorzaak="geen"}'
-            value: 360
+            value: 300
           - labels: '{afhankelijkheid="aanmeld", kant="dienst", oorzaak="timeout"}'
             value: 600
           - labels: '{afhankelijkheid="profielservice", kant="geen", oorzaak="geen"}'
-            value: 240
+            value: 180
           - labels: '{afhankelijkheid="profielservice", kant="dienst", oorzaak="timeout"}'
-            value: 360
+            value: 300
           - labels: '{afhankelijkheid="notificatie", kant="geen", oorzaak="geen"}'
             value: 0
+          - labels: '{afhankelijkheid="notificatie", kant="dienst", oorzaak="timeout"}'
+            value: 360
 
   - name: wissen, een herstart wist de laatste ronde niet, en een weggevallen magazijn heeft geen verse cijfers
     interval: 1m

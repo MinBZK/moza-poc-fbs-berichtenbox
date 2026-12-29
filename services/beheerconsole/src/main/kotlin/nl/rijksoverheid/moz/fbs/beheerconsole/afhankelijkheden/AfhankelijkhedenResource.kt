@@ -44,11 +44,15 @@ class AfhankelijkhedenResource(
 
     /**
      * Wanneer er voor het laatst een aanroep bijkwam, in seconden sinds 1970, en 0 als dat dit kwartier niet gebeurde.
-     * Elke halve minuut kijkt de vraag of de telling in de [Meetgegevens.VERS] daarvoor opliep. Hij is dus zo
-     * nauwkeurig als dat venster, dat minstens twee metingen moet bevatten.
+     * De vraag vergelijkt elke halve minuut de telling met die van een halve minuut eerder. Geen `increase`: die
+     * heeft een venster van minuten nodig, en zolang een geslaagde aanroep daarin valt, lijkt hij recent.
      */
-    private fun laatsteKeer(): String =
-        "max by (afhankelijkheid, kant, oorzaak) (max_over_time((time() * (increase(${reeks()}[${Meetgegevens.VERS}]) > bool 0))[15m:30s]))"
+    private fun laatsteKeer(): String {
+        val reeks = reeks() + "[${Meetgegevens.VERS}]"
+        val opgelopen = "last_over_time($reeks) > bool last_over_time($reeks offset 30s)"
+
+        return "max by (afhankelijkheid, kant, oorzaak) (max_over_time((time() * ($opgelopen))[15m:30s]))"
+    }
 
     private fun reeks() = "fbs_afhankelijkheid_aanroep_seconds_count" + meetgegevens.selectie()
 

@@ -118,7 +118,10 @@ class AfhankelijkhedenResourceTest {
             1,
             getRequestedFor(anyUrl()).withQueryParam(
                 "query",
-                equalTo("max by (afhankelijkheid, kant, oorzaak) (max_over_time((time() * (increase($REEKS[2m]) > bool 0))[15m:30s]))"),
+                equalTo(
+                    "max by (afhankelijkheid, kant, oorzaak) (max_over_time((time() * " +
+                        "(last_over_time($REEKS[2m]) > bool last_over_time($REEKS[2m] offset 30s)))[15m:30s]))",
+                ),
             ),
         )
         prometheus.verify(

@@ -413,7 +413,7 @@ stelseldocument als het stelselportaal, en toont alleen de inschrijving van het 
 altijd de melding dat het met ontwikkelinstellingen draait. De demo gebruikt geen FSC en geen https, dus
 *Contracten* en *Certificaten* zeggen dat er niets te lezen is. *Afhankelijkheden* leest
 de Prometheus van de stack: zet in het bedieningspaneel de notificatiedienst uit en lever een bericht aan.
-Binnen ongeveer twee minuten staat hij er als storing, met erbij dat het eerder dit kwartier nog lukte. Zet hem
+Binnen ongeveer een minuut staat hij er als storing, met erbij dat het eerder dit kwartier nog lukte. Zet hem
 weer aan, en na de eerste geslaagde aanroep heet hij tot het kwartier om is *Wisselend bereikbaar*. Lever af en toe een nieuw bericht aan: zonder aanroepen in het laatste kwartier staat er *Niet
 bekend*. *Controle op wissen* zegt in een verse stack dat er nog geen ronde was: die draait 's nachts. *Bericht aanleveren* en *Handelingen* staan
 er alleen voor `alice` (beheerder en logboekinzage). Lever er een bericht aan voor de persona die in de

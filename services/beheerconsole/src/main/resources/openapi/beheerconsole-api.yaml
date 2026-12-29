@@ -885,7 +885,7 @@ components:
             `BEREIKBAAR`: er lukte minstens één aanroep, en daarna mislukte er geen. `STORING_BIJ_DIENST` en
             `FOUT_IN_KOPPELING`: alles mislukte, of de laatste aanroepen mislukten. De meeste van die mislukkingen
             wijzen naar de dienst of naar de eigen koppeling, bij een gelijk aantal naar de koppeling. Wat er na wat
-            kwam, is op ongeveer twee minuten nauwkeurig. `GEEN_AANROEPEN`: er
+            kwam, is op ongeveer een minuut nauwkeurig. `GEEN_AANROEPEN`: er
             is geen verkeer gemeten; kort na een start van het magazijn kunnen de eerste aanroepen ontbreken.
           enum: [BEREIKBAAR, STORING_BIJ_DIENST, FOUT_IN_KOPPELING, GEEN_AANROEPEN]
         percentageMislukt:
