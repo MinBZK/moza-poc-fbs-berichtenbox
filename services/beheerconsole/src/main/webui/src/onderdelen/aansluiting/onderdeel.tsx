@@ -11,8 +11,8 @@ export const aansluiting: Onderdeel = {
       menutekst: "Aansluiting",
       icoon: "plug-connected",
       inhoud: <AansluitingPagina />,
-      // Elke keer lezen het portaal de certificaten en de FSC-manager de contracten opnieuw.
-      stand: { haal: haalStand, eenmalig: true },
+      // Bij elke keer ophalen leest het portaal de certificaten opnieuw en bevraagt het de FSC-manager.
+      stand: { haal: haalStand, hoogstensElkeMinuten: 5 },
     },
   ],
 };

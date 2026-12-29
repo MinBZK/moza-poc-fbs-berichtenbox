@@ -45,6 +45,8 @@ interface Stand {
   /** De gevraagde pagina, waar de rijen bij horen. */
   pagina: number;
   opgehaaldOm: Date;
+  /** Vanaf wanneer de langst wachtende aanmelding wacht; die staat alleen op de eerste pagina. */
+  oudste?: string;
 }
 
 export function WachtrijPagina() {
@@ -73,7 +75,12 @@ export function WachtrijPagina() {
           return;
         }
 
-        setLaatste({ lijst, pagina, opgehaaldOm: new Date() });
+        setLaatste((vorige) => ({
+          lijst,
+          pagina,
+          opgehaaldOm: new Date(),
+          oudste: pagina === 0 ? lijst.aanmeldingen[0]?.wachtSinds : vorige?.oudste,
+        }));
         setFout(undefined);
       },
       (e: Error) => {
@@ -118,7 +125,7 @@ export function WachtrijPagina() {
           supporting-text={stand ? `${fout}. Hieronder de stand van ${datumVan(stand.opgehaaldOm)}.` : fout}
         />
       )}
-      {!fout && totaal !== undefined && <Oordeelbanner oordeel={oordeel(status, totaal)} />}
+      {!fout && totaal !== undefined && <Oordeelbanner oordeel={oordeel(status, totaal, laatste?.oudste, laatste?.opgehaaldOm ?? new Date())} />}
       <Voortgang laadt={!fout && !stand} bezig="De wachtrij wordt opgehaald." klaar={fout ? "" : `Pagina ${pagina + 1} van ${Math.max(1, paginas)} is opgehaald.`} />
       {stand && stand.lijst.aanmeldingen.length > 0 && (
         <>

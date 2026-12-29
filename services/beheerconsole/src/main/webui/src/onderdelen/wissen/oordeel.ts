@@ -19,6 +19,7 @@ export function oordeel({ ingericht, omgeving, stand, fouten = [] }: Wisoverzich
     return {
       variant: "neutral",
       tekst: "Het wissen is hier niet te zien",
+      kort: "Dit portaal heeft geen verbinding met de monitoring",
       toelichting: "Dit portaal heeft geen verbinding met de monitoring. Stel BEHEERPORTAAL_PROMETHEUS_URL in.",
     };
   }
@@ -34,6 +35,7 @@ export function oordeel({ ingericht, omgeving, stand, fouten = [] }: Wisoverzich
       return {
         variant: "warning",
         tekst: "Bij het wissen ging iets mis",
+        kort: "Op het scherm staat wat er misging en wat je kunt doen",
         toelichting: [...uitleg, `${ZOEK} en LDV_WISSEN_ONTBREEKT.`].join(" "),
       };
     }
@@ -41,12 +43,14 @@ export function oordeel({ ingericht, omgeving, stand, fouten = [] }: Wisoverzich
       return {
         variant: "critical",
         tekst: "Het wissen loopt meer dan twee dagen achter",
+        kort: TE_LANG,
         toelichting: [TE_LANG, ...gevolgen, `${ZOEK} en LDV_WISSEN_ONTBREEKT.`].join(" "),
       };
     case "STAAT_STIL":
       return {
         variant: "critical",
         tekst: "Het wissen staat stil",
+        kort: TE_LANG,
         toelichting: [TE_LANG, ...gevolgen, `${ZOEK}. Staat daar niets van de laatste nacht, dan is de ronde niet gestart of niet afgemaakt.`].join(" "),
       };
     case "NOG_GEEN_RONDE":

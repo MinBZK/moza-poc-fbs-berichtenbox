@@ -8,12 +8,12 @@ const VERIFICATIE = {
 } as const;
 
 export const oordeel = ({ verificatie }: Stelseloverzicht): Oordeel => ({
-  ...VERIFICATIE[verificatie.status],
+  ...(VERIFICATIE[verificatie.status] ?? { variant: "warning", tekst: "Dit scherm kent de stand van het stelseldocument niet" }),
   toelichting: verificatie.reden,
 });
 
 // Alleen een 502 zegt iets over het stelseldocument; sessie, netwerk en andere fouten niet.
-export const foutkop = (fout: Error) => (fout instanceof GeenStelseldocument ? "Geen stelseldocument" : "Overzicht niet geladen");
+export const foutkop = (fout: Error) => (fout instanceof GeenStelseldocument ? "Geen stelseldocument" : "Het overzicht van magazijnen is niet opgehaald");
 
 export const haalStand = () =>
   beoordeel(haalStelseloverzicht, foutkop, (overzicht) => {

@@ -18,6 +18,7 @@ export function oordeel({ ingericht, omgeving, afhankelijkheden }: Afhankelijkhe
       variant: "neutral",
       tekst: "De afhankelijkheden zijn hier niet te zien",
       toelichting: "Dit portaal heeft geen verbinding met de monitoring. Stel BEHEERPORTAAL_PROMETHEUS_URL in.",
+      kort: "Dit portaal heeft geen verbinding met de monitoring",
     };
   }
 
@@ -31,7 +32,7 @@ export function oordeel({ ingericht, omgeving, afhankelijkheden }: Afhankelijkhe
 
   const stuk = met((a) => a.stand === "STORING_BIJ_DIENST" || a.stand === "FOUT_IN_KOPPELING");
   const deels = met((a) => a.stand === "BEREIKBAAR" && (a.percentageMislukt ?? 0) > 0);
-  const onbekend = met((a) => a.stand === "GEEN_AANROEPEN");
+  const onbekend = met((a) => !["BEREIKBAAR", "STORING_BIJ_DIENST", "FOUT_IN_KOPPELING"].includes(a.stand));
 
   if (stuk) return { variant: "critical", tekst: "Bij een of meer diensten mislukten de laatste aanroepen", toelichting: stuk };
 

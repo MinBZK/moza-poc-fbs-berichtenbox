@@ -3,6 +3,8 @@ import { portaal as magazijn } from "../../portalen/magazijn";
 import { portaal as stelsel } from "../../portalen/stelsel";
 import type { Portaal } from "../../portalen/portaal";
 import { bootsApiNa, json } from "../../test/scherm";
+import { certificaatoordeel, contractoordeel } from "../aansluiting/oordeel";
+import { oordeel as afhankelijkhedenoordeel } from "../afhankelijkheden/oordeel";
 
 const NU = new Date("2026-06-01T12:00:00Z");
 
@@ -29,27 +31,31 @@ test("de startpagina toont de schermen die een stand hebben, en iedereen die haa
   expect(met(stelsel).map((s) => s.pad)).toEqual(["/meldingen", "/stelsel"]);
   expect([...met(magazijn), ...met(stelsel)].every((s) => s.rol === "meekijker")).toBe(true);
   // Alleen de aansluiting is duur om op te halen; de rest hoort mee te verversen.
-  expect([...met(magazijn), ...met(stelsel)].filter((s) => s.stand?.eenmalig).map((s) => s.pad)).toEqual(["/aansluiting"]);
+  expect([...met(magazijn), ...met(stelsel)].filter((s) => s.stand?.hoogstensElkeMinuten).map((s) => s.pad)).toEqual(["/aansluiting"]);
 });
 
-const lijst = (totalElements: number, wachtSinds?: string) => ({
-  aanmeldingen: wachtSinds ? [{ id: 1, doel: "aanmeld", wachtSinds, pogingen: 1, volgendePoging: wachtSinds }] : [],
+const lijst = (totalElements: number, ...sinds: string[]) => ({
+  aanmeldingen: sinds.map((wachtSinds, id) => ({ id, doel: "aanmeld", wachtSinds, pogingen: 1, volgendePoging: wachtSinds })),
   page: 0,
   pageSize: 20,
   totalElements,
   totalPages: 1,
 });
+const GEEN_MISLUKTE = ["success", "Er zijn geen definitief mislukte aanmeldingen", undefined];
 
 test.each([
-  [lijst(0), lijst(0), [["success", "Er wachten geen aanmeldingen", undefined], ["success", "Er zijn geen definitief mislukte aanmeldingen", undefined]]],
+  [lijst(0), lijst(0), [["success", "Er wachten geen aanmeldingen", undefined], GEEN_MISLUKTE]],
   [
-    lijst(3, "2026-06-01T11:48:00Z"),
+    lijst(3, "2026-06-01T11:48:00Z", "2026-06-01T11:58:00Z"),
     lijst(1),
     [
       ["neutral", "Er wachten 3 aanmeldingen", "De oudste wacht 12 minuten"],
       ["warning", "1 aanmelding is definitief mislukt", expect.stringContaining("niet opnieuw")],
     ],
   ],
+  [lijst(1, "2026-06-01T11:45:00Z"), lijst(0), [["neutral", "Er wacht 1 aanmelding", "De oudste wacht 15 minuten"], GEEN_MISLUKTE]],
+  [lijst(1, "2026-06-01T11:44:59Z"), lijst(0), [["warning", "Er wacht 1 aanmelding", "De oudste wacht 15 minuten"], GEEN_MISLUKTE]],
+  [lijst(1, "onleesbaar"), lijst(0), [["neutral", "Er wacht 1 aanmelding", undefined], GEEN_MISLUKTE]],
 ])("de wachtrij telt wachtende en mislukte aanmeldingen: %#", async (wachtend, mislukt, verwacht) => {
   api({ "aanmeldingen?status=WACHTEND&page=0": wachtend, "aanmeldingen?status=MISLUKT&page=0": mislukt });
 
@@ -63,6 +69,7 @@ test.each([
   [[melding("critical", "OPGELOST")], "success", "Er lopen geen meldingen", undefined],
   [[melding("warning"), melding("critical", "OPGELOST")], "warning", "Er loopt een melding", "warning"],
   [[melding("warning"), melding("critical")], "critical", "Er lopen 2 meldingen", "critical; warning"],
+  [[{ ...melding("warning"), samenvatting: "Er wacht iets" }], "warning", "Er loopt een melding", "Er wacht iets"],
   [["a", "b", "**c**"].map((naam) => melding("warning", "ACTIEF", naam)), "warning", "Er lopen 3 meldingen", "a; b; *\u200B*c*\u200B*"],
   [["a", "b", "c", "d", "e"].map((naam) => melding("warning", "ACTIEF", naam)), "warning", "Er lopen 5 meldingen", "a; b; c; en nog 2"],
 ])("een kritieke melding die loopt, bepaalt de ernst: %#", async (meldingen, variant, verwacht, toelichting) => {
@@ -98,17 +105,57 @@ test("afhankelijkheden en wissen zeggen hetzelfde als hun eigen scherm", async (
   expect(await standVan(magazijn, "/wissen")).toEqual([["success", "Het wissen loopt", undefined]]);
 });
 
+const REDEN = "handtekening klopt niet";
+
 test.each([
-  ["GELDIG", 0, "success", "Er zijn 0 magazijnen aangesloten"],
-  ["GELDIG", 1, "success", "Er is 1 magazijn aangesloten"],
-  ["GELDIG", 2, "success", "Er zijn 2 magazijnen aangesloten"],
-  ["ONGELDIG", 2, "critical", "handtekening klopt niet"],
-])("het stelsel met een document dat %s is en %d magazijnen", async (status, aantal, variant, toelichting) => {
-  const reden = status === "GELDIG" ? undefined : "handtekening klopt niet";
+  ["GELDIG", 0, "success", "Het stelseldocument is geldig", "Er zijn 0 magazijnen aangesloten"],
+  ["GELDIG", 1, "success", "Het stelseldocument is geldig", "Er is 1 magazijn aangesloten"],
+  ["GELDIG", 2, "success", "Het stelseldocument is geldig", "Er zijn 2 magazijnen aangesloten"],
+  ["ONGELDIG", 2, "critical", "Het stelseldocument is niet geldig", REDEN],
+  ["NIET_GETOETST", 1, "warning", "Het stelseldocument is niet getoetst", REDEN],
+  ["NIEUW", 1, "warning", "Dit scherm kent de stand van het stelseldocument niet", REDEN],
+])("het stelsel met een document dat %s is en %d magazijnen", async (status, aantal, ...verwacht) => {
+  const reden = status === "GELDIG" ? undefined : REDEN;
 
   api({ stelsel: { verificatie: { status, reden }, organisaties: Array(aantal).fill({ oin: "1", naam: "A", magazijnUrl: "" }) } });
 
-  expect(await standVan(stelsel, "/stelsel")).toEqual([[variant, expect.any(String), toelichting]]);
+  expect(await standVan(stelsel, "/stelsel")).toEqual([verwacht]);
+});
+
+test("zonder stelseldocument staat dat er, en niet dat het overzicht ontbreekt", async () => {
+  bootsApiNa(() => json({}, 502));
+
+  expect(await standVan(stelsel, "/stelsel")).toEqual([["critical", "Geen stelseldocument", expect.any(String)]]);
+});
+
+const contract = (dienst: string, status: string) => ({ soort: "AFGENOMEN", dienst, partij: "1", status }) as never;
+const certificaat = (naam: string, status: string) => ({ naam, status }) as never;
+
+test.each([
+  [[contract("a", "VERLOOPT_BINNENKORT")], "warning", "Niet elk contract is nog lang geldig", "a"],
+  [[contract("g", "GELDIG"), contract("a", "VERLOPEN")], "warning", "Niet elk contract is geldig", "a"],
+  [[contract("g", "GELDIG"), contract("a", "VOORGESTELD")], "warning", "Niet elk contract is geldig", "a"],
+  [[contract("g", "GELDIG"), contract("a", "NIEUW"), contract("a", "ONBEKEND")], "warning", "Niet elk contract is geldig", "a"],
+  [[contract("g", "GELDIG"), contract("a", "VERLOPEN"), contract("b", "VERLOOPT_BINNENKORT")], "warning", "Niet elk contract is geldig", "a"],
+  [[contract("g", "GELDIG"), contract("a", "AFGEWEZEN"), contract("b", "INGETROKKEN")], "success", "De contracten zijn geldig", undefined],
+])("het oordeel over de contracten: %#", (contracten, variant, tekst, toelichting) => {
+  expect(contractoordeel({ ingericht: true, contracten })).toEqual({ variant, tekst, toelichting });
+});
+
+test("wat een scherm niet kent, wordt nooit groen", () => {
+  expect(certificaatoordeel([certificaat("g", "GELDIG"), certificaat("x", "NIEUW")])).toMatchObject({ variant: "warning", toelichting: "x" });
+  expect(
+    afhankelijkhedenoordeel({ ingericht: true, omgeving: "test", afhankelijkheden: [{ naam: "x", stand: "NIEUW" }] } as never).variant,
+  ).toBe("neutral");
+});
+
+test("een antwoord dat het portaal niet begrijpt, heet geen storing bij de bron", async () => {
+  const console_ = vi.spyOn(console, "error").mockImplementation(() => {});
+
+  api({ afhankelijkheden: { ingericht: true, omgeving: "test" } });
+
+  expect(await standVan(magazijn, "/afhankelijkheden")).toEqual([["critical", "Dit portaal begrijpt de gegevens niet", expect.any(String)]]);
+  expect(console_).toHaveBeenCalled();
 });
 
 test.each([
@@ -116,7 +163,7 @@ test.each([
   ["magazijn", magazijn, "/wachtrij", "De wachtrij is niet opgehaald"],
   ["magazijn", magazijn, "/afhankelijkheden", "De afhankelijkheden zijn niet opgehaald"],
   ["magazijn", magazijn, "/wissen", "De gegevens over het wissen zijn niet opgehaald"],
-  ["stelsel", stelsel, "/stelsel", "Overzicht niet geladen"],
+  ["stelsel", stelsel, "/stelsel", "Het overzicht van magazijnen is niet opgehaald"],
 ])("een fout is zelf het oordeel: %s %s%s", async (_, portaal, pad, verwacht) => {
   bootsApiNa(() => json({}, 500));
 

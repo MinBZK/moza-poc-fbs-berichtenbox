@@ -19,6 +19,7 @@ export function contractoordeel({ ingericht, contracten }: Contractenlijst): Oor
       tekst: "De contracten zijn hier niet te zien",
       toelichting:
         "Dit portaal heeft geen verbinding met een FSC-manager. Gebruikt je magazijn wel FSC, stel dan MAGAZIJN_FSC_MANAGER_URL in.",
+      kort: "Dit portaal heeft geen verbinding met een FSC-manager",
     };
   }
 
@@ -33,7 +34,12 @@ export function contractoordeel({ ingericht, contracten }: Contractenlijst): Oor
     };
   }
 
-  const nietGeldig = diensten("VERLOPEN", "VOORGESTELD", "ONBEKEND");
+  // Al het andere, zodat ook een status die dit scherm niet kent geen groen oordeel geeft.
+  const nietGeldig = [
+    ...new Set(
+      contracten.filter((c) => !["GELDIG", "VERLOOPT_BINNENKORT", "AFGEWEZEN", "INGETROKKEN"].includes(c.status)).map((c) => c.dienst),
+    ),
+  ].join(", ");
   const binnenkort = diensten("VERLOOPT_BINNENKORT");
 
   if (nietGeldig) return { variant: "warning", tekst: "Niet elk contract is geldig", toelichting: nietGeldig };
@@ -50,7 +56,10 @@ export function certificaatoordeel(certificaten: Certificaat[]): Oordeel {
 
   const ongeldig = namen("VERLOPEN", "NOG_NIET_GELDIG");
   const binnenkort = namen("VERLOOPT_BINNENKORT");
-  const nietGelezen = namen("NIET_GELEZEN");
+  const nietGelezen = certificaten
+    .filter((c) => !["GELDIG", "VERLOOPT_BINNENKORT", "VERLOPEN", "NOG_NIET_GELDIG"].includes(c.status))
+    .map((c) => c.naam)
+    .join(", ");
 
   if (ongeldig) return { variant: "critical", tekst: "Niet elk certificaat is geldig", toelichting: ongeldig };
 

@@ -291,3 +291,20 @@ test("ook met het verversen op pauze werkt bladeren, zonder het weer aan te zett
   expect(nummers(scherm)).toEqual(["nummer 21"]);
   expect(api).toHaveBeenCalledTimes(2);
 });
+
+test("wacht de oudste meer dan een kwartier, dan waarschuwt de balk, ook op een volgende pagina", async () => {
+  bootsApiNa((pad) => {
+    const pagina = paginaUit(pad);
+
+    return json(lijst(pagina, 40, { wachtSinds: pagina === 0 ? "2026-06-01T11:00:00Z" : "2026-06-01T11:59:00Z" }));
+  });
+
+  const scherm = await toon(<WachtrijPagina />);
+  const balk = () => scherm.querySelector("nldd-banner");
+
+  expect([balk()?.variant, balk()?.getAttribute("supporting-text")]).toEqual(["warning", "De oudste wacht 1 uur"]);
+
+  await naarPagina(scherm, 2);
+  expect(nummers(scherm)).toHaveLength(20);
+  expect([balk()?.variant, balk()?.getAttribute("supporting-text")]).toEqual(["warning", "De oudste wacht 1 uur"]);
+});

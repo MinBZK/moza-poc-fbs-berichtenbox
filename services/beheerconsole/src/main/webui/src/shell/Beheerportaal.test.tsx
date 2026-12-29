@@ -1,5 +1,5 @@
 import { act } from "react";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, useNavigate } from "react-router-dom";
 import { expect, test, vi } from "vitest";
 import type { Portaal } from "../portalen/portaal";
 import { meld, toon } from "../test/scherm";
@@ -101,4 +101,30 @@ test("zonder organisatie staan titel en ondertitel naast het logo", async () => 
   const scherm = await open();
 
   expect(["logo-title", "logo-subtitle", "logo-supporting-text-1"].map((naam) => inKop(scherm, naam))).toEqual(["Proefmagazijn", "Beheer", null]);
+});
+
+const Terug = () => {
+  const navigeer = useNavigate();
+
+  return <button onClick={() => navigeer(-1)}>terug</button>;
+};
+
+test("een ander scherm begint bovenaan met de focus op zijn kop, behalve bij terug", async () => {
+  const scrol = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+  const schermen = [
+    { pad: "/", rol: "meekijker" as const, menutekst: "Start", inhoud: <h1>start</h1> },
+    { pad: "/lijst", rol: "meekijker" as const, menutekst: "Lijst", inhoud: <><h1>lijst</h1><Terug /></> },
+  ];
+  const scherm = await open({ onderdelen: [{ naam: "proef", schermen }] });
+
+  expect(document.activeElement).toBe(document.body);
+  expect(scrol).not.toHaveBeenCalled();
+
+  await meld(scherm.querySelectorAll('[slot="global"] nldd-menu-bar-item')[1], new MouseEvent("click", { bubbles: true, cancelable: true }));
+  expect(document.activeElement?.textContent).toBe("lijst");
+  expect(scrol).toHaveBeenCalledExactlyOnceWith(0, 0);
+
+  await meld(scherm.querySelector("button"), new MouseEvent("click", { bubbles: true }));
+  expect(scherm.querySelector("h1")?.textContent).toBe("start");
+  expect(scrol).toHaveBeenCalledTimes(1);
 });

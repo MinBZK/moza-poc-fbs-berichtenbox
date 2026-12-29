@@ -17,11 +17,21 @@ export const leeftijd = (iso: string, nu: Date) => {
   return aantal(Math.floor(minuten / (24 * 60)), "dag", "dagen");
 };
 
-export function oordeel(status: Wachtrijstatus, totaal: number): Oordeel {
+// Vanaf dan waarschuwt ook de monitoring (MagazijnPublicatieStaatStil).
+const TE_LANG_MS = 15 * 60_000;
+
+/** [oudste] is vanaf wanneer de langst wachtende aanmelding weg had gemogen. */
+export function oordeel(status: Wachtrijstatus, totaal: number, oudste: string | undefined, nu: Date): Oordeel {
   if (status === "WACHTEND") {
-    return totaal === 0
-      ? { variant: "success", tekst: "Er wachten geen aanmeldingen" }
-      : { variant: "neutral", tekst: totaal === 1 ? "Er wacht 1 aanmelding" : `Er wachten ${totaal} aanmeldingen` };
+    if (totaal === 0) return { variant: "success", tekst: "Er wachten geen aanmeldingen" };
+
+    const wacht = oudste && leeftijd(oudste, nu);
+
+    return {
+      variant: oudste && nu.getTime() - new Date(oudste).getTime() > TE_LANG_MS ? "warning" : "neutral",
+      tekst: totaal === 1 ? "Er wacht 1 aanmelding" : `Er wachten ${totaal} aanmeldingen`,
+      toelichting: wacht && `De oudste wacht ${wacht}`,
+    };
   }
 
   return totaal === 0
@@ -34,15 +44,10 @@ export function oordeel(status: Wachtrijstatus, totaal: number): Oordeel {
 }
 
 /** Beide lijsten samen. [wachtend] is de eerste pagina, en die begint met de oudste. */
-function totaaloordeel(wachtend: Aanmeldingenlijst, mislukt: Aanmeldingenlijst, nu: Date): Oordeel[] {
-  const oudste = wachtend.aanmeldingen[0];
-  const wacht = oudste && leeftijd(oudste.wachtSinds, nu);
-
-  return [
-    { ...oordeel("WACHTEND", wachtend.totalElements), toelichting: wacht && `De oudste wacht ${wacht}` },
-    oordeel("MISLUKT", mislukt.totalElements),
-  ];
-}
+const totaaloordeel = (wachtend: Aanmeldingenlijst, mislukt: Aanmeldingenlijst, nu: Date): Oordeel[] => [
+  oordeel("WACHTEND", wachtend.totalElements, wachtend.aanmeldingen[0]?.wachtSinds, nu),
+  oordeel("MISLUKT", mislukt.totalElements, undefined, nu),
+];
 
 export const haalStand = () =>
   beoordeel(

@@ -6,8 +6,8 @@ import "@nldd/design-system/menu-bar";
 import "@nldd/design-system/menu-bar-item";
 import "@nldd/design-system/skip-link";
 import { queryBreakpoints } from "@nldd/design-system/breakpoints";
-import { type ReactNode, useSyncExternalStore } from "react";
-import { useLocation } from "react-router-dom";
+import { type ReactNode, useEffect, useRef, useSyncExternalStore } from "react";
+import { useLocation, useNavigationType } from "react-router-dom";
 import type { Ik } from "./ik";
 import { magZien, type Onderdeel } from "./onderdeel";
 import { useSchermlink } from "./schermlink";
@@ -33,6 +33,33 @@ const volgSmal = (gewijzigd: () => void) => {
 };
 
 /**
+ * Een ander scherm begint bovenaan, met de focus op zijn kop. Anders verdwijnt de focus samen met de aangeklikte link,
+ * en blijft de scrollpositie van het vorige scherm staan. Bij terug en vooruit herstelt de browser de positie zelf.
+ */
+function useBeginBovenaan() {
+  const { pathname } = useLocation();
+  const soort = useNavigationType();
+  const inhoud = useRef<HTMLDivElement>(null);
+  const vorig = useRef(pathname);
+
+  useEffect(() => {
+    if (vorig.current === pathname) return;
+
+    vorig.current = pathname;
+
+    if (soort === "POP") return;
+
+    const kop = inhoud.current?.querySelector("h1") ?? inhoud.current;
+
+    window.scrollTo(0, 0);
+    kop?.setAttribute("tabindex", "-1");
+    kop?.focus({ preventScroll: true });
+  }, [pathname, soort]);
+
+  return inhoud;
+}
+
+/**
  * Het paginaraamwerk dat elk beheerportaal deelt: navigatiebalk, inhoud en voet. Kent geen
  * FBS-begrippen: titel en ondertitel krijgt hij van de app mee, het menu komt uit de onderdelen. Het
  * menu toont alleen de schermen waarvoor de gebruiker een rol heeft.
@@ -40,6 +67,7 @@ const volgSmal = (gewijzigd: () => void) => {
 export function Shell({ titel, ondertitel, organisatie, onderdelen, ik, children }: ShellProps) {
   const locatie = useLocation();
   const link = useSchermlink();
+  const inhoud = useBeginBovenaan();
   const opSmal = useSyncExternalStore(volgSmal, () => smal().matches);
   const woordmerk = [organisatie, titel, ondertitel].filter(Boolean);
   const schermen = onderdelen.flatMap((onderdeel) => onderdeel.schermen).filter((scherm) => magZien(ik, scherm));
@@ -78,7 +106,7 @@ export function Shell({ titel, ondertitel, organisatie, onderdelen, ik, children
           </nldd-menu-bar>
         </nldd-top-navigation-bar>
         {/* Geen main: die zet nldd-page er zelf al omheen. */}
-        <div id="inhoud">{children}</div>
+        <div id="inhoud" ref={inhoud}>{children}</div>
         <nldd-page-footer slot="footer" />
       </nldd-page>
     </nldd-shell>

@@ -29,6 +29,7 @@ const start = (...schermen: Scherm[]) =>
 const rijen = (houder: Element) =>
   [...houder.querySelectorAll("nldd-table-row:not([slot])")].map((rij) => [
     rij.querySelector("nldd-link")?.text,
+    rij.querySelector("nldd-badge")?.color,
     rij.querySelector("nldd-badge")?.text,
     rij.querySelector("nldd-text-cell")?.getAttribute("text"),
     rij.querySelector("nldd-text-cell")?.getAttribute("supporting-text") ?? "",
@@ -40,7 +41,7 @@ const banner = (houder: Element) => {
 };
 
 beforeEach(() => {
-  vi.useFakeTimers();
+  vi.useFakeTimers({ now: new Date("2026-06-01T12:00:00Z") });
 });
 
 test("elk scherm met een stand krijgt een rij, met het ergste oordeel voorop", async () => {
@@ -52,24 +53,29 @@ test("elk scherm met een stand krijgt een rij, met het ergste oordeel voorop", a
     scherm("Vier", vast(goed, matig)),
     scherm("Vijf", vast(weg)),
     scherm("Zes", vast(weg, matig, slecht)),
+    scherm("Zeven", vast({ ...matig, kort: "Kijk op het scherm" })),
   );
 
   expect(rijen(houder)).toEqual([
-    ["Een", "Actie nodig", "Het staat stil", "Ook: Er is iets"],
-    ["Twee", "Ter info", "Hier niet te zien", ""],
-    ["Drie", "In orde", "Loopt goed", ""],
-    ["Vier", "Let op", "Er is iets", "Kijk ernaar"],
-    ["Vijf", "Niet bekend", "Niet opgehaald", "de bron zweeg"],
-    ["Zes", "Actie nodig", "Het staat stil", "Ook: Niet opgehaald; Er is iets"],
+    ["Een", "critical", "Actie nodig", "Het staat stil", "Ook: er is iets"],
+    ["Twee", "neutral", "Ter info", "Hier niet te zien", ""],
+    ["Drie", "success", "In orde", "Loopt goed", ""],
+    ["Vier", "warning", "Let op", "Er is iets", "Kijk ernaar"],
+    ["Vijf", "critical", "Niet bekend", "Niet opgehaald", "De bron zweeg"],
+    ["Zes", "critical", "Actie nodig", "Het staat stil", "Ook: niet opgehaald; er is iets"],
+    ["Zeven", "warning", "Let op", "Er is iets", "Kijk op het scherm"],
   ]);
 });
 
 test.each([
   [[goed, goed], ["success", "Alles is in orde", null]],
-  [[goed, info], ["neutral", "Geen onderdeel vraagt nu aandacht", null]],
-  [[info, matig], ["warning", "1 onderdeel vraagt aandacht", "s1"]],
-  [[matig, slecht, goed], ["critical", "2 onderdelen vragen aandacht", "s0, s1"]],
-  [[goed, weg], ["critical", "1 onderdeel vraagt aandacht", "s1"]],
+  [[goed, info], ["neutral", "Geen onderdeel vraagt nu aandacht", "Ter info: s1"]],
+  [[info, matig], ["warning", "1 onderdeel vraagt aandacht", "S1"]],
+  [[matig, slecht, goed], ["critical", "2 onderdelen vragen aandacht", "S0, s1"]],
+  [[goed, weg], ["critical", "Van 1 onderdeel is de stand niet bekend", "s1"]],
+  [[weg, weg, matig], ["critical", "1 onderdeel vraagt aandacht", "S2. Niet bekend: s0, s1"]],
+  [[weg, info, weg], ["critical", "Van 2 onderdelen is de stand niet bekend", "s0, s2"]],
+  [[{ variant: "nieuw", tekst: "?" } as never], ["warning", "1 onderdeel vraagt aandacht", "S0"]],
 ])("de balk vat samen: %#", async (oordelen, verwacht) => {
   const houder = await start(...oordelen.map((o, i) => scherm(`s${i}`, vast(o))));
 
@@ -81,8 +87,8 @@ test("een trage bron houdt de rest niet op, en tot die er is staat er geen samen
   const houder = await start(scherm("Snel", vast(goed)), scherm("Traag", { haal: () => new Promise((klaar) => (geef = klaar)) }));
 
   expect(rijen(houder)).toEqual([
-    ["Snel", "In orde", "Loopt goed", ""],
-    ["Traag", undefined, "Wordt opgehaald", ""],
+    ["Snel", "success", "In orde", "Loopt goed", ""],
+    ["Traag", undefined, undefined, "Wordt opgehaald", ""],
   ]);
   expect(banner(houder)).toBeNull();
   expect(tekst(houder)).toContain("De stand wordt opgehaald.");
@@ -92,53 +98,120 @@ test("een trage bron houdt de rest niet op, en tot die er is staat er geen samen
 
   expect(banner(houder)?.[1]).toBe("Alles is in orde");
   expect(tekst(houder)).not.toContain("De stand wordt opgehaald.");
+  expect(tekst(houder)).toContain("De stand is opgehaald.");
 });
 
-test("elke halve minuut volgt een nieuwe stand, behalve van wat alleen bij het openen gelezen wordt", async () => {
-  const vaak = vi.fn(async () => [goed]);
-  const eens = vi.fn(async () => [goed]);
-  const houder = await start(scherm("Vaak", { haal: vaak }), scherm("Eens", { haal: eens, eenmalig: true }));
+test("een schermlezer hoort niet dat de stand er is als er iets mislukte", async () => {
+  expect(tekst(await start(scherm("Een", vast(goed)), scherm("Twee", vast(weg))))).not.toContain("De stand is opgehaald.");
+});
 
-  vaak.mockResolvedValue([slecht]);
+test("elke halve minuut volgt een nieuwe stand, en van wat duur is hooguit elke vijf minuten", async () => {
+  const vaak = vi.fn(async () => [goed]);
+  const duur = vi.fn(async () => [goed]);
+  const houder = await start(scherm("Vaak", { haal: vaak }), scherm("Duur", { haal: duur, hoogstensElkeMinuten: 5 }));
+
+  vaak.mockResolvedValue([matig]);
+  duur.mockResolvedValue([slecht]);
   await wacht(HALVE_MINUUT);
 
   expect(rijen(houder)).toEqual([
-    ["Vaak", "Actie nodig", "Het staat stil", ""],
-    ["Eens", "In orde", "Loopt goed", "Opgehaald bij het openen van dit scherm"],
+    ["Vaak", "warning", "Let op", "Er is iets", "Kijk ernaar"],
+    ["Duur", "success", "In orde", "Loopt goed", "Stand van 1 jun 2026, 14:00; ververst hooguit elke 5 minuten"],
   ]);
-  expect([vaak.mock.calls.length, eens.mock.calls.length]).toEqual([2, 1]);
+
+  await wacht(8 * HALVE_MINUUT);
+  expect([vaak.mock.calls.length, duur.mock.calls.length]).toEqual([10, 1]);
+
+  await wacht(HALVE_MINUUT);
+  expect(duur).toHaveBeenCalledTimes(2);
+  expect(rijen(houder)[1]).toEqual(["Duur", "critical", "Actie nodig", "Het staat stil", "Stand van 1 jun 2026, 14:05; ververst hooguit elke 5 minuten"]);
 });
 
-test("mislukte het ophalen bij het openen, dan volgt een nieuwe poging tot het lukt", async () => {
-  const eens = vi.fn(async () => [weg]);
-  const houder = await start(scherm("Eens", { haal: eens, eenmalig: true }));
+test("ook na een fout blijft wat duur is hooguit elke vijf minuten", async () => {
+  const duur = vi.fn(async () => [slecht, weg]);
+
+  await start(scherm("Duur", { haal: duur, hoogstensElkeMinuten: 5 }));
+  await wacht(9 * HALVE_MINUUT);
+  expect(duur).toHaveBeenCalledTimes(1);
 
   await wacht(HALVE_MINUUT);
-  eens.mockResolvedValue([goed]);
+  expect(duur).toHaveBeenCalledTimes(2);
+});
+
+test("na het hervatten is alles vers, ook wat duur is", async () => {
+  const duur = vi.fn(async () => [goed]);
+  const houder = await start(scherm("Duur", { haal: duur, hoogstensElkeMinuten: 5 }));
+  const knop = houder.querySelector("nldd-button");
+
+  await klikIn(knop, "button");
+  duur.mockResolvedValue([slecht]);
+  await klikIn(knop, "button");
+
+  expect(duur).toHaveBeenCalledTimes(2);
+  expect(banner(houder)?.[0]).toBe("critical");
+});
+
+test("een ouder antwoord dat later komt, vervangt het nieuwere niet", async () => {
+  let geef: (o: Oordeel[]) => void = () => {};
+  const haal = vi.fn(async () => [goed]).mockImplementationOnce(() => new Promise((klaar) => (geef = klaar)));
+  const houder = await start(scherm("Een", { haal }));
+
   await wacht(HALVE_MINUUT);
+  geef([slecht]);
+  await wacht(0);
+
+  expect(rijen(houder)[0][3]).toBe("Loopt goed");
+  expect(banner(houder)?.[1]).toBe("Alles is in orde");
+});
+
+test("de balk wijzigt één keer per ronde, ook als de bronnen na elkaar antwoorden", async () => {
+  const na = (ms: number, oordeel: Oordeel) => () => new Promise<Oordeel[]>((klaar) => setTimeout(() => klaar([oordeel]), ms));
+  const een = vi.fn(async () => [goed]);
+  const twee = vi.fn(async () => [goed]);
+  const houder = await start(scherm("Een", { haal: een }), scherm("Twee", { haal: twee }));
+
+  een.mockImplementation(na(1000, slecht));
+  twee.mockImplementation(na(3000, slecht));
+  await wacht(HALVE_MINUUT + 2000);
+  expect(rijen(houder).map((r) => r[3])).toEqual(["Het staat stil", "Loopt goed"]);
   expect(banner(houder)?.[1]).toBe("Alles is in orde");
 
+  await wacht(1000);
+  expect(banner(houder)?.[1]).toBe("2 onderdelen vragen aandacht");
+});
+
+test("een ernstiger stand krijgt een nieuwe balk, een even ernstige niet", async () => {
+  const haal = vi.fn(async () => [matig]);
+  const houder = await start(scherm("Een", { haal }));
+  const eerste = houder.querySelector("nldd-banner");
+
   await wacht(HALVE_MINUUT);
-  expect(eens).toHaveBeenCalledTimes(3);
+  expect(houder.querySelector("nldd-banner")).toBe(eerste);
+
+  haal.mockResolvedValue([slecht]);
+  await wacht(HALVE_MINUUT);
+  expect(houder.querySelector("nldd-banner")).not.toBe(eerste);
 });
 
 test("na pauzeren volgt er niets nieuws, en staat er van wanneer de stand is", async () => {
   const haal = vi.fn(async () => [goed]);
   const houder = await start(scherm("Een", { haal }));
 
+  await wacht(2 * HALVE_MINUUT);
   await klikIn(houder.querySelector("nldd-button"), "button");
   await wacht(3 * HALVE_MINUUT);
 
-  expect(haal).toHaveBeenCalledTimes(1);
-  expect(tekst(houder)).toContain("Je ziet de stand van");
+  expect(haal).toHaveBeenCalledTimes(3);
+  expect(tekst(houder)).toContain("Je ziet de stand van 1 jun 2026, 14:01;");
 });
 
-test("mislukte er iets, dan staat er tijdens de pauze hoe je het opnieuw probeert", async () => {
-  const houder = await start(scherm("Een", vast(goed)), scherm("Twee", vast(weg)));
+test("mislukte er iets, dan staat er tijdens de pauze hoe je het opnieuw probeert, en van wanneer de rest is", async () => {
+  const houder = await start(scherm("Een", vast(goed)), scherm("Twee", vast(slecht, weg)));
 
   await klikIn(houder.querySelector("nldd-button"), "button");
 
   expect(tekst(houder)).toContain("Hervat het verversen om het opnieuw te proberen.");
+  expect(tekst(houder)).toContain("Wat wel opgehaald is, is de stand van 1 jun 2026, 14:00.");
 });
 
 test("een klik op een onderdeel opent zijn scherm zonder de pagina te laden", async () => {
