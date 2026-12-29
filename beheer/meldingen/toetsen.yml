@@ -2030,7 +2030,7 @@ tests:
       - series: 'fbs_retentie_laatste_ronde_seconds{dienst="berichtenmagazijn", omgeving="test", magazijn="1", instance="1"}'
         values: '0x59 3600x60'
       - series: 'fbs_retentie_laatste_geslaagde_ronde_seconds{dienst="berichtenmagazijn", omgeving="test", magazijn="1", instance="1"}'
-        values: '0x120'
+        values: '0x59 3600x60'
       - series: 'fbs_retentie_wachtend{dienst="berichtenmagazijn", omgeving="test", magazijn="1", instance="1"}'
         values: '5x59 2x60'
       - series: 'fbs_retentie_achterstand_oudste_seconds{dienst="berichtenmagazijn", omgeving="test", magazijn="1", instance="1"}'
@@ -2083,13 +2083,47 @@ tests:
           - labels: '{meting="gemeten"}'
             value: 1
           - labels: '{meting="geslaagd"}'
-            value: 0
+            value: 3600
           - labels: '{meting="gewist"}'
             value: 10.041666666666666
           - labels: '{meting="ronde"}'
             value: 3600
           - labels: '{meting="wachtend"}'
             value: 7
+      - expr: *wissen
+        eval_time: 20h
+        exp_samples:
+          - labels: '{meting="gemeten"}'
+            value: 1
+          - labels: '{meting="ronde"}'
+            value: 3600
+          - labels: '{meting="geslaagd"}'
+            value: 3600
+          - labels: '{meting="wachtend"}'
+            value: 7
+          - labels: '{meting="achterstand"}'
+            value: 259200
+          - labels: '{meting="gewist"}'
+            value: 10.041666666666666
+          - labels: '{meting="fouten", soort="wissen"}'
+            value: 2.0083333333333333
+      - expr: *wissen
+        eval_time: 25h30m
+        exp_samples:
+          - labels: '{meting="gemeten"}'
+            value: 1
+          - labels: '{meting="ronde"}'
+            value: 3600
+          - labels: '{meting="geslaagd"}'
+            value: 3600
+          - labels: '{meting="wachtend"}'
+            value: 7
+          - labels: '{meting="achterstand"}'
+            value: 259200
+          - labels: '{meting="gewist"}'
+            value: 10.041666666666666
+          - labels: '{meting="fouten", soort="wissen"}'
+            value: 0
       - expr: *wissen
         eval_time: 26h
         exp_samples:
@@ -2100,7 +2134,7 @@ tests:
           - labels: '{meting="gemeten"}'
             value: 1
           - labels: '{meting="geslaagd"}'
-            value: 0
+            value: 3600
           - labels: '{meting="gewist"}'
             value: 10.041666666666666
           - labels: '{meting="ronde"}'
@@ -2119,7 +2153,7 @@ tests:
           - labels: '{meting="gemeten"}'
             value: 1
           - labels: '{meting="geslaagd"}'
-            value: 0
+            value: 3600
           - labels: '{meting="gewist"}'
             value: 10.041666666666666
           - labels: '{meting="ronde"}'
@@ -2134,7 +2168,7 @@ tests:
           - labels: '{meting="fouten", soort="wissen"}'
             value: 0
           - labels: '{meting="geslaagd"}'
-            value: 0
+            value: 3600
           - labels: '{meting="gewist"}'
             value: 10.041666666666666
           - labels: '{meting="ronde"}'
@@ -2143,11 +2177,20 @@ tests:
         eval_time: 6d
         exp_samples:
           - labels: '{meting="geslaagd"}'
-            value: 0
+            value: 3600
           - labels: '{meting="gewist"}'
             value: 10.041666666666666
           - labels: '{meting="ronde"}'
             value: 3600
+      - expr: *wissen
+        eval_time: 8d
+        exp_samples:
+          - labels: '{meting="ronde"}'
+            value: 0
+          - labels: '{meting="geslaagd"}'
+            value: 0
+          - labels: '{meting="gewist"}'
+            value: 0
 
   - name: wissen, drie pods tegelijk, waarvan een zonder ronde
     interval: 1m

@@ -12,8 +12,8 @@ import kotlin.math.roundToLong
 
 /**
  * Maakt van de meetwaarden van het definitief wissen één stand, met dezelfde grenzen als de meldingen
- * `MagazijnWissenStaatStil` en `MagazijnWisrondeBlijftUit` in `beheer/`. Een stilstand gaat voor een fout: dan is
- * er meer mis dan één ronde. Stond het magazijn zelf langer dan 36 uur uit, dan zegt het scherm al dat het wissen
+ * `MagazijnWissenStaatStil` en `MagazijnWisrondeBlijftUit` in `beheer/`. Een stilstand of achterstand gaat voor een
+ * fout: dan is er meer mis dan één ronde. Stond het magazijn zelf langer dan 36 uur uit, dan zegt het scherm al dat het wissen
  * stilstaat, terwijl de melding wacht tot het weer 36 uur draait.
  */
 internal class Wisstand(private val bron: Bronlezer, private val nu: Instant) {
@@ -44,9 +44,9 @@ internal class Wisstand(private val bron: Bronlezer, private val nu: Instant) {
     }
 
     private fun stand(ronde: Instant?, achterstand: Long, bestond: Boolean, fouten: Boolean): StandEnum = when {
-        achterstand > MAX_ACHTERSTAND.seconds -> StandEnum.STAAT_STIL
         ronde != null && Duration.between(ronde, nu) > MAX_ZONDER_RONDE -> StandEnum.STAAT_STIL
         ronde == null && bestond -> StandEnum.STAAT_STIL
+        achterstand > MAX_ACHTERSTAND.seconds -> StandEnum.LOOPT_ACHTER
         fouten -> StandEnum.FOUTEN
         ronde == null -> StandEnum.NOG_GEEN_RONDE
         else -> StandEnum.LOOPT

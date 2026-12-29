@@ -775,12 +775,12 @@ components:
         stand:
           type: string
           description: |
-            `STAAT_STIL`: een bericht had al meer dan twee dagen gewist moeten zijn, of er was meer dan 36 uur geen
-            afgemaakte ronde. `FOUTEN`: in de laatste ronde of het laatste etmaal ging er iets mis. `NOG_GEEN_RONDE`:
+            `STAAT_STIL`: er was meer dan 36 uur geen afgemaakte ronde. `LOOPT_ACHTER`: er zijn wel rondes, maar een
+            bericht had al meer dan twee dagen gewist moeten zijn. `FOUTEN`: in de laatste ronde of het laatste etmaal ging er iets mis. `NOG_GEEN_RONDE`:
             er is geen afgemaakte ronde gemeten, en ook niet dat het magazijn 36 uur geleden al draaide. `LOOPT`: geen van deze.
             `GEEN_MEETGEGEVENS`: Prometheus meet het magazijn nu niet, en de cijfers ontbreken. Ontbreekt als
             `ingericht` onwaar is.
-          enum: [LOOPT, FOUTEN, STAAT_STIL, NOG_GEEN_RONDE, GEEN_MEETGEGEVENS]
+          enum: [LOOPT, FOUTEN, LOOPT_ACHTER, STAAT_STIL, NOG_GEEN_RONDE, GEEN_MEETGEGEVENS]
         laatsteRondeOp:
           type: string
           format: date-time
@@ -834,8 +834,8 @@ components:
         soort:
           type: string
           description: |
-            Zoals het magazijn de fout telt: `wissen` (een bericht was niet te wissen), `logboek` (gewist, maar niet
-            vastgelegd in het logboek) of `ronde` (de hele ronde brak af)
+            Zoals het magazijn de fout telt: `wissen` (een bericht is niet gewist, of dat is onbekend), `logboek`
+            (gewist, maar niet vastgelegd in het logboek) of `ronde` (de hele ronde brak af)
           example: wissen
         aantal:
           type: integer
