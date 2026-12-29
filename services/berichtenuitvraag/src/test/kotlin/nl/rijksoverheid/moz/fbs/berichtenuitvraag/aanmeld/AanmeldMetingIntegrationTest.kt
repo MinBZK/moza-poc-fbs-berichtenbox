@@ -3,6 +3,7 @@ package nl.rijksoverheid.moz.fbs.berichtenuitvraag.aanmeld
 import io.quarkus.test.common.http.TestHTTPResource
 import io.quarkus.test.junit.QuarkusTest
 import io.quarkus.test.junit.TestProfile
+import io.restassured.RestAssured
 import io.restassured.RestAssured.given
 import io.smallrye.mutiny.Multi
 import jakarta.inject.Inject
@@ -20,6 +21,7 @@ import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.Arguments
 import org.junit.jupiter.params.provider.MethodSource
 import org.junit.jupiter.params.provider.ValueSource
+import java.net.Socket
 import java.net.URL
 import java.time.Instant
 import java.util.UUID
@@ -46,7 +48,7 @@ class AanmeldMetingIntegrationTest {
     }
 
     @Test
-    fun `bijgeschreven en dubbel tellen apart, per afzender`() {
+    fun `geaccepteerd telt per afzender, bijgeschreven en dubbel apart`() {
         val id = "evt-${UUID.randomUUID()}"
 
         val erbij = erbij {
@@ -58,9 +60,10 @@ class AanmeldMetingIntegrationTest {
 
         assertEquals(
             mapOf(
-                aanmelding(RVO, "bijgeschreven") to 1.0,
-                aanmelding(RVO, "dubbel") to 2.0,
-                aanmelding(BELASTINGDIENST, "bijgeschreven") to 1.0,
+                aanmelding(RVO, "geaccepteerd") to 3.0,
+                aanmelding(BELASTINGDIENST, "geaccepteerd") to 1.0,
+                verwerking("bijgeschreven") to 2.0,
+                verwerking("dubbel") to 2.0,
             ),
             erbij,
         )
@@ -70,11 +73,14 @@ class AanmeldMetingIntegrationTest {
     fun `zonder opgehaalde lijst telt een aanmelding als geen_lijst`() {
         sessiecache.schrijfFouten.add(SessiecacheException.GeenLijstInCache("geen lijst"))
 
-        assertEquals(mapOf(aanmelding(RVO, "geen_lijst") to 1.0), erbij { meldAan(event(), 202) })
+        assertEquals(
+            mapOf(aanmelding(RVO, "geaccepteerd") to 1.0, verwerking("geen_lijst") to 1.0),
+            erbij { meldAan(event(), 202) },
+        )
     }
 
     @Test
-    fun `een storing telt als mislukt en niet als geweigerd`() {
+    fun `een storing in de deduplicatie telt als mislukt en niet als geweigerd`() {
         dedup.fout = WebApplicationException("redis down", 503)
 
         assertEquals(mapOf(aanmelding(RVO, "mislukt") to 1.0), erbij { meldAan(event(), 503) })
@@ -122,7 +128,7 @@ class AanmeldMetingIntegrationTest {
 
     @Test
     fun `een te grote body telt als te_groot`() {
-        val erbij = erbij { meldAan("x".repeat(TE_GROTE_BODY), 413) }
+        val erbij = erbij { assertEquals("HTTP/1.1 413", kondigTeGroteBodyAan().take(12)) }
 
         assertEquals(mapOf(aanmelding("onbekend", "geweigerd") to 1.0, weigering("te_groot") to 1.0), erbij)
     }
@@ -179,7 +185,7 @@ class AanmeldMetingIntegrationTest {
     private fun reeksen(): Map<String, Double> = scrape().lines()
         .filter { it.startsWith("fbs_aanmelding") }
         .associate { regel ->
-            val labels = Regex("(afzender|uitkomst|reden)=\"([^\"]*)\"").findAll(regel)
+            val labels = Regex("(afzender|uitkomst|reden|verwerking)=\"([^\"]*)\"").findAll(regel)
                 .associate { it.groupValues[1] to it.groupValues[2] }
 
             (listOf(regel.substringBefore('{')) + labels.toSortedMap().values).joinToString(" ") to
@@ -187,6 +193,23 @@ class AanmeldMetingIntegrationTest {
         }
 
     private fun scrape(): String = given().`when`().get(meetgegevens).then().statusCode(200).extract().asString()
+
+    /**
+     * Alleen de headers, over een kale socket: de dienst weigert al op de `Content-Length` en sluit de
+     * connection. Een HTTP-client die dan nog verstuurt, kan het verzoek zelf opnieuw aanbieden, en dan
+     * telt de dienst terecht meer dan één aanmelding.
+     */
+    private fun kondigTeGroteBodyAan(): String = Socket("localhost", RestAssured.port).use { socket ->
+        socket.soTimeout = 10_000
+        socket.getOutputStream().write(
+            (
+                "POST /api/v1/aanmeldingen HTTP/1.1\r\nHost: localhost\r\n" +
+                    "Content-Type: application/cloudevents+json\r\nContent-Length: $TE_GROTE_BODY\r\n\r\n"
+                ).toByteArray(),
+        )
+
+        socket.getInputStream().bufferedReader().readLine()
+    }
 
     private fun meldAan(body: String, status: Int) {
         given()
@@ -206,6 +229,8 @@ class AanmeldMetingIntegrationTest {
         const val TE_GROTE_BODY = 2 * 1024 * 1024 + 1
 
         fun aanmelding(afzender: String, uitkomst: String) = "fbs_aanmelding_total $afzender $uitkomst"
+
+        fun verwerking(soort: String) = "fbs_aanmelding_geaccepteerd_total $soort"
 
         fun weigering(reden: String) = "fbs_aanmelding_geweigerd_total $reden"
 

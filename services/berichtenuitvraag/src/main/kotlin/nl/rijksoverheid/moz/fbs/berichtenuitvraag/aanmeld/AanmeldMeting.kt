@@ -12,11 +12,15 @@ import nl.rijksoverheid.moz.fbs.magazijnregister.Magazijnregister
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * Telt elke aanmelding één keer, per afzender en uitkomst, en elke weigering per reden.
+ * Telt elke aanmelding één keer, per afzender en uitkomst, elke weigering per reden, en elke geaccepteerde
+ * aanmelding naar wat ermee gebeurde.
+ *
+ * Dat laatste staat bewust niet per afzender: [Verwerking] hangt af van de sessie van de ontvanger. Een
+ * magazijn weet aan wie het wanneer aanmeldde, en zou bij weinig verkeer zien of die ontvanger ingelogd is.
  *
  * Geteld op de Vert.x-laag, vlak voor het antwoord de deur uit gaat: onleesbare JSON en een te grote
- * body bereiken [AanmeldService] niet, en een schrijffout van het logboek volgt pas erna. De statuscode
- * is daarom leidend; de service vult alleen aan wat daar niet uit blijkt.
+ * body bereiken [AanmeldService] niet, en een schrijffout van het logboek treedt pas op
+ * nadat de service klaar is. De statuscode is daarom leidend; de service vult alleen aan wat daar niet uit blijkt.
  *
  * De afzender komt uit de body en is dus vrije invoer: alleen een OIN uit het magazijnregister wordt een
  * label, al het andere telt onder [ONBEKEND]. De reden staat op een eigen teller, zodat het aantal reeksen
@@ -30,11 +34,7 @@ class AanmeldMeting(
 ) {
 
     enum class Uitkomst(val label: String) {
-        BIJGESCHREVEN("bijgeschreven"),
-
-        /** Geaccepteerd zonder iets te doen: de ontvanger heeft geen opgehaalde lijst. Het normale geval. */
-        GEEN_LIJST("geen_lijst"),
-        DUBBEL("dubbel"),
+        GEACCEPTEERD("geaccepteerd"),
         GEWEIGERD("geweigerd"),
 
         /** Een storing aan onze kant (5xx); het magazijn biedt de aanmelding opnieuw aan. */
@@ -42,6 +42,15 @@ class AanmeldMeting(
 
         /** De connection viel weg vóór het antwoord. De verwerking loopt door, dus het bericht kan bijgeschreven zijn. */
         AFGEBROKEN("afgebroken"),
+    }
+
+    /** Wat er met een geaccepteerde aanmelding gebeurde. */
+    enum class Verwerking(val label: String) {
+        BIJGESCHREVEN("bijgeschreven"),
+
+        /** Er is niets gedaan: de ontvanger heeft geen opgehaalde lijst. Het normale geval. */
+        GEEN_LIJST("geen_lijst"),
+        DUBBEL("dubbel"),
     }
 
     enum class Weigering(val label: String) {
@@ -58,6 +67,7 @@ class AanmeldMeting(
         val afzenders = register.alle().map { it.oin.waarde } + ONBEKEND
 
         afzenders.forEach { afzender -> Uitkomst.entries.forEach { teller(afzender, it) } }
+        Verwerking.entries.forEach(::verwerkingTeller)
         Weigering.entries.forEach(::weigeringTeller)
         doorgezetTeller()
 
@@ -78,9 +88,9 @@ class AanmeldMeting(
         verzoek.current?.put(AFZENDER, label)
     }
 
-    /** Legt vast hoe het lopende verzoek geaccepteerd is; de statuscode is in elk van die gevallen 202. */
-    fun geaccepteerd(uitkomst: Uitkomst) {
-        verzoek.current?.put(UITKOMST, uitkomst)
+    /** Legt vast wat er met het lopende verzoek gebeurde; de statuscode is in elk van die gevallen 202. */
+    fun geaccepteerd(verwerking: Verwerking) {
+        verzoek.current?.put(VERWERKING, verwerking)
     }
 
     /** Legt vast waarom het lopende verzoek geweigerd wordt. */
@@ -110,9 +120,9 @@ class AanmeldMeting(
 
     private fun tel(context: RoutingContext) {
         val status = context.response().statusCode
+
         val uitkomst = when (status) {
-            // Zonder vastgelegde uitkomst is de service overgeslagen; dat is een fout aan onze kant.
-            in GESLAAGD -> context.get<Uitkomst>(UITKOMST) ?: Uitkomst.MISLUKT
+            in GESLAAGD -> Uitkomst.GEACCEPTEERD
             in CLIENTFOUT -> Uitkomst.GEWEIGERD
             else -> Uitkomst.MISLUKT
         }
@@ -120,6 +130,8 @@ class AanmeldMeting(
         teller(afzenderVan(context), uitkomst).increment()
 
         if (uitkomst == Uitkomst.GEWEIGERD) weigeringTeller(reden(context, status)).increment()
+
+        if (uitkomst == Uitkomst.GEACCEPTEERD) context.get<Verwerking>(VERWERKING)?.let { verwerkingTeller(it).increment() }
     }
 
     private fun reden(context: RoutingContext, status: Int): Weigering =
@@ -127,7 +139,6 @@ class AanmeldMeting(
 
     private fun afzenderVan(context: RoutingContext): String = context.get<String>(AFZENDER) ?: ONBEKEND
 
-    // JAX-RS negeert een matrixparameter (`;a=b`) bij het kiezen van de resource.
     private fun isAanmelding(context: RoutingContext): Boolean =
         context.request().method() == HttpMethod.POST && PAD.matches(context.normalizedPath())
 
@@ -136,6 +147,12 @@ class AanmeldMeting(
             .description("Aanmeldingen van nieuwe berichten, per afzender en uitkomst")
             .tag("afzender", afzender)
             .tag("uitkomst", uitkomst.label)
+            .register(registry)
+
+    private fun verwerkingTeller(verwerking: Verwerking): Counter =
+        Counter.builder("fbs.aanmelding.geaccepteerd")
+            .description("Geaccepteerde aanmeldingen, naar wat ermee gebeurde")
+            .tag("verwerking", verwerking.label)
             .register(registry)
 
     private fun weigeringTeller(reden: Weigering): Counter =
@@ -152,11 +169,12 @@ class AanmeldMeting(
     companion object {
         const val ONBEKEND = "onbekend"
 
+        // JAX-RS negeert een matrixparameter (`;a=b`) bij het kiezen van de resource.
         private val PAD = Regex("/api/v1/aanmeldingen(;[^/]*)?/?")
 
         private const val AFZENDER = "fbs.aanmelding.afzender"
 
-        private const val UITKOMST = "fbs.aanmelding.uitkomst"
+        private const val VERWERKING = "fbs.aanmelding.verwerking"
 
         private const val REDEN = "fbs.aanmelding.reden"
 

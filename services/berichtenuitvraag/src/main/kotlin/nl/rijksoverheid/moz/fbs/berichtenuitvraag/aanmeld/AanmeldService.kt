@@ -7,7 +7,7 @@ import nl.mijnoverheidzakelijk.ldv.logboekdataverwerking.LogboekContext
 import nl.rijksoverheid.moz.fbs.berichtensessiecache.Sessiecache
 import nl.rijksoverheid.moz.fbs.berichtensessiecache.SessiecacheException
 import nl.rijksoverheid.moz.fbs.berichtensessiecache.berichten.Bericht
-import nl.rijksoverheid.moz.fbs.berichtenuitvraag.aanmeld.AanmeldMeting.Uitkomst
+import nl.rijksoverheid.moz.fbs.berichtenuitvraag.aanmeld.AanmeldMeting.Verwerking
 import nl.rijksoverheid.moz.fbs.berichtenuitvraag.aanmeld.AanmeldMeting.Weigering
 import nl.rijksoverheid.moz.fbs.berichtenuitvraag.uitvraag.naApiFout
 import nl.rijksoverheid.moz.fbs.kern.exception.DomainValidationException
@@ -50,7 +50,7 @@ class AanmeldService(
 
         if (!deduplicatie.eerstgezien(gepubliceerd.magazijnId, gepubliceerd.eventId)) {
             log.debug("Aanmeld-event al eerder verwerkt; overgeslagen (idempotentie)")
-            meting.geaccepteerd(Uitkomst.DUBBEL)
+            meting.geaccepteerd(Verwerking.DUBBEL)
 
             return
         }
@@ -96,22 +96,22 @@ class AanmeldService(
 
         try {
             sessiecache.schrijfBericht(event.ontvanger, bericht)
-            meting.geaccepteerd(Uitkomst.BIJGESCHREVEN)
+            meting.geaccepteerd(Verwerking.BIJGESCHREVEN)
 
             return true
         } catch (ignored: SessiecacheException.GeenLijstInCache) {
             // Geen opgehaalde lijst is het normale geval (de meeste ontvangers zijn niet ingelogd):
             // geaccepteerd-maar-overgeslagen, geen fout. Bewust geen detail loggen.
             log.debug("Geen opgehaalde lijst voor ontvanger; aanmelding overgeslagen")
-            meting.geaccepteerd(Uitkomst.GEEN_LIJST)
+            meting.geaccepteerd(Verwerking.GEEN_LIJST)
 
             return false
         } catch (e: SessiecacheException) {
+            if (e is SessiecacheException.OngeldigeInvoer) meting.geweigerd(Weigering.ONGELDIGE_GEGEVENS)
+
             // Overige cache-fouten (ongeldige invoer, opslag onbereikbaar, onleesbaar)
             // status-behoudend naar de webhook-caller: naApiFout reproduceert dezelfde
             // status (400/503/500) die de facade voorheen zelf gooide.
-            if (e is SessiecacheException.OngeldigeInvoer) meting.geweigerd(Weigering.ONGELDIGE_GEGEVENS)
-
             throw e.naApiFout()
         }
     }

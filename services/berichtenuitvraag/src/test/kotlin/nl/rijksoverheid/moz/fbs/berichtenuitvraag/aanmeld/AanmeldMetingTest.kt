@@ -11,6 +11,7 @@ import io.vertx.core.Handler
 import io.vertx.core.http.HttpMethod
 import io.vertx.ext.web.RoutingContext
 import nl.rijksoverheid.moz.fbs.berichtenuitvraag.aanmeld.AanmeldMeting.Uitkomst
+import nl.rijksoverheid.moz.fbs.berichtenuitvraag.aanmeld.AanmeldMeting.Verwerking
 import nl.rijksoverheid.moz.fbs.berichtenuitvraag.aanmeld.AanmeldMeting.Weigering
 import nl.rijksoverheid.moz.fbs.kern.identificatie.Oin
 import nl.rijksoverheid.moz.fbs.magazijnregister.Magazijninschrijving
@@ -22,7 +23,10 @@ import org.junit.jupiter.params.provider.CsvSource
 import org.junit.jupiter.params.provider.ValueSource
 import java.net.URI
 
-/** Wat via HTTP lastig uit te lokken is: een weggevallen connection, en een storing ná de verwerking. */
+/**
+ * De meting zonder HTTP-laag: de reeksen bij de start, welke verzoeken tellen, en wat via HTTP lastig uit
+ * te lokken is (een weggevallen connection, een storing ná de verwerking).
+ */
 class AanmeldMetingTest {
 
     private val registry = SimpleMeterRegistry()
@@ -39,6 +43,7 @@ class AanmeldMetingTest {
         assertEquals((oins + "onbekend").toSet(), tellers("fbs.aanmelding").map { it.id.getTag("afzender") }.toSet())
         assertEquals((aantal + 1) * Uitkomst.entries.size, tellers("fbs.aanmelding").size)
         assertEquals(Weigering.entries.map { it.label }.toSet(), tellers("fbs.aanmelding.geweigerd").map { it.id.getTag("reden") }.toSet())
+        assertEquals(Verwerking.entries.map { it.label }.toSet(), tellers("fbs.aanmelding.geaccepteerd").map { it.id.getTag("verwerking") }.toSet())
         assertEquals(1, tellers("fbs.aanmelding.doorgezet").size)
         assertEquals(0.0, registry.meters.sumOf { (it as Counter).count() })
     }
@@ -49,10 +54,11 @@ class AanmeldMetingTest {
         val lopend = Lopend(status = 500)
 
         meting.afzender(OINS[1])
-        meting.geaccepteerd(Uitkomst.BIJGESCHREVEN)
+        meting.geaccepteerd(Verwerking.BIJGESCHREVEN)
         lopend.beantwoord()
 
         assertEquals(mapOf(OINS[1] to "mislukt"), geteld())
+        assertEquals(0.0, tellers("fbs.aanmelding.geaccepteerd").sumOf { it.count() })
     }
 
     @Test
@@ -72,12 +78,27 @@ class AanmeldMetingTest {
         val lopend = Lopend(status = 202)
 
         meting.afzender(OINS[0])
-        meting.geaccepteerd(Uitkomst.GEEN_LIJST)
+        meting.geaccepteerd(Verwerking.GEEN_LIJST)
         lopend.beantwoord()
         lopend.einde()
 
-        assertEquals(mapOf(OINS[0] to "geen_lijst"), geteld())
+        assertEquals(mapOf(OINS[0] to "geaccepteerd"), geteld())
         assertEquals(1.0, tellers("fbs.aanmelding").sumOf { it.count() })
+        assertEquals(1.0, tellers("fbs.aanmelding.geaccepteerd").sumOf { it.count() })
+    }
+
+    // Anders ziet een magazijn bij weinig verkeer aan zijn eigen reeks of een ontvanger ingelogd is.
+    @Test
+    fun `geen reeks draagt de afzender én wat er met de aanmelding gebeurde`() {
+        start(OINS)
+
+        val metAfzender = registry.meters.filter { it.id.getTag("afzender") != null }
+
+        assertEquals(setOf("afzender", "uitkomst"), metAfzender.flatMap { it.id.tags }.map { it.key }.toSet())
+        assertEquals(
+            setOf("geaccepteerd", "geweigerd", "mislukt", "afgebroken"),
+            metAfzender.map { it.id.getTag("uitkomst") }.toSet(),
+        )
     }
 
     @ParameterizedTest
@@ -127,18 +148,22 @@ class AanmeldMetingTest {
             every { context.normalizedPath() } returns pad
             every { context.response().statusCode } returns status
             every { context.get<Any?>(any<String>()) } answers { gegevens[firstArg()] }
+
             every { context.put(any(), any()) } answers {
                 gegevens[firstArg()] = secondArg()
                 context
             }
+
             every { context.addHeadersEndHandler(any()) } answers {
                 bijHeaders += firstArg<Handler<Void?>>()
                 1
             }
+
             every { context.addEndHandler(any()) } answers {
                 bijEinde += firstArg<Handler<AsyncResult<Void>>>()
                 1
             }
+
             every { verzoek.current } returns context
 
             filters.filters.forEach { it.handler.handle(context) }

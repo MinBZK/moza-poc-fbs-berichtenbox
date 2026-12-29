@@ -548,7 +548,7 @@
     {
       "type": "timeseries",
       "title": "Aanmeldingen per uitkomst",
-      "description": "Aantal per interval. geen_lijst is het normale geval: de ontvanger heeft de berichtenbox niet open, dus er is niets bij te werken. mislukt is een storing aan onze kant; het magazijn biedt de aanmelding dan opnieuw aan.",
+      "description": "Aantal per interval. geen_lijst is het normale geval: de ontvanger heeft geen opgehaalde lijst, dus er is niets bij te werken. mislukt is een storing aan onze kant; het magazijn biedt de aanmelding dan opnieuw aan. Bij afgebroken wachtte het magazijn het antwoord niet af.",
       "id": 31,
       "datasource": {
         "type": "prometheus",
@@ -580,7 +580,16 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum by (uitkomst) (increase(fbs_aanmelding_total{dienst=\"berichtenuitvraag\", omgeving=~\"$omgeving\", instance=~\"$instance\"}[$__rate_interval]))",
+          "expr": "sum by (verwerking) (increase(fbs_aanmelding_geaccepteerd_total{dienst=\"berichtenuitvraag\", omgeving=~\"$omgeving\", instance=~\"$instance\"}[$__rate_interval]))",
+          "legendFormat": "{{verwerking}}"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (uitkomst) (increase(fbs_aanmelding_total{dienst=\"berichtenuitvraag\", omgeving=~\"$omgeving\", instance=~\"$instance\", uitkomst!=\"geaccepteerd\"}[$__rate_interval]))",
           "legendFormat": "{{uitkomst}}"
         }
       ]
@@ -627,8 +636,8 @@
     },
     {
       "type": "timeseries",
-      "title": "Niet verwerkt, per afzender",
-      "description": "Geweigerd, mislukt of afgebroken. Alleen afzenders bij wie dat voorkwam.",
+      "title": "Geweigerd, mislukt of afgebroken, per afzender",
+      "description": "Alleen afzenders bij wie dat voorkwam. Bij afgebroken wachtte het magazijn het antwoord niet af; het bericht kan wel bijgeschreven zijn.",
       "id": 33,
       "datasource": {
         "type": "prometheus",
