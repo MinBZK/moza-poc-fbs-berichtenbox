@@ -38,7 +38,7 @@ Waarom daar:
 - **Op ZAD werkt de weg al.** Prometheus in `fb-bva` leest de beheerpoorten van uitvraag, magazijn en
   stelselregister, en Alertmanager bereikt die van de beheerconsole
   ([`demo/environment/zad-beheer/`](../demo/environment/zad-beheer/README.md)). De weg van een portaal
-  naar een dienst is dezelfde. Op Fundament nog niet: zie "Wat dit nog niet regelt".
+  naar een dienst is dezelfde. Met de Helm-chart is het een keuze: zie "Wat dit nog niet regelt".
 
 Overwogen en afgewezen:
 
@@ -318,7 +318,7 @@ vervalt dit risico.
   `MAGAZIJN_BEHEERPOORT_URL` zegt het scherm dat het geen toegang heeft.
 - **TLS op de beheerpoort.** Tot die er is, draait de beheerportaal-API op ZAD en Fundament met de
   klep `podnetwerk` open, en logt elke start `BEHEERPOORT_ONVERSLEUTELD`.
-- **Fundament.** `charts/fbs-dienst` kent de beheerpoort nog niet: geen `containerPort`, geen
-  Service-poort, en de `NetworkPolicy` laat alleen de applicatiepoort binnen. Daar is de beheerpoort nu
-  voor niemand bereikbaar, ook niet voor Prometheus. De chart krijgt een poort `beheer` met een
-  ingress-regel van de portaal-pods.
+- **Kubernetes buiten ZAD.** `charts/fbs-dienst` zet de beheerpoort met `beheerpoort.enabled` op de Service,
+  en laat er alleen pods met het label `beheer.fbs.minbzk.nl/<fullname>: "true"` binnen. Standaard staat hij
+  uit. Het label geeft het netwerkpad, niet de toegang: die hangt aan het token. TLS op de beheerpoort levert de
+  chart niet.

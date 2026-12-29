@@ -1,0 +1,61 @@
+# SPDX-License-Identifier: EUPL-1.2
+#
+# Voorbeeld: het magazijnportaal naast een magazijn dat als release "berichtenmagazijn" in dezelfde
+# namespace draait. Gebruik samen met charts/fbs-dienst/diensten/magazijnportaal.yaml.
+#
+# Het magazijn krijgt daarvoor bij zijn eigen installatie:
+#
+#   beheerpoort:
+#     enabled: true
+#   dienst:
+#     env:
+#       FBS_BEHEERPOORT_TLS: podnetwerk   # alleen als het netwerk tussen de pods versleuteld is
+#       FBS_MEETGEGEVENS_OMGEVING: productie
+#       BEHEERPORTAAL_OIDC_ISSUER: https://inloggen.example.nl/realms/beheer
+#       BEHEERPORTAAL_OIDC_CLIENT_ID: magazijnportaal
+#
+# en BEHEERPORTAAL_TOKEN in zijn Secret, met dezelfde waarde als hier. De volgorde staat in
+# docs/operator-handleiding.md, "Het magazijnportaal installeren".
+dienst:
+  tlsTermination: mesh
+  extraEnvVarsSecret: magazijnportaal-geheimen   # OIDC_CLIENT_SECRET, BEHEERPORTAAL_TOKEN
+
+  podLabels:
+    beheer.fbs.minbzk.nl/berichtenmagazijn: "true"
+
+  env:
+    MAGAZIJN_OIN: "00000001003214345000"
+
+    OIDC_URL: https://inloggen.example.nl
+    OIDC_REALM: beheer
+    OIDC_CLIENT_ID: magazijnportaal
+
+    # De chart levert geen TLS op de beheerpoort: het token en de met de hand aangeleverde berichten gaan
+    # zo over het netwerk tussen de pods. Dezelfde voorwaarde als dienst.tlsTermination=mesh: dat
+    # netwerk is versleuteld.
+    MAGAZIJN_BEHEERPOORT_URL: http://berichtenmagazijn.{{ .Release.Namespace }}.svc:28090
+    FBS_BEHEERPOORT_TLS: podnetwerk
+
+    # Voor het scherm Aansluiting; het MOZa-team levert de vier waarden. Alle vier of geen: met alleen het
+    # adres, of met de voorbeeldtekst als certificaat, start het portaal niet.
+    STELSELREGISTER_URL: https://stelselregister.example.nl
+    STELSELDOCUMENT_UITGEVER_OIN: "00000000000000001000"
+    STELSELDOCUMENT_OMGEVING: productie
+    STELSELDOCUMENT_ROOT_PEM: |
+      -----BEGIN CERTIFICATE-----
+      (de root van de stelselbeheerder)
+      -----END CERTIFICATE-----
+
+    # Voor de schermen Afhankelijkheden en Controle op wissen; laat weg wat er niet is.
+    BEHEERPORTAAL_PROMETHEUS_URL: https://prometheus.example.nl
+    BEHEERPORTAAL_GRAFANA_URL: https://grafana.example.nl
+    # Dezelfde waarde als bij het magazijn.
+    FBS_MEETGEGEVENS_OMGEVING: productie
+
+cluster:
+  gateway:
+    name: web
+
+ingress:
+  enabled: true
+  hostname: magazijnportaal.example.nl

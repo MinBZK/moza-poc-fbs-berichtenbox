@@ -24,6 +24,11 @@ SPDX-License-Identifier: EUPL-1.2
 {{- include "common.tplvalues.merge" (dict "values" (list .Values.dienst.podLabels .Values.commonLabels) "context" .) -}}
 {{- end -}}
 
+{{/* De beheerpoort volgt in de dienst uit de applicatiepoort: quarkus.management.port=2${quarkus.http.port}. */}}
+{{- define "fbs-dienst.beheerpoort" -}}
+{{- printf "2%d" (int .Values.dienst.containerPorts.http) -}}
+{{- end -}}
+
 {{/*
 Faalt de render bij values die in het cluster niet kunnen werken. Een fout bij `helm template`
 komt vóór de uitrol boven; een fout in het cluster pas als de pod niet start.
@@ -65,6 +70,7 @@ komt vóór de uitrol boven; een fout in het cluster pas als de pod niet start.
      profiel vervalt elke TLS-eis. Het image start via run-java.sh, dat GC_*, JAVA_* en JBOSS_* op
      de java-opdrachtregel zet of er scripts uit laadt; daar past ook -Dquarkus.profile in. */}}
 {{- $profielPatroon := "^(QUARKUS_PROFILE|QUARKUS_CONFIG_|SMALLRYE_CONFIG_|GC_|JAVA_|JDK_|_JAVA_|JBOSS_)" -}}
+{{- $beheerPatroon := "^QUARKUS_MANAGEMENT_(PORT|HOST|ENABLED)" -}}
 {{- range $namen -}}
 {{- if not (regexMatch "^[A-Za-z_][A-Za-z0-9_.-]*$" .) -}}
 {{- $fouten = append $fouten (printf "env-naam %q is ongeldig: alleen letters, cijfers, _ . en -, en het begint met een letter of _" .) -}}
@@ -81,6 +87,9 @@ komt vóór de uitrol boven; een fout in het cluster pas als de pod niet start.
 {{- if or (eq $genormaliseerd "QUARKUS_HTTP_PORT") (eq $zonderProfiel "QUARKUS_HTTP_PORT") -}}
 {{- $fouten = append $fouten (printf "%s staat in dienst.env of extraEnvVars: zet dienst.containerPorts.http, anders wijzen probes en Service naar een andere poort" .) -}}
 {{- end -}}
+{{- if and $.Values.beheerpoort.enabled (or (regexMatch $beheerPatroon $genormaliseerd) (regexMatch $beheerPatroon $zonderProfiel)) -}}
+{{- $fouten = append $fouten (printf "%s staat in dienst.env of extraEnvVars: de chart leidt de beheerpoort af van dienst.containerPorts.http, dus de Service zou naar een poort wijzen waar niets luistert" .) -}}
+{{- end -}}
 {{- if or (regexMatch $profielPatroon $genormaliseerd) (regexMatch $profielPatroon $zonderProfiel) -}}
 {{- $fouten = append $fouten (printf "%s kan het Quarkus-profiel of de config wijzigen en daarmee de TLS-eisen uitzetten; de chart laat dat niet toe" .) -}}
 {{- end -}}
@@ -93,6 +102,21 @@ komt vóór de uitrol boven; een fout in het cluster pas als de pod niet start.
 {{- $fouten = append $fouten "dienst.keystore vraagt secretName, key en mountPath" -}}
 {{- end -}}
 {{- $np := .Values.networkPolicy -}}
+{{- $beheer := .Values.beheerpoort.enabled -}}
+{{- /* Een tekst "false" (--set-string) telt in een template als waar en zou de poort juist openen. */}}
+{{- if not (kindIs "bool" $beheer) -}}
+{{- $fouten = append $fouten (printf "beheerpoort.enabled is %q: zet true of false, zonder aanhalingstekens" (toString $beheer)) -}}
+{{- else if $beheer -}}
+{{- if not $np.enabled -}}
+{{- $fouten = append $fouten "beheerpoort.enabled vraagt networkPolicy.enabled=true: zonder NetworkPolicy bereikt elke pod in het cluster de beheerpoort" -}}
+{{- end -}}
+{{- if ne .Values.service.type "ClusterIP" -}}
+{{- $fouten = append $fouten (printf "beheerpoort.enabled vraagt service.type=ClusterIP: met %s komt de beheerpoort op een adres buiten het cluster" .Values.service.type) -}}
+{{- end -}}
+{{- if gt (int (include "fbs-dienst.beheerpoort" .)) 65535 -}}
+{{- $fouten = append $fouten (printf "dienst.containerPorts.http %v geeft beheerpoort %s, en die bestaat niet: kies een poort van vier cijfers" $d.containerPorts.http (include "fbs-dienst.beheerpoort" .)) -}}
+{{- end -}}
+{{- end -}}
 {{- $gw := $np.gatewayEgress -}}
 {{- if and $gw.enabled (or (not $gw.namespaceMatchLabels) (not $gw.podMatchLabels)) -}}
 {{- $fouten = append $fouten "networkPolicy.gatewayEgress vraagt namespaceMatchLabels en podMatchLabels: anders telt elke pod mee" -}}
@@ -174,7 +198,11 @@ komt vóór de uitrol boven; een fout in het cluster pas als de pod niet start.
 {{- $fouten = append $fouten (printf "ingress.streamPaths: %q valt niet onder ingress.paths" $stream) -}}
 {{- end -}}
 {{- end -}}
-{{- if ne (toString .Values.ingress.allowUnauthenticated) "true" -}}
+{{- /* Alleen het portaal laat zelf inloggen. Bij een API zou de schakelaar de bevestiging hieronder omzeilen. */}}
+{{- if and (eq (toString .Values.ingress.eigenInlog) "true") (not (regexMatch "(^|/)fbs-magazijnportaal$" (toString $d.image.repository))) -}}
+{{- $fouten = append $fouten (printf "ingress.eigenInlog geldt alleen voor het magazijnportaal: %s laat gebruikers niet zelf inloggen" $d.image.repository) -}}
+{{- end -}}
+{{- if and (ne (toString .Values.ingress.allowUnauthenticated) "true") (ne (toString .Values.ingress.eigenInlog) "true") -}}
 {{- $fouten = append $fouten "ingress.enabled vraagt ingress.allowUnauthenticated=true: de API authenticeert zijn aanroepers niet, dus wie de route bereikt, bereikt de API" -}}
 {{- end -}}
 {{- end -}}

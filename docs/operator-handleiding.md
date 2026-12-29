@@ -283,6 +283,100 @@ een ontbrekend of verkeerd token logt `BEHEERPOORT_GEWEIGERD`. Wat te doen: het 
 dat het platform levert (op ZAD de dienst `metrics-scraper`), zie
 [operations/meetgegevens.md](operations/meetgegevens.md#wie-mag-lezen).
 
+## Het magazijnportaal installeren
+
+Het magazijnportaal draait naast het magazijn. Op Kubernetes installeert u het met dezelfde Helm-chart, in
+dezelfde namespace als het magazijn. Het magazijn zelf installeert u eerst, volgens
+[charts/README.md](../charts/README.md#installeren); de verplichte instellingen staan bovenaan
+[`diensten/berichtenmagazijn.yaml`](../charts/fbs-dienst/diensten/berichtenmagazijn.yaml). Hieronder heet de
+release van het magazijn `berichtenmagazijn`.
+
+1. **Identity provider.** Maak in Keycloak een vertrouwelijke client `magazijnportaal`, met als terugkeeradres
+   `https://<hostnaam van het portaal>/` en na uitloggen `https://<hostnaam van het portaal>/uitgelogd.html`.
+   Maak deze realmrollen, met de OIN van uw organisatie, en geef ze aan de gebruikers:
+   - `magazijn-<OIN>-meekijker` ziet alle schermen behalve *Handelingen* en *Bericht aanleveren*;
+   - `magazijn-<OIN>-beheerder` mag alles in het portaal;
+   - `magazijn-<OIN>-logboekinzage` ziet alleen *Handelingen*.
+2. **Het magazijn instellen.** Zet in het values-bestand van het magazijn `beheerpoort.enabled: true` en onder
+   `dienst.env` de instellingen `FBS_BEHEERPOORT_TLS`, `BEHEERPORTAAL_OIDC_ISSUER`,
+   `BEHEERPORTAAL_OIDC_CLIENT_ID` (zie [Beheerportaal-API](#beheerportaal-api)) en
+   `FBS_MEETGEGEVENS_OMGEVING` (een naam voor deze omgeving, straks gelijk bij het portaal). Rol dat uit met
+   hetzelfde `helm upgrade`-commando als bij de installatie van het magazijn.
+
+   Met deze chart is `FBS_BEHEERPOORT_TLS=podnetwerk` de waarde, en dan moet het netwerk tussen de pods
+   versleuteld zijn. Dat is dezelfde voorwaarde als bij `dienst.tlsTermination=mesh`. TLS op de beheerpoort
+   zelf (`app`) levert de chart niet.
+3. **Eén token.** Maak met `openssl rand -base64 32` een `BEHEERPORTAAL_TOKEN` en zet het in twee Secrets: dat
+   van het magazijn, en dat van het portaal. In het Secret van het portaal komt ook `OIDC_CLIENT_SECRET`.
+   Herstart daarna het magazijn, want een pod leest een Secret alleen bij de start:
+   `kubectl -n <namespace> rollout restart deployment/berichtenmagazijn`. Doe dit na stap 2: met een token
+   en zonder `FBS_BEHEERPOORT_TLS` start het magazijn niet.
+4. **Het portaal.** Begin met
+   [`charts/voorbeelden/magazijnportaal.yaml`](../charts/voorbeelden/magazijnportaal.yaml), vul uw eigen
+   waarden in, en installeer:
+
+   ```bash
+   helm upgrade --install magazijnportaal charts/fbs-dienst --namespace <namespace> \
+     -f charts/fbs-dienst/diensten/magazijnportaal.yaml \
+     -f mijn-omgeving/magazijnportaal.yaml \
+     --set dienst.image.tag=main-<sha7>
+   ```
+
+5. **Controleren.** Log in op de hostnaam van het portaal. *Wachtrij* toont de aanmeldingen van uw magazijn.
+   Lukt dat niet, zoek dan in de tabel hieronder.
+
+Gebruik voor portaal en magazijn dezelfde image-tag, zodat ze dezelfde API spreken.
+
+| Op het scherm | In de log | Wat er meestal aan de hand is |
+|---|---|---|
+| "het portaal heeft geen toegang tot het magazijn; de instellingen kloppen niet" | Portaal, bij de start: `WACHTRIJ_NIET_INGERICHT` | `MAGAZIJN_BEHEERPOORT_URL` ontbreekt bij het portaal |
+| Dezelfde tekst | Magazijn: `BEHEERPOORT_GEWEIGERD` of `BEHEERPOORT_TOKEN_TE_KORT` | `BEHEERPORTAAL_TOKEN` verschilt tussen portaal en magazijn, is korter dan 32 tekens, of het magazijn is na stap 3 niet herstart |
+| "het magazijn gaf geen bruikbaar antwoord" | Portaal: `Wachtrij niet gelezen` | Het portaal mist het label `beheer.fbs.minbzk.nl/<naam>: "true"`, of `beheerpoort.enabled` staat uit bij het magazijn |
+| *Aansluiting* toont geen inschrijving | Portaal, bij de start: `STELSELREGISTER_NIET_INGERICHT` | `STELSELREGISTER_URL` ontbreekt |
+| *Handelingen* en *Bericht aanleveren* werken niet | Magazijn, bij de start: `BEHEERDER_NIET_VAST_TE_STELLEN` | `BEHEERPORTAAL_OIDC_ISSUER` en `BEHEERPORTAAL_OIDC_CLIENT_ID` ontbreken bij het magazijn |
+| Hetzelfde | Magazijn: `Beheerder niet vastgesteld`, met de reden | De issuer of de client bij het magazijn is een andere dan die waar het portaal mee inlogt |
+| "Geen toegang" na het inloggen | | De gebruiker heeft geen rol met de OIN uit `MAGAZIJN_OIN`, of alleen `logboekinzage` |
+
+`<naam>` in het label is de naam van de Service van het magazijn. Heet de release anders, bijvoorbeeld
+`mag-a`, dan is dat `mag-a-berichtenmagazijn`; `helm status <release>` toont het label. Pas dan ook
+`MAGAZIJN_BEHEERPOORT_URL` aan.
+
+**Prometheus of een FSC-manager in het cluster.** De chart laat het portaal alleen naar poort 443 en 28090.
+Voor een andere poort voegt u een regel toe, met alleen die bestemming:
+
+```yaml
+networkPolicy:
+  extraEgress:
+    - to:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: monitoring}}
+          podSelector: {matchLabels: {app.kubernetes.io/name: prometheus}}
+      ports: [{port: 9090, protocol: TCP}]
+```
+
+**Prometheus leest het magazijn** op `/q/metrics` van poort 28090. Dat vraagt twee dingen bij het magazijn:
+
+- een token: zet `BEHEERPOORT_EXTRA_TOKEN` (minstens 32 tekens) in het Secret, en hetzelfde token als
+  bearer-token in Prometheus;
+- een netwerkpad. Staat Prometheus in dezelfde namespace, geef zijn pods dan het label
+  `beheer.fbs.minbzk.nl/berichtenmagazijn: "true"`. Staat hij elders, voeg dan een regel toe, altijd met
+  `ports`: zonder staat ook de API van het magazijn voor hem open, en die vraagt niet om in te loggen.
+
+```yaml
+networkPolicy:
+  extraIngress:
+    - from:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: monitoring}}
+          podSelector: {matchLabels: {app.kubernetes.io/name: prometheus}}
+      ports: [{port: 28090, protocol: TCP}]
+```
+
+**Alertmanager stuurt meldingen naar het portaal** op
+`http://magazijnportaal.<namespace>.svc:28093/q/meldingen`. Zet daarvoor bij het portaal
+`beheerpoort.enabled: true`, en `MELDINGEN_TOKEN` (`openssl rand -base64 32`) in het Secret. Alertmanager stuurt dat
+token mee als bearer-token. Het netwerkpad gaat zoals bij Prometheus, met het label
+`beheer.fbs.minbzk.nl/magazijnportaal: "true"` of een regel in `extraIngress` met poort 28093. Ook dit verkeer gaat
+zonder TLS over het netwerk tussen de pods.
+
 ## Beheerportaal-API
 
 Op dezelfde poort staat onder `/q/beheerportaal/v1/` de API voor het magazijnportaal. Hij toont
@@ -299,7 +393,8 @@ mee aanleveren ([beheerportaal-api.md](beheerportaal-api.md)).
   `app` als de beheerpoort zelf TLS heeft (`quarkus.management.ssl.certificate.*` of
   `quarkus.management.tls-configuration-name`), `podnetwerk` als u bewust op het netwerk tussen de pods
   vertrouwt. Dat laatste logt bij elke start `BEHEERPOORT_ONVERSLEUTELD`: ook de ontvanger en de tekst van
-  een met de hand aangeleverd bericht gaan dan zonder TLS over dat netwerk. Kies met echte berichten `app`.
+  een met de hand aangeleverd bericht gaan dan zonder TLS over dat netwerk. Kies met echte berichten `app`, of
+  `podnetwerk` als het netwerk tussen de pods zelf versleuteld is.
 
 Het magazijnportaal leest de API met `MAGAZIJN_BEHEERPOORT_URL` (de beheerpoort van dit magazijn), hetzelfde
 `BEHEERPORTAAL_TOKEN` en, bij een `http://`-adres, `FBS_BEHEERPOORT_TLS=podnetwerk`. Zonder adres logt het

@@ -19,16 +19,19 @@ openligt. Waar ze op ZAD heen gaan, staat onder "Op ZAD"; welke labels mogen bes
 - De beheerpoort luistert op dezelfde interface als de applicatiepoort
   (`quarkus.management.host=${quarkus.http.host}`). Zonder die regel blijft hij in prod op
   `0.0.0.0`, ook waar `QUARKUS_HTTP_HOST` de applicatie op `127.0.0.1` zet.
-- Op de applicatiepoort geeft `/q/metrics` een `404`. Er gaat geen route, Service-poort of
-  ZAD-ingress naar de beheerpoort, dus van buiten is hij niet te bereiken.
+- Op de applicatiepoort geeft `/q/metrics` een `404`. Er gaat geen route of ZAD-ingress naar de
+  beheerpoort, dus van buiten is hij niet te bereiken.
 - `/q/health/*` en `/openapi.json` blijven op de applicatiepoort. De probes van ZAD, Kubernetes
   en het statusdashboard vragen ze daar op.
 - Overschrijven kan met `QUARKUS_MANAGEMENT_PORT`. Of de beheerpoort er is, ligt bij de build vast
   (`quarkus.management.enabled`); een omgevingsvariabele verandert dat niet. Bouw nooit zonder:
   dan staat `/q/metrics` op de applicatiepoort, en op ZAD is `/q` via het publieke adres
   bereikbaar (het statusdashboard leest daar `/q/health/ready`).
-- In de chart (`charts/fbs-dienst`) laat de NetworkPolicy alleen de applicatiepoort toe. Een
-  scraper binnen het cluster heeft een eigen regel nodig; dat hoort bij #1473.
+- In de chart (`charts/fbs-dienst`) staat de beheerpoort standaard dicht. Met `beheerpoort.enabled=true`
+  staat hij op de Service, en laat de NetworkPolicy pods met het label
+  `beheer.fbs.minbzk.nl/<fullname>: "true"` binnen; een scraper in een andere namespace vraagt een
+  regel in `networkPolicy.extraIngress`. Een voorbeeld staat in de
+  [operatorhandleiding](../operator-handleiding.md#het-magazijnportaal-installeren).
 
 ## Wie mag lezen
 

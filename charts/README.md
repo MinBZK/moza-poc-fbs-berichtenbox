@@ -1,7 +1,7 @@
 # Helm-chart voor de berichtendiensten
 
 `fbs-dienst` installeert één dienst van het Federatief Berichtenstelsel op Kubernetes:
-berichtenuitvraag, berichtenmagazijn of stelselregister. De chart is gemaakt voor
+berichtenuitvraag, berichtenmagazijn, magazijnportaal of stelselregister. De chart is gemaakt voor
 [Fundament](https://docs.fundament-poc.nl/docs/), dat routeert met Envoy Gateway en HTTPRoutes,
 maar werkt op elk cluster met Gateway API of een Ingress-controller. Het ontwerp staat in
 [`docs/plans/2026-11-11-helm-chart-fbs-dienst.md`](../docs/plans/2026-11-11-helm-chart-fbs-dienst.md).
@@ -100,6 +100,19 @@ voor een magazijn, en binnen het cluster spreekt de pod alleen HTTP, dus dat ver
 Gateway. Aanroepers binnen het cluster komen binnen met het podlabel
 `client.fbs.minbzk.nl/<fullname>: "true"`, één per dienst die ze aanroepen.
 
+**De beheerpoort staat standaard dicht.** Elke dienst heeft een tweede poort (`2<poort>`, bij het magazijn
+28090) met de meetgegevens en, bij het magazijn, de API voor het magazijnportaal. Bij het portaal zelf komen er
+alleen de meldingen van Alertmanager binnen. Met `beheerpoort.enabled=true`
+komt hij op de Service en laat de NetworkPolicy pods in dezelfde namespace binnen met het label
+`beheer.fbs.minbzk.nl/<fullname>: "true"`. Hij komt nooit in de route. De dienst vraagt er zelf een token. De render weigert hem zonder NetworkPolicy en
+bij een ander `service.type` dan `ClusterIP`.
+
+**Het magazijnportaal** installeer je naast een magazijn, met `diensten/magazijnportaal.yaml` en
+[`voorbeelden/magazijnportaal.yaml`](voorbeelden/magazijnportaal.yaml) als begin. De stappen staan in de
+[operatorhandleiding](../docs/operator-handleiding.md#het-magazijnportaal-installeren). Het laat gebruikers zelf
+inloggen (`ingress.eigenInlog`), en zijn route noemt elk scherm bij naam: een nieuw scherm hoort ook in
+`ingress.paths`, en `controleer.sh` faalt zolang het daar ontbreekt.
+
 ## Op Fundament
 
 Zo ziet een cluster van het fieldlab eruit (Kubernetes 1.36, Envoy Gateway 1.9 met Gateway API
@@ -170,32 +183,34 @@ Zo ziet een cluster van het fieldlab eruit (Kubernetes 1.36, Envoy Gateway 1.9 m
 - **Probes en resources:** liveness, readiness en startup op `/q/health/*`; requests en limits op
   cpu, geheugen en ephemeral-storage.
 - **Een route die alleen `/api/v1`, `/openapi.json` en `/.well-known` doorlaat**, met padtype
-  `PathPrefix` of `Exact`. `/q` (health, Swagger UI) blijft binnen het cluster; een health-antwoord
+  `PathPrefix` of `Exact`; bij het magazijnportaal ook de schermen, elk bij naam. `/q` (health, Swagger UI) blijft binnen het cluster; een health-antwoord
   noemt bij een storing interne hostnamen.
-- **Timeouts in de HTTPRoute.** Envoy breekt een antwoord standaard na 15 seconden af. Uitvraag en
-  magazijn zetten daarom `ingress.requestTimeout: 5m`, voor een bijlage tot 25 MiB. De SSE-paden van
+- **Timeouts in de HTTPRoute.** Envoy breekt een antwoord standaard na 15 seconden af. Uitvraag,
+  magazijn en magazijnportaal zetten daarom `ingress.requestTimeout: 5m`, voor een bijlage tot 25 MiB. De SSE-paden van
   de uitvraag krijgen een eigen regel zonder request-timeout. Bij `routingMode=ingress` gelden deze
   instellingen niet: daar regelt de Ingress-controller de timeouts, en de render weigert
   `streamPaths` en `requestTimeout`.
 - **Een route alleen aan een benoemde listener** (`cluster.gateway.sectionName`). Zonder hangt een
   HTTPRoute aan elke listener van de Gateway, ook aan een zonder TLS.
-- **Een NetworkPolicy, inkomend.** Alleen vanaf de proxy's van de eigen Gateway (in
+- **Een NetworkPolicy, inkomend op de applicatiepoort.** Alleen vanaf de proxy's van de eigen Gateway (in
   `envoy-gateway-system`, instelbaar met `networkPolicy.ingressNSMatchLabels`) en vanaf pods met
   het label `client.fbs.minbzk.nl/<fullname>: "true"`.
 - **Een NetworkPolicy, uitgaand.** Alleen:
   - DNS op 53 en 8053; op Gardener luistert CoreDNS op 8053;
   - de poorten in `networkPolicy.allowedEgressPorts`, naar elke bestemming;
-  - bij uitvraag en magazijn de proxy's van Envoy Gateway op 10443, voor een https-adres van een
+  - bij uitvraag, magazijn en magazijnportaal de proxy's van Envoy Gateway op 10443, voor een https-adres van een
     dienst in hetzelfde cluster. Envoy laat een listener op 443 op 10443 luisteren.
 - **Een PodDisruptionBudget.**
-- **Het stelselregister draait met precies één replica, en rolt uit met `Recreate`.** Twee
-  instanties ondertekenen elk op hun eigen moment, en een afnemer weigert dan het oudere document.
+- **Het stelselregister en het magazijnportaal draaien met precies één replica, en rollen uit met
+  `Recreate`.** Twee instanties van het register ondertekenen elk op hun eigen moment, en een afnemer
+  weigert dan het oudere document. Het portaal houdt de meldingen en het geheim van het inlogcookie in
+  het geheugen.
 - **Geen HSTS- of andere security-headers in de route:** die zet de dienst zelf.
 
 Een render met een onmogelijke combinatie faalt met een melding. Voorbeelden:
 - geen tag, of een meebewegende tag als `latest` of `main`;
 - geen keuze voor TLS, of `app`;
-- een route zonder `allowUnauthenticated`, hostnaam, Gateway of listener, met een ander padtype,
+- een route zonder `allowUnauthenticated` (of `eigenInlog`), hostnaam, Gateway of listener, met een ander padtype,
   of met `/q`;
 - een lege `networkPolicy.dnsPorts` of `gatewayEgress.ports`: een egress-regel zonder poorten laat
   elke poort toe;
@@ -205,7 +220,9 @@ Een render met een onmogelijke combinatie faalt met een melding. Voorbeelden:
 - een Ingress zonder TLS;
 - een onveilige klep zonder `allowUnsafeFlags`, of een ander Quarkus-profiel, of een eigen
   `command`;
-- het stelselregister met een ander aantal replica's dan één, of met een HPA.
+- het stelselregister of het magazijnportaal met een ander aantal replica's dan één, of met een HPA;
+- `eigenInlog` bij een andere dienst dan het magazijnportaal;
+- de beheerpoort zonder NetworkPolicy, of met een ander `service.type` dan `ClusterIP`.
 
 ## Controleren zonder cluster
 

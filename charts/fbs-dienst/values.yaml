@@ -202,6 +202,16 @@ service:
   sessionAffinity: None
   sessionAffinityConfig: {}
 
+# De tweede poort van elke dienst, 2<containerPorts.http>: meetgegevens (bij het portaal alleen de
+# meldingen van Alertmanager), en bij het magazijn de API voor het magazijnportaal. Aan: een poort `beheer` op de Service en in de NetworkPolicy, alleen voor
+# pods met het label beheer.fbs.minbzk.nl/<fullname>: "true" in dezelfde namespace. Een ander
+# label dan dat van de applicatiepoort, zodat wie de API mag aanroepen niet ook hier binnenkomt. Nooit
+# via de route. Een Prometheus in een andere namespace vraagt een eigen regel in
+# networkPolicy.extraIngress, met `ports`: zonder staat ook de applicatiepoort voor hem open. Vraagt
+# networkPolicy.enabled=true en service.type=ClusterIP.
+beheerpoort:
+  enabled: false
+
 networkPolicy:
   enabled: true
   # true laat inkomend verkeer van overal toe; standaard alleen de bronnen hieronder.
@@ -254,6 +264,9 @@ ingress:
   # vraagt daarom deze expliciete schakelaar. Zet hem alleen als de Gateway de toegang beperkt, of
   # als de API openbaar hoort te zijn (het stelseldocument).
   allowUnauthenticated: false
+  # Alleen voor een dienst die zijn gebruikers zelf laat inloggen (het magazijnportaal, dat dit in
+  # zijn eigen bestand zet). Dan is allowUnauthenticated niet nodig.
+  eigenInlog: false
   # Verplicht zodra ingress.enabled: de route faalt anders bij de render.
   hostname: ""
   # Alleen de API, het OpenAPI-document en /.well-known; /q (health, Swagger UI) blijft binnen het
