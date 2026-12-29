@@ -1,0 +1,57 @@
+# SPDX-License-Identifier: EUPL-1.2
+#
+# Voorbeeld: het magazijnportaal naast een magazijn dat als release "berichtenmagazijn" in dezelfde
+# namespace draait. Gebruik samen met charts/fbs-dienst/diensten/magazijnportaal.yaml.
+#
+# Het magazijn krijgt daarvoor bij zijn eigen installatie:
+#
+#   beheerpoort:
+#     enabled: true
+#   dienst:
+#     env:
+#       FBS_BEHEERPOORT_TLS: podnetwerk
+#       BEHEERPORTAAL_OIDC_ISSUER: https://inloggen.example.nl/realms/beheer
+#       BEHEERPORTAAL_OIDC_CLIENT_ID: magazijnportaal
+#
+# en BEHEERPORTAAL_TOKEN in zijn Secret, met dezelfde waarde als hier.
+dienst:
+  tlsTermination: mesh
+  extraEnvVarsSecret: magazijnportaal-geheimen   # OIDC_CLIENT_SECRET, BEHEERPORTAAL_TOKEN
+
+  podLabels:
+    beheer.fbs.minbzk.nl/berichtenmagazijn: "true"
+
+  env:
+    MAGAZIJN_OIN: "00000001003214345000"
+
+    OIDC_URL: https://inloggen.example.nl
+    OIDC_REALM: beheer
+    OIDC_CLIENT_ID: magazijnportaal
+
+    # De beheerpoort heeft in deze chart geen TLS: het token en de met de hand aangeleverde berichten
+    # gaan zonder TLS over het netwerk tussen de pods. Alleen als dat netwerk versleuteld is.
+    MAGAZIJN_BEHEERPOORT_URL: http://berichtenmagazijn.{{ .Release.Namespace }}.svc:28090
+    FBS_BEHEERPOORT_TLS: podnetwerk
+
+    # Voor het scherm Aansluiting. Alle vier of geen: met alleen het adres start het portaal niet.
+    STELSELREGISTER_URL: https://stelselregister.example.nl
+    STELSELDOCUMENT_UITGEVER_OIN: "00000000000000001000"
+    STELSELDOCUMENT_OMGEVING: productie
+    STELSELDOCUMENT_ROOT_PEM: |
+      -----BEGIN CERTIFICATE-----
+      (de root van de stelselbeheerder)
+      -----END CERTIFICATE-----
+
+    # Voor de schermen Afhankelijkheden en Controle op wissen; laat weg wat er niet is.
+    BEHEERPORTAAL_PROMETHEUS_URL: https://prometheus.example.nl
+    BEHEERPORTAAL_GRAFANA_URL: https://grafana.example.nl
+    # Dezelfde waarde als bij het magazijn.
+    FBS_MEETGEGEVENS_OMGEVING: productie
+
+cluster:
+  gateway:
+    name: web
+
+ingress:
+  enabled: true
+  hostname: magazijnportaal.example.nl

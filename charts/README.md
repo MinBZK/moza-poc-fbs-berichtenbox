@@ -1,7 +1,7 @@
 # Helm-chart voor de berichtendiensten
 
 `fbs-dienst` installeert één dienst van het Federatief Berichtenstelsel op Kubernetes:
-berichtenuitvraag, berichtenmagazijn of stelselregister. De chart is gemaakt voor
+berichtenuitvraag, berichtenmagazijn, magazijnportaal of stelselregister. De chart is gemaakt voor
 [Fundament](https://docs.fundament-poc.nl/docs/), dat routeert met Envoy Gateway en HTTPRoutes,
 maar werkt op elk cluster met Gateway API of een Ingress-controller. Het ontwerp staat in
 [`docs/plans/2026-11-11-helm-chart-fbs-dienst.md`](../docs/plans/2026-11-11-helm-chart-fbs-dienst.md).
@@ -100,6 +100,17 @@ voor een magazijn, en binnen het cluster spreekt de pod alleen HTTP, dus dat ver
 Gateway. Aanroepers binnen het cluster komen binnen met het podlabel
 `client.fbs.minbzk.nl/<fullname>: "true"`, één per dienst die ze aanroepen.
 
+**De beheerpoort staat standaard dicht.** Elke dienst heeft een tweede poort (`2<poort>`, bij het magazijn
+28090) met de meetgegevens en, bij het magazijn, de API voor het magazijnportaal. Met `beheerpoort.enabled=true`
+komt hij op de Service en laat de NetworkPolicy pods in dezelfde namespace binnen met het label
+`beheer.fbs.minbzk.nl/<fullname>: "true"`. Hij komt nooit in de route. De dienst vraagt er zelf een token.
+
+**Het magazijnportaal** installeer je naast een magazijn, met `diensten/magazijnportaal.yaml` en
+[`voorbeelden/magazijnportaal.yaml`](voorbeelden/magazijnportaal.yaml) als begin. De stappen staan in de
+[operatorhandleiding](../docs/operator-handleiding.md#het-magazijnportaal-installeren). Het laat gebruikers zelf
+inloggen (`ingress.eigenInlog`), en zijn route noemt elk scherm bij naam: een nieuw scherm hoort ook in
+`ingress.paths`, en `controleer.sh` faalt zolang het daar ontbreekt.
+
 ## Op Fundament
 
 Zo ziet een cluster van het fieldlab eruit (Kubernetes 1.36, Envoy Gateway 1.9 met Gateway API
@@ -179,7 +190,7 @@ Zo ziet een cluster van het fieldlab eruit (Kubernetes 1.36, Envoy Gateway 1.9 m
   `streamPaths` en `requestTimeout`.
 - **Een route alleen aan een benoemde listener** (`cluster.gateway.sectionName`). Zonder hangt een
   HTTPRoute aan elke listener van de Gateway, ook aan een zonder TLS.
-- **Een NetworkPolicy, inkomend.** Alleen vanaf de proxy's van de eigen Gateway (in
+- **Een NetworkPolicy, inkomend op de applicatiepoort.** Alleen vanaf de proxy's van de eigen Gateway (in
   `envoy-gateway-system`, instelbaar met `networkPolicy.ingressNSMatchLabels`) en vanaf pods met
   het label `client.fbs.minbzk.nl/<fullname>: "true"`.
 - **Een NetworkPolicy, uitgaand.** Alleen:
@@ -195,7 +206,7 @@ Zo ziet een cluster van het fieldlab eruit (Kubernetes 1.36, Envoy Gateway 1.9 m
 Een render met een onmogelijke combinatie faalt met een melding. Voorbeelden:
 - geen tag, of een meebewegende tag als `latest` of `main`;
 - geen keuze voor TLS, of `app`;
-- een route zonder `allowUnauthenticated`, hostnaam, Gateway of listener, met een ander padtype,
+- een route zonder `allowUnauthenticated` (of `eigenInlog`), hostnaam, Gateway of listener, met een ander padtype,
   of met `/q`;
 - een lege `networkPolicy.dnsPorts` of `gatewayEgress.ports`: een egress-regel zonder poorten laat
   elke poort toe;

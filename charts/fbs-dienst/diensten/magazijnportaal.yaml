@@ -1,0 +1,71 @@
+# SPDX-License-Identifier: EUPL-1.2
+#
+# Magazijnportaal: de beheerschermen van één berichtenmagazijn, voor de organisatie die dat magazijn
+# draait. Installeer het in de namespace van het magazijn. Een ingevuld voorbeeld, ook voor wat het
+# magazijn nodig heeft, staat in charts/voorbeelden/magazijnportaal.yaml.
+#
+# Mee te geven bij de installatie (zie docs/operator-handleiding.md, "Het magazijnportaal installeren"):
+#   dienst.tlsTermination
+#   via env of extraEnvVarsCM: MAGAZIJN_OIN, OIDC_URL, OIDC_REALM, OIDC_CLIENT_ID,
+#     MAGAZIJN_BEHEERPOORT_URL, FBS_BEHEERPOORT_TLS
+#   via extraEnvVarsSecret: OIDC_CLIENT_SECRET, BEHEERPORTAAL_TOKEN
+#   dienst.podLabels: beheer.fbs.minbzk.nl/<fullname van het magazijn>: "true"
+#   bij het magazijn: beheerpoort.enabled=true en de instellingen van de beheerportaal-API
+
+nameOverride: magazijnportaal
+
+dienst:
+  image:
+    repository: minbzk/fbs-magazijnportaal
+  containerPorts:
+    http: 8093
+
+  # De meldingen staan in het geheugen, en het geheim van het inlogcookie maakt elke instantie zelf:
+  # met twee instanties mist de een meldingen van de ander, en mislukt het inloggen soms.
+  singleReplica: true
+
+ingress:
+  # Het portaal laat elke gebruiker inloggen bij de identity provider en toetst de rol.
+  eigenInlog: true
+  # Met de hand aanleveren: tot 40 MB, en het magazijn mag er een minuut over doen.
+  requestTimeout: 5m
+  # Elk scherm bij naam in plaats van PathPrefix /, want dat zet ook /q open. controleer.sh houdt de
+  # lijst gelijk aan de schermen van het portaal.
+  paths:
+    - type: Exact
+      value: /
+    - type: Exact
+      value: /wachtrij
+    - type: Exact
+      value: /aanleveren
+    - type: Exact
+      value: /aansluiting
+    - type: Exact
+      value: /afhankelijkheden
+    - type: Exact
+      value: /wissen
+    - type: Exact
+      value: /meldingen
+    - type: Exact
+      value: /handelingen
+    - type: Exact
+      value: /uitloggen
+    - type: Exact
+      value: /uitgelogd.html
+    - type: PathPrefix
+      value: /assets
+    - type: PathPrefix
+      value: /api/v1
+    - type: Exact
+      value: /openapi.json
+    - type: PathPrefix
+      value: /.well-known
+
+networkPolicy:
+  # De identity provider, het stelselregister en de certificaten van het magazijn (https), en de
+  # beheerpoort van het magazijn. Prometheus en de FSC-manager alleen als ze er zijn: voeg hun poort
+  # toe met extraEgress.
+  allowedEgressPorts: [443, 28090]
+  # Een identity provider of stelselregister in hetzelfde cluster loopt via de Gateway.
+  gatewayEgress:
+    enabled: true

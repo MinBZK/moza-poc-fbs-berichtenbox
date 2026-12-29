@@ -2,8 +2,8 @@
 apiVersion: v2
 name: fbs-dienst
 description: >-
-  Eén Quarkus-dienst van het Federatief Berichtenstelsel (berichtenuitvraag, berichtenmagazijn of
-  stelselregister). Per dienst een values-bestand onder diensten/.
+  Eén Quarkus-dienst van het Federatief Berichtenstelsel (berichtenuitvraag, berichtenmagazijn,
+  magazijnportaal of stelselregister). Per dienst een values-bestand onder diensten/.
 type: application
 version: 0.1.0
 # Vaste semver: de images dragen geen semver-tag (main-<sha7>), en de overgenomen regel in

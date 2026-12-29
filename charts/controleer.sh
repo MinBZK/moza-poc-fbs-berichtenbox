@@ -24,12 +24,12 @@ CRD_SCHEMAS='https://raw.githubusercontent.com/datreeio/CRDs-catalog/501527ab9c4
 
 # De diensten die de chart moet kunnen installeren. Bij naam, zodat een verdwenen values-bestand
 # opvalt in plaats van een kleinere lus op te leveren.
-DIENSTEN=(berichtenuitvraag berichtenmagazijn stelselregister)
+DIENSTEN=(berichtenuitvraag berichtenmagazijn magazijnportaal stelselregister)
 
 # Het exacte aantal controles en een ondergrens voor de rego-tests, zodat een geschrapte controle
 # of een rego-test die niet meer laadt opvalt in plaats van een kortere, groene run op te leveren.
 # Elke wijziging van het aantal is zo een zichtbare diff.
-VERWACHTE_CONTROLES=497
+VERWACHTE_CONTROLES=561
 MINIMUM_REGO_TESTS=124
 
 for gereedschap in helm conftest kubeconform; do
@@ -252,6 +252,7 @@ for dienst in "${DIENSTEN[@]}"; do
   toets_bevat_niet "$dienst-gateway" "geen /q in de route" 'value: "/q'
   # Inkomend alleen van de eigen Gateway: één selector op de naam van die Gateway.
   toets_aantal "$dienst-gateway" "inkomend alleen van de eigen Gateway" "owning-gateway-name: 'fundament-gateway'" 1
+  toets_bevat_niet "$dienst-standaard" "beheerpoort dicht zonder keuze" 'name: beheer'
 
   for poort in 53 8053; do
     for protocol in UDP TCP; do
@@ -266,7 +267,7 @@ for dienst in "${DIENSTEN[@]}"; do
   done
 done
 
-for dienst in berichtenuitvraag berichtenmagazijn; do
+for dienst in berichtenuitvraag berichtenmagazijn magazijnportaal; do
   toets_aantal "$dienst-gateway" "uitgaand naar de proxy's van de Gateway" 'port: 10443' 1
   toets_aantal "$dienst-gateway" "uitgaand alleen naar Envoy-proxy's" 'app.kubernetes.io/managed-by: envoy-gateway' 1
   toets_bevat_niet "$dienst-gateway" "geen platte HTTP naar de Gateway" 'port: 10080'
@@ -279,11 +280,11 @@ for pad in /api/v1/berichten/_ophalen /api/v1/berichten/_volgen; do
   toets_aantal "berichtenuitvraag-gateway" "stream $pad in de streamregel" "value: \"$pad\"" 1
 done
 
-for dienst in berichtenmagazijn stelselregister; do
+for dienst in berichtenmagazijn magazijnportaal stelselregister; do
   toets_aantal "$dienst-gateway" "geen streamregel zonder streams" 'request: 0s' 0
 done
 
-for dienst in berichtenuitvraag berichtenmagazijn; do
+for dienst in berichtenuitvraag berichtenmagazijn magazijnportaal; do
   toets_aantal "$dienst-gateway" "bijlagen met een ruime request-timeout" 'request: 5m' 1
 done
 
@@ -293,6 +294,64 @@ toets_bevat "stelselregister-standaard" "keystore gemount" 'mountPath: /etc/stel
 toets_bevat "stelselregister-standaard" "keystore alleen-lezen" 'readOnly: true'
 toets_bevat "stelselregister-standaard" "keystore alleen voor de groep" 'defaultMode: 0440'
 toets_bevat "stelselregister-standaard" "keystore uit <fullname>-keystore" 'secretName: fbs-stelselregister-keystore'
+
+echo "== magazijnportaal en beheerpoort =="
+
+portaal=(-f "$CHART/diensten/magazijnportaal.yaml" -f "$CHART/ci/standaard-values.yaml")
+
+# De route noemt elk scherm bij naam. Een scherm dat hier ontbreekt, werkt binnen de app wel maar geeft
+# bij verversen of een link een 404 van de Gateway. De schermen staan in de toets van het portaal, de
+# losse bestanden in public/.
+WEBUI="$CHARTS/../services/beheerconsole/src/main/webui"
+mapfile -t schermen < <(
+  sed -nE 's|^ *\["(/[a-z-]*)", ".*|\1|p' "$WEBUI/src/portalen/magazijn.test.ts"
+  find "$WEBUI/public" -type f -printf '/%P\n'
+)
+
+if [ "${#schermen[@]}" -ge 9 ]; then
+  ok "magazijnportaal: ${#schermen[@]} schermen en bestanden gevonden"
+else
+  fout "magazijnportaal: ${#schermen[@]} schermen en bestanden gevonden, verwacht minstens 9"
+fi
+
+in_route=$(grep -A1 'type: Exact' "$WERK/magazijnportaal-gateway.yaml" | sed -n 's/^ *value: "\(.*\)"$/\1/p' | sort)
+verwacht=$(printf '%s\n' "${schermen[@]}" /uitloggen /openapi.json | sort)
+
+if [ "$in_route" = "$verwacht" ]; then
+  ok "magazijnportaal: de route noemt precies de schermen van het portaal"
+else
+  diff <(echo "$verwacht") <(echo "$in_route") || true
+  fout "magazijnportaal: ingress.paths wijkt af van de schermen van het portaal (< ontbreekt, > te veel)"
+fi
+
+toets_aantal "magazijnportaal-gateway" "de bestanden van de app in de route" 'value: "/assets"' 1
+toets_bevat "magazijnportaal-standaard" "één instantie, ook tijdens een uitrol" 'type: Recreate'
+toets_aantal "magazijnportaal-standaard" "uitgaand naar de beheerpoort van het magazijn" 'port: 28090' 1
+toets_slaagt "magazijnportaal-eigen-inlog" "${portaal[@]}" --set ingress.enabled=true \
+  --set ingress.hostname=a.example.nl --set cluster.gateway.name=gw
+toets_render "magazijnportaal-voorbeeld" -f "$CHART/diensten/magazijnportaal.yaml" \
+  -f "$CHARTS/voorbeelden/magazijnportaal.yaml" --set dienst.image.tag=main-0123abc
+
+toets_render "beheerpoort" -f "$CHART/diensten/berichtenmagazijn.yaml" -f "$CHART/ci/gateway-values.yaml" \
+  --set beheerpoort.enabled=true --set fullnameOverride=berichtenmagazijn
+toets_aantal "beheerpoort" "op de container, de Service en in de NetworkPolicy" 'ort: 28090' 3
+toets_aantal "beheerpoort" "de Service wijst naar de beheerpoort van de container" 'targetPort: beheer' 1
+toets_bevat_niet "beheerpoort" "beheerpoort niet in de route" '          port: 28090'
+
+# Het label uit het voorbeeld moet zijn wat de NetworkPolicy van het magazijn vraagt.
+for label in beheerpoort magazijnportaal-voorbeeld; do
+  toets_aantal "$label" "hetzelfde label aan beide kanten" 'beheer.fbs.minbzk.nl/berichtenmagazijn: "true"' 1
+done
+
+# De beheerpoort blijft bij allowExternal en zonder andere bronnen alleen voor het label open.
+toets_render "beheerpoort-zonder-bronnen" "${portaal[@]}" --set beheerpoort.enabled=true \
+  --set networkPolicy.addExternalClientAccess=false --set networkPolicy.ingressNSMatchLabels=null
+toets_aantal "beheerpoort-zonder-bronnen" "alleen de regel voor de beheerpoort" 'podSelector:' 3
+
+for naam in QUARKUS_MANAGEMENT_PORT _PROD_QUARKUS_MANAGEMENT_PORT; do
+  toets_weigering "beheerpoort-$naam" "$naam staat in dienst.env" "${portaal[@]}" \
+    --set beheerpoort.enabled=true --set "dienst.env.$naam=9000"
+done
 
 echo "== bijzondere values =="
 
@@ -600,6 +659,7 @@ toets_weigering "keystore-zonder-secret" "dienst.keystore vraagt secretName, key
   --set dienst.keystore.secretName=
 toets_weigering "stelselregister-twee-replicas" "dienst.replicaCount is 2" "${stelsel[@]}" --set dienst.replicaCount=2
 toets_weigering "stelselregister-nul-replicas" "dienst.replicaCount is 0" "${stelsel[@]}" --set dienst.replicaCount=0
+toets_weigering "magazijnportaal-twee-replicas" "dienst.replicaCount is 2" "${portaal[@]}" --set dienst.replicaCount=2
 toets_weigering "stelselregister-hpa" "dienst.autoscaling.hpa.enabled kan niet" "${stelsel[@]}" \
   --set dienst.autoscaling.hpa.enabled=true
 

@@ -131,6 +131,11 @@ spec:
             - name: http
               containerPort: {{ $d.containerPorts.http }}
               protocol: TCP
+            {{- if .Values.beheerpoort.enabled }}
+            - name: beheer
+              containerPort: {{ include "fbs-dienst.beheerpoort" . }}
+              protocol: TCP
+            {{- end }}
           {{- if $d.customLivenessProbe }}
           livenessProbe: {{- include "common.tplvalues.render" (dict "value" $d.customLivenessProbe "context" $) | nindent 12 }}
           {{- else if $d.livenessProbe.enabled }}

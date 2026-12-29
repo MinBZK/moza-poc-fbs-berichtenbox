@@ -123,7 +123,7 @@ Stap 3 tot en met 8 kunnen grotendeels tegelijk.
 3. **FSC opzetten:** zoals bij een eigen magazijn (zie [Verbinding met het stelsel](#verbinding-met-het-stelsel)).
 4. **Platform en database klaarzetten:** een plek waar de container van het magazijn draait, en een PostgreSQL-database voor de berichten en het logboek.
 5. **Het magazijn installeren en instellen:** met jullie OIN, de bewaartermijn, de verwijzingen naar jullie verwerkingsregister, en de stelseldiensten via jullie outway. Het magazijn komt achter jullie inway.
-6. **Het magazijnportaal installeren en instellen**, naast het magazijn. Daar is nog geen installatiepakket voor (zie [Open punten](#open-punten)).
+6. **Het magazijnportaal installeren en instellen**, naast het magazijn. Dat gaat met hetzelfde installatiepakket als het magazijn; de stappen staan in de [operatorhandleiding](operator-handleiding.md#het-magazijnportaal-installeren).
 7. **Bewaking inrichten** met de meetgegevens en meldingsregels die bij het magazijn horen.
 8. **Aanleveren inrichten** (zie [Eisen bij het FBS-magazijn](#daarnaast-bij-het-fbs-magazijn)).
 9. **Melden dat jullie klaarstaan**, met de FSC-dienst van het magazijn.
@@ -171,7 +171,7 @@ Zelf gehost en door het MOZa-team gehost:
 
 ### Daarnaast bij zelf hosten
 
-- **Een platform voor containers.** Het magazijn is één container. Voor Kubernetes levert het MOZa-team een installatiepakket (een Helm-chart); op een ander platform richten jullie de container zelf in volgens de handleiding voor beheer.
+- **Een platform voor containers.** Het magazijn is één container. Voor Kubernetes levert het MOZa-team een installatiepakket (een Helm-chart), ook voor het magazijnportaal; op een ander platform richten jullie de container zelf in volgens de handleiding voor beheer.
 - **PostgreSQL.** Het magazijn werkt nu alleen met PostgreSQL: één database voor de berichten en het logboek. Willen jullie een andere database gebruiken, meld dat dan bij het MOZa-team, zodat het die ook kan gaan ondersteunen.
 - **Afgeschermd netwerk voor het magazijn.** Met de Helm-chart ontvangt het magazijn zijn verkeer onversleuteld van een toegangspunt ervoor. Ook daar gaan BSN's en berichten overheen, dus het netwerk daartussen moet afgeschermd zijn.
 - **Bewaking.** Het magazijn levert meetgegevens in het formaat van Prometheus, achter een eigen toegangssleutel. Het MOZa-team levert er dashboards en meldingsregels bij.
@@ -271,7 +271,7 @@ Een paar onderdelen liggen nog niet vast. Per punt staat wat het betekent voor e
 
 ### Bij het FBS-magazijn
 
-- **Het magazijnportaal** ([#1366](https://github.com/MinBZK/MijnOverheidZakelijk/issues/1366), [#1368](https://github.com/MinBZK/MijnOverheidZakelijk/issues/1368)) is in ontwikkeling. Nu toont het de lopende meldingen, de publicatie-wachtrij en de aansluiting van jullie magazijn: de inschrijving in het stelseldocument, de FSC-contracten, de certificaten en de beveiligingen die uit staan. Een beheerder kan er met de hand een bericht aanleveren. Het houdt een jaar bij welke beheerder iets veranderde. Er is nog geen installatiepakket om het zelf naast het magazijn te draaien. *Gevolg:* beheer en inzage gaan voorlopig buiten het portaal om.
+- **Het magazijnportaal** ([#1366](https://github.com/MinBZK/MijnOverheidZakelijk/issues/1366), [#1368](https://github.com/MinBZK/MijnOverheidZakelijk/issues/1368)) is in ontwikkeling. Nu toont het de lopende meldingen, de publicatie-wachtrij, of de diensten bereikbaar zijn die het magazijn aanroept, of verwijderde berichten op tijd definitief gewist worden, en de aansluiting van jullie magazijn: de inschrijving in het stelseldocument, de FSC-contracten, de certificaten en de beveiligingen die uit staan. Een beheerder kan er met de hand een bericht aanleveren. Het houdt een jaar bij welke beheerder iets veranderde. Inzage in het logboek zit er nog niet in. *Gevolg:* een inzageverzoek gaat voorlopig buiten het portaal om.
 - **Verwijzingen naar het verwerkingsregister** ([#1910](https://github.com/MinBZK/MijnOverheidZakelijk/issues/1910)). Alleen voor aanleveren en melden is in te stellen naar welke regel in jullie register het logboek verwijst. Ophalen, beheren en definitief wissen hebben een vaste aanduiding van het FBS, zoals `urn:nl:moz:fbs:verwerkingsactiviteit:berichtenmagazijn:ophalen`. Hoe de verwijzing naar het register van een organisatie in de praktijk moet werken, ligt nog niet vast. *Gevolg:* die regels in het logboek verwijzen niet naar jullie eigen register. Omdat er in de pilot alleen testgegevens door de keten gaan, vraagt dat nu niets van jullie.
 - **Definitief wissen in het logboek** ([#549](https://github.com/MinBZK/MijnOverheidZakelijk/issues/549)). Het magazijn legt het definitief wissen van een bericht vast in zijn applicatielog, niet in het Logboek Dataverwerkingen. *Gevolg:* een inzageverzoek vindt het wissen niet in het logboek, en de applicatielog noemt wel het bericht, maar niet de ontvanger.
 - **Versies bij zelf hosten.** Er zijn nog geen genummerde versies: bij elke wijziging komt er een nieuwe versie van de container. Ook ligt nog niet vast hoe het MOZa-team nieuwe versies en beveiligingsupdates aankondigt, en hoe lang het een versie ondersteunt. *Gevolg:* spreek bij het aanmelden af met welke versie jullie beginnen, en hoe jullie van een nieuwe versie horen.

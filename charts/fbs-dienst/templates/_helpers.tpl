@@ -24,6 +24,11 @@ SPDX-License-Identifier: EUPL-1.2
 {{- include "common.tplvalues.merge" (dict "values" (list .Values.dienst.podLabels .Values.commonLabels) "context" .) -}}
 {{- end -}}
 
+{{/* De beheerpoort volgt in de dienst uit de applicatiepoort: quarkus.management.port=2${quarkus.http.port}. */}}
+{{- define "fbs-dienst.beheerpoort" -}}
+{{- printf "2%d" (int .Values.dienst.containerPorts.http) -}}
+{{- end -}}
+
 {{/*
 Faalt de render bij values die in het cluster niet kunnen werken. Een fout bij `helm template`
 komt vóór de uitrol boven; een fout in het cluster pas als de pod niet start.
@@ -80,6 +85,9 @@ komt vóór de uitrol boven; een fout in het cluster pas als de pod niet start.
 {{- end -}}
 {{- if or (eq $genormaliseerd "QUARKUS_HTTP_PORT") (eq $zonderProfiel "QUARKUS_HTTP_PORT") -}}
 {{- $fouten = append $fouten (printf "%s staat in dienst.env of extraEnvVars: zet dienst.containerPorts.http, anders wijzen probes en Service naar een andere poort" .) -}}
+{{- end -}}
+{{- if and $.Values.beheerpoort.enabled (or (hasPrefix "QUARKUS_MANAGEMENT_PORT" $genormaliseerd) (hasPrefix "QUARKUS_MANAGEMENT_PORT" $zonderProfiel)) -}}
+{{- $fouten = append $fouten (printf "%s staat in dienst.env of extraEnvVars: de chart leidt de beheerpoort af van dienst.containerPorts.http, dus de Service zou naar een andere poort wijzen" .) -}}
 {{- end -}}
 {{- if or (regexMatch $profielPatroon $genormaliseerd) (regexMatch $profielPatroon $zonderProfiel) -}}
 {{- $fouten = append $fouten (printf "%s kan het Quarkus-profiel of de config wijzigen en daarmee de TLS-eisen uitzetten; de chart laat dat niet toe" .) -}}
@@ -174,7 +182,7 @@ komt vóór de uitrol boven; een fout in het cluster pas als de pod niet start.
 {{- $fouten = append $fouten (printf "ingress.streamPaths: %q valt niet onder ingress.paths" $stream) -}}
 {{- end -}}
 {{- end -}}
-{{- if ne (toString .Values.ingress.allowUnauthenticated) "true" -}}
+{{- if and (ne (toString .Values.ingress.allowUnauthenticated) "true") (ne (toString .Values.ingress.eigenInlog) "true") -}}
 {{- $fouten = append $fouten "ingress.enabled vraagt ingress.allowUnauthenticated=true: de API authenticeert zijn aanroepers niet, dus wie de route bereikt, bereikt de API" -}}
 {{- end -}}
 {{- end -}}

@@ -5,13 +5,20 @@ Gezondheid volgen:
 
 Binnen het cluster: http://{{ include "common.names.fullname" . }}.{{ include "common.names.namespace" . }}.svc:{{ .Values.service.ports.http }}
 {{- if .Values.ingress.enabled }}
+{{- if eq (toString .Values.ingress.eigenInlog) "true" }}
+Van buiten: https://{{ .Values.ingress.hostname }}/ (gebruikers loggen in bij de dienst zelf)
+{{- else }}
 Van buiten: https://{{ .Values.ingress.hostname }}/api/v1 (zonder authenticatie: elke aanroeper met toegang tot de Gateway bereikt de API)
+{{- end }}
 {{- if eq .Values.cluster.routingMode "gateway-api" }}
 De hostnaam moet in DNS naar de Gateway wijzen en passen bij listener {{ .Values.cluster.gateway.sectionName }}. Het adres:
   kubectl -n {{ .Values.cluster.gateway.namespace | default (include "common.names.namespace" .) }} get gateway {{ .Values.cluster.gateway.name }}
 {{- end }}
 {{- end }}
 Aanroepers in de namespace krijgen toegang met het podlabel client.fbs.minbzk.nl/{{ include "common.names.fullname" . }}: "true"
+{{- if .Values.beheerpoort.enabled }}
+De beheerpoort: http://{{ include "common.names.fullname" . }}.{{ include "common.names.namespace" . }}.svc:{{ include "fbs-dienst.beheerpoort" . }}, voor pods met het label beheer.fbs.minbzk.nl/{{ include "common.names.fullname" . }}: "true"
+{{- end }}
 {{- $np := .Values.networkPolicy }}
 {{- if and (not .Values.ingress.enabled) (eq .Values.cluster.routingMode "gateway-api") $np.enabled (not $np.allowExternal) $np.ingressNSMatchLabels }}
 {{- $lege := list }}

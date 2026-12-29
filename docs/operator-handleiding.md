@@ -283,6 +283,62 @@ een ontbrekend of verkeerd token logt `BEHEERPOORT_GEWEIGERD`. Wat te doen: het 
 dat het platform levert (op ZAD de dienst `metrics-scraper`), zie
 [operations/meetgegevens.md](operations/meetgegevens.md#wie-mag-lezen).
 
+## Het magazijnportaal installeren
+
+Het magazijnportaal draait naast het magazijn. Op Kubernetes installeert u het met dezelfde Helm-chart, in
+dezelfde namespace als het magazijn. Hieronder heet de release van het magazijn `berichtenmagazijn`.
+
+1. **Identity provider.** Maak in Keycloak een vertrouwelijke client `magazijnportaal`, met als terugkeeradres
+   `https://<hostnaam van het portaal>/` en na uitloggen `https://<hostnaam van het portaal>/uitgelogd.html`.
+   Maak de realmrollen `magazijn-<OIN>-meekijker`, `magazijn-<OIN>-beheerder` en
+   `magazijn-<OIN>-logboekinzage`, met de OIN van uw organisatie, en geef ze aan de gebruikers.
+2. **Eén token.** Maak met `openssl rand -base64 32` een `BEHEERPORTAAL_TOKEN` en zet het in twee Secrets: dat
+   van het magazijn, en dat van het portaal. In het Secret van het portaal komt ook `OIDC_CLIENT_SECRET`.
+3. **Het magazijn.** Werk de release van het magazijn bij met `beheerpoort.enabled=true`, met
+   `FBS_BEHEERPOORT_TLS`, en met `BEHEERPORTAAL_OIDC_ISSUER` en `BEHEERPORTAAL_OIDC_CLIENT_ID` (zie
+   [Beheerportaal-API](#beheerportaal-api)).
+4. **Het portaal.** Begin met
+   [`charts/voorbeelden/magazijnportaal.yaml`](../charts/voorbeelden/magazijnportaal.yaml), vul uw eigen
+   waarden in, en installeer:
+
+   ```bash
+   helm upgrade --install magazijnportaal charts/fbs-dienst --namespace <namespace> \
+     -f charts/fbs-dienst/diensten/magazijnportaal.yaml \
+     -f mijn-omgeving/magazijnportaal.yaml \
+     --set dienst.image.tag=main-<sha7>
+   ```
+
+5. **Controleren.** Log in op de hostnaam van het portaal. *Wachtrij* toont de aanmeldingen van uw magazijn.
+   Zegt het scherm dat de instellingen niet kloppen, zoek dan in de log van het portaal; de namen hieronder
+   staan daar.
+
+Gebruik voor portaal en magazijn dezelfde image-tag, zodat ze dezelfde API spreken.
+
+| Melding bij de start of op het scherm | Wat er meestal aan de hand is |
+|---|---|
+| `WACHTRIJ_NIET_INGERICHT` | `MAGAZIJN_BEHEERPOORT_URL` ontbreekt bij het portaal |
+| Het magazijn is niet bereikbaar | Het portaal mist het label `beheer.fbs.minbzk.nl/<magazijn>: "true"`, of `beheerpoort.enabled` staat uit bij het magazijn |
+| `STELSELREGISTER_NIET_INGERICHT` | `STELSELREGISTER_URL` ontbreekt; het scherm *Aansluiting* toont dan geen inschrijving |
+| `BEHEERDER_NIET_VAST_TE_STELLEN` in de log van het magazijn; *Handelingen* en *Bericht aanleveren* werken niet | `BEHEERPORTAAL_OIDC_ISSUER` en `BEHEERPORTAAL_OIDC_CLIENT_ID` ontbreken bij het magazijn |
+| Alles zegt "Geen toegang" na het inloggen | De gebruiker heeft geen rol met de OIN uit `MAGAZIJN_OIN` |
+
+**Prometheus of een FSC-manager in het cluster.** De chart laat het portaal alleen naar poort 443 en 28090.
+Voor een andere poort voegt u een regel toe, met alleen die bestemming:
+
+```yaml
+networkPolicy:
+  extraEgress:
+    - to:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: monitoring}}
+          podSelector: {matchLabels: {app.kubernetes.io/name: prometheus}}
+      ports: [{port: 9090, protocol: TCP}]
+```
+
+Prometheus moet zelf de beheerpoort van het magazijn kunnen lezen. Staat hij in dezelfde namespace, geef zijn
+pods dan het label `beheer.fbs.minbzk.nl/berichtenmagazijn: "true"`; staat hij elders, voeg bij het magazijn dan
+een regel toe aan `networkPolicy.extraIngress`. Stuurt Alertmanager meldingen naar het portaal, zet dan ook bij
+het portaal `beheerpoort.enabled=true` (poort 28093) en `MELDINGEN_TOKEN` in het Secret.
+
 ## Beheerportaal-API
 
 Op dezelfde poort staat onder `/q/beheerportaal/v1/` de API voor het magazijnportaal. Hij toont
