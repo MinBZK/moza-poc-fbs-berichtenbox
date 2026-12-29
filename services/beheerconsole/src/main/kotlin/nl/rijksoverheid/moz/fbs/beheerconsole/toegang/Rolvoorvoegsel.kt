@@ -12,6 +12,9 @@ import java.util.Optional
 /** Het voorvoegsel waarmee de rollen van dit portaal in Keycloak beginnen. */
 interface Rolvoorvoegsel {
     val waarde: String
+
+    /** De OIN van het magazijn waar dit portaal bij hoort; `null` in het stelselportaal. */
+    val oin: String? get() = null
 }
 
 /** `stelsel-meekijker` enzovoort. */
@@ -33,7 +36,7 @@ class StelselRolvoorvoegsel : Rolvoorvoegsel {
 class MagazijnRolvoorvoegsel(
     @ConfigProperty(name = "beheerconsole.magazijn.oin") oin: Optional<String>,
 ) : Rolvoorvoegsel {
-    val oin: String = geldig(oin.orElse(""))
+    override val oin: String = geldig(oin.orElse(""))
 
     override val waarde = "magazijn-${this.oin}-"
 

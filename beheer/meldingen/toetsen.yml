@@ -2022,6 +2022,79 @@ tests:
         eval_time: 23m
         exp_samples: []
 
+  # Per reeks wanneer er voor het laatst een aanroep bijkwam. Het beheerportaal leest daaruit of de laatste aanroep
+  # mislukte.
+  - name: afhankelijkheden, wanneer er voor het laatst een aanroep lukte of mislukte
+    interval: 30s
+    input_series:
+      # Valt na 5m uit, met verkeer dat doorloopt.
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="1", instance="1", afhankelijkheid="aanmeld", kant="geen", oorzaak="geen"}'
+        values: '0+1x10 10x10'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="1", instance="1", afhankelijkheid="aanmeld", kant="dienst", oorzaak="timeout"}'
+        values: '0x10 1+1x9'
+      # Eén mislukking op 5m, en daarna geen verkeer meer.
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="1", instance="1", afhankelijkheid="profielservice", kant="geen", oorzaak="geen"}'
+        values: '0+1x6 6x14'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="1", instance="1", afhankelijkheid="profielservice", kant="dienst", oorzaak="timeout"}'
+        values: '0x9 1x10'
+      # Nooit een aanroep.
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="1", instance="1", afhankelijkheid="notificatie", kant="geen", oorzaak="geen"}'
+        values: '0x20'
+      # De meting op 5m30s mislukt, precies toen er een aanroep bijkwam.
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="1", instance="1", afhankelijkheid="notificatie", kant="dienst", oorzaak="timeout"}'
+        values: '0x10 stale 1x9'
+    promql_expr_test:
+      - expr: &laatst 'max by (afhankelijkheid, kant, oorzaak) (max_over_time((time() * (last_over_time(fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="1"}[15m]) != bool last_over_time(fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="1"}[15m] offset 30s)) * (last_over_time(fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="1"}[15m]) > bool 0))[15m:30s]))'
+        eval_time: 10m
+        exp_samples:
+          - labels: '{afhankelijkheid="aanmeld", kant="geen", oorzaak="geen"}'
+            value: 300
+          - labels: '{afhankelijkheid="aanmeld", kant="dienst", oorzaak="timeout"}'
+            value: 600
+          - labels: '{afhankelijkheid="profielservice", kant="geen", oorzaak="geen"}'
+            value: 180
+          - labels: '{afhankelijkheid="profielservice", kant="dienst", oorzaak="timeout"}'
+            value: 300
+          - labels: '{afhankelijkheid="notificatie", kant="geen", oorzaak="geen"}'
+            value: 0
+          - labels: '{afhankelijkheid="notificatie", kant="dienst", oorzaak="timeout"}'
+            value: 360
+
+  - name: afhankelijkheden, het laatste moment bij meer pods, een herstart en een gat in de metingen
+    interval: 30s
+    input_series:
+      # Langer dan een kwartier geleden.
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="1", instance="1", afhankelijkheid="aanmeld", kant="geen", oorzaak="geen"}'
+        values: '0 0 1x38'
+      # Twee pods: de laatste telt.
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="1", instance="1", afhankelijkheid="aanmeld", kant="dienst", oorzaak="timeout"}'
+        values: '0x19 1x20'
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="1", instance="2", afhankelijkheid="aanmeld", kant="dienst", oorzaak="timeout"}'
+        values: '0x29 1x10'
+      # Een herstart zonder nieuwe aanroep telt niet.
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="1", instance="1", afhankelijkheid="notificatie", kant="geen", oorzaak="geen"}'
+        values: '0+1x20 0x19'
+      # Een herstart met drie aanroepen voor de eerste meting wel.
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="1", instance="1", afhankelijkheid="notificatie", kant="dienst", oorzaak="timeout"}'
+        values: '5x24 3x15'
+      # Vier minuten geen meting, en in dat gat vier aanroepen.
+      - series: 'fbs_afhankelijkheid_aanroep_seconds_count{dienst="berichtenmagazijn", omgeving="test", magazijn="1", instance="1", afhankelijkheid="profielservice", kant="dienst", oorzaak="timeout"}'
+        values: '0x19 _x8 4x12'
+    promql_expr_test:
+      - expr: *laatst
+        eval_time: 20m
+        exp_samples:
+          - labels: '{afhankelijkheid="aanmeld", kant="geen", oorzaak="geen"}'
+            value: 0
+          - labels: '{afhankelijkheid="aanmeld", kant="dienst", oorzaak="timeout"}'
+            value: 900
+          - labels: '{afhankelijkheid="notificatie", kant="geen", oorzaak="geen"}'
+            value: 600
+          - labels: '{afhankelijkheid="notificatie", kant="dienst", oorzaak="timeout"}'
+            value: 750
+          - labels: '{afhankelijkheid="profielservice", kant="dienst", oorzaak="timeout"}'
+            value: 840
+
   - name: wissen, een herstart wist de laatste ronde niet, en een weggevallen magazijn heeft geen verse cijfers
     interval: 1m
     input_series:

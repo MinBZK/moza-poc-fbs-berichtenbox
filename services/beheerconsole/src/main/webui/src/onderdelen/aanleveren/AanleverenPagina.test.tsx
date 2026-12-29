@@ -1,5 +1,6 @@
 import { act } from "react";
 import { afterEach, expect, test, vi } from "vitest";
+import { PortaalgegevensProvider } from "../../shell/portaalgegevens";
 import { bootsApiNa, json, meld, tekst, toon, uitgesteld } from "../../test/scherm";
 import { AanleverenPagina } from "./AanleverenPagina";
 import { aanleveren } from "./onderdeel";
@@ -33,6 +34,29 @@ async function verstuur(velden: Record<string, string> = INGEVULD, bestanden: Fi
 const totdat = (klaar: () => void) => act(async () => vi.waitFor(klaar));
 
 const verzonden = (api: ReturnType<typeof bootsApiNa>) => JSON.parse(api.mock.calls[0][1]!.body as string);
+
+test("de browser controleert de spelling van het nummer en de tekst niet", async () => {
+  const scherm = await toon(<AanleverenPagina />);
+
+  for (const naam of ["waarde", "onderwerp", "inhoud"]) {
+    const invoer = scherm.querySelector(`[name="${naam}"]`)?.shadowRoot?.querySelector("input, textarea");
+
+    expect(invoer?.getAttribute("spellcheck"), naam).toBe("false");
+  }
+});
+
+test.each([
+  ["RVO", "De afzender is altijd RVO."],
+  [undefined, "De afzender is altijd je eigen organisatie."],
+])("bij organisatie %s staat er wie de afzender is", async (organisatie, verwacht) => {
+  const scherm = await toon(
+    <PortaalgegevensProvider paginatitel="Beheer" organisatie={organisatie}>
+      <AanleverenPagina />
+    </PortaalgegevensProvider>,
+  );
+
+  expect(tekst(scherm).replace(/\s+/g, " ")).toContain(verwacht);
+});
 
 test("het bericht gaat met de eigen header naar het portaal, zonder nummer in het adres", async () => {
   const api = bootsApiNa(() => json(GELUKT, 201));

@@ -2,12 +2,9 @@ import "@nldd/design-system/styles";
 import { portaal } from "@portaal";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { BrowserRouter, Route, Routes } from "react-router-dom";
-import { GeenToegang } from "./shell/GeenToegang";
+import { BrowserRouter } from "react-router-dom";
+import { Beheerportaal } from "./shell/Beheerportaal";
 import { haalIk, type Ik } from "./shell/ik";
-import { NietGevonden } from "./shell/NietGevonden";
-import { magZien } from "./shell/onderdeel";
-import { Shell } from "./shell/Shell";
 import { HERLADEN, SessieVerlopen } from "./shell/vraag";
 
 const root = document.getElementById("root");
@@ -20,20 +17,7 @@ function toon(ik: Ik) {
   createRoot(root!).render(
     <StrictMode>
       <BrowserRouter basename={import.meta.env.BASE_URL}>
-        <Shell titel={portaal.titel} ondertitel={portaal.ondertitel} onderdelen={portaal.onderdelen} ik={ik}>
-          <Routes>
-            {portaal.onderdelen.flatMap((onderdeel) =>
-              onderdeel.schermen.map((scherm) => (
-                <Route
-                  key={scherm.pad}
-                  path={scherm.pad}
-                  element={magZien(ik, scherm) ? scherm.inhoud : <GeenToegang naam={ik.naam} paginatitel={portaal.paginatitel} />}
-                />
-              )),
-            )}
-            <Route path="*" element={<NietGevonden paginatitel={portaal.paginatitel} />} />
-          </Routes>
-        </Shell>
+        <Beheerportaal portaal={portaal} ik={ik} />
       </BrowserRouter>
     </StrictMode>,
   );

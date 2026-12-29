@@ -3,7 +3,7 @@ import { bootsApiNa, json, klikIn, tekst, toon, uitgesteld, wacht } from "../../
 import { AfhankelijkhedenPagina } from "./AfhankelijkhedenPagina";
 
 const GOED = "Alle diensten waren het laatste kwartier bereikbaar";
-const STUK = "Niet elke dienst was het laatste kwartier bereikbaar";
+const STUK = "Bij een of meer diensten mislukten de laatste aanroepen";
 const HALVE_MINUUT = 30_000;
 
 const bereikbaar = { naam: "profielservice", stand: "BEREIKBAAR", percentageMislukt: 0 };
@@ -56,7 +56,7 @@ test("elke stand heeft zijn eigen tekst, en een onbekende dienst of oorzaak blij
 
   expect(rijen(scherm)).toEqual([
     ["Profielservice", expect.stringContaining("aanleveren"), "Bereikbaar", null],
-    ["Berichtenuitvraag", expect.stringContaining("opnieuw ophalen"), "Bereikbaar", "4% van de aanroepen mislukte"],
+    ["Berichtenuitvraag", expect.stringContaining("opnieuw ophalen"), "Wisselend bereikbaar", "4% van de aanroepen mislukte"],
     ["Notificatieservice", expect.stringContaining("notificatie"), "Storing bij de dienst", "Er kwam niet op tijd een antwoord"],
     ["archief", null, "Fout in de eigen koppeling", "Oorzaak: nieuw"],
     ["postkamer", null, "Fout in de eigen koppeling", "Er kwam geen verbinding tot stand, of ze viel weg"],
@@ -65,6 +65,21 @@ test("elke stand heeft zijn eigen tekst, en een onbekende dienst of oorzaak blij
     ["register", null, "Niet bekend", expect.stringContaining("geen aanroepen gemeten")],
   ]);
   expect(tekst(scherm)).toContain("Gemeten in de omgeving test.");
+});
+
+test("mislukten alleen de laatste aanroepen, dan staat erbij dat het eerder nog lukte", async () => {
+  const scherm = await toonMet(
+    { naam: "profielservice", stand: "STORING_BIJ_DIENST", percentageMislukt: 3, oorzaak: "timeout" },
+    { naam: "aanmeld", stand: "FOUT_IN_KOPPELING", percentageMislukt: 99, oorzaak: "tls_fout" },
+    { naam: "notificatie", stand: "STORING_BIJ_DIENST", percentageMislukt: 40 },
+  );
+
+  expect(rijen(scherm).map((rij) => rij.slice(2))).toEqual([
+    ["Storing bij de dienst", "Er kwam niet op tijd een antwoord. Eerder dit kwartier lukte het nog"],
+    ["Fout in de eigen koppeling", "De beveiligde verbinding lukte niet. Eerder dit kwartier lukte het nog"],
+    ["Storing bij de dienst", "Eerder dit kwartier lukte het nog"],
+  ]);
+  expect(banners(scherm)).toEqual([["critical", STUK, "Profielservice, Berichtenuitvraag, Notificatieservice"]]);
 });
 
 test("het oordeel volgt de ergste stand en noemt de diensten", async () => {

@@ -2,22 +2,15 @@ import "@nldd/design-system/simple-section";
 import "@nldd/design-system/title";
 import "@nldd/design-system/rich-text";
 import "@nldd/design-system/link";
-import { useEffect } from "react";
 import { Link } from "react-router-dom";
+import { useTabtitel } from "./portaalgegevens";
 
 /**
  * Voor een pad zonder scherm, zoals een getypt adres met een fout of een link naar een scherm van
  * het andere portaal. Zonder deze route blijft de pagina leeg.
  */
-export function NietGevonden({ paginatitel }: { paginatitel: string }) {
-  // Een screenreader leest de titel van het tabblad voor; die moet zeggen dat de pagina er niet is.
-  useEffect(() => {
-    document.title = `Pagina niet gevonden - ${paginatitel}`;
-
-    return () => {
-      document.title = paginatitel;
-    };
-  }, [paginatitel]);
+export function NietGevonden() {
+  useTabtitel("Pagina niet gevonden");
 
   return (
     <nldd-simple-section>

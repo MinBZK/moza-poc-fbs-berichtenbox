@@ -10,4 +10,6 @@ export interface Portaal {
   ondertitel: string;
   paginatitel: string;
   onderdelen: Onderdeel[];
+  /** De naam van de organisatie waar dit portaal bij hoort; `undefined` als die niet vaststaat. */
+  haalOrganisatie?: () => Promise<string | undefined>;
 }

@@ -8,5 +8,5 @@ export const portaal: Portaal = {
   titel: "Berichtenstelsel",
   ondertitel: "Beheer",
   paginatitel: "Beheer berichtenstelsel",
-  onderdelen: [stelselStart, stelsel, meldingen],
+  onderdelen: [stelselStart, meldingen, stelsel],
 };

@@ -16,12 +16,14 @@ import "@nldd/design-system/time-field";
 import "@nldd/design-system/button";
 import { type FormEvent, useRef, useState } from "react";
 import { datum } from "../../shell/datum";
+import { useOrganisatie } from "../../shell/portaalgegevens";
 import { type Aanlevering, leverAan, NietBekend } from "./api";
 import { leesFormulier } from "./formulier";
 
 type Uitkomst = { gelukt: Aanlevering } | { fout: Error };
 
 export function AanleverenPagina() {
+  const organisatie = useOrganisatie();
   const [bezig, setBezig] = useState(false);
   const [uitkomst, setUitkomst] = useState<Uitkomst>();
   // Een tweede klik kan binnenkomen voordat React de knop heeft bijgewerkt, en zou een tweede bericht geven.
@@ -59,7 +61,7 @@ export function AanleverenPagina() {
       <nldd-rich-text>
         <p>
           Lever met de hand een bericht aan bij het magazijn van je organisatie, bijvoorbeeld als jullie eigen systeem
-          dat niet kan. Je organisatie is altijd de afzender. Een aangeleverd bericht kun je niet terughalen. Bij
+          dat niet kan. De afzender is altijd <strong>{organisatie ?? "je eigen organisatie"}</strong>. Een aangeleverd bericht kun je niet terughalen. Bij
           Handelingen staat daarna dat jij dit deed.
         </p>
       </nldd-rich-text>
@@ -80,6 +82,8 @@ export function AanleverenPagina() {
   );
 }
 
+// Zonder spellingcontrole: sommige browsers sturen de tekst daarvoor naar hun leverancier, en hier staan een BSN en
+// de inhoud van een bericht.
 function Velden() {
   return (
     <>
@@ -102,7 +106,7 @@ function Velden() {
         </nldd-validation-list>
       </nldd-form-field>
       <nldd-form-field label="Nummer van de ontvanger" supporting-label="8 tot 20 cijfers">
-        <nldd-text-field name="waarde" required keyboard="numeric" autocomplete="off" />
+        <nldd-text-field name="waarde" no-spellcheck required keyboard="numeric" autocomplete="off" />
         <nldd-validation-list>
           <nldd-validation-item id="waarde-cijfers" match="^\s*[0-9]{8,20}\s*$">
             8 tot 20 cijfers, zonder punten of spaties ertussen
@@ -110,11 +114,11 @@ function Velden() {
         </nldd-validation-list>
       </nldd-form-field>
       <nldd-form-field label="Onderwerp">
-        <nldd-text-field name="onderwerp" required maxlength={255} autocomplete="off" />
+        <nldd-text-field name="onderwerp" no-spellcheck required maxlength={255} autocomplete="off" />
         <nldd-validation-list />
       </nldd-form-field>
       <nldd-form-field label="Bericht">
-        <nldd-multi-line-text-field name="inhoud" required rows={8} />
+        <nldd-multi-line-text-field name="inhoud" no-spellcheck required rows={8} />
         <nldd-validation-list />
       </nldd-form-field>
       <nldd-form-field label="Bijlagen" optional help-text="Alleen pdf, samen hoogstens 25 MB.">
