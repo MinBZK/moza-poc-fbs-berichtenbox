@@ -118,6 +118,8 @@ test("een ander scherm begint bovenaan met de focus op zijn kop, behalve bij ter
   const scherm = await open({ onderdelen: [{ naam: "proef", schermen }] });
 
   expect(document.activeElement).toBe(document.body);
+  // Ook niet na een klik op het scherm dat al openstaat.
+  await meld(scherm.querySelectorAll('[slot="global"] nldd-menu-bar-item')[0], new MouseEvent("click", { bubbles: true, cancelable: true }));
   expect(scrol).not.toHaveBeenCalled();
 
   await meld(scherm.querySelectorAll('[slot="global"] nldd-menu-bar-item')[1], new MouseEvent("click", { bubbles: true, cancelable: true }));
