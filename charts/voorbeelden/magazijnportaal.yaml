@@ -9,11 +9,13 @@
 #     enabled: true
 #   dienst:
 #     env:
-#       FBS_BEHEERPOORT_TLS: podnetwerk
+#       FBS_BEHEERPOORT_TLS: podnetwerk   # alleen als het netwerk tussen de pods versleuteld is
+#       FBS_MEETGEGEVENS_OMGEVING: productie
 #       BEHEERPORTAAL_OIDC_ISSUER: https://inloggen.example.nl/realms/beheer
 #       BEHEERPORTAAL_OIDC_CLIENT_ID: magazijnportaal
 #
-# en BEHEERPORTAAL_TOKEN in zijn Secret, met dezelfde waarde als hier.
+# en BEHEERPORTAAL_TOKEN in zijn Secret, met dezelfde waarde als hier. De volgorde staat in
+# docs/operator-handleiding.md, "Het magazijnportaal installeren".
 dienst:
   tlsTermination: mesh
   extraEnvVarsSecret: magazijnportaal-geheimen   # OIDC_CLIENT_SECRET, BEHEERPORTAAL_TOKEN
@@ -28,12 +30,14 @@ dienst:
     OIDC_REALM: beheer
     OIDC_CLIENT_ID: magazijnportaal
 
-    # De beheerpoort heeft in deze chart geen TLS: het token en de met de hand aangeleverde berichten
-    # gaan zonder TLS over het netwerk tussen de pods. Alleen als dat netwerk versleuteld is.
+    # De chart levert geen TLS op de beheerpoort: het token en de met de hand aangeleverde berichten gaan
+    # zo over het netwerk tussen de pods. Dezelfde voorwaarde als dienst.tlsTermination=mesh: dat
+    # netwerk is versleuteld.
     MAGAZIJN_BEHEERPOORT_URL: http://berichtenmagazijn.{{ .Release.Namespace }}.svc:28090
     FBS_BEHEERPOORT_TLS: podnetwerk
 
-    # Voor het scherm Aansluiting. Alle vier of geen: met alleen het adres start het portaal niet.
+    # Voor het scherm Aansluiting; het MOZa-team levert de vier waarden. Alle vier of geen: met alleen het
+    # adres, of met de voorbeeldtekst als certificaat, start het portaal niet.
     STELSELREGISTER_URL: https://stelselregister.example.nl
     STELSELDOCUMENT_UITGEVER_OIN: "00000000000000001000"
     STELSELDOCUMENT_OMGEVING: productie

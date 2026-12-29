@@ -29,7 +29,7 @@ DIENSTEN=(berichtenuitvraag berichtenmagazijn magazijnportaal stelselregister)
 # Het exacte aantal controles en een ondergrens voor de rego-tests, zodat een geschrapte controle
 # of een rego-test die niet meer laadt opvalt in plaats van een kortere, groene run op te leveren.
 # Elke wijziging van het aantal is zo een zichtbare diff.
-VERWACHTE_CONTROLES=561
+VERWACHTE_CONTROLES=578
 MINIMUM_REGO_TESTS=124
 
 for gereedschap in helm conftest kubeconform; do
@@ -253,6 +253,7 @@ for dienst in "${DIENSTEN[@]}"; do
   # Inkomend alleen van de eigen Gateway: één selector op de naam van die Gateway.
   toets_aantal "$dienst-gateway" "inkomend alleen van de eigen Gateway" "owning-gateway-name: 'fundament-gateway'" 1
   toets_bevat_niet "$dienst-standaard" "beheerpoort dicht zonder keuze" 'name: beheer'
+  toets_bevat_niet "$dienst-standaard" "geen netwerkregel voor de beheerpoort" 'beheer.fbs.minbzk.nl/'
 
   for poort in 53 8053; do
     for protocol in UDP TCP; do
@@ -327,6 +328,7 @@ fi
 toets_aantal "magazijnportaal-gateway" "de bestanden van de app in de route" 'value: "/assets"' 1
 toets_bevat "magazijnportaal-standaard" "één instantie, ook tijdens een uitrol" 'type: Recreate'
 toets_aantal "magazijnportaal-standaard" "uitgaand naar de beheerpoort van het magazijn" 'port: 28090' 1
+toets_aantal "magazijnportaal-standaard" "uitgaand naar de identity provider" 'port: 443' 1
 toets_slaagt "magazijnportaal-eigen-inlog" "${portaal[@]}" --set ingress.enabled=true \
   --set ingress.hostname=a.example.nl --set cluster.gateway.name=gw
 toets_render "magazijnportaal-voorbeeld" -f "$CHART/diensten/magazijnportaal.yaml" \
@@ -343,14 +345,36 @@ for label in beheerpoort magazijnportaal-voorbeeld; do
   toets_aantal "$label" "hetzelfde label aan beide kanten" 'beheer.fbs.minbzk.nl/berichtenmagazijn: "true"' 1
 done
 
-# De beheerpoort blijft bij allowExternal en zonder andere bronnen alleen voor het label open.
+# De beheerpoort blijft alleen voor het label open, ook als de applicatiepoort voor iedereen open staat
+# en als er geen andere bronnen zijn.
+# Zonder toets_render: het beleid keurt allowExternal af, maar wie hem toch zet, houdt deze poort dicht.
+helm template fbs "$CHART" --namespace fbs "${portaal[@]}" --set beheerpoort.enabled=true \
+  --set networkPolicy.allowExternal=true >"$WERK/beheerpoort-allow-external.yaml"
+toets_aantal "beheerpoort-allow-external" "de beheerpoort alleen voor het label" 'beheer.fbs.minbzk.nl/' 1
+toets_aantal "beheerpoort-allow-external" "de applicatiepoort zonder bronnen" 'podSelector:' 3
 toets_render "beheerpoort-zonder-bronnen" "${portaal[@]}" --set beheerpoort.enabled=true \
   --set networkPolicy.addExternalClientAccess=false --set networkPolicy.ingressNSMatchLabels=null
 toets_aantal "beheerpoort-zonder-bronnen" "alleen de regel voor de beheerpoort" 'podSelector:' 3
 
-for naam in QUARKUS_MANAGEMENT_PORT _PROD_QUARKUS_MANAGEMENT_PORT; do
+for naam in QUARKUS_MANAGEMENT_PORT _PROD_QUARKUS_MANAGEMENT_PORT QUARKUS_MANAGEMENT_HOST QUARKUS_MANAGEMENT_ENABLED; do
   toets_weigering "beheerpoort-$naam" "$naam staat in dienst.env" "${portaal[@]}" \
     --set beheerpoort.enabled=true --set "dienst.env.$naam=9000"
+done
+
+toets_weigering "beheerpoort-als-tekst" 'beheerpoort.enabled is "false"' "${portaal[@]}" --set-string beheerpoort.enabled=false
+toets_weigering "beheerpoort-zonder-networkpolicy" "beheerpoort.enabled vraagt networkPolicy.enabled=true" "${portaal[@]}" \
+  --set beheerpoort.enabled=true --set networkPolicy.enabled=false
+toets_weigering "beheerpoort-vijf-cijfers" "geeft beheerpoort 218093" "${portaal[@]}" \
+  --set beheerpoort.enabled=true --set dienst.containerPorts.http=18093
+
+for type in NodePort LoadBalancer; do
+  toets_weigering "beheerpoort-$type" "beheerpoort.enabled vraagt service.type=ClusterIP" "${portaal[@]}" \
+    --set beheerpoort.enabled=true --set "service.type=$type"
+done
+
+for dienst in berichtenuitvraag berichtenmagazijn stelselregister; do
+  toets_weigering "eigen-inlog-$dienst" "ingress.eigenInlog geldt alleen voor het magazijnportaal" \
+    -f "$CHART/diensten/$dienst.yaml" -f "$CHART/ci/gateway-values.yaml" --set ingress.eigenInlog=true
 done
 
 echo "== bijzondere values =="
