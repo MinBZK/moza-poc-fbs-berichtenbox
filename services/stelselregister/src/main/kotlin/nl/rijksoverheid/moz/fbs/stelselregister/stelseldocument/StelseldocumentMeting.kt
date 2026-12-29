@@ -6,6 +6,7 @@ import io.quarkus.runtime.StartupEvent
 import jakarta.enterprise.context.ApplicationScoped
 import jakarta.enterprise.event.Observes
 import nl.rijksoverheid.moz.fbs.magazijnregister.Magazijnregister
+import nl.rijksoverheid.moz.fbs.magazijnregister.registreerMeting
 
 /**
  * Meetwaarden over het geldende stelseldocument en de ondertekensleutel, zodat een melding kan
@@ -13,7 +14,7 @@ import nl.rijksoverheid.moz.fbs.magazijnregister.Magazijnregister
  * 0 betekent dat er geen geldend exemplaar is.
  *
  * Elke gauge leest bij de scrape de levende toestand, dus geen eigen bijgehouden kopie die kan
- * achterlopen. Alleen aantallen en tijdstippen, geen label per organisatie.
+ * achterlopen. Welke magazijnen zijn ingeschreven, meet [registreerMeting].
  */
 @ApplicationScoped
 class StelseldocumentMeting(
@@ -56,6 +57,7 @@ class StelseldocumentMeting(
             .description("Ingeschreven magazijnen in het register van deze dienst")
             .strongReference(true)
             .register(registry)
+        register.registreerMeting(registry)
     }
 
     private fun tijdstip(epochSeconde: Long?): Double = (epochSeconde ?: 0L).toDouble()

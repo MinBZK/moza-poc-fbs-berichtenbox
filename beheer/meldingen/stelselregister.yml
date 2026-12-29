@@ -64,6 +64,31 @@ groups:
           description: "Een afnemer die het document na het verlopen ophaalt, weigert het. Wat te doen: zoek 'Het stelseldocument is niet ververst' in de log (sleutel, register); 0 betekent geen geldend exemplaar en een 503. Zie 'Bewaken' in de handleiding."
           runbook_url: https://github.com/MinBZK/moza-poc-fbs-berichtenbox/blob/main/docs/operator-handleiding-stelselregister.md#meldingen
 
+      # Vernieuwen gebeurt elk uur; drie uur is twee gemiste rondes. Een waarde 0 (geen geldend exemplaar)
+      # hoort bij StelseldocumentVerloopt.
+      - alert: StelseldocumentNietVernieuwd
+        expr: time() - min by (omgeving) (fbs_stelseldocument_uitgegeven_op_seconds{dienst="stelselregister", omgeving!~"pr-.*"} > 0) > 10800
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: Het stelseldocument is al drie uur niet vernieuwd
+          description: "Het vorige exemplaar geldt nog, dus afnemers merken nog niets; na 24 uur wel. Wat te doen: zoek 'Het stelseldocument is niet ververst' of 'De klok staat vóór de vorige uitgifte' in de log. Staat stelseldocument.verversen op meer dan een uur, pas dan deze drempel aan."
+          runbook_url: https://github.com/MinBZK/moza-poc-fbs-berichtenbox/blob/main/docs/operator-handleiding-stelselregister.md#meldingen
+
+      # Legt het register van de uitvraag naast dat van deze dienst, in beide richtingen. Alleen als beide
+      # diensten in die omgeving meetgegevens leveren: valt er één weg, dan meldt …Verdwenen dat. Een
+      # kwartier, omdat de diensten na elkaar uitgerold worden. Vervalt zodra ze één bron delen.
+      - alert: MagazijnregistersVerschillen
+        expr: ((group by (omgeving, oin, naam, dienst) (fbs_magazijnregister_magazijn{dienst="berichtenuitvraag", omgeving!~"pr-.*"}) unless on (omgeving, oin, naam) fbs_magazijnregister_magazijn{dienst="stelselregister", omgeving!~"pr-.*"}) or (group by (omgeving, oin, naam, dienst) (fbs_magazijnregister_magazijn{dienst="stelselregister", omgeving!~"pr-.*"}) unless on (omgeving, oin, naam) fbs_magazijnregister_magazijn{dienst="berichtenuitvraag", omgeving!~"pr-.*"})) and on (omgeving) fbs_magazijnregister_magazijn{dienst="berichtenuitvraag", omgeving!~"pr-.*"} and on (omgeving) fbs_magazijnregister_magazijn{dienst="stelselregister", omgeving!~"pr-.*"}
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Magazijn {{ $labels.naam }} ({{ $labels.oin }}) staat alleen in het register van {{ $labels.dienst }}"
+          description: "De uitvraag en het stelseldocument noemen niet dezelfde magazijnen. Wijkt alleen de naam af, dan komt er een melding per schrijfwijze. Wat te doen: vergelijk magazijnen.<OIN>.naam in de configuratie van beide diensten, en rol de achterblijver opnieuw uit."
+          runbook_url: https://github.com/MinBZK/moza-poc-fbs-berichtenbox/blob/main/docs/operator-handleiding-stelselregister.md#meldingen
+
       - alert: OndertekensleutelVerloopt
         expr: min by (omgeving) (fbs_stelseldocument_sleutel_geldig_tot_seconds{dienst="stelselregister", omgeving!~"pr-.*", herkomst="keystore"}) - time() < 2592000
         for: 1h

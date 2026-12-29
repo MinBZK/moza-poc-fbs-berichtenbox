@@ -63,6 +63,22 @@ class BeheerpoortTest {
             .body(not(containsString("bestaat-niet-7f3a")))
     }
 
+    // De alertregel MagazijnregistersVerschillen in beheer/meldingen/stelselregister.yml leest deze reeksen.
+    @Test
+    fun `elk ingeschreven magazijn staat met OIN en naam in de meetgegevens`() {
+        val reeksen = given().`when`().get(meetgegevens).then().statusCode(200).extract().asString().lines()
+            .filter { it.startsWith("fbs_magazijnregister_magazijn{") }
+
+        assertEquals(2, reeksen.size, reeksen.toString())
+
+        for ((oin, naam) in listOf("00000000000000100000" to "RVO", "00000001823288444000" to "Belastingdienst")) {
+            assertTrue(
+                reeksen.any { "oin=\"$oin\"" in it && "naam=\"$naam\"" in it && "dienst=\"berichtenuitvraag\"" in it && it.endsWith(" 1.0") },
+                "$oin ontbreekt in $reeksen",
+            )
+        }
+    }
+
     // Een vaste poort (de Quarkus-default 9000) botst zodra twee diensten een netns delen. Getoetst
     // op de regel zelf: in een test kiest Quarkus beide poorten vrij, dus de draaiende waarden
     // zeggen niets over de afleiding.

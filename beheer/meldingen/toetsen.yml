@@ -443,6 +443,82 @@ tests:
           - exp_labels: {severity: critical, omgeving: test}
           - exp_labels: {severity: critical, omgeving: acceptatie}
 
+  - name: het stelseldocument wordt niet vernieuwd
+    interval: 1m
+    input_series:
+      # Eén keer uitgegeven, op t=60s; de drempel ligt op t=10860s (181m), daarna de for van vijf minuten.
+      - series: 'fbs_stelseldocument_uitgegeven_op_seconds{dienst="stelselregister", omgeving="test", instance="a"}'
+        values: '60x200'
+      # Een pod die wel vernieuwt, verbergt de achterblijver niet.
+      - series: 'fbs_stelseldocument_uitgegeven_op_seconds{dienst="stelselregister", omgeving="test", instance="b"}'
+        values: '0+60x200'
+      - series: 'fbs_stelseldocument_uitgegeven_op_seconds{dienst="stelselregister", omgeving="acceptatie"}'
+        values: '0+60x200'
+      # Geen geldend exemplaar: dat meldt StelseldocumentVerloopt.
+      - series: 'fbs_stelseldocument_uitgegeven_op_seconds{dienst="stelselregister", omgeving="productie"}'
+        values: '0x200'
+      - series: 'fbs_stelseldocument_uitgegeven_op_seconds{dienst="stelselregister", omgeving="pr-1"}'
+        values: '60x200'
+    alert_rule_test:
+      - eval_time: 180m
+        alertname: StelseldocumentNietVernieuwd
+        exp_alerts: []
+      - eval_time: 190m
+        alertname: StelseldocumentNietVernieuwd
+        exp_alerts:
+          - exp_labels: {severity: warning, omgeving: test}
+
+  - name: de registers van uitvraag en stelselregister verschillen
+    interval: 1m
+    input_series:
+      # test: A in beide (twee pods), B alleen in de uitvraag, C alleen in het stelselregister, D met een andere naam.
+      - series: 'fbs_magazijnregister_magazijn{dienst="berichtenuitvraag", omgeving="test", instance="a", oin="A", naam="Een"}'
+        values: '1x40'
+      - series: 'fbs_magazijnregister_magazijn{dienst="berichtenuitvraag", omgeving="test", instance="b", oin="A", naam="Een"}'
+        values: '1x40'
+      - series: 'fbs_magazijnregister_magazijn{dienst="stelselregister", omgeving="test", oin="A", naam="Een"}'
+        values: '1x40'
+      - series: 'fbs_magazijnregister_magazijn{dienst="berichtenuitvraag", omgeving="test", oin="B", naam="Twee"}'
+        values: '1x40'
+      - series: 'fbs_magazijnregister_magazijn{dienst="stelselregister", omgeving="test", oin="C", naam="Drie"}'
+        values: '1x40'
+      - series: 'fbs_magazijnregister_magazijn{dienst="berichtenuitvraag", omgeving="test", oin="D", naam="Vier"}'
+        values: '1x40'
+      - series: 'fbs_magazijnregister_magazijn{dienst="stelselregister", omgeving="test", oin="D", naam="4"}'
+        values: '1x40'
+      # Een andere omgeving waar B wel in beide staat, dekt B in test niet af.
+      - series: 'fbs_magazijnregister_magazijn{dienst="berichtenuitvraag", omgeving="acceptatie", oin="B", naam="Twee"}'
+        values: '1x40'
+      - series: 'fbs_magazijnregister_magazijn{dienst="stelselregister", omgeving="acceptatie", oin="B", naam="Twee"}'
+        values: '1x40'
+      # Alleen de uitvraag levert meetgegevens: geen verschil, maar een weggevallen dienst.
+      - series: 'fbs_magazijnregister_magazijn{dienst="berichtenuitvraag", omgeving="productie", oin="A", naam="Een"}'
+        values: '1x40'
+      # Tien minuten verschil tijdens een uitrol.
+      - series: 'fbs_magazijnregister_magazijn{dienst="berichtenuitvraag", omgeving="uitrol", oin="A", naam="Een"}'
+        values: '1x40'
+      - series: 'fbs_magazijnregister_magazijn{dienst="stelselregister", omgeving="uitrol", oin="A", naam="Een"}'
+        values: '1x40'
+      - series: 'fbs_magazijnregister_magazijn{dienst="berichtenuitvraag", omgeving="uitrol", oin="B", naam="Twee"}'
+        values: '1x40'
+      - series: 'fbs_magazijnregister_magazijn{dienst="stelselregister", omgeving="uitrol", oin="B", naam="Twee"}'
+        values: '_x10 1x30'
+      - series: 'fbs_magazijnregister_magazijn{dienst="berichtenuitvraag", omgeving="pr-1", oin="A", naam="Een"}'
+        values: '1x40'
+      - series: 'fbs_magazijnregister_magazijn{dienst="stelselregister", omgeving="pr-1", oin="B", naam="Twee"}'
+        values: '1x40'
+    alert_rule_test:
+      - eval_time: 14m
+        alertname: MagazijnregistersVerschillen
+        exp_alerts: []
+      - eval_time: 30m
+        alertname: MagazijnregistersVerschillen
+        exp_alerts:
+          - exp_labels: {severity: warning, omgeving: test, oin: B, naam: Twee, dienst: berichtenuitvraag}
+          - exp_labels: {severity: warning, omgeving: test, oin: C, naam: Drie, dienst: stelselregister}
+          - exp_labels: {severity: warning, omgeving: test, oin: D, naam: Vier, dienst: berichtenuitvraag}
+          - exp_labels: {severity: warning, omgeving: test, oin: D, naam: "4", dienst: stelselregister}
+
   - name: de ondertekensleutel verloopt
     interval: 1m
     input_series:
