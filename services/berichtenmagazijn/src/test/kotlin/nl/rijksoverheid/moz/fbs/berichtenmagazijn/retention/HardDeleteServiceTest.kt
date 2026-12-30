@@ -13,6 +13,7 @@ import org.junit.jupiter.api.assertThrows
 import java.time.Instant
 import java.time.Period
 import java.util.UUID
+import javax.transaction.xa.XAException
 
 class HardDeleteServiceTest {
 
@@ -42,6 +43,14 @@ class HardDeleteServiceTest {
         verwijderdOp = Instant.now().minusSeconds(3000L * 86400),
     )
 
+    private fun wistAlles() = every { ops.deleteOne(any(), any()) } answers { secondArg<(Int) -> Unit>()(1) }
+
+    private fun wist(kandidaat: HardDeleteKandidaat, rijen: Int = 1, daarna: Exception? = null) =
+        every { ops.deleteOne(kandidaat, any()) } answers {
+            secondArg<(Int) -> Unit>()(rijen)
+            daarna?.let { throw it }
+        }
+
     @Test
     fun `lege claim — geen deletes`() {
         every { ops.claim(any(), any(), any()) } returns emptyList()
@@ -49,7 +58,7 @@ class HardDeleteServiceTest {
         val result = service.run()
 
         assertEquals(0, result.totaalVerwijderd)
-        verify(exactly = 0) { ops.deleteOne(any()) }
+        verify(exactly = 0) { ops.deleteOne(any(), any()) }
         verify(exactly = 0) { ldv.logHardDelete(any()) }
     }
 
@@ -57,7 +66,7 @@ class HardDeleteServiceTest {
     fun `claim van 2 — beide verwijderd en gelogd`() {
         val a = kandidaat(1L)
         val b = kandidaat(2L)
-        every { ops.deleteOne(any()) } returns 1
+        wistAlles()
         every { ops.claim(any(), any(), any()) } returnsMany listOf(
             listOf(a, b),
             emptyList(),
@@ -66,8 +75,8 @@ class HardDeleteServiceTest {
         val result = service.run()
 
         assertEquals(2, result.totaalVerwijderd)
-        verify(exactly = 1) { ops.deleteOne(a) }
-        verify(exactly = 1) { ops.deleteOne(b) }
+        verify(exactly = 1) { ops.deleteOne(a, any()) }
+        verify(exactly = 1) { ops.deleteOne(b, any()) }
         verify(exactly = 1) { ldv.logHardDelete(a) }
         verify(exactly = 1) { ldv.logHardDelete(b) }
     }
@@ -76,8 +85,8 @@ class HardDeleteServiceTest {
     fun `delete-failure op één bericht — overige worden verwerkt`() {
         val a = kandidaat(1L)
         val b = kandidaat(2L)
-        every { ops.deleteOne(a) } throws RuntimeException("simuleer FK-violation")
-        every { ops.deleteOne(b) } returns 1
+        every { ops.deleteOne(a, any()) } throws RuntimeException("simuleer FK-violation")
+        wist(b)
         every { ops.claim(any(), any(), any()) } returnsMany listOf(
             listOf(a, b),
             emptyList(),
@@ -91,10 +100,108 @@ class HardDeleteServiceTest {
         verify(exactly = 0) { ldv.logHardDelete(a) }
     }
 
+    // a en c zijn teruggedraaid, b bleek toch gewist, d faalde al vóór de commit.
+    @Test
+    fun `een ronde met zekere en onzekere fouten beoordeelt elk bericht apart`() {
+        val (a, b, c, d) = List(4) { kandidaat(it + 1L) }
+
+        every { config.batchGrootte() } returns 10
+        every { ops.claim(any(), any(), any()) } returns listOf(a, b, c, d)
+        listOf(a, b, c).forEach { wist(it, daarna = onzekereCommit()) }
+        every { ops.deleteOne(d, any()) } throws RuntimeException("simuleer FK-violation")
+        every { ops.isGewist(any()) } answers { firstArg<HardDeleteKandidaat>() == b }
+
+        val (resultaat, waarschuwingen) = runMetWaarschuwingen()
+
+        assertEquals(1, resultaat.totaalVerwijderd)
+        assertEquals(3, resultaat.fouten)
+        assertEquals(0.0, waarschuwingen)
+        verify(exactly = 1) { ldv.logHardDelete(any()) }
+        verify(exactly = 1) { ldv.logHardDelete(b) }
+        verify(exactly = 0) { ops.isGewist(d) }
+    }
+
+    @Test
+    fun `onzekere commit — uitkomst niet na te gaan geeft een waarschuwing over het logboek`() {
+        val a = kandidaat()
+
+        every { ops.claim(any(), any(), any()) } returnsMany listOf(listOf(a), emptyList())
+        wist(a, daarna = onzekereCommit())
+        every { ops.isGewist(a) } throws RuntimeException("database weg")
+
+        val (resultaat, waarschuwingen) = runMetWaarschuwingen()
+
+        assertEquals(1, resultaat.fouten)
+        assertEquals(1.0, waarschuwingen)
+        verify(exactly = 0) { ldv.logHardDelete(any()) }
+    }
+
+    // Een andere pod kan het bericht gewist en vastgelegd hebben; deze pod wiste niets.
+    @Test
+    fun `een afgebroken verbinding zonder gewiste rij geeft geen logregel, ook al is het bericht weg`() {
+        val (a, b) = List(2) { kandidaat(it + 1L) }
+
+        every { config.batchGrootte() } returns 10
+        every { ops.claim(any(), any(), any()) } returns listOf(a, b)
+        every { ops.deleteOne(a, any()) } throws onzekereCommit()
+        wist(b, rijen = 0, daarna = onzekereCommit())
+        every { ops.isGewist(any()) } returns true
+
+        val (resultaat, waarschuwingen) = runMetWaarschuwingen()
+
+        assertEquals(0, resultaat.totaalVerwijderd)
+        assertEquals(2, resultaat.fouten)
+        assertEquals(0.0, waarschuwingen)
+        verify(exactly = 0) { ldv.logHardDelete(any()) }
+    }
+
+    @Test
+    fun `een volle batch die helemaal mislukt stopt de ronde`() {
+        val batch = listOf(kandidaat(1L), kandidaat(2L))
+
+        // Eindig, zodat de test zonder de stopregel faalt in plaats van door te draaien.
+        every { ops.claim(any(), any(), any()) } returnsMany listOf(batch, batch, emptyList())
+        every { ops.deleteOne(any(), any()) } throws RuntimeException("simuleer FK-violation")
+
+        assertEquals(2, service.run().fouten)
+        verify(exactly = 1) { ops.claim(any(), any(), any()) }
+    }
+
+    @Test
+    fun `een volle batch die deels mislukt stopt de ronde niet`() {
+        val (a, b, c) = List(3) { kandidaat(it + 1L) }
+
+        every { ops.claim(any(), any(), any()) } returnsMany listOf(listOf(a, b), listOf(a, c), listOf(a))
+        every { ops.deleteOne(a, any()) } throws RuntimeException("simuleer FK-violation")
+        listOf(b, c).forEach { wist(it) }
+
+        val resultaat = service.run()
+
+        assertEquals(2, resultaat.totaalVerwijderd)
+        assertEquals(3, resultaat.fouten)
+    }
+
+    private fun onzekereCommit() = RuntimeException("commit", XAException(XAException.XAER_RMFAIL))
+
+    /** Het resultaat van een ronde, met het aantal waarschuwingen over een ontbrekende logregel. */
+    private fun runMetWaarschuwingen(): Pair<HardDeleteService.RunResultaat, Double> {
+        val logboek = SimpleMeterRegistry()
+        Metrics.globalRegistry.add(logboek)
+
+        try {
+            val resultaat = service.run()
+            val teller = logboek.find("fbs.logboek.waarschuwing").tag("code", HardDeleteService.LDV_ALERT_TOKEN).counter()
+
+            return resultaat to (teller?.count() ?: 0.0)
+        } finally {
+            Metrics.globalRegistry.remove(logboek)
+        }
+    }
+
     @Test
     fun `ldv-failure — bericht blijft als verwijderd geteld`() {
         val a = kandidaat(1L)
-        every { ops.deleteOne(a) } returns 1
+        wist(a)
         every { ldv.logHardDelete(a) } throws RuntimeException("LDV down")
         every { ops.claim(any(), any(), any()) } returnsMany listOf(
             listOf(a),
@@ -120,7 +227,7 @@ class HardDeleteServiceTest {
     @Test
     fun `volle batch leidt tot tweede claim-ronde`() {
         val batchVol = listOf(kandidaat(1L), kandidaat(2L))
-        every { ops.deleteOne(any()) } returns 1
+        wistAlles()
         every { ops.claim(any(), any(), 2) } returnsMany listOf(
             batchVol,
             emptyList(),
@@ -135,7 +242,7 @@ class HardDeleteServiceTest {
     @Test
     fun `niet-volle batch stopt de loop`() {
         val onvol = listOf(kandidaat(1L))
-        every { ops.deleteOne(any()) } returns 1
+        wistAlles()
         every { ops.claim(any(), any(), 2) } returns onvol
 
         val result = service.run()
@@ -146,7 +253,7 @@ class HardDeleteServiceTest {
 
     @Test
     fun `een ronde zonder fouten zet beide tijdstippen en telt de gewiste berichten`() {
-        every { ops.deleteOne(any()) } returns 1
+        wistAlles()
         every { ops.claim(any(), any(), any()) } returnsMany listOf(listOf(kandidaat(1L), kandidaat(2L)), emptyList())
         every { ops.telWachtend(any(), any()) } returns 0
 
@@ -161,7 +268,7 @@ class HardDeleteServiceTest {
     @Test
     fun `een ronde met een fout is geen geslaagde ronde`() {
         val a = kandidaat(1L)
-        every { ops.deleteOne(a) } throws RuntimeException("simuleer FK-violation")
+        every { ops.deleteOne(a, any()) } throws RuntimeException("simuleer FK-violation")
         every { ops.claim(any(), any(), any()) } returnsMany listOf(listOf(a), emptyList())
 
         service.run()
@@ -174,7 +281,7 @@ class HardDeleteServiceTest {
     @Test
     fun `een mislukte logboekregistratie telt apart`() {
         val a = kandidaat(1L)
-        every { ops.deleteOne(a) } returns 1
+        wist(a)
         every { ldv.logHardDelete(a) } throws RuntimeException("LDV down")
         every { ops.claim(any(), any(), any()) } returnsMany listOf(listOf(a), emptyList())
 
@@ -234,7 +341,7 @@ class HardDeleteServiceTest {
     fun `een ronde die halverwege afbreekt, houdt wat al gewist was in de meting`() {
         val a = kandidaat(1L)
         val b = kandidaat(2L)
-        every { ops.deleteOne(any()) } returns 1
+        wistAlles()
         every { ldv.logHardDelete(b) } throws RuntimeException("LDV down")
         every { ops.claim(any(), any(), any()) } returns listOf(a, b) andThenThrows IllegalStateException("database weg")
 

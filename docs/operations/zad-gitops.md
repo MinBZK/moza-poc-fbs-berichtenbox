@@ -358,7 +358,7 @@ openhouden, met een kleine marge:
 
 | component | max |
 |---|---|
-| `magazijna`, `magazijnb` | 2 × 21 (Agroal-default 20, plus één logboek-connection) |
+| `magazijna`, `magazijnb` | 2 × 21 (`quarkus.datasource.jdbc.max-size=20`, plus één logboek-connection) |
 | `democonsole` | 2 × 2 (`jdbc.max-size` per datasource) |
 | `magazijnsimulator` | 50 (`DB_POOL_MAX`-default) |
 | **som** | **96** |

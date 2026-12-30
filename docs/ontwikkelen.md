@@ -195,7 +195,8 @@ DB_JDBC_URL=jdbc:postgresql://localhost:5433/berichtenmagazijn \
 
 `localhost:5433` is de `postgres-b`-instantie uit `compose.yaml` (start mee met
 `docker compose up -d`); `-Ddebug=5006` voorkomt een conflict op de debug-poort van de eerste
-dev-mode. Voor meer dan twee magazijnen is de demo-stack handiger dan losse dev-modes.
+dev-mode. Zet geen parameters (`?...`) in `DB_JDBC_URL`: voor het logboek plakt de dev-configuratie er zelf
+al parameters achter. Voor meer dan twee magazijnen is de demo-stack handiger dan losse dev-modes.
 
 ## Lokale opstellingen starten
 

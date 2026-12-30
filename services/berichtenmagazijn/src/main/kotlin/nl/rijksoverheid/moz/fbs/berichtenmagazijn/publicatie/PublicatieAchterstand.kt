@@ -69,7 +69,12 @@ class PublicatieAchterstand(
         }
 
         // Vanaf de start op 0, anders ziet increase() de eerste mislukking niet.
-        doelen.forEach { mislukt(it) }
+        for (doel in doelen) {
+            for (oorzaak in Mislukoorzaak.entries) {
+                tellerMislukt(doel, oorzaak)
+                tellerOpnieuwGepland(doel, oorzaak)
+            }
+        }
 
         Gauge.builder("fbs.publicatie.achterstand.gemeten.op", gemetenOp) { it.get().toDouble() }
             .description("Laatste geslaagde telling van de achterstand, sinds 1970 (0 = nog geen)")
@@ -111,14 +116,25 @@ class PublicatieAchterstand(
      * Een aanmelding die definitief mislukte. Een counter en geen gauge: de gauge `mislukt` daalt
      * als de retentie het bericht wist, en dan leest `increase()` een daling als reset.
      */
-    fun definitiefMislukt(doel: String) {
-        mislukt(if (doel in doelen) doel else DownstreamClient.ONBEKEND_DOEL).increment()
-    }
+    fun definitiefMislukt(doel: String, oorzaak: Mislukoorzaak) =
+        tellerMislukt(begrensd(doel), oorzaak).increment()
 
-    private fun mislukt(doel: String): Counter =
+    /** Een mislukte poging waarna het magazijn de aanmelding opnieuw aanbiedt. */
+    fun opnieuwGepland(doel: String, oorzaak: Mislukoorzaak) =
+        tellerOpnieuwGepland(begrensd(doel), oorzaak).increment()
+
+    private fun begrensd(doel: String): String = if (doel in doelen) doel else DownstreamClient.ONBEKEND_DOEL
+
+    private fun tellerMislukt(doel: String, oorzaak: Mislukoorzaak): Counter =
         Counter.builder("fbs.publicatie.mislukt")
-            .description("Aanmeldingen die definitief niet gepubliceerd zijn, per bestemming")
-            .tag("doel", doel)
+            .description("Aanmeldingen die definitief niet gepubliceerd zijn, per bestemming en oorzaak")
+            .tags("doel", doel, "oorzaak", oorzaak.label)
+            .register(registry)
+
+    private fun tellerOpnieuwGepland(doel: String, oorzaak: Mislukoorzaak): Counter =
+        Counter.builder("fbs.publicatie.opnieuw.gepland")
+            .description("Mislukte pogingen waarna de aanmelding opnieuw aangeboden wordt, per bestemming en oorzaak")
+            .tags("doel", doel, "oorzaak", oorzaak.label)
             .register(registry)
 
     /**
@@ -154,7 +170,7 @@ class PublicatieAchterstand(
 
     /** Een combinatie zonder rijen gaat naar 0, anders blijft een opgeloste achterstand zichtbaar. */
     internal fun zet(rijen: List<Rij>) {
-        val perSleutel = rijen.groupBy { Sleutel(it.status, if (it.doel in doelen) it.doel else DownstreamClient.ONBEKEND_DOEL) }
+        val perSleutel = rijen.groupBy { Sleutel(it.status, begrensd(it.doel)) }
 
         for ((sleutel, waarde) in aantal) {
             val groep = perSleutel[sleutel].orEmpty()

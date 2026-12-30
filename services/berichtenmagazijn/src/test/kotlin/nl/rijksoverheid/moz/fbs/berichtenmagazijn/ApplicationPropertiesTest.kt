@@ -1,11 +1,16 @@
 package nl.rijksoverheid.moz.fbs.berichtenmagazijn
 
+import io.smallrye.config.PropertiesConfigSource
+import io.smallrye.config.SmallRyeConfig
+import io.smallrye.config.SmallRyeConfigBuilder
 import nl.rijksoverheid.moz.fbs.common.fsc.ProfielFscOutwayHeadersFilter
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.CsvSource
+import org.junit.jupiter.params.provider.ValueSource
+import org.postgresql.Driver
 import java.io.File
 import java.util.Properties
 
@@ -29,6 +34,49 @@ class ApplicationPropertiesTest {
             "\${PROFIEL_SERVICE_GRANT_HASH:}",
             properties.getProperty(ProfielFscOutwayHeadersFilter.CONFIG_KEY),
         )
+    }
+
+    // Dev-mode leest `driverconfig.properties` niet en heeft de waarden daarom zelf; ze horen gelijk te blijven.
+    // Een basis-URL met een eigen parameter hoort de grenzen niet ongemerkt te laten vervallen.
+    @ParameterizedTest(name = "basis-URL eindigt op \"{0}\"")
+    @ValueSource(strings = ["", "?ApplicationName=x", "?ApplicationName=x&socketTimeout=0"])
+    fun `het logboek heeft in dev-mode dezelfde databasegrenzen als in de gebouwde app`(parameters: String) {
+        val dev = configuratie("dev", "DB_JDBC_URL" to "jdbc:postgresql://localhost:5432/x$parameters")
+        val driver = laad("org/postgresql/driverconfig.properties")
+
+        val logboek = Driver.parseURL(dev.getRawValue("logboekdataverwerking.postgresql.url"), null)
+
+        assertTrue(driver.isNotEmpty())
+        assertEquals(driver.toMap(), driver.keys.associateWith { logboek?.getProperty(it.toString()) })
+    }
+
+    @Test
+    fun `de pool heeft in dev-mode dezelfde databasegrenzen als in de gebouwde app`() {
+        val dev = configuratie("dev")
+        val prod = configuratie("prod")
+        val jdbc = "quarkus.datasource.jdbc"
+
+        listOf("network-timeout", "additional-jdbc-properties.loginTimeout", "additional-jdbc-properties.connectExecutor")
+            .forEach { assertEquals(prod.getRawValue("$jdbc.$it"), dev.getRawValue("$jdbc.$it"), it) }
+        assertEquals(
+            laad("org/postgresql/driverconfig.properties").getProperty("options"),
+            dev.getRawValue("$jdbc.additional-jdbc-properties.options"),
+        )
+    }
+
+    /** De configuratie zoals de dienst haar onder [profiel] leest, met [omgeving] als env-vars. */
+    private fun configuratie(profiel: String, vararg omgeving: Pair<String, String>): SmallRyeConfig {
+        val bestand = laad("application.properties").entries.associate { "${it.key}" to "${it.value}" }
+
+        return SmallRyeConfigBuilder()
+            .addDefaultInterceptors()
+            .withProfile(profiel)
+            .withSources(PropertiesConfigSource(bestand + omgeving, "application.properties", 100))
+            .build()
+    }
+
+    private fun laad(bestand: String) = Properties().apply {
+        File("src/main/resources/$bestand").inputStream().use { load(it) }
     }
 
     /**

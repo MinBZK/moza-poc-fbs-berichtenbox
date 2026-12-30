@@ -1,5 +1,6 @@
 package nl.rijksoverheid.moz.fbs.berichtenmagazijn.aanlever
 
+import io.mockk.mockk
 import io.quarkus.test.junit.QuarkusTest
 import nl.rijksoverheid.moz.fbs.common.exception.Problem
 import org.eclipse.microprofile.faulttolerance.exceptions.CircuitBreakerOpenException
@@ -11,7 +12,7 @@ import org.junit.jupiter.api.Test
 @QuarkusTest
 class CircuitBreakerOpenExceptionMapperTest {
 
-    private val mapper = CircuitBreakerOpenExceptionMapper()
+    private val mapper = CircuitBreakerOpenExceptionMapper(mockk(relaxed = true))
 
     @Test
     fun `retourneert 503 Problem JSON wanneer circuit open is`() {

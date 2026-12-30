@@ -35,8 +35,8 @@ uitvraag en magazijn. Wat elke meetwaarde betekent: [`docs/operations/meetgegeve
   Service-adres wisselt elke scrape van pod: dan meldt `…HerstartSteeds` steeds, en kiezen de
   regels met `min`/`max` tussen de pods verkeerd.
 - **Bewaar minstens zeven dagen** in de Prometheus (of ruler) die de regels evalueert.
-  `MagazijnWisrondeBlijftUit` kijkt 36 uur terug en `…Verdwenen` zeven dagen; bij een kortere
-  bewaartermijn valt de eerste stil en meldt de tweede korter, zonder foutmelding.
+  `MagazijnWisrondeBlijftUit` en `MagazijnOpschonenBlijftUit` kijken 36 uur terug en `…Verdwenen` zeven dagen; bij een kortere
+  bewaartermijn vallen die twee stil en meldt de laatste korter, zonder foutmelding.
 - **Een datasource** kies je bij het openen (variabele *Bron*); de dashboards noemen geen vaste uid.
   De variabele *Omgeving* staat standaard op `test`; bestaat die niet, dan kiest Grafana de eerste.
 - **Geen percentielen.** De diensten publiceren geen histogrammen, dus de duur is een gemiddelde en
@@ -63,12 +63,23 @@ gezond magazijn een vastgelopen magazijn niet verbergt.
 - **Herstel:** Prometheus stuurt een melding als `resolved` zodra de expressie niet meer waar is;
   het meldkanaal (Alertmanager, Grafana-contactpunt) bepaalt of die tweede melding verstuurd wordt.
   Zet `send_resolved: true`.
-- **Drempels** staan in de regel zelf, met de reden in de `description` en hieronder. Een wijziging is
+- **Drempels** staan in de regel zelf, met de reden in de `description` en hieronder. `increase()` rekent het
+  venster iets door, dus bij een aantal kan ook precies de grens al melden. Een wijziging is
   een commit: herleidbaar en terug te draaien.
 
 | Drempel | Waarom |
 |---|---|
 | Publicatie: oudste aanmelding > 15 min | Met de standaardinstellingen (vijf pogingen, backoff vanaf 1 s, een pollronde per minuut) is een retry-reeks binnen enkele minuten klaar; een `Retry-After` van de bestemming rekt elke wachttijd op tot hooguit een uur (het plafond van de backoff), en de reeks dus tot enkele uren. Een kwartier is ruim langer dan een gewone storing |
+| Afkeuringen > 20 in 30 min, en meer dan de helft | Alleen een aandeel meldt bij twee afkeuringen in een rustige nacht, alleen een aantal bij een grote batch met een normaal deel afkeuringen. Een organisatie die veel ontvangers zonder toestemming aanschrijft, kan structureel boven de helft uitkomen; stel de grens dan bij |
+| Toestemmingscontrole mislukt > 5 in 15 min, en meer dan de helft | Een korte netwerkstoring vangt de client op met een retry; een foutantwoord telt meteen. Mislukt meer dan de helft, dan ligt het aan de Profiel-service of aan de toegang van het magazijn, niet aan één bericht |
+| Tijdelijk geweigerde aanlevering: elke | Het circuit gaat pas open als minstens de helft van twintig aanleveringen faalt, dus de eerste weigering is al een storing |
+| Databaseverbindingen > 80%, vijf minuten | Vol betekent dat elke nieuwe verbinding faalt, dus de melding moet eerder komen; een korte piek mag. Op ZAD ligt de limiet van de rol net boven de som van alle pools, dus 80% haal je alleen als bijna alle pools volgelopen zijn. Ongebruikte verbindingen die nog openstaan, tellen mee |
+| Database onbereikbaar, twee minuten | Twee metingen op rij; één gemiste meting kan een failover zijn |
+| Databasemeting > 3 min geleden | De meting draait elke minuut en breekt zichzelf zonder ander verkeer binnen ongeveer een halve minuut af. Bij een storing onder last wacht ze langer op een plek in de pool; dan gaat ook de melding over een onbereikbare database af |
+| Geweigerde toegang > 10 in 15 min | De uitvraag opent alleen berichten uit de eigen lijst van de ontvanger, dus in gewoon gebruik komt een weigering nauwelijks voor. Een enkele (een wijziging vlak na een wissel van account) is geen melding waard. De grens is een aanname; stel hem bij zodra er productiecijfers zijn |
+| Certificaatfout: één in een kwartier | Deze fout krijgt geen retry, dus elke volgende aanmelding naar die bestemming mislukt ook; wachten op meer kost aanmeldingen |
+| Opschonen mislukt: de laatste ronde | Eén mislukte ronde is een dag vertraging, en de volgende komt pas een dag later. Zodra er een slaagt, dooft de melding |
+| Opschonen > 36 uur geleden | De ronde is dagelijks (`magazijn.publicatie.opschonen.interval`) plus een halve dag marge. Een ronde die niet draait of blijft hangen, telt niet als mislukt. Verhoog je de grens, bewaar metingen dan minstens een dag langer dan die grens |
 | Telling verouderd > 10 min | De telling draait elke minuut; de eerste tien minuten na de start geldt nog geen oordeel |
 | Wissen: oudste achterstand > 2 dagen | De cron draait dagelijks; twee rondes gemist is een stilstand, geen toeval |
 | Wisronde > 36 uur geleden | Dezelfde cron plus een halve dag marge; de achterstand wordt alleen bij een ronde gemeten en bevriest dus als de cron stilvalt. De laatste ronde telt over drie dagen, zodat een herstart (die hem in het geheugen op 0 zet) hem niet wist |

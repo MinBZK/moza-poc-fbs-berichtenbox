@@ -26,6 +26,7 @@ import nl.rijksoverheid.moz.fbs.berichtenmagazijn.api.model.BerichtAanleverenReq
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.api.model.Identificatienummer as IdentificatienummerDto
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.ldv.MislukteUitkomst
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.opslag.Bericht
+import nl.rijksoverheid.moz.fbs.berichtenmagazijn.opslag.Commituitkomst
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.publicatie.PublicatieConfig
 import nl.rijksoverheid.moz.fbs.kern.identificatie.Bsn
 import nl.rijksoverheid.moz.fbs.kern.identificatie.Oin
@@ -502,7 +503,7 @@ class AanleverResourceLdvTest {
         val b = IllegalStateException("b", a)
         a.initCause(b)
 
-        assertFalse(AanleverResource.commitOnzeker(a))
+        assertFalse(Commituitkomst.onzeker(a))
     }
 
     @Test
@@ -513,18 +514,18 @@ class AanleverResourceLdvTest {
         a.addSuppressed(b)
         b.addSuppressed(a)
 
-        assertTrue(AanleverResource.commitOnzeker(b))
+        assertTrue(Commituitkomst.onzeker(b))
     }
 
     @Test
     fun `een keten die binnen de grens past wordt volledig beoordeeld`() {
-        assertFalse(AanleverResource.commitOnzeker(geneste(AanleverResource.MAX_FOUTEN)))
+        assertFalse(Commituitkomst.onzeker(geneste(Commituitkomst.MAX_FOUTEN)))
     }
 
     @Test
     fun `een afgekapte keten telt als onzeker`() {
         // Voorbij de grens kan een commit-fout zitten; "zeker mislukt" zou dan te weinig registreren.
-        assertTrue(AanleverResource.commitOnzeker(geneste(AanleverResource.MAX_FOUTEN + 1)))
+        assertTrue(Commituitkomst.onzeker(geneste(Commituitkomst.MAX_FOUTEN + 1)))
     }
 
     @Test

@@ -7,7 +7,9 @@ import io.restassured.RestAssured.given
 import io.restassured.http.ContentType
 import jakarta.inject.Inject
 import javax.sql.DataSource
+import nl.rijksoverheid.moz.fbs.testhulp.Logvanger
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
@@ -86,5 +88,56 @@ class LdvPostgresIntegrationTest {
                 assertTrue(rijen.getString("span_id").isNotBlank(), "span_id moet gevuld zijn")
             }
         }
+    }
+
+    // Zonder die id's is van een weigering niet na te gaan welke ontvanger was opgegeven.
+    @Test
+    fun `een geweigerde toegang wijst in de applicatielog haar logregel in het logboek aan`() {
+        val id = given()
+            .contentType(ContentType.JSON)
+            .body(
+                """
+                {
+                  "afzender": "00000001003214345000",
+                  "ontvanger": { "type": "BSN", "waarde": "$EIGENAAR" },
+                  "onderwerp": "LDV-integratietest",
+                  "inhoud": "Inhoud",
+                  "publicatietijdstip": "2026-08-06T10:00:00Z"
+                }
+                """.trimIndent(),
+            )
+            .post("/api/v1/aanleveringen")
+            .then()
+            .statusCode(201)
+            .extract()
+            .path<String>("berichtId")
+
+        val tekst = Logvanger().use { log ->
+            given().header("X-Ontvanger", "BSN:$ANDER").get("/api/v1/berichten/$id").then().statusCode(403)
+            log.tekst()
+        }
+
+        val (traceId, spanId) = checkNotNull(Regex("""Autorisatie geweigerd.*\[(\w+):(\w+)]""").find(tekst)) { tekst }.destructured
+
+        listOf(EIGENAAR, ANDER).forEach { assertFalse(it in tekst, "$it staat in de applicatielog") }
+
+        dataSource.connection.use { connection ->
+            connection.prepareStatement(
+                "SELECT attributes->>'dpl.core.data_subject_id' FROM logboek_dataverwerkingen WHERE trace_id = ? AND span_id = ?",
+            ).use { statement ->
+                statement.setString(1, traceId)
+                statement.setString(2, spanId)
+
+                statement.executeQuery().use { rijen ->
+                    assertTrue(rijen.next(), "geen logregel voor $traceId:$spanId")
+                    assertEquals(ANDER, rijen.getString(1))
+                }
+            }
+        }
+    }
+
+    private companion object {
+        const val EIGENAAR = "999993653"
+        const val ANDER = "123456782"
     }
 }

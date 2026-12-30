@@ -225,6 +225,14 @@ class BerichtRepository : PanacheRepositoryBase<BerichtEntity, Long> {
                 .singleResult as Number
             ).toLong()
 
+    /** `true` als de rij weg is. Wacht op een transactie die haar nog vasthoudt, zoals een commit die nog loopt. */
+    fun isGewist(berichtDbId: Long): Boolean =
+        getEntityManager()
+            .createNativeQuery("SELECT id FROM berichten WHERE id = :id FOR UPDATE")
+            .setParameter("id", berichtDbId)
+            .resultList
+            .isEmpty()
+
     /**
      * Hard-delete van de bericht-rij op de surrogate PK. Caller MOET eerst de
      * child-rijen (bijlagen, status) verwijderen — FK is RESTRICT.

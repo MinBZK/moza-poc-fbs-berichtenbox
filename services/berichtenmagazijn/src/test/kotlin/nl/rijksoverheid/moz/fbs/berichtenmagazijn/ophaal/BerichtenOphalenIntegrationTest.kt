@@ -13,12 +13,15 @@ import nl.rijksoverheid.moz.fbs.berichtenmagazijn.opslag.BijlageRepository
 import nl.rijksoverheid.moz.fbs.kern.identificatie.Bsn
 import nl.rijksoverheid.moz.fbs.kern.identificatie.Identificatienummer
 import nl.rijksoverheid.moz.fbs.kern.identificatie.Oin
+import nl.rijksoverheid.moz.fbs.testhulp.Logvanger
 import org.hamcrest.Matchers.`is`
 import org.hamcrest.Matchers.containsString
 import org.hamcrest.Matchers.equalTo
 import org.hamcrest.Matchers.hasSize
 import org.hamcrest.Matchers.nullValue
 import org.hamcrest.Matchers.notNullValue
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import java.time.Instant
@@ -353,12 +356,19 @@ class BerichtenOphalenIntegrationTest {
         val b = insertBericht()
         val bijlageId = insertBijlageMetCorruptMime(b.berichtId)
 
-        given()
-            .header("X-Ontvanger", ontvangerHeader)
-            .`when`().get("/api/v1/berichten/${b.berichtId}/bijlagen/$bijlageId")
-            .then()
-            .statusCode(500)
-            .contentType("application/problem+json")
+        val log = Logvanger().use { logvanger ->
+            given()
+                .header("X-Ontvanger", ontvangerHeader)
+                .`when`().get("/api/v1/berichten/${b.berichtId}/bijlagen/$bijlageId")
+                .then()
+                .statusCode(500)
+                .contentType("application/problem+json")
+
+            logvanger.tekst()
+        }
+
+        assertTrue("Ongeldig MIME-type in bijlage" in log && "$bijlageId" in log, log)
+        assertFalse("not a media type" in log, "de waarde is vrije tekst en hoort niet in de log: $log")
     }
 
     @Transactional
