@@ -1,0 +1,26 @@
+meta {
+  name: 9. Geval uit het logboek afhandelen
+  type: http
+  seq: 9
+}
+
+post {
+  url: {{baseUrlBeheerportaal}}/logboekafwijkingen/_afhandelen
+  body: json
+  auth: none
+}
+
+headers {
+  X-Beheerder-Token: {{beheerderToken}}
+}
+
+body:json {
+  {
+    "id": 1
+  }
+}
+
+docs {
+  Op de beheerpoort. Als `5-handelingen`, maar alleen met de rol beheerder. Neem het `id` uit `8-logboekafwijkingen`;
+  nog eens versturen kan geen kwaad.
+}

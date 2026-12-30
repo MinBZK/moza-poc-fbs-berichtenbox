@@ -77,4 +77,9 @@ class BeheerhandelingOpslag(private val entityManager: EntityManager, private va
         betreft = rij[4]?.let { it as String },
         uitkomst = Handelinguitkomst.valueOf(rij[5] as String),
     )
+
+    companion object {
+        /** De breedte van de kolom. */
+        const val MAX_BETREFT = 255
+    }
 }

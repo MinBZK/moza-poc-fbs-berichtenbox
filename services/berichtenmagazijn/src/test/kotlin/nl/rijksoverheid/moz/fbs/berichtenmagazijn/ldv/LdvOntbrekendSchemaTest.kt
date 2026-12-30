@@ -167,7 +167,7 @@ class LdvOntbrekendSchemaTest {
 
         afwijkingen.bewaar()
 
-        val geval = werklijst.lees(0, 100).afwijkingen.map { it.afwijking }.single { "$berichtId" in it.betreft }
+        val geval = werklijst.lees(Afwijkingstatus.OPEN, 0, 100).afwijkingen.map { it.afwijking }.single { "$berichtId" in it.betreft }
 
         assertEquals(LogboekMeting.Waarschuwing.ZONDER_LOGREGEL to "DELETE /api/v1/berichten/$berichtId", geval.soort to geval.betreft)
     }

@@ -42,7 +42,7 @@ class LogboekafwijkingenResourceTest {
     @BeforeEach
     fun herstel() = magazijn.resetAll()
 
-    private fun lees(antwoord: ResponseDefinitionBuilder, query: String = ""): ValidatableResponse {
+    private fun lees(antwoord: ResponseDefinitionBuilder, query: String = "?status=OPEN"): ValidatableResponse {
         magazijn.stubFor(get(urlPathEqualTo(NagebootstMagazijn.LOGBOEKAFWIJKINGEN)).willReturn(antwoord))
 
         return given().filter(spec).`when`().get("/api/v1/logboekafwijkingen$query").then()
@@ -51,16 +51,18 @@ class LogboekafwijkingenResourceTest {
     @Test
     fun `zonder gevallen is de lijst leeg`() {
         lees(okJson(Magazijnantwoorden.GEEN_AFWIJKINGEN)).statusCode(200).body("afwijkingen", empty<Any>())
-            .body("_links.self.href", is_("/api/v1/logboekafwijkingen?page=0&pageSize=20"))
+            .body("_links.self.href", is_("/api/v1/logboekafwijkingen?status=OPEN&page=0&pageSize=20"))
     }
 
     @Test
     fun `de gevallen komen door, gevraagd met het token en de pagina`() {
-        lees(okJson(Magazijnantwoorden.AFWIJKINGEN), "?page=1&pageSize=2").statusCode(200)
+        lees(okJson(Magazijnantwoorden.AFWIJKINGEN), "?status=AFGEHANDELD&page=1&pageSize=2").statusCode(200)
             .body("afwijkingen.id", contains(9, 8))
             .body("afwijkingen.soort", contains("OPSLAG_ONZEKER", "WISSEN_ONTBREEKT"))
             .body("afwijkingen[0].opgetredenOp", is_("2026-12-24T09:02:00Z"))
             .body("afwijkingen[1].betreft", is_("wissen berichtId=0c1d2e3f-1111-4222-8333-444455556666"))
+            .body("afwijkingen[0].containsKey('afgehandeldOp')", is_(false))
+            .body("afwijkingen[1].afgehandeldOp", is_("2026-12-24T10:00:00Z"))
             .body("page", is_(1))
             .body("pageSize", is_(2))
             .body("totalElements", is_(4))
@@ -70,6 +72,7 @@ class LogboekafwijkingenResourceTest {
             1,
             getRequestedFor(urlPathEqualTo(NagebootstMagazijn.LOGBOEKAFWIJKINGEN))
                 .withHeader("Authorization", equalTo("Bearer ${WachtrijProfiel.TOKEN}"))
+                .withQueryParam("status", equalTo("AFGEHANDELD"))
                 .withQueryParam("page", equalTo("1"))
                 .withQueryParam("pageSize", equalTo("2")),
         )
@@ -113,8 +116,8 @@ class LogboekafwijkingenResourceTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = ["?page=-1", "?pageSize=0", "?pageSize=101"])
-    fun `ongeldige paginering is een 400`(query: String) {
+    @ValueSource(strings = ["", "?status=", "?status=open", "?status=OPEN&page=-1", "?status=OPEN&pageSize=0", "?status=OPEN&pageSize=101"])
+    fun `zonder geldige status of paginering is het een 400`(query: String) {
         given().`when`().get("/api/v1/logboekafwijkingen$query").then().statusCode(400)
     }
 }

@@ -16,6 +16,7 @@ import { haalHandelingen, type Handeling, type Handelingenlijst } from "./api";
 const SOORTEN: Record<string, string> = {
   BERICHT_AANGELEVERD: "Bericht met de hand aangeleverd",
   AANMELDINGEN_OPNIEUW_AANGEBODEN: "Mislukte aanmeldingen opnieuw aangeboden",
+  LOGBOEKAFWIJKING_AFGEHANDELD: "Geval uit het logboek afgehandeld",
   ONBEKEND: "Een handeling die dit portaal niet kent",
 };
 

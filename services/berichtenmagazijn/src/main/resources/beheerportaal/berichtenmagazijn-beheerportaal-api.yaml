@@ -9,8 +9,8 @@ info:
     Geen antwoord bevat gegevens van ontvangers, of iets uit de inhoud van een bericht. Het spoor van
     beheerhandelingen noemt wel het pseudoniem van een beheerder.
 
-    Twee paden veranderen iets. `POST /aanmeldingen/_heraanbieden` bevat geen gegevens van een
-    ontvanger. `POST /aanleveringen` wel, en het magazijn legt die verwerking vast in het Logboek
+    Drie paden veranderen iets. `POST /aanmeldingen/_heraanbieden` en `POST /logboekafwijkingen/_afhandelen`
+    bevatten geen gegevens van een ontvanger. `POST /aanleveringen` wel, en het magazijn legt die verwerking vast in het Logboek
     Dataverwerkingen, zoals bij de Aanlever API.
 
     ## Foutcodes
@@ -310,9 +310,17 @@ paths:
       tags: [Logboek]
       summary: Gevallen waarin logboek en werkelijkheid uiteenlopen
       description: |
-        De nieuwste eerst. Elk geval vraagt herstel met de hand; de operator-handleiding zegt per soort hoe. Een
+        `OPEN` geeft de gevallen die nog openstaan, `AFGEHANDELD` die een beheerder afhandelde; de laatste
+        eerst. Een open geval vraagt herstel met de hand; de operator-handleiding zegt per soort hoe. Een
         nieuw geval staat hier na enkele seconden, of zodra de database weer werkt.
       parameters:
+        - name: status
+          in: query
+          required: true
+          description: Welke gevallen
+          schema:
+            type: string
+            enum: [OPEN, AFGEHANDELD]
         - name: page
           in: query
           required: false
@@ -352,6 +360,86 @@ paths:
                 $ref: '#/components/schemas/Problem'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '500':
+          description: Onverwachte fout; `instance` draagt de correlatie-id
+          headers:
+            API-Version:
+              $ref: '#/components/headers/API-Version'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /logboekafwijkingen/_afhandelen:
+    post:
+      operationId: postLogboekafwijkingenAfhandelen
+      tags: [Logboek]
+      summary: Een geval als afgehandeld markeren
+      description: |
+        Het geval gaat van `OPEN` naar `AFGEHANDELD`; aan het logboek zelf verandert niets. Voor een beheerder met
+        de rol beheerder bij dit magazijn; de handeling komt in het spoor van beheerhandelingen.
+
+        Idempotent: is het geval al afgehandeld, dan blijft het eerste tijdstip staan.
+      parameters:
+        - name: X-Beheerder-Token
+          in: header
+          required: true
+          description: Het access token van de ingelogde beheerder, uitgegeven aan de client van het portaal
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AfhandelenRequest'
+      responses:
+        '200':
+          description: Het geval is afgehandeld
+          headers:
+            API-Version:
+              $ref: '#/components/headers/API-Version'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Afgehandeld'
+        '400':
+          description: Het nummer ontbreekt, is ongeldig of hoort niet bij een geval van dit magazijn
+          headers:
+            API-Version:
+              $ref: '#/components/headers/API-Version'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: De beheerder is niet vast te stellen, of heeft de rol niet
+          headers:
+            API-Version:
+              $ref: '#/components/headers/API-Version'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '413':
+          description: Het hele verzoek is groter dan 40 MiB
+          headers:
+            API-Version:
+              $ref: '#/components/headers/API-Version'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '415':
+          description: De body is geen JSON
+          headers:
+            API-Version:
+              $ref: '#/components/headers/API-Version'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
         '500':
           description: Onverwachte fout; `instance` draagt de correlatie-id
           headers:
@@ -674,11 +762,11 @@ components:
           example: 6f9c2d1e-0b7a-4a53-9a0e-3a1f5c8e2b44
         soort:
           type: string
-          enum: [BERICHT_AANGELEVERD, AANMELDINGEN_OPNIEUW_AANGEBODEN]
+          enum: [BERICHT_AANGELEVERD, AANMELDINGEN_OPNIEUW_AANGEBODEN, LOGBOEKAFWIJKING_AFGEHANDELD]
         betreft:
           type: string
           description: |
-            Wat er veranderde: een bericht-id, of hoeveel aanmeldingen voor welke bestemming. Nooit een
+            Wat er veranderde: een bericht-id, hoeveel aanmeldingen voor welke bestemming, of welk geval uit het logboek. Nooit een
             gegeven van een ontvanger. Slaagde de handeling niet, dan hooguit wat vooraf bekend was, zoals de
             bestemming.
         uitkomst:
@@ -729,6 +817,27 @@ components:
             Om welke verwerking het gaat, met het bericht-id en waar bekend de `trace_id:span_id` van de regels in
             het logboek. Nooit een gegeven van een ontvanger.
           example: aanleveren berichtId=5f0c3e4a-0000-4000-8000-000000000001
+        afgehandeldOp:
+          type: string
+          format: date-time
+          description: Wanneer een beheerder het geval afhandelde; afwezig zolang het openstaat
+    AfhandelenRequest:
+      type: object
+      required: [id]
+      properties:
+        id:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Het nummer van het geval, zoals `id` op de werklijst
+          example: 12
+    Afgehandeld:
+      type: object
+      required: [wasAlAfgehandeld]
+      properties:
+        wasAlAfgehandeld:
+          type: boolean
+          description: '`true` als het geval al eerder was afgehandeld'
     AanleveringRequest:
       type: object
       required: [ontvanger, onderwerp, inhoud]

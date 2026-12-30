@@ -9,6 +9,7 @@ import org.jboss.logging.Logger
 enum class Handelingsoort {
     BERICHT_AANGELEVERD,
     AANMELDINGEN_OPNIEUW_AANGEBODEN,
+    LOGBOEKAFWIJKING_AFGEHANDELD,
 }
 
 enum class Handelinguitkomst {

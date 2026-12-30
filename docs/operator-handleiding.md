@@ -249,7 +249,8 @@ niet (Logius-standaarden/logboek-dataverwerkingen#314).
   applicatielog.
 * **De werklijst.** Elk geval met een van de vier codes hieronder komt ook in de tabel `logboekafwijkingen` van
   het magazijn, en staat in het magazijnportaal onder *Werklijst logboek*. Het blijft daar staan, ook na een
-  herstart en ook nadat het hersteld is. Het magazijn bewaart een nieuw geval binnen tien seconden. Is de database
+  herstart, tot een beheerder het als afgehandeld markeert. Dat verandert niets aan het logboek zelf: herstel het
+  geval eerst. Wie het afhandelde, staat bij *Handelingen* (`LOGBOEKAFWIJKING_AFGEHANDELD`). Het magazijn bewaart een nieuw geval binnen tien seconden. Is de database
   weg, dan wacht het in het geheugen tot die er weer is. Stopt de pod voor die tijd, dan staat het geval alleen in
   de applicatielog. Bij een gewone stop zegt `LOGBOEKAFWIJKING_NIET_BEWAARD` (ERROR) hoeveel gevallen er ontbreken,
   en bij een volle wachtrij (10.000 gevallen) om welk geval het gaat. Stopt de pod hard, dan ontbreekt die regel.
@@ -449,8 +450,8 @@ magazijn zegt `Beheerder niet vastgesteld` waarom een token niet telde. Staat er
 staan. De regel noemt het nummer van de handeling. Staat de echte uitkomst erbij, dan geldt die. Staat er
 "niet zeker", dan bevestigde de database de opslag niet: zoek in het magazijn of het bericht er staat voordat
 iemand het opnieuw aanlevert. Het `berichtId` staat in de regel `LDV_OPSLAG_ONZEKER` vlak ervoor. Dat geldt
-voor een aanlevering (`BERICHT_AANGELEVERD`). Bij `AANMELDINGEN_OPNIEUW_AANGEBODEN` kan de beheerder het zonder
-risico nog eens doen; welke bestemming het was, staat bij *Handelingen*.
+voor een aanlevering (`BERICHT_AANGELEVERD`). Bij `LOGBOEKAFWIJKING_AFGEHANDELD` en `AANMELDINGEN_OPNIEUW_AANGEBODEN` kan de beheerder het zonder
+risico nog eens doen; welk geval of welke bestemming het was, staat bij *Handelingen*.
 
 Onder *Aansluiting* toont het portaal de instellingen die aandacht vragen. Elke melding draagt het token
 waarmee het magazijn haar bij de start logt:

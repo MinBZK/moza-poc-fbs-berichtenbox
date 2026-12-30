@@ -5,7 +5,7 @@ meta {
 }
 
 get {
-  url: {{baseUrlBeheerconsole}}/api/v1/logboekafwijkingen
+  url: {{baseUrlBeheerconsole}}/api/v1/logboekafwijkingen?status=OPEN
   body: none
   auth: bearer
 }
@@ -16,6 +16,10 @@ auth:bearer {
 
 headers {
   Accept: application/json
+}
+
+params:query {
+  status: OPEN
 }
 
 docs {

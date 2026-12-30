@@ -30,6 +30,8 @@ class NagebootstMagazijn : QuarkusTestResourceLifecycleManager {
 
         const val LOGBOEKAFWIJKINGEN = "/q/beheerportaal/v1/logboekafwijkingen"
 
+        const val AFHANDELEN = "$LOGBOEKAFWIJKINGEN/_afhandelen"
+
         const val AANLEVERINGEN = "/q/beheerportaal/v1/aanleveringen"
     }
 }
@@ -72,7 +74,7 @@ object Magazijnantwoorden {
 
     const val AFWIJKINGEN = """{"afwijkingen":[
         {"id":9,"opgetredenOp":"2026-12-24T09:02:00Z","soort":"OPSLAG_ONZEKER","betreft":"aanleveren berichtId=9e7f2c34-3b0a-4a4e-8f60-1f0f4f3f1a11"},
-        {"id":8,"opgetredenOp":"2026-12-24T09:01:00Z","soort":"WISSEN_ONTBREEKT","betreft":"wissen berichtId=0c1d2e3f-1111-4222-8333-444455556666"}
+        {"id":8,"opgetredenOp":"2026-12-24T09:01:00Z","soort":"WISSEN_ONTBREEKT","betreft":"wissen berichtId=0c1d2e3f-1111-4222-8333-444455556666","afgehandeldOp":"2026-12-24T10:00:00Z"}
       ],"page":1,"pageSize":2,"totalElements":4,"totalPages":2}"""
 
     const val AANLEVERING_KAAL =

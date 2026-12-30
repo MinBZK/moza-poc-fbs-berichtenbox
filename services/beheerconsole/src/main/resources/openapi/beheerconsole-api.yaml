@@ -173,7 +173,8 @@ tags:
       onjuist weergeeft, en die iemand met de hand moet herstellen. Alleen in het magazijnportaal, en zonder
       gegevens van een ontvanger.
 
-      `GET /logboekafwijkingen` leest de lijst bij het magazijn. Gaf het magazijn geen antwoord, dan volgt
+      `GET /logboekafwijkingen` leest de lijst bij het magazijn, en `POST /logboekafwijkingen/_afhandelen`
+      markeert een geval als afgehandeld. Gaf het magazijn geen antwoord, dan volgt
       `502`, met dezelfde typen als bij de aanmeldingen.
     x-beheerportaal: magazijn
   - name: Ik
@@ -641,8 +642,19 @@ paths:
       tags: [Logboek]
       operationId: getLogboekafwijkingen
       summary: Gevallen waarin logboek en werkelijkheid uiteenlopen
-      description: De nieuwste eerst.
+      description: |
+        `OPEN` geeft de gevallen die nog openstaan, `AFGEHANDELD` die een beheerder afhandelde; de laatste
+        eerst.
       parameters:
+        - name: status
+          in: query
+          required: true
+          description: Welke gevallen
+          schema:
+            type: string
+            enum: [OPEN, AFGEHANDELD]
+            # De generator maakt van een enum in een parameter een kale String; het patroon dwingt hem af.
+            pattern: '^(OPEN|AFGEHANDELD)$'
         - name: page
           in: query
           required: false
@@ -677,6 +689,81 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '406':
           $ref: '#/components/responses/NotAcceptable'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+        '502':
+          $ref: '#/components/responses/BadGateway'
+
+  /logboekafwijkingen/_afhandelen:
+    post:
+      tags: [Logboek]
+      operationId: postLogboekafwijkingenAfhandelen
+      summary: Een geval als afgehandeld markeren
+      description: |
+        Het geval gaat van `OPEN` naar `AFGEHANDELD`; aan het logboek zelf verandert niets. Alleen met de rol
+        beheerder; het magazijn controleert die zelf en legt de handeling vast. Kent het magazijn het geval niet,
+        dan is het antwoord een `502`.
+
+        Idempotent: na een `502` of zonder antwoord kan hetzelfde verzoek zonder risico nog eens.
+      parameters:
+        - name: X-Beheerportaal
+          in: header
+          required: true
+          description: |
+            Een vaste waarde die alleen de eigen schermen meesturen. Samen met een `Origin` gelijk aan het
+            eigen adres bewijst hij dat het verzoek niet van een andere site komt.
+          schema:
+            type: string
+            enum: [scherm]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AfhandelenRequest'
+      responses:
+        '200':
+          description: Het geval is afgehandeld
+          headers:
+            API-Version:
+              $ref: '#/components/headers/API-Version'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Afgehandeld'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          description: De gebruiker heeft de rol niet, of het verzoek komt niet van de eigen schermen
+          headers:
+            API-Version:
+              $ref: '#/components/headers/API-Version'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '406':
+          $ref: '#/components/responses/NotAcceptable'
+        '413':
+          description: |
+            Het hele verzoek is groter dan 40 MiB. Weigert de server het al op de aangekondigde grootte, dan is
+            het antwoord leeg, zonder `application/problem+json` en zonder `API-Version`.
+          headers:
+            API-Version:
+              $ref: '#/components/headers/API-Version'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '415':
+          description: De body is geen JSON
+          headers:
+            API-Version:
+              $ref: '#/components/headers/API-Version'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
         '500':
           $ref: '#/components/responses/InternalServerError'
         '502':
@@ -1306,10 +1393,10 @@ components:
         soort:
           type: string
           description: '`ONBEKEND` als het magazijn een soort noemt die dit portaal niet kent'
-          enum: [BERICHT_AANGELEVERD, AANMELDINGEN_OPNIEUW_AANGEBODEN, ONBEKEND]
+          enum: [BERICHT_AANGELEVERD, AANMELDINGEN_OPNIEUW_AANGEBODEN, LOGBOEKAFWIJKING_AFGEHANDELD, ONBEKEND]
         betreft:
           type: string
-          description: 'Wat er veranderde: een bericht-id, of hoeveel aanmeldingen voor welke bestemming. Slaagde de handeling niet, dan hooguit wat vooraf bekend was, zoals de bestemming.'
+          description: 'Wat er veranderde: een bericht-id, hoeveel aanmeldingen voor welke bestemming, of welk geval uit het logboek. Slaagde de handeling niet, dan hooguit wat vooraf bekend was, zoals de bestemming.'
         uitkomst:
           type: string
           description: '`BEGONNEN`: nooit afgerond, dus niet bekend of het lukte. `ONBEKEND` als bij `soort`.'
@@ -1362,6 +1449,31 @@ components:
           description: |
             Om welke verwerking het gaat, met het bericht-id en waar bekend de `trace_id:span_id` van de regels in
             het logboek. Nooit een gegeven van een ontvanger.
+        afgehandeldOp:
+          type: string
+          format: date-time
+          description: Wanneer een beheerder het geval afhandelde; afwezig zolang het openstaat
+
+    AfhandelenRequest:
+      x-beheerportaal: magazijn
+      type: object
+      required: [id]
+      properties:
+        id:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Het nummer van het geval, zoals `id` op de werklijst
+          example: 12
+
+    Afgehandeld:
+      x-beheerportaal: magazijn
+      type: object
+      required: [wasAlAfgehandeld]
+      properties:
+        wasAlAfgehandeld:
+          type: boolean
+          description: '`true` als het geval al eerder was afgehandeld'
 
     Aanmeldingenlijst:
       x-beheerportaal: magazijn

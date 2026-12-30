@@ -5,11 +5,16 @@ meta {
 }
 
 get {
-  url: {{baseUrlBeheerportaal}}/logboekafwijkingen
+  url: {{baseUrlBeheerportaal}}/logboekafwijkingen?status=OPEN
   body: none
   auth: none
 }
 
+params:query {
+  status: OPEN
+}
+
 docs {
-  Op de beheerpoort. De gevallen waarin het logboek een verwerking mogelijk onjuist weergeeft, de nieuwste eerst.
+  Op de beheerpoort. De gevallen waarin het logboek een verwerking mogelijk onjuist weergeeft, de nieuwste eerst. Met
+  `status=AFGEHANDELD` de gevallen die een beheerder afhandelde.
 }

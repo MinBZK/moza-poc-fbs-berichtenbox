@@ -2,6 +2,7 @@ package nl.rijksoverheid.moz.fbs.berichtenmagazijn.opslag
 
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.ldv.Logboekafwijkingen
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.ldv.LogboekafwijkingOpslag
+import nl.rijksoverheid.moz.fbs.berichtenmagazijn.ldv.Afwijkingstatus
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.ldv.LogboekMeting
 import io.agroal.api.AgroalDataSource
 import io.micrometer.core.instrument.MeterRegistry
@@ -107,7 +108,7 @@ class OnzekereCommitIntegrationTest {
 
         afwijkingen.bewaar()
 
-        val geval = werklijst.lees(0, 100).afwijkingen.map { it.afwijking }.single { "$berichtId" in it.betreft }
+        val geval = werklijst.lees(Afwijkingstatus.OPEN, 0, 100).afwijkingen.map { it.afwijking }.single { "$berichtId" in it.betreft }
 
         assertEquals(LogboekMeting.Waarschuwing.OPSLAG_ONZEKER to "beheren berichtId=$berichtId", geval.soort to geval.betreft)
     }

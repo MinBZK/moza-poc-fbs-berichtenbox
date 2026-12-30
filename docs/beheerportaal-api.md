@@ -235,11 +235,12 @@ dezelfde vragen, #1472 en #1473.
 | Magazijn | `POST /q/beheerportaal/v1/aanmeldingen/_heraanbieden` | Zet de definitief mislukte aanmeldingen voor één bestemming terug in de wachtrij (#1803); alleen met de rol beheerder |
 | Magazijn | `GET /q/beheerportaal/v1/instellingen` | De beveiligingen die uit staan en de instellingen die ontbreken, zonder waarden (#1802) |
 | Magazijn | `GET /q/beheerportaal/v1/handelingen` | Wie welke beheerhandeling deed (#1799); alleen met de rol beheerder of logboekinzage |
-| Magazijn | `GET /q/beheerportaal/v1/logboekafwijkingen` | De gevallen waarin het logboek een verwerking mogelijk onjuist weergeeft (#1804) |
+| Magazijn | `GET /q/beheerportaal/v1/logboekafwijkingen` | De gevallen waarin het logboek een verwerking mogelijk onjuist weergeeft, open of afgehandeld (#1804) |
+| Magazijn | `POST /q/beheerportaal/v1/logboekafwijkingen/_afhandelen` | Markeert een geval als afgehandeld (#1804); alleen met de rol beheerder |
 | Magazijn | `POST /q/beheerportaal/v1/aanleveringen` | Levert met de hand een bericht aan (#1916); alleen met de rol beheerder |
 
-Het magazijnportaal toont de eerste twee routes onder *Wachtrij*, de instellingen onder *Aansluiting* en de logboekafwijkingen onder *Werklijst logboek*; de andere
-twee horen bij *Handelingen* en *Bericht aanleveren*. Zijn backend leest de aanmeldingen, de instellingen en de
+Het magazijnportaal toont de eerste twee routes onder *Wachtrij*, de instellingen onder *Aansluiting* en de twee
+routes voor logboekafwijkingen onder *Werklijst logboek*; de andere twee horen bij *Handelingen* en *Bericht aanleveren*. Zijn backend leest de aanmeldingen, de instellingen en de
 logboekafwijkingen met hetzelfde token en geeft de schermen een eigen `GET /api/v1/aanmeldingen`,
 `GET /api/v1/instellingen` en `GET /api/v1/logboekafwijkingen`, met de rol meekijker; `MagazijncontractTest` in de beheerconsole houdt het
 portaal aan de spec van het magazijn.

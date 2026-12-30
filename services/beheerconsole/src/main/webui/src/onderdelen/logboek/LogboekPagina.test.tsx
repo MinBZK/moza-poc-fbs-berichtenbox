@@ -31,7 +31,7 @@ test.each([0, 1, 3])("%i gevallen", async (totaal) => {
   const scherm = await toon(<LogboekPagina />);
 
   expect(rijen(scherm)).toBe(totaal);
-  expect(tekst(scherm).includes("Er zijn geen gevallen om te herstellen")).toBe(totaal === 0);
+  expect(tekst(scherm).includes("Er staan geen gevallen open")).toBe(totaal === 0);
   expect(scherm.querySelector("nldd-pagination")).toBeNull();
 });
 
@@ -92,5 +92,5 @@ test.each([
 
   expect(tekst(scherm)).toContain("De werklijst is niet opgehaald");
   expect(tekst(scherm)).toContain(melding);
-  expect(tekst(scherm)).not.toContain("geen gevallen om te herstellen");
+  expect(tekst(scherm)).not.toContain("geen gevallen open");
 });

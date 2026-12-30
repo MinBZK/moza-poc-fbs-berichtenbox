@@ -145,11 +145,11 @@ class BeheerportaalApiTest {
     @ParameterizedTest
     @EnumSource(LogboekMeting.Waarschuwing::class)
     fun `elke soort afwijking is te lezen volgens de spec`(soort: LogboekMeting.Waarschuwing) {
-        leesWerklijst().statusCode(200).body("afwijkingen", hasSize<Any>(0)).body("totalPages", equalTo(0)).body("pageSize", equalTo(20))
+        leesWerklijst("status" to "OPEN").statusCode(200).body("afwijkingen", hasSize<Any>(0)).body("totalPages", equalTo(0)).body("pageSize", equalTo(20))
 
         werklijst.bewaar(Logboekafwijking(nu, soort, "aanleveren berichtId=1"))
 
-        leesWerklijst().statusCode(200)
+        leesWerklijst("status" to "OPEN").statusCode(200)
             .body("afwijkingen.soort", equalTo(listOf(soort.name)))
             .body("afwijkingen[0].opgetredenOp", equalTo(nu.toString()))
             .body("afwijkingen[0].betreft", equalTo("aanleveren berichtId=1"))
@@ -159,14 +159,19 @@ class BeheerportaalApiTest {
     fun `van de afwijkingen staat de nieuwste eerst, per pagina`() {
         for (i in listOf(2, 0, 1)) werklijst.bewaar(Logboekafwijking(nu.minusSeconds(i * 60L), LogboekMeting.Waarschuwing.OPSLAG_ONZEKER, "g$i"))
 
-        leesWerklijst("pageSize" to 2).body("afwijkingen.betreft", equalTo(listOf("g0", "g1"))).body("totalElements", equalTo(3)).body("totalPages", equalTo(2))
-        leesWerklijst("page" to 1, "pageSize" to 2).body("afwijkingen.betreft", equalTo(listOf("g2"))).body("page", equalTo(1))
+        leesWerklijst("status" to "OPEN", "pageSize" to 2).body("afwijkingen.betreft", equalTo(listOf("g0", "g1"))).body("totalElements", equalTo(3)).body("totalPages", equalTo(2))
+        leesWerklijst("status" to "OPEN", "page" to 1, "pageSize" to 2).body("afwijkingen.betreft", equalTo(listOf("g2"))).body("page", equalTo(1))
     }
 
     @Test
     fun `de werklijst vraagt het token van het portaal, en geldige paginering`() {
         assertEquals(401, ruw("/q/beheerportaal/v1/logboekafwijkingen", PLATFORM))
-        given().filter(alleenAntwoord).header("Authorization", "Bearer $PORTAAL").`when`().get("$logboekafwijkingen?pageSize=0").then().statusCode(400)
+        given().filter(alleenAntwoord).header("Authorization", "Bearer $PORTAAL").`when`().get("$logboekafwijkingen?status=OPEN&pageSize=0").then().statusCode(400)
+
+        for (query in listOf("", "?status=", "?status=open", "?status=OPEN&status=OPEN")) {
+            given().filter(alleenAntwoord).header("Authorization", "Bearer $PORTAAL").`when`().get("$logboekafwijkingen$query").then().statusCode(400)
+                .body("detail", equalTo("status is verplicht en is een van: OPEN, AFGEHANDELD"))
+        }
     }
 
     // --- wie erbij mag -------------------------------------------------------------------------------

@@ -9,6 +9,7 @@ import jakarta.ws.rs.Produces
 import jakarta.ws.rs.QueryParam
 import jakarta.ws.rs.core.HttpHeaders
 import jakarta.ws.rs.core.MediaType
+import nl.rijksoverheid.moz.fbs.beheerconsole.api.model.AfhandelenRequest
 import nl.rijksoverheid.moz.fbs.beheerconsole.api.model.OpnieuwAanbiedenRequest
 import nl.rijksoverheid.moz.fbs.common.StilstandClientOpties
 import org.eclipse.microprofile.rest.client.annotation.RegisterProvider
@@ -70,9 +71,21 @@ interface MagazijnClient {
     @Produces(MediaType.APPLICATION_JSON)
     fun logboekafwijkingen(
         @HeaderParam(HttpHeaders.AUTHORIZATION) autorisatie: String?,
+        @QueryParam("status") status: String,
         @QueryParam("page") pagina: Int,
         @QueryParam("pageSize") paginagrootte: Int,
     ): Magazijnafwijkingen?
+
+    /** [beheerder] is het access token van wie er ingelogd is; `null` als het magazijn een lege body of een JSON-`null` stuurt. */
+    @POST
+    @Path("/logboekafwijkingen/_afhandelen")
+    @Consumes(MediaType.APPLICATION_JSON)
+    @Produces(MediaType.APPLICATION_JSON)
+    fun handelAf(
+        @HeaderParam(HttpHeaders.AUTHORIZATION) autorisatie: String?,
+        @HeaderParam("X-Beheerder-Token") beheerder: String?,
+        verzoek: AfhandelenRequest,
+    ): MagazijnAfgehandeld?
 
     companion object {
         const val CONFIG = "magazijn-beheerpoort"
@@ -146,6 +159,14 @@ data class Magazijnafwijkingen(
 )
 
 /** [soort] als tekst, om dezelfde reden als de oorzaak hierboven. */
-data class Magazijnafwijking(val id: Long?, val opgetredenOp: Instant?, val soort: String?, val betreft: String?)
+data class Magazijnafwijking(
+    val id: Long?,
+    val opgetredenOp: Instant?,
+    val soort: String?,
+    val betreft: String?,
+    val afgehandeldOp: Instant?,
+)
+
+data class MagazijnAfgehandeld(val wasAlAfgehandeld: Boolean?)
 
 class MagazijnclientOpties : StilstandClientOpties("quarkus.rest-client.${MagazijnClient.CONFIG}.read-timeout")

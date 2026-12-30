@@ -1,5 +1,6 @@
 package nl.rijksoverheid.moz.fbs.berichtenmagazijn.beheerportaal
 
+import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.fasterxml.jackson.dataformat.yaml.YAMLFactory
 import io.quarkus.vertx.http.ManagementInterface
@@ -12,6 +13,7 @@ import jakarta.enterprise.event.Observes
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.beheerportaal.model.Aanlevering
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.beheerportaal.model.Aanmelding
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.beheerportaal.model.Aanmeldingenlijst
+import nl.rijksoverheid.moz.fbs.berichtenmagazijn.beheerportaal.model.Afgehandeld
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.beheerportaal.model.Bestemming
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.beheerportaal.model.Handeling
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.beheerportaal.model.Handelingenlijst
@@ -25,8 +27,9 @@ import nl.rijksoverheid.moz.fbs.berichtenmagazijn.handelingen.Beheerderscontrole
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.handelingen.Beheerhandeling
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.handelingen.BeheerhandelingOpslag
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.handelingen.Beheerrol
+import nl.rijksoverheid.moz.fbs.berichtenmagazijn.ldv.Afwijkingstatus
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.ldv.BewaardeAfwijking
-import nl.rijksoverheid.moz.fbs.berichtenmagazijn.ldv.LogboekafwijkingOpslag
+import nl.rijksoverheid.moz.fbs.berichtenmagazijn.ldv.Logboekwerklijst
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.publicatie.Publicatiedoel
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.publicatie.Wachtrij
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.publicatie.Wachtrijstatus
@@ -61,7 +64,7 @@ class BeheerportaalRoutes(
     private val beheerders: Beheerderscontrole,
     private val handelingen: BeheerhandelingOpslag,
     private val metDeHand: MetDeHandAanleveren,
-    private val afwijkingen: LogboekafwijkingOpslag,
+    private val werklijst: Logboekwerklijst,
     private val json: ObjectMapper,
     @ConfigProperty(name = "quarkus.management.root-path", defaultValue = "/q") root: String,
 ) {
@@ -84,6 +87,7 @@ class BeheerportaalRoutes(
         route(beheer, HttpMethod.GET, "instellingen", ::instellingen)
         route(beheer, HttpMethod.GET, "handelingen", ::handelingen)
         route(beheer, HttpMethod.GET, "logboekafwijkingen", ::logboekafwijkingen)
+        route(beheer, HttpMethod.POST, "logboekafwijkingen/_afhandelen", ::afhandelen)
         route(beheer, HttpMethod.POST, "aanleveringen", ::aanlevering)
         route(beheer, HttpMethod.GET, "openapi.json") { antwoord(it, spec) }
         router.route("$basis/*").handler { probleem(it, NOT_FOUND, "Not Found", "Dit pad bestaat niet") }
@@ -100,14 +104,7 @@ class BeheerportaalRoutes(
     }
 
     private fun aanmeldingen(context: RoutingContext) {
-        val status = Wachtrijstatus.entries.firstOrNull { it.name == parameter(context, "status") }
-
-        if (status == null) {
-            probleem(context, BAD_REQUEST, "Bad Request", "status is verplicht en is een van: " + Wachtrijstatus.entries.joinToString())
-
-            return
-        }
-
+        val status = status(context, Wachtrijstatus.entries) ?: return
         val (pagina, grootte) = paginering(context) ?: return
         val gelezen = wachtrij.lees(status, pagina, grootte)
 
@@ -142,8 +139,9 @@ class BeheerportaalRoutes(
     }
 
     private fun logboekafwijkingen(context: RoutingContext) {
+        val status = status(context, Afwijkingstatus.entries) ?: return
         val (pagina, grootte) = paginering(context) ?: return
-        val gelezen = afwijkingen.lees(pagina, grootte)
+        val gelezen = werklijst.lees(status, pagina, grootte)
 
         antwoord(
             context,
@@ -154,6 +152,20 @@ class BeheerportaalRoutes(
                 .totalElements(gelezen.totaal)
                 .totalPages(Math.ceilDiv(gelezen.totaal, grootte.toLong())),
         )
+    }
+
+    private fun afhandelen(context: RoutingContext) {
+        val beheerder = beheerderMetJson(context) ?: return
+        val id = body(context)?.path("id")?.takeIf { it.isIntegralNumber && it.canConvertToLong() }?.longValue()
+        val nieuw = id?.let { werklijst.handelAf(beheerder, it) }
+
+        if (nieuw == null) {
+            probleem(context, BAD_REQUEST, "Bad Request", "id is verplicht en is een geval op de werklijst van dit magazijn")
+
+            return
+        }
+
+        antwoord(context, Afgehandeld().wasAlAfgehandeld(!nieuw))
     }
 
     private fun aanlevering(context: RoutingContext) {
@@ -187,11 +199,15 @@ class BeheerportaalRoutes(
     }
 
     private fun doel(context: RoutingContext): Publicatiedoel? = try {
-        json.readTree(context.body().buffer()?.bytes ?: ByteArray(0)).path("doel").textValue()?.let(::Publicatiedoel)
+        body(context)?.path("doel")?.textValue()?.let(::Publicatiedoel)
+    } catch (@Suppress("SwallowedException") ex: DomainValidationException) {
+        null
+    }
+
+    private fun body(context: RoutingContext): JsonNode? = try {
+        json.readTree(context.body().buffer()?.bytes ?: ByteArray(0))
     } catch (@Suppress("SwallowedException") ex: IOException) {
         // Een fout van de aanroeper, geen storing; de melding van Jackson citeert de invoer.
-        null
-    } catch (@Suppress("SwallowedException") ex: DomainValidationException) {
         null
     }
 
@@ -242,6 +258,15 @@ class BeheerportaalRoutes(
         antwoord(context, Instellingenlijst().meldingen(meldingen))
     }
 
+    /** De gevraagde status; `null` als die ontbreekt of niet bestaat, en dan is het antwoord al gegeven. */
+    private fun <S : Enum<S>> status(context: RoutingContext, mogelijk: List<S>): S? {
+        val status = mogelijk.firstOrNull { it.name == parameter(context, "status") }
+
+        if (status == null) probleem(context, BAD_REQUEST, "Bad Request", "status is verplicht en is een van: " + mogelijk.joinToString())
+
+        return status
+    }
+
     /** Pagina en paginagrootte; `null` als een van beide niet klopt, en dan is het antwoord al gegeven. */
     private fun paginering(context: RoutingContext): Pair<Int, Int>? {
         val pagina = getal(context, "page", 0, 0..MAX_PAGINA)
@@ -288,6 +313,7 @@ class BeheerportaalRoutes(
         .opgetredenOp(afwijking.opgetredenOp)
         .soort(Logboekafwijking.SoortEnum.valueOf(afwijking.soort.name))
         .betreft(afwijking.betreft)
+        .afgehandeldOp(afgehandeldOp)
 
     private fun gemaskeerd(context: RoutingContext, verwerk: (RoutingContext) -> Unit) {
         try {
