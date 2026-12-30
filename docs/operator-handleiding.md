@@ -153,7 +153,9 @@ per status en bestemming, en de leeftijd van de oudste aanmelding die al had mog
   niet-conform` of `DB-rij corrupt of niet-conform`), zonder de waarden.
   Na herstel van de bestemming biedt een beheerder de aanmeldingen in het beheerportaal opnieuw aan:
   *Wachtrij*, *Definitief mislukt*, en dan de knop voor die bestemming. Dat geldt voor alle mislukte
-  aanmeldingen voor die bestemming, en komt in het spoor van beheerhandelingen. Zonder portaal, of
+  aanmeldingen voor die bestemming, en komt in het spoor van beheerhandelingen. Zijn het er veel, dan
+  gaan ze in porties van een halve pollronde (`magazijn.publicatie.batch-grootte`, standaard dus 25 per
+  minuut), zodat nieuwe berichten er tussendoor kunnen. Zonder portaal, of
   voor één aanmelding, kan het in de database: `UPDATE publicatie_deliveries SET status = 'TE_PUBLICEREN', pogingen = 0, volgende_poging = now() WHERE id =
   <nummer> AND status = 'MISLUKT'`. Zonder die laatste voorwaarde gaat bij een verkeerd nummer een al
   gepubliceerde aanmelding nog eens de deur uit. De ontvanger kan door het opnieuw aanbieden alsnog een
@@ -163,7 +165,10 @@ per status en bestemming, en de leeftijd van de oudste aanmelding die al had mog
   stil. In het beheerportaal blijft de melding staan, want Alertmanager stuurt tijdens een silence niets
   door.
   Forensisch onderzoek vereist behoud: de opschoner verwijdert deze rijen niet. Ze verdwijnen pas
-  met het bericht zelf, als de retentie dat definitief wist (de FK cascadeert).
+  met het bericht zelf, als de retentie dat definitief wist (de FK cascadeert). Bied je ze opnieuw aan, dan
+  vervalt dat: na een geslaagde poging zijn `laatste_fout`, `laatste_oorzaak` en `laatste_http_status`
+  gewist, en ruimt de opschoner de rij na dertig dagen op. Stel `laatste_fout` vooraf veilig als je hem nog
+  nodig hebt.
 * **`status = GEPUBLICEERD` ouder dan retentie-interval**: `PublicatieDeliveriesOpschoner`
   ruimt deze elke `magazijn.publicatie.opschonen.interval`. Bij DB-uitval
   ziet de operator `ERROR Outbox-opschoning faalde (persistence|transactie)
@@ -436,7 +441,9 @@ magazijn zegt `Beheerder niet vastgesteld` waarom een token niet telde. Staat er
 `BEHEERHANDELING_NIET_AFGEROND`, dan bleef de uitkomst van een handeling in het spoor op "niet bekend"
 staan. De regel noemt het nummer van de handeling. Staat de echte uitkomst erbij, dan geldt die. Staat er
 "niet zeker", dan bevestigde de database de opslag niet: zoek in het magazijn of het bericht er staat voordat
-iemand het opnieuw aanlevert. Het `berichtId` staat in de regel `LDV_OPSLAG_ONZEKER` vlak ervoor.
+iemand het opnieuw aanlevert. Het `berichtId` staat in de regel `LDV_OPSLAG_ONZEKER` vlak ervoor. Dat geldt
+voor een aanlevering (`BERICHT_AANGELEVERD`). Bij `AANMELDINGEN_OPNIEUW_AANGEBODEN` kan de beheerder het zonder
+risico nog eens doen; welke bestemming het was, staat bij *Handelingen*.
 
 Onder *Aansluiting* toont het portaal de instellingen die aandacht vragen. Elke melding draagt het token
 waarmee het magazijn haar bij de start logt:

@@ -50,7 +50,7 @@ export function WachtrijPagina() {
   const [keuze, setKeuze] = useState<{ status: Wachtrijstatus; pagina: number }>({ status: "WACHTEND", pagina: 0 });
   const [laatste, setLaatste] = useState<Stand>();
   const [fout, setFout] = useState<string>();
-  // Hoger na het opnieuw aanbieden: dan is de lijst meteen anders.
+  // Hoger na het opnieuw aanbieden: dan is de lijst meteen anders, misschien ook na een fout.
   const [ronde, setRonde] = useState(0);
   const beheerder = useHeeftRol("beheerder");
   const { status, pagina } = keuze;
@@ -136,8 +136,12 @@ export function WachtrijPagina() {
         />
       )}
       <Voortgang laadt={!fout && !stand} bezig="De wachtrij wordt opgehaald." klaar={fout ? "" : `Pagina ${pagina + 1} van ${Math.max(1, paginas)} is opgehaald.`} />
-      {beheerder && status === "MISLUKT" && (
-        <OpnieuwAanbieden doelen={[...new Set(stand?.lijst.aanmeldingen.map((a) => a.doel))]} klaar={() => setRonde((r) => r + 1)} />
+      {/* Ook bij Wachtend: wie tijdens het verzoek wisselt, hoort de uitkomst nog te zien. */}
+      {beheerder && (
+        <OpnieuwAanbieden
+          mislukt={status === "MISLUKT" ? stand?.lijst.bestemmingen.map((b) => b.doel) : undefined}
+          klaar={() => setRonde((r) => r + 1)}
+        />
       )}
       {stand && stand.lijst.aanmeldingen.length > 0 && (
         <>
@@ -157,9 +161,10 @@ export function WachtrijPagina() {
 
 /**
  * Per bestemming en niet per aanmelding: na een storing bij een bestemming staan er vaak veel. De uitkomst blijft
- * staan als de lijst daarna leeg is.
+ * staan als de lijst daarna leeg is. [mislukt] zijn de bestemmingen met mislukte aanmeldingen, als die in beeld zijn.
  */
-function OpnieuwAanbieden({ doelen, klaar }: { doelen: string[]; klaar: () => void }) {
+function OpnieuwAanbieden({ mislukt, klaar }: { mislukt?: string[]; klaar: () => void }) {
+  const doelen = mislukt ?? [];
   const [bezig, setBezig] = useState<string>();
   const [uitkomst, setUitkomst] = useState<{ doel: string; aantal: number } | { doel: string; fout: string }>();
   // Een tweede klik kan binnenkomen voordat React de knop heeft bijgewerkt.
@@ -174,14 +179,17 @@ function OpnieuwAanbieden({ doelen, klaar }: { doelen: string[]; klaar: () => vo
 
     try {
       setUitkomst({ doel, aantal: await biedOpnieuwAan(doel) });
-      klaar();
     } catch (e) {
       setUitkomst({ doel, fout: (e as Error).message });
     } finally {
       onderweg.current = false;
       setBezig(undefined);
+      klaar();
     }
   };
+
+  // Bleef alleen het antwoord weg, dan deed het magazijn het werk wel, en spreekt de fout de lijst tegen.
+  const tochGelukt = uitkomst && "fout" in uitkomst && mislukt && !mislukt.includes(uitkomst.doel);
 
   return (
     <>
@@ -191,7 +199,7 @@ function OpnieuwAanbieden({ doelen, klaar }: { doelen: string[]; klaar: () => vo
           <nldd-rich-text>
             <p>
               Is de oorzaak verholpen, dan kun je alle mislukte aanmeldingen voor een bestemming opnieuw aanbieden. Het magazijn
-              probeert ze dan weer een aantal keer. Wat opnieuw mislukt, komt hier terug.
+              probeert ze dan weer een aantal keer. Zijn het er veel, dan gaan ze in porties. Wat opnieuw mislukt, komt hier terug.
             </p>
           </nldd-rich-text>
           {doelen.map((doel) => (
@@ -211,8 +219,21 @@ function OpnieuwAanbieden({ doelen, klaar }: { doelen: string[]; klaar: () => vo
       {doelen.length === 0 && uitkomst && <nldd-spacer size="16" />}
       <div role="status">
         {bezig && <p>De aanmeldingen worden opnieuw aangeboden.</p>}
-        {uitkomst && "aantal" in uitkomst && <nldd-banner variant="success" text={gelukt(uitkomst.aantal, doelnaam(uitkomst.doel))} />}
-        {uitkomst && "fout" in uitkomst && (
+        {uitkomst && "aantal" in uitkomst && (
+          <nldd-banner
+            variant="success"
+            text={gelukt(uitkomst.aantal, doelnaam(uitkomst.doel))}
+            supporting-text={uitkomst.aantal === 0 ? "Misschien zijn ze al eerder opnieuw aangeboden; dat staat dan bij Handelingen." : undefined}
+          />
+        )}
+        {uitkomst && tochGelukt && (
+          <nldd-banner
+            variant="neutral"
+            text={`Er staan geen mislukte aanmeldingen meer voor ${doelnaam(uitkomst.doel)}`}
+            supporting-text="Het opnieuw aanbieden gaf een fout, maar is waarschijnlijk wel gelukt; Handelingen toont dat."
+          />
+        )}
+        {uitkomst && "fout" in uitkomst && !tochGelukt && (
           <nldd-banner variant="critical" text={`Opnieuw aanbieden aan ${doelnaam(uitkomst.doel)} gaf een fout`} supporting-text={uitkomst.fout} />
         )}
       </div>

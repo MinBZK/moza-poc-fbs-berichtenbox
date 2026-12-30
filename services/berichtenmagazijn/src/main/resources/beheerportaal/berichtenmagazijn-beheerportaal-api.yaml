@@ -155,7 +155,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/OpnieuwAangeboden'
         '400':
-          description: De bestemming ontbreekt of is ongeldig
+          description: De bestemming ontbreekt, is ongeldig of bestaat niet bij dit magazijn
           headers:
             API-Version:
               $ref: '#/components/headers/API-Version'
@@ -167,6 +167,15 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           description: De beheerder is niet vast te stellen, of heeft de rol niet
+          headers:
+            API-Version:
+              $ref: '#/components/headers/API-Version'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '413':
+          description: Het hele verzoek is groter dan 40 MiB
           headers:
             API-Version:
               $ref: '#/components/headers/API-Version'
@@ -443,12 +452,18 @@ components:
   schemas:
     Aanmeldingenlijst:
       type: object
-      required: [aanmeldingen, page, pageSize, totalElements, totalPages]
+      required: [aanmeldingen, bestemmingen, page, pageSize, totalElements, totalPages]
       properties:
         aanmeldingen:
           type: array
           items:
             $ref: '#/components/schemas/Aanmelding'
+        bestemmingen:
+          type: array
+          description: |
+            Hoeveel aanmeldingen met de gevraagde status er per bestemming zijn, over alle pagina's.
+          items:
+            $ref: '#/components/schemas/Bestemming'
         page:
           type: integer
         pageSize:
@@ -474,11 +489,12 @@ components:
         wachtSinds:
           type: string
           format: date-time
-          description: Vanaf wanneer de aanmelding gepubliceerd mocht worden
+          description: |
+            Vanaf wanneer de aanmelding weg mocht. Na opnieuw aanbieden is dat haar nieuwe beurt, tot die mislukt.
         pogingen:
           type: integer
           minimum: 0
-          description: Aantal mislukte pogingen
+          description: Aantal mislukte pogingen, na opnieuw aanbieden weer vanaf 0
         volgendePoging:
           type: string
           format: date-time
@@ -488,7 +504,7 @@ components:
         oorzaak:
           type: string
           description: |
-            Waarom de laatste poging mislukte. Ontbreekt zonder mislukte poging, en als de poging
+            Waarom de laatste poging mislukte; na opnieuw aanbieden blijft dat staan tot de volgende. Ontbreekt zonder mislukte poging, en als de poging
             mislukte voordat het magazijn de oorzaak vastlegde.
           enum:
             - HTTP_FOUT
@@ -504,6 +520,18 @@ components:
           type: integer
           description: De HTTP-status van het laatste antwoord; alleen bij `HTTP_FOUT`
           example: 503
+    Bestemming:
+      type: object
+      required: [doel, aantal]
+      properties:
+        doel:
+          type: string
+          description: De bestemming zoals het magazijn hem kent
+          example: notificatie
+        aantal:
+          type: integer
+          format: int64
+          minimum: 1
     OpnieuwAanbiedenRequest:
       type: object
       required: [doel]
@@ -520,7 +548,7 @@ components:
         aantal:
           type: integer
           minimum: 0
-          description: Hoeveel aanmeldingen weer in de wachtrij staan
+          description: Hoeveel aanmeldingen weer in de wachtrij staan; `0` als er geen definitief mislukt waren
     Instellingenlijst:
       type: object
       required: [meldingen]
@@ -592,7 +620,8 @@ components:
           type: string
           description: |
             Wat er veranderde: een bericht-id, of hoeveel aanmeldingen voor welke bestemming. Nooit een
-            gegeven van een ontvanger. Ontbreekt als de handeling mislukte of niet is afgerond.
+            gegeven van een ontvanger. Slaagde de handeling niet, dan hooguit wat vooraf bekend was, zoals de
+            bestemming.
         uitkomst:
           type: string
           description: |

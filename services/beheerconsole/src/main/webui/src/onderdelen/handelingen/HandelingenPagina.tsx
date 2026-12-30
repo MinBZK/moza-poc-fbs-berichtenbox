@@ -26,9 +26,9 @@ const UITKOMSTEN: Record<string, string> = {
   ONBEKEND: "Een uitkomst die dit portaal niet kent",
 };
 
-/** Het magazijn legt bij opnieuw aanbieden "<aantal> voor <doel>" vast. */
+/** Het magazijn legt bij opnieuw aanbieden "<aantal> voor <doel>" vast, en alleen het doel als het niet lukte. */
 const betreft = ({ soort, betreft }: Handeling) =>
-  soort === "AANMELDINGEN_OPNIEUW_AANGEBODEN" ? betreft?.replace(/(?<= voor )\S+$/, doelnaam) : betreft;
+  soort === "AANMELDINGEN_OPNIEUW_AANGEBODEN" ? betreft?.replace(/\S+$/, doelnaam) : betreft;
 
 interface Stand {
   lijst: Handelingenlijst;

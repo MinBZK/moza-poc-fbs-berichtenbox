@@ -164,3 +164,7 @@ test.each<[Rol[], string]>([
 
   expect(scherm.textContent).toContain(verwacht);
 });
+
+test("zonder bekende rollen mag de gebruiker niets veranderen", async () => {
+  expect((await toon(<AlleenBeheerder />)).textContent).toBe("zonder knop");
+});

@@ -121,7 +121,7 @@ class MagazijncontractTest {
     private fun validator() = OpenApiInteractionValidator.createForInlineApiSpecification(Files.readString(SPEC_MAGAZIJN)).build()
 
     private fun respons(body: String, status: Int = 200) =
-        SimpleResponse.Builder.status(status).withContentType("application/json").withHeader("API-Version", "0.4.0").withBody(body).build()
+        SimpleResponse.Builder.status(status).withContentType("application/json").withHeader("API-Version", magazijn.at("/info/version").textValue()).withBody(body).build()
 
     private fun oorzaken(spec: JsonNode): List<String> =
         spec.at("/components/schemas/Aanmelding/properties/oorzaak/enum").map(JsonNode::textValue)

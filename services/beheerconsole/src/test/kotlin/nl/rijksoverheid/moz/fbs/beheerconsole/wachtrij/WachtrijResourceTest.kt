@@ -104,6 +104,7 @@ class WachtrijResourceTest {
         given().filter(spec).`when`().get("/api/v1/aanmeldingen?status=MISLUKT&page=2&pageSize=2").then()
             .statusCode(200)
             .body("aanmeldingen.id", contains(11, 12))
+            .body("bestemmingen.doel", contains("aanmeld", "notificatie")).body("bestemmingen.aantal", contains(2, 5))
             .body("aanmeldingen.doel", contains("notificatie", "aanmeld"))
             .body("aanmeldingen.pogingen", contains(3, 1))
             .body("aanmeldingen.oorzaak", contains("HTTP_FOUT", "TIMEOUT"))
@@ -248,6 +249,13 @@ class WachtrijResourceTest {
         magazijnGeeft(okJson(volledig.toString()))
 
         given().filter(spec).`when`().get(WACHTEND).then().statusCode(502).body("type", is_("urn:fbs:fout:keten-fout"))
+    }
+
+    @Test
+    fun `een ouder magazijn zonder aantallen per bestemming geeft gewoon een lijst`() {
+        magazijnGeeft(okJson((ObjectMapper().readTree(Magazijnantwoorden.EEN) as ObjectNode).apply { remove("bestemmingen") }.toString()))
+
+        given().filter(spec).`when`().get(WACHTEND).then().statusCode(200).body("aanmeldingen.id", contains(7)).body("bestemmingen", empty<Any>())
     }
 
     @Test

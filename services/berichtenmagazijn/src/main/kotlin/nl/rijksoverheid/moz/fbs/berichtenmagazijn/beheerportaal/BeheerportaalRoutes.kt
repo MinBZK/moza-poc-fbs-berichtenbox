@@ -12,6 +12,7 @@ import jakarta.enterprise.event.Observes
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.beheerportaal.model.Aanlevering
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.beheerportaal.model.Aanmelding
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.beheerportaal.model.Aanmeldingenlijst
+import nl.rijksoverheid.moz.fbs.berichtenmagazijn.beheerportaal.model.Bestemming
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.beheerportaal.model.Handeling
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.beheerportaal.model.Handelingenlijst
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.beheerportaal.model.Instelling
@@ -106,6 +107,7 @@ class BeheerportaalRoutes(
             context,
             Aanmeldingenlijst()
                 .aanmeldingen(gelezen.aanmeldingen.map { it.naarModel() })
+                .bestemmingen(gelezen.perDoel.map { Bestemming().doel(it.doel).aantal(it.aantal) })
                 .page(pagina)
                 .pageSize(grootte)
                 .totalElements(gelezen.totaal)
@@ -152,8 +154,8 @@ class BeheerportaalRoutes(
         val beheerder = beheerderMetJson(context) ?: return
         val doel = doel(context)
 
-        if (doel == null) {
-            probleem(context, BAD_REQUEST, "Bad Request", "doel is verplicht en is de naam van een bestemming")
+        if (doel == null || !wachtrij.kent(doel)) {
+            probleem(context, BAD_REQUEST, "Bad Request", "doel is verplicht en is een bestemming van dit magazijn")
 
             return
         }
@@ -184,11 +186,16 @@ class BeheerportaalRoutes(
 
     /** De beheerder achter het verzoek; `null` zonder een van de [rollen], en dan is het antwoord al gegeven. */
     private fun beheerder(context: RoutingContext, rollen: Set<Beheerrol>, weigering: String): Beheerder? {
-        val beheerder = beheerders.stelVast(context.request().getHeader(BEHEERDER_TOKEN))?.takeIf { b -> b.rollen.any { it in rollen } }
+        val beheerder = beheerders.stelVast(context.request().getHeader(BEHEERDER_TOKEN))
 
-        if (beheerder == null) probleem(context, FORBIDDEN, "Forbidden", weigering)
+        if (beheerder != null && beheerder.rollen.any { it in rollen }) return beheerder
 
-        return beheerder
+        // Het portaal laat zo'n verzoek zelf al niet door, dus dit is iemand die de poort rechtstreeks aanroept.
+        if (beheerder != null) log.warnf("Beheerder %s heeft geen van de rollen %s: verzoek geweigerd", beheerder.sub, rollen)
+
+        probleem(context, FORBIDDEN, "Forbidden", weigering)
+
+        return null
     }
 
     /** Quarkus leest de body vóór de routes, en breekt af zodra hij te groot is; [zetHeaders] draait dan niet. */

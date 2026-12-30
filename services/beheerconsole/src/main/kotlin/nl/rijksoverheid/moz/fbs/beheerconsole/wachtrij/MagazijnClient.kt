@@ -78,11 +78,14 @@ interface MagazijnClient {
  */
 data class Magazijnlijst(
     val aanmeldingen: List<Magazijnaanmelding?>?,
+    val bestemmingen: List<Magazijnbestemming?>?,
     val page: Int?,
     val pageSize: Int?,
     val totalElements: Long?,
     val totalPages: Long?,
 )
+
+data class Magazijnbestemming(val doel: String?, val aantal: Long?)
 
 /** [oorzaak] als tekst: een nieuwer magazijn kan een oorzaak noemen die dit portaal niet kent. */
 data class Magazijnaanmelding(

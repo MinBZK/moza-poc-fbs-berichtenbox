@@ -11,6 +11,7 @@ import nl.rijksoverheid.moz.fbs.beheerconsole.Portaal
 import nl.rijksoverheid.moz.fbs.beheerconsole.api.AanmeldingenApi
 import nl.rijksoverheid.moz.fbs.beheerconsole.api.model.Aanmelding
 import nl.rijksoverheid.moz.fbs.beheerconsole.api.model.Aanmeldingenlijst
+import nl.rijksoverheid.moz.fbs.beheerconsole.api.model.Bestemming
 import nl.rijksoverheid.moz.fbs.beheerconsole.api.model.Link
 import nl.rijksoverheid.moz.fbs.beheerconsole.api.model.Links
 import nl.rijksoverheid.moz.fbs.beheerconsole.api.model.OpnieuwAanbiedenRequest
@@ -40,6 +41,8 @@ class WachtrijResource(
 
         return Aanmeldingenlijst(
             lijst.aanmeldingen.verplicht().map { aanmelding(it.verplicht()) },
+            // Een ouder magazijn geeft ze niet mee, en kent het opnieuw aanbieden dan ook niet.
+            lijst.bestemmingen.orEmpty().map { bestemming(it.verplicht()) },
             klok.instant(),
             lijst.page.verplicht(),
             lijst.pageSize.verplicht(),
@@ -70,6 +73,8 @@ class WachtrijResource(
         Aanmelding(a.id.verplicht(), a.doel.verplicht(), a.wachtSinds.verplicht(), a.pogingen.verplicht(), a.volgendePoging.verplicht())
             .oorzaak(a.oorzaak?.let(::oorzaak))
             .httpStatus(a.httpStatus)
+
+    private fun bestemming(b: Magazijnbestemming) = Bestemming(b.doel.verplicht(), b.aantal.verplicht())
 
     private fun <T : Any> T?.verplicht(): T = magazijn.verplicht(WAT, this)
 

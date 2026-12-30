@@ -77,14 +77,14 @@ object Magazijnantwoorden {
 
     const val OPNIEUW_AANGEBODEN = """{"aantal":12}"""
 
-    const val LEEG = """{"aanmeldingen":[],"page":0,"pageSize":20,"totalElements":0,"totalPages":0}"""
+    const val LEEG = """{"aanmeldingen":[],"bestemmingen":[],"page":0,"pageSize":20,"totalElements":0,"totalPages":0}"""
 
     const val EEN = """{"aanmeldingen":[
         {"id":7,"doel":"aanmeld","wachtSinds":"2026-12-23T09:00:00Z","pogingen":0,"volgendePoging":"2026-12-23T09:00:00Z"}
-      ],"page":0,"pageSize":20,"totalElements":1,"totalPages":1}"""
+      ],"bestemmingen":[{"doel":"aanmeld","aantal":1}],"page":0,"pageSize":20,"totalElements":1,"totalPages":1}"""
 
     const val MEER = """{"aanmeldingen":[
         {"id":11,"doel":"notificatie","wachtSinds":"2026-12-23T10:00:00+01:00","pogingen":3,"volgendePoging":"2026-12-23T11:00:00Z","oorzaak":"HTTP_FOUT","httpStatus":503},
         {"id":12,"doel":"aanmeld","wachtSinds":"2026-12-23T09:30:00Z","pogingen":1,"volgendePoging":"2026-12-23T11:30:00Z","oorzaak":"TIMEOUT"}
-      ],"page":2,"pageSize":2,"totalElements":7,"totalPages":4}"""
+      ],"bestemmingen":[{"doel":"aanmeld","aantal":2},{"doel":"notificatie","aantal":5}],"page":2,"pageSize":2,"totalElements":7,"totalPages":4}"""
 }

@@ -21,6 +21,7 @@ import jakarta.persistence.EntityManager
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.opslag.Bericht
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.opslag.BerichtRepository
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.publicatie.Mislukoorzaak
+import nl.rijksoverheid.moz.fbs.berichtenmagazijn.publicatie.PublicatieAchterstand
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.publicatie.PublicatieDeliveryRepository
 import nl.rijksoverheid.moz.fbs.kern.identificatie.Bsn
 import nl.rijksoverheid.moz.fbs.kern.identificatie.Oin
@@ -31,6 +32,7 @@ import org.hamcrest.Matchers.hasSize
 import org.hamcrest.Matchers.not
 import org.hamcrest.Matchers.startsWith
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
@@ -69,6 +71,9 @@ class BeheerportaalApiTest {
     @Inject
     lateinit var entityManager: EntityManager
 
+    @Inject
+    lateinit var achterstand: PublicatieAchterstand
+
     private val nu: Instant = Instant.now().truncatedTo(ChronoUnit.MILLIS)
 
     @BeforeEach
@@ -102,7 +107,7 @@ class BeheerportaalApiTest {
         pogingen: Int = 0,
         oorzaak: Mislukoorzaak? = null,
         httpStatus: Int? = null,
-        volgendePoging: Instant = nu,
+        volgendePoging: Instant = aangemaaktOp,
     ) = QuarkusTransaction.requiringNew().run {
         entityManager.createNativeQuery(
             """
@@ -305,6 +310,42 @@ class BeheerportaalApiTest {
             .body(not(containsString(BSN)))
             .body(not(containsString(ONDERWERP)))
             .body(not(containsString(FOUTTEKST)))
+    }
+
+    @Test
+    fun `het aantal per bestemming telt over alle pagina's, alleen met de gevraagde status`() {
+        repeat(3) { aanmelding(doel = "notificatie", status = "MISLUKT") }
+        aanmelding(doel = "aanmeld", status = "MISLUKT")
+        aanmelding(doel = "archief")
+
+        lees("status" to "MISLUKT", "pageSize" to 1).statusCode(200)
+            .body("aanmeldingen", hasSize<Any>(1)).body("totalElements", equalTo(4))
+            .body("bestemmingen.doel", equalTo(listOf("aanmeld", "notificatie"))).body("bestemmingen.aantal", equalTo(listOf(1, 3)))
+        lees("status" to "WACHTEND").body("bestemmingen.doel", equalTo(listOf("archief")))
+    }
+
+    @Test
+    fun `een opnieuw aangeboden aanmelding wacht vanaf haar nieuwe beurt, en na een mislukte poging weer vanaf het begin`() {
+        val lang = nu.minusSeconds(86_400)
+        val beurt = nu.minusSeconds(30)
+        val gepubliceerdOp = nu.minusSeconds(7_200)
+
+        aanmelding(doel = "nieuwe-beurt", aangemaaktOp = lang, volgendePoging = beurt, oorzaak = Mislukoorzaak.TIMEOUT)
+        aanmelding(doel = "later", aangemaaktOp = lang, volgendePoging = nu.plusSeconds(3_600))
+        aanmelding(doel = "weer-mislukt", aangemaaktOp = lang, pogingen = 1, volgendePoging = nu.plusSeconds(3_600))
+
+        val lijst = lees("status" to "WACHTEND").statusCode(200)
+            .body("aanmeldingen.doel", equalTo(listOf("weer-mislukt", "nieuwe-beurt", "later")))
+            .body("aanmeldingen[0].wachtSinds", equalTo(gepubliceerdOp.toString()))
+            .body("aanmeldingen[1].wachtSinds", equalTo(beurt.toString()))
+
+        assertTrue(Instant.parse(lijst.extract().path("aanmeldingen[2].wachtSinds")) <= Instant.now())
+
+        val oudste = QuarkusTransaction.requiringNew().call { achterstand.telRijen() }.associate { it.doel to it.oudsteSeconden }
+
+        assertTrue(oudste.getValue("nieuwe-beurt") in 30..300, oudste.toString())
+        assertEquals(0, oudste.getValue("later"))
+        assertTrue(oudste.getValue("weer-mislukt") >= 7_200, oudste.toString())
     }
 
     @Test

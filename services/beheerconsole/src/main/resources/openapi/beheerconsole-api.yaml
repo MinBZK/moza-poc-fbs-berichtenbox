@@ -457,6 +457,17 @@ paths:
                 $ref: '#/components/schemas/Problem'
         '406':
           $ref: '#/components/responses/NotAcceptable'
+        '413':
+          description: |
+            Het hele verzoek is groter dan 40 MiB. Weigert de server het al op de aangekondigde grootte, dan is
+            het antwoord leeg, zonder `application/problem+json` en zonder `API-Version`.
+          headers:
+            API-Version:
+              $ref: '#/components/headers/API-Version'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
         '415':
           description: De body is geen JSON
           headers:
@@ -1095,6 +1106,19 @@ components:
           description: De omgevingsvariabele waar het om gaat
           example: FBS_LDV_UNSAFE_ALLOW_PLAINTEXT_ENDPOINT
 
+    Bestemming:
+      x-beheerportaal: magazijn
+      type: object
+      required: [doel, aantal]
+      properties:
+        doel:
+          type: string
+          description: De bestemming zoals het magazijn hem kent
+          example: notificatie
+        aantal:
+          type: integer
+          format: int64
+          minimum: 1
     OpnieuwAanbiedenRequest:
       x-beheerportaal: magazijn
       type: object
@@ -1113,7 +1137,7 @@ components:
         aantal:
           type: integer
           minimum: 0
-          description: Hoeveel aanmeldingen weer in de wachtrij staan
+          description: Hoeveel aanmeldingen weer in de wachtrij staan; `0` als er geen definitief mislukt waren
     AanleveringRequest:
       x-beheerportaal: magazijn
       type: object
@@ -1230,7 +1254,7 @@ components:
           enum: [BERICHT_AANGELEVERD, AANMELDINGEN_OPNIEUW_AANGEBODEN, ONBEKEND]
         betreft:
           type: string
-          description: 'Wat er veranderde: een bericht-id, of hoeveel aanmeldingen voor welke bestemming. Ontbreekt als de handeling niet geslaagd is.'
+          description: 'Wat er veranderde: een bericht-id, of hoeveel aanmeldingen voor welke bestemming. Slaagde de handeling niet, dan hooguit wat vooraf bekend was, zoals de bestemming.'
         uitkomst:
           type: string
           description: '`BEGONNEN`: nooit afgerond, dus niet bekend of het lukte. `ONBEKEND` als bij `soort`.'
@@ -1239,12 +1263,19 @@ components:
     Aanmeldingenlijst:
       x-beheerportaal: magazijn
       type: object
-      required: [aanmeldingen, opgesteldOp, page, pageSize, totalElements, totalPages, _links]
+      required: [aanmeldingen, bestemmingen, opgesteldOp, page, pageSize, totalElements, totalPages, _links]
       properties:
         aanmeldingen:
           type: array
           items:
             $ref: '#/components/schemas/Aanmelding'
+        bestemmingen:
+          type: array
+          description: |
+            Hoeveel aanmeldingen met de gevraagde status er per bestemming zijn, over alle pagina's. Leeg als het
+            magazijn ouder is dan het portaal en dit niet meegeeft.
+          items:
+            $ref: '#/components/schemas/Bestemming'
         opgesteldOp:
           type: string
           format: date-time
@@ -1280,11 +1311,12 @@ components:
         wachtSinds:
           type: string
           format: date-time
-          description: Vanaf wanneer de aanmelding gepubliceerd mocht worden
+          description: |
+            Vanaf wanneer de aanmelding weg mocht. Na opnieuw aanbieden is dat haar nieuwe beurt, tot die mislukt.
         pogingen:
           type: integer
           minimum: 0
-          description: Aantal mislukte pogingen
+          description: Aantal mislukte pogingen, na opnieuw aanbieden weer vanaf 0
         volgendePoging:
           type: string
           format: date-time
@@ -1294,7 +1326,7 @@ components:
         oorzaak:
           type: string
           description: |
-            Waarom de laatste poging mislukte. Ontbreekt zonder mislukte poging, en als het magazijn
+            Waarom de laatste poging mislukte; na opnieuw aanbieden blijft dat staan tot de volgende. Ontbreekt zonder mislukte poging, en als het magazijn
             de oorzaak niet vastlegde. `ONBEKEND`: het magazijn noemt een oorzaak die dit portaal
             niet kent, omdat het nieuwer is.
           enum:

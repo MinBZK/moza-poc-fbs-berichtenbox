@@ -24,8 +24,11 @@ import nl.rijksoverheid.moz.fbs.beheerconsole.handelingen.MetToegangstoken
 import nl.rijksoverheid.moz.fbs.beheerconsole.handelingen.TOKEN_VAN_BEHEERDER
 import nl.rijksoverheid.moz.fbs.beheerconsole.toegang.Rolvertaling
 import nl.rijksoverheid.moz.fbs.beheerconsole.toegang.Testrollen
+import nl.rijksoverheid.moz.fbs.testhulp.Logvanger
 import org.hamcrest.Matchers.containsString
 import org.hamcrest.Matchers.not
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
@@ -100,7 +103,14 @@ class OpnieuwAanbiedenResourceTest {
     fun `een foutantwoord van het magazijn is een 502 zonder zijn tekst`(status: Int, code: String) {
         magazijnGeeft(aResponse().withStatus(status).withHeader("Content-Type", "application/problem+json").withBody("""{"detail":"tekst-van-het-magazijn"}"""))
 
-        biedAan().statusCode(502).body("type", is_("urn:fbs:fout:$code")).body(not(containsString("tekst-van-het-magazijn")))
+        val log = Logvanger().use {
+            biedAan().statusCode(502).body("type", is_("urn:fbs:fout:$code")).body(not(containsString("tekst-van-het-magazijn")))
+            it.tekst()
+        }
+
+        // Weigert het magazijn, dan kan dat ook aan het token van de beheerder liggen; de log noemt beide instellingen.
+        assertEquals(code == "configuratie-mismatch", "BEHEERPORTAAL_OIDC_ISSUER" in log, log)
+        assertFalse(TOKEN_VAN_BEHEERDER in log)
     }
 
     @ParameterizedTest
@@ -109,6 +119,15 @@ class OpnieuwAanbiedenResourceTest {
         magazijnGeeft(okJson(body))
 
         biedAan().statusCode(502).body("type", is_("urn:fbs:fout:keten-fout"))
+    }
+
+    @Test
+    fun `iets anders dan JSON is een 415, en iets anders terugvragen een 406`() {
+        fun verzoek() = given().filter(alleenAntwoord).header("Origin", eigen).header("X-Beheerportaal", "scherm").body(VERZOEK)
+
+        verzoek().contentType(ContentType.TEXT).`when`().post(PAD).then().statusCode(415)
+        verzoek().contentType(ContentType.JSON).accept("text/csv").`when`().post(PAD).then().statusCode(406)
+        nietGevraagd()
     }
 
     private companion object {

@@ -50,6 +50,7 @@ test.each([
   ["AANMELDINGEN_OPNIEUW_AANGEBODEN", "3 voor aanmeld", "3 voor Berichtenuitvraag"],
   ["AANMELDINGEN_OPNIEUW_AANGEBODEN", "1 voor notificatie", "1 voor Notificatieservice"],
   ["AANMELDINGEN_OPNIEUW_AANGEBODEN", "2 voor iets-nieuws", "2 voor iets-nieuws"],
+  ["AANMELDINGEN_OPNIEUW_AANGEBODEN", "aanmeld", "Berichtenuitvraag"],
   ["AANMELDINGEN_OPNIEUW_AANGEBODEN", undefined, null],
   ["BERICHT_AANGELEVERD", "1 voor aanmeld", "1 voor aanmeld"],
 ])("%s betreft bij '%s': '%s'", async (soort, betreft, verwacht) => {
