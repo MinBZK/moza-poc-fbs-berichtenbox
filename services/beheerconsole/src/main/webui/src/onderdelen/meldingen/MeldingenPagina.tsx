@@ -66,9 +66,7 @@ export function MeldingenPagina() {
         />
       )}
       {!fout && !overzicht && <p>De meldingen worden opgehaald.</p>}
-      {/* Afgezet tegen het moment van ophalen en niet tegen nu: na een lange pauze is de stand oud, en zou de
-          monitoring ten onrechte zwijgen tot het verse antwoord er is. */}
-      {!fout && overzicht && opgehaaldOm && oordeel(overzicht, new Date(opgehaaldOm)).map((o) => <Oordeelbanner key={o.tekst} oordeel={o} />)}
+      {!fout && overzicht && oordeel(overzicht).map((o) => <Oordeelbanner key={o.tekst} oordeel={o} />)}
       {meldingen && meldingen.length > 0 && <Tabel meldingen={meldingen} />}
     </nldd-simple-section>
   );

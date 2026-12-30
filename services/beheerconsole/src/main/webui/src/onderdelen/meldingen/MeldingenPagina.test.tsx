@@ -18,6 +18,7 @@ const melding = (id: string, status = "ACTIEF") => ({
 
 const overzicht = (meldingen: object[], extra: object = {}) => ({
   meldingen,
+  opgesteldOp: new Date().toISOString(),
   volledigVanaf: "2026-06-01T10:00:00Z",
   laatsteHartslag: "2026-06-01T11:59:30Z",
   ...extra,
@@ -69,6 +70,24 @@ test.each([
   const scherm = await toon(<MeldingenPagina />);
 
   expect(banners(scherm)).toEqual([[variant, verwacht]]);
+});
+
+// De computer van de beheerder loopt een uur voor of achter op de console.
+test.each(["2026-06-01T11:00:00Z", "2026-06-01T13:00:00Z"])("de klok van de browser (%s) telt niet mee voor de monitoring", async (browser) => {
+  vi.setSystemTime(new Date(browser));
+  const opgesteldOp = NU.toISOString();
+  let extra: object = { opgesteldOp };
+  bootsApiNa(() => json(overzicht([], extra)));
+  const scherm = await toon(<MeldingenPagina />);
+  expect(banners(scherm)).toEqual([["success", GROEN]]);
+
+  extra = { opgesteldOp, laatsteHartslag: "2026-06-01T11:49:59Z" };
+  await wacht(HALVE_MINUUT);
+  expect(banners(scherm)).toEqual([["critical", "De monitoring zwijgt sinds 13:49"]]);
+
+  extra = { opgesteldOp, volledigVanaf: "2026-06-01T12:05:00Z" };
+  await wacht(HALVE_MINUUT);
+  expect(banners(scherm)).toEqual([["neutral", "De lijst is mogelijk nog niet volledig"]]);
 });
 
 test("een mislukte verversing toont de fout met de oude stand, tot het weer lukt", async () => {

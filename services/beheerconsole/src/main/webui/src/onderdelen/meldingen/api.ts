@@ -17,9 +17,12 @@ export interface Melding {
 
 export interface Meldingenoverzicht {
   meldingen: Melding[];
+  opgesteldOp: string;
   volledigVanaf: string;
   laatsteHartslag?: string;
 }
+
+const onleesbaar = (iso: string) => Number.isNaN(Date.parse(iso));
 
 export async function haalMeldingen(): Promise<Meldingenoverzicht> {
   const antwoord = await vraag("api/v1/meldingen");
@@ -32,7 +35,12 @@ export async function haalMeldingen(): Promise<Meldingenoverzicht> {
   }
 
   // De melding van de JSON-lezer is Engels en zegt een beheerder niets.
-  return antwoord.json().catch(() => {
+  const overzicht: Meldingenoverzicht | undefined = await antwoord.json().catch(() => undefined);
+
+  // Met een onleesbaar tijdstip is elke vergelijking onwaar, en zou een zwijgende monitoring in orde lijken.
+  if (!overzicht || [overzicht.opgesteldOp, overzicht.volledigVanaf, overzicht.laatsteHartslag ?? overzicht.opgesteldOp].some(onleesbaar)) {
     throw new Error("het antwoord van de console was niet te lezen");
-  });
+  }
+
+  return overzicht;
 }

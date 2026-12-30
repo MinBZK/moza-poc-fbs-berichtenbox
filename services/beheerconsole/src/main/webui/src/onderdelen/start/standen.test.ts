@@ -73,7 +73,7 @@ test.each([
   [["a", "b", "**c**"].map((naam) => melding("warning", "ACTIEF", naam)), "warning", "Er lopen 3 meldingen", "a; b; *\u200B*c*\u200B*"],
   [["a", "b", "c", "d", "e"].map((naam) => melding("warning", "ACTIEF", naam)), "warning", "Er lopen 5 meldingen", "a; b; c; en nog 2"],
 ])("een kritieke melding die loopt, bepaalt de ernst: %#", async (meldingen, variant, verwacht, toelichting) => {
-  api({ meldingen: { meldingen, volledigVanaf: "2026-06-01T10:00:00Z", laatsteHartslag: "2026-06-01T11:59:30Z" } });
+  api({ meldingen: { meldingen, opgesteldOp: "2026-06-01T12:00:00Z", volledigVanaf: "2026-06-01T10:00:00Z", laatsteHartslag: "2026-06-01T11:59:30Z" } });
 
   expect(await standVan(magazijn, "/meldingen")).toEqual([[variant, verwacht, toelichting]]);
 });
