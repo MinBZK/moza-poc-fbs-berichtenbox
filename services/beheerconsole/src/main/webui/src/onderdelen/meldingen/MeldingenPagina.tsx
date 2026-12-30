@@ -10,7 +10,7 @@ import "@nldd/design-system/spacer";
 import { useState } from "react";
 import { Oordeelbanner } from "../../shell/oordeel";
 import { useVerversen, Verversknop } from "../../shell/verversen";
-import { haalMeldingen, type Melding, type Meldingenoverzicht } from "./api";
+import type { Melding, Meldingenoverzicht } from "./api";
 import { letterlijk, oordeel } from "./oordeel";
 
 const datum = (iso?: string) => {
@@ -25,17 +25,26 @@ const datum = (iso?: string) => {
 
 // Waar de melding speelt, in de volgorde waarin een beheerder zoekt.
 const waar = (labels: Record<string, string>) =>
-  ["omgeving", "magazijn", "address", "doel", "code", "soort"]
+  ["omgeving", "address", "doel", "code", "soort"]
     .filter((sleutel) => labels[sleutel])
-    .map((sleutel) => `${sleutel} ${letterlijk(labels[sleutel])}`)
-    .join(", ");
+    .map((sleutel) => `${sleutel} ${labels[sleutel]}`);
 
-export function MeldingenPagina() {
+function Waar({ melding: { labels, magazijnnaam } }: { melding: Melding }) {
+  return (
+    <nldd-text-cell
+      text={letterlijk([...(magazijnnaam ? [magazijnnaam] : []), ...waar(labels)].join(", "))}
+      // In kleine letters, want op de grootte van de tekst past een OIN niet op één regel.
+      supporting-text={labels.magazijn && `magazijn ${letterlijk(labels.magazijn)}`}
+    />
+  );
+}
+
+export function MeldingenPagina({ haal }: { haal: () => Promise<Meldingenoverzicht> }) {
   const [overzicht, setOverzicht] = useState<Meldingenoverzicht>();
   const [fout, setFout] = useState<string>();
 
   const verversing = useVerversen((aanvaard) => {
-    haalMeldingen().then(
+    haal().then(
       (o) => {
         if (!aanvaard()) return;
 
@@ -95,7 +104,7 @@ function Tabel({ meldingen }: { meldingen: Melding[] }) {
             supporting-text={letterlijk(m.beschrijving)}
             overline={letterlijk(m.naam)}
           />
-          <nldd-text-cell text={waar(m.labels)} />
+          <Waar melding={m} />
           <nldd-text-cell
             text={datum(m.begonnenOp)}
             supporting-text={m.opgelostOp ? `opgelost ${datum(m.opgelostOp)}` : undefined}

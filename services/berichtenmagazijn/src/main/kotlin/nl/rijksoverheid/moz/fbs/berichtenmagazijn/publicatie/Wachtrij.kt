@@ -32,7 +32,7 @@ data class Wachtrijpagina(val aanmeldingen: List<WachtendeAanmelding>, val totaa
 /**
  * Leest de outbox voor het beheerportaal. Dezelfde afbakening als [PublicatieAchterstand], zodat het
  * scherm en het dashboard hetzelfde aantal tonen: een bericht dat pas later gepubliceerd mag worden,
- * wacht niet.
+ * wacht niet, en een mislukte aanmelding van een verwijderd bericht vraagt niets meer van een beheerder.
  */
 @ApplicationScoped
 class Wachtrij(private val entityManager: EntityManager) {
@@ -44,7 +44,7 @@ class Wachtrij(private val entityManager: EntityManager) {
         // die van idx_deliveries_mislukt.
         val (filter, volgorde) = when (status) {
             Wachtrijstatus.WACHTEND -> "d.status = 'TE_PUBLICEREN' AND b.publicatietijdstip <= now()" to "wacht_sinds, d.id"
-            Wachtrijstatus.MISLUKT -> "d.status = 'MISLUKT'" to "d.volgende_poging DESC, d.id DESC"
+            Wachtrijstatus.MISLUKT -> "d.status = 'MISLUKT' AND b.verwijderd_op IS NULL" to "d.volgende_poging DESC, d.id DESC"
         }
 
         val totaal = entityManager

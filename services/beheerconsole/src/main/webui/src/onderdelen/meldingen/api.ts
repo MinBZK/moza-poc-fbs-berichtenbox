@@ -1,6 +1,8 @@
+import { doelnaam } from "../../shell/bestemming";
 import { isTijdstip } from "../../shell/datum";
 import { eisVers } from "../../shell/vers";
 import { vraag } from "../../shell/vraag";
+import type { HaalNamen } from "./namen";
 
 // De typen volgen het schema Meldingenoverzicht in beheerconsole-api.yaml.
 export interface Melding {
@@ -12,6 +14,8 @@ export interface Melding {
   beschrijving?: string;
   handleiding?: string;
   labels: Record<string, string>;
+  /** Van de organisatie achter het label `magazijn`; die vult het scherm aan, als hij bekend is. */
+  magazijnnaam?: string;
   begonnenOp: string;
   opgelostOp?: string;
   laatstOntvangenOp: string;
@@ -47,4 +51,30 @@ export async function haalMeldingen(): Promise<Meldingenoverzicht> {
   eisVers(PAD, overzicht.opgesteldOp);
 
   return overzicht;
+}
+
+/** De alertregel kent alleen de sleutel van een bestemming; een heel woord, want "aanmeld" zit ook in "aanmelding". */
+const metBestemming = ({ samenvatting, labels: { doel } }: Melding) =>
+  doel && doelnaam(doel) !== doel ? samenvatting?.replace(new RegExp(`\\b${doel}\\b`), doelnaam(doel)) : samenvatting;
+
+/**
+ * Met de naam van de organisatie in plaats van haar OIN, die een beheerder niet uit het hoofd kent, en die van de
+ * bestemming in plaats van haar sleutel. De labels blijven zoals ze zijn: daarop zoekt een beheerder in de log.
+ */
+export async function haalMeldingenMetNamen(haalNamen: HaalNamen): Promise<Meldingenoverzicht> {
+  const [overzicht, namen] = await Promise.all([haalMeldingen(), haalNamen()]);
+
+  return {
+    ...overzicht,
+    meldingen: overzicht.meldingen.map((melding) => {
+      const oin = melding.labels.magazijn;
+      const magazijnnaam = oin ? namen[oin] : undefined;
+
+      const samenvatting = metBestemming(melding);
+
+      if (!magazijnnaam) return { ...melding, samenvatting };
+
+      return { ...melding, magazijnnaam, samenvatting: samenvatting?.replaceAll(oin, () => magazijnnaam) };
+    }),
+  };
 }

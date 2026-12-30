@@ -77,8 +77,14 @@ export const haalAansluiting = () =>
  * De naam van de eigen organisatie; niet uit een document dat bij de controle is afgekeurd. Uit een document dat niet
  * getoetst is wel: het portaal is dan bewust zonder root gestart, en het scherm Aansluiting waarschuwt daarvoor.
  */
-export const haalOrganisatie = async () => {
-  const { verificatie, inschrijving } = await haalAansluiting();
+export const haalOrganisatie = async () => naamUit(await haalAansluiting());
 
-  return verificatie.status === "ONGELDIG" ? undefined : inschrijving?.naam;
-};
+const naamUit = ({ verificatie, inschrijving }: Aansluiting) => (verificatie.status === "ONGELDIG" ? undefined : inschrijving?.naam);
+
+/** De naam van de eigen organisatie bij haar OIN, volgens dezelfde regel als [haalOrganisatie]. */
+export async function haalEigenNaam(): Promise<Record<string, string>> {
+  const aansluiting = await haalAansluiting();
+  const naam = naamUit(aansluiting);
+
+  return naam ? { [aansluiting.oin]: naam } : {};
+}

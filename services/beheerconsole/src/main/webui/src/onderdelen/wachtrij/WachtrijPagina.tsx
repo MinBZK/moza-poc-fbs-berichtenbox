@@ -9,17 +9,13 @@ import "@nldd/design-system/spacer";
 import { useState } from "react";
 import { Bladeren } from "../../shell/Bladeren";
 import { datum } from "../../shell/datum";
+import { doelnaam } from "../../shell/bestemming";
 import { useEvent } from "../../shell/event";
 import { Oordeelbanner } from "../../shell/oordeel";
 import { useVerversen, Verversknop } from "../../shell/verversen";
 import { Voortgang } from "../../shell/Voortgang";
 import { haalAanmeldingen, type Aanmelding, type Aanmeldingenlijst, type Wachtrijstatus } from "./api";
 import { leeftijd, oordeel } from "./oordeel";
-
-const DOELEN: Record<string, string> = {
-  aanmeld: "Berichtenuitvraag",
-  notificatie: "Notificatieservice",
-};
 
 const OORZAKEN: Record<string, string> = {
   HTTP_FOUT: "De bestemming gaf een foutantwoord",
@@ -181,7 +177,7 @@ function Tabel({ status, stand }: { status: Wachtrijstatus; stand: Stand }) {
       </nldd-table-row>
       {stand.lijst.aanmeldingen.map((a) => (
         <nldd-table-row key={a.id}>
-          <nldd-text-cell row-header text={DOELEN[a.doel] ?? a.doel} supporting-text={`nummer ${a.id}`} />
+          <nldd-text-cell row-header text={doelnaam(a.doel)} supporting-text={`nummer ${a.id}`} />
           <nldd-text-cell text={datum(a.wachtSinds)} supporting-text={wachtend ? leeftijd(a.wachtSinds, new Date(stand.lijst.opgesteldOp)) : undefined} />
           <nldd-text-cell text={String(a.pogingen)} />
           <nldd-text-cell text={fouttekst(a)} supporting-text={a.httpStatus === undefined ? undefined : `HTTP-status ${a.httpStatus}`} />

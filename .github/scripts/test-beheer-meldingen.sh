@@ -324,7 +324,13 @@ muteer "4xx telt als uitval" "een magazijn dat uitvalt" berichtenuitvraag.yml 'o
 muteer "wisronde zonder geheugen" "de wisronde blijft uit" berichtenmagazijn.yml '(max_over_time(fbs_retentie_laatste_ronde_seconds{dienst="berichtenmagazijn", omgeving!~"pr-.*"}[3d]))' '(fbs_retentie_laatste_ronde_seconds{dienst="berichtenmagazijn", omgeving!~"pr-.*"})'
 muteer "elke oorzaak behalve een foutantwoord telt als certificaatfout" "een certificaatfout meldt per bestemming" berichtenmagazijn.yml 'oorzaak="tls_fout"}' 'oorzaak!="http_fout"}'
 muteer "certificaatfout dooft te snel" "een certificaatfout meldt per bestemming" berichtenmagazijn.yml 'oorzaak="tls_fout"}[15m]' 'oorzaak="tls_fout"}[5m]'
-muteer "een verwijderd bericht meldt" "een certificaatfout meldt per bestemming" berichtenmagazijn.yml ', oorzaak!="bericht_ontbreekt"}' '}'
+muteer "wachtende aanmeldingen tellen als mislukt" "de publicatie staat stil" berichtenmagazijn.yml ', status="mislukt"}) > 0' '}) > 0'
+muteer "een herstart lost mislukte aanmeldingen op" "de publicatie staat stil" berichtenmagazijn.yml 'status="mislukt"}) > 0
+        for: 0m
+        keep_firing_for: 20m' 'status="mislukt"}) > 0
+        for: 0m'
+muteer "een blijvend falende telling geeft Opgelost" "de telling faalt na een herstart" berichtenmagazijn.yml 'keep_firing_for: 20m' 'keep_firing_for: 15m'
+muteer "herstel blijft te lang gemeld" "de publicatie staat stil" berichtenmagazijn.yml 'keep_firing_for: 20m' 'keep_firing_for: 25m'
 muteer "tien weigeringen melden al" "een piek in geweigerde toegang" berichtenmagazijn.yml 'uitkomst="geweigerd"}[15m])) > 10' 'uitkomst="geweigerd"}[15m])) >= 10'
 muteer "een storing telt als afkeuring" "een piek in afkeuringen" berichtenmagazijn.yml 'ongeldige_invoer|te_groot"}[30m])) / ' 'ongeldige_invoer|te_groot|interne_fout"}[30m])) / '
 muteer "afkeuringen zonder ondergrens" "een piek in afkeuringen" berichtenmagazijn.yml '[30m])) > 20' '[30m])) > 0'

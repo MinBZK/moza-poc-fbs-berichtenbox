@@ -207,8 +207,14 @@ tests:
       # Een andere status telt niet.
       - series: 'fbs_publicatie_achterstand_oudste_seconds{dienst="berichtenmagazijn", omgeving="test", magazijn="B", status="mislukt", doel="aanmeld"}'
         values: '99999x20'
-      - series: 'fbs_publicatie_mislukt_total{dienst="berichtenmagazijn", omgeving="test", magazijn="B", doel="notificatie", oorzaak="http_fout"}'
-        values: '0 0 0 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1'
+      # Het magazijn herstart bij 30m (geen reeks, dan 0); vanaf 61m is alles hersteld.
+      - series: 'fbs_publicatie_achterstand{dienst="berichtenmagazijn", omgeving="test", magazijn="B", status="mislukt", doel="notificatie"}'
+        values: '0 0 0 1x26 stale _ 0x1 1x26 0x40'
+      # Wachten is geen mislukking.
+      - series: 'fbs_publicatie_achterstand{dienst="berichtenmagazijn", omgeving="test", magazijn="B", status="te_publiceren", doel="aanmeld"}'
+        values: '7x100'
+      - series: 'fbs_publicatie_achterstand{dienst="berichtenmagazijn", omgeving="pr-512", magazijn="B", status="mislukt", doel="notificatie"}'
+        values: '7x100'
     alert_rule_test:
       - eval_time: 3m
         alertname: MagazijnPublicatieStaatStil
@@ -217,14 +223,50 @@ tests:
         alertname: MagazijnPublicatieStaatStil
         exp_alerts:
           - exp_labels: {severity: warning, omgeving: test, magazijn: A, doel: aanmeld}
-      - eval_time: 5m
+      - eval_time: 2m
+        alertname: MagazijnPublicatieMislukt
+        exp_alerts: []
+      - eval_time: 3m
         alertname: MagazijnPublicatieMislukt
         exp_alerts:
           - exp_labels: {severity: warning, omgeving: test, magazijn: B, doel: notificatie}
-      # Vijftien minuten na de laatste mislukking telt increase(...[15m]) hem niet meer.
-      - eval_time: 20m
+      # Lang na de laatste mislukking is er nog niets hersteld.
+      - eval_time: 25m
+        alertname: MagazijnPublicatieMislukt
+        exp_alerts:
+          - exp_labels: {severity: warning, omgeving: test, magazijn: B, doel: notificatie}
+      # Een herstart van het magazijn lost niets op.
+      - eval_time: 33m
+        alertname: MagazijnPublicatieMislukt
+        exp_alerts:
+          - exp_labels: {severity: warning, omgeving: test, magazijn: B, doel: notificatie}
+      - eval_time: 79m
+        alertname: MagazijnPublicatieMislukt
+        exp_alerts:
+          - exp_labels: {severity: warning, omgeving: test, magazijn: B, doel: notificatie}
+      - eval_time: 83m
         alertname: MagazijnPublicatieMislukt
         exp_alerts: []
+
+  # Na de herstart bij 20m slaagt de telling nooit meer: er is steeds een melding die dat zegt of nog loopt.
+  - name: de telling faalt na een herstart, terwijl er mislukte aanmeldingen staan
+    interval: 1m
+    input_series:
+      - series: 'fbs_publicatie_achterstand{dienst="berichtenmagazijn", omgeving="test", magazijn="A", status="mislukt", doel="aanmeld"}'
+        values: '25x19 0x40'
+      - series: 'fbs_publicatie_achterstand_gemeten_op_seconds{dienst="berichtenmagazijn", omgeving="test", magazijn="A"}'
+        values: '0+60x19 0x40'
+      - series: 'process_uptime_seconds{dienst="berichtenmagazijn", omgeving="test", magazijn="A"}'
+        values: '0+60x19 0+60x40'
+    alert_rule_test:
+      - eval_time: 38m
+        alertname: MagazijnPublicatieMislukt
+        exp_alerts:
+          - exp_labels: {severity: warning, omgeving: test, magazijn: A, doel: aanmeld}
+      - eval_time: 38m
+        alertname: MagazijnTellingVerouderd
+        exp_alerts:
+          - exp_labels: {severity: warning, omgeving: test, magazijn: A}
 
   # A: veel en een groot deel. B: even veel, maar een klein deel. C: alles afgekeurd, maar weinig. D: precies
   # twintig. E: 21 van 41, over twee redenen. F: precies de helft, want een storing is geen afkeuring.
@@ -365,9 +407,8 @@ tests:
         alertname: MagazijnToegangGeweigerd
         exp_alerts: []
 
-  # De reeks bestaat vanaf de start op 0; de andere oorzaken bij B zijn geen certificaatfout, en een
-  # verwijderd bericht bij C is helemaal geen melding.
-  - name: een certificaatfout meldt per bestemming, naast de definitieve mislukking
+  # De reeks bestaat vanaf de start op 0; de andere oorzaken bij B en C zijn geen certificaatfout.
+  - name: een certificaatfout meldt per bestemming
     interval: 1m
     input_series:
       - series: 'fbs_publicatie_mislukt_total{dienst="berichtenmagazijn", omgeving="test", magazijn="A", doel="aanmeld", oorzaak="tls_fout"}'
@@ -388,12 +429,6 @@ tests:
         alertname: MagazijnPublicatieTlsFout
         exp_alerts:
           - exp_labels: {severity: critical, omgeving: test, magazijn: A, doel: aanmeld}
-      - eval_time: 5m
-        alertname: MagazijnPublicatieMislukt
-        exp_alerts:
-          - exp_labels: {severity: warning, omgeving: test, magazijn: A, doel: aanmeld}
-          - exp_labels: {severity: warning, omgeving: test, magazijn: B, doel: aanmeld}
-          - exp_labels: {severity: warning, omgeving: test, magazijn: B, doel: notificatie}
       - eval_time: 15m
         alertname: MagazijnPublicatieTlsFout
         exp_alerts:

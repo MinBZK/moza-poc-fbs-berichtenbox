@@ -356,7 +356,7 @@ paths:
       description: |
         `WACHTEND` geeft de aanmeldingen die gepubliceerd mogen worden en dat nog niet zijn, de
         oudste eerst. `MISLUKT` geeft de aanmeldingen die het magazijn niet opnieuw probeert, de
-        nieuwste eerst.
+        nieuwste eerst; die van een verwijderd bericht staan er niet bij.
       parameters:
         - name: status
           in: query
