@@ -1,12 +1,15 @@
 package nl.rijksoverheid.moz.fbs.beheerconsole.wachtrij
 
+import jakarta.ws.rs.Consumes
 import jakarta.ws.rs.GET
 import jakarta.ws.rs.HeaderParam
+import jakarta.ws.rs.POST
 import jakarta.ws.rs.Path
 import jakarta.ws.rs.Produces
 import jakarta.ws.rs.QueryParam
 import jakarta.ws.rs.core.HttpHeaders
 import jakarta.ws.rs.core.MediaType
+import nl.rijksoverheid.moz.fbs.beheerconsole.api.model.OpnieuwAanbiedenRequest
 import nl.rijksoverheid.moz.fbs.common.StilstandClientOpties
 import org.eclipse.microprofile.rest.client.annotation.RegisterProvider
 import org.eclipse.microprofile.rest.client.inject.RegisterRestClient
@@ -32,6 +35,17 @@ interface MagazijnClient {
         @QueryParam("page") pagina: Int,
         @QueryParam("pageSize") paginagrootte: Int,
     ): Magazijnlijst?
+
+    /** [beheerder] is het access token van wie er ingelogd is; `null` als het magazijn een lege body of een JSON-`null` stuurt. */
+    @POST
+    @Path("/aanmeldingen/_heraanbieden")
+    @Consumes(MediaType.APPLICATION_JSON)
+    @Produces(MediaType.APPLICATION_JSON)
+    fun biedOpnieuwAan(
+        @HeaderParam(HttpHeaders.AUTHORIZATION) autorisatie: String?,
+        @HeaderParam("X-Beheerder-Token") beheerder: String?,
+        verzoek: OpnieuwAanbiedenRequest,
+    ): MagazijnOpnieuwAangeboden?
 
     /** `null` als het magazijn een lege body of een JSON-`null` stuurt. */
     @GET
@@ -64,11 +78,14 @@ interface MagazijnClient {
  */
 data class Magazijnlijst(
     val aanmeldingen: List<Magazijnaanmelding?>?,
+    val bestemmingen: List<Magazijnbestemming?>?,
     val page: Int?,
     val pageSize: Int?,
     val totalElements: Long?,
     val totalPages: Long?,
 )
+
+data class Magazijnbestemming(val doel: String?, val aantal: Long?)
 
 /** [oorzaak] als tekst: een nieuwer magazijn kan een oorzaak noemen die dit portaal niet kent. */
 data class Magazijnaanmelding(
@@ -80,6 +97,9 @@ data class Magazijnaanmelding(
     val oorzaak: String?,
     val httpStatus: Int?,
 )
+
+/** Hoeveel aanmeldingen weer in de wachtrij staan. */
+data class MagazijnOpnieuwAangeboden(val aantal: Int?)
 
 /** De instellingen van het magazijn die aandacht vragen; leeg als er geen zijn. */
 data class Magazijninstellingen(val meldingen: List<Magazijninstelling?>?)

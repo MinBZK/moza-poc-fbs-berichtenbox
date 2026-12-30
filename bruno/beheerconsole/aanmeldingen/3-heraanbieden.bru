@@ -1,0 +1,33 @@
+meta {
+  name: 3. Mislukte aanmeldingen opnieuw aanbieden
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrlBeheerconsole}}/api/v1/aanmeldingen/_heraanbieden
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{toegangstoken}}
+}
+
+headers {
+  Accept: application/json
+  Origin: {{baseUrlBeheerconsole}}
+  X-Beheerportaal: scherm
+}
+
+body:json {
+  {
+    "doel": "aanmeld"
+  }
+}
+
+docs {
+  Alleen in het magazijnportaal (omgeving `magazijnportaal-a`), met de rol beheerder. Zet alle definitief
+  mislukte aanmeldingen voor deze bestemming terug in de wachtrij; nog eens versturen kan geen kwaad.
+  Zonder de headers `Origin` en `X-Beheerportaal` is het een 403.
+}

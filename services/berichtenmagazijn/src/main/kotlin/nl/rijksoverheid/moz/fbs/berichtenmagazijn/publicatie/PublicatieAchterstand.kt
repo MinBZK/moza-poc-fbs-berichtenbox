@@ -23,7 +23,8 @@ import java.util.concurrent.atomic.AtomicLong
  *
  * `te_publiceren` telt alleen aanmeldingen waarvan het publicatietijdstip voorbij is: een bericht
  * dat volgende week gepubliceerd mag worden, is geen achterstand. De leeftijd loopt vanaf het moment
- * dat de aanmelding mocht gaan, ook tijdens een retry. Voor `mislukt` is er alleen het aantal: die
+ * dat de aanmelding mocht gaan, ook tijdens een retry; na opnieuw aanbieden tot de eerste mislukte
+ * poging vanaf het nieuwe moment. Voor `mislukt` is er alleen het aantal: die
  * rijen zijn terminaal, dus een leeftijd zegt niets over nu. Is het bericht verwijderd, dan telt de
  * mislukte aanmelding niet mee: die hoeft niemand meer te herstellen.
  *
@@ -149,7 +150,7 @@ class PublicatieAchterstand(
             .createNativeQuery(
                 """
                 SELECT d.status, d.doel, COUNT(*),
-                       GREATEST(0, EXTRACT(EPOCH FROM now() - MIN(GREATEST(d.aangemaakt_op, b.publicatietijdstip))))
+                       GREATEST(0, EXTRACT(EPOCH FROM now() - MIN($MOCHT_SINDS)))
                 FROM publicatie_deliveries d
                 JOIN berichten b ON b.id = d.bericht_db_id
                 WHERE (d.status = 'MISLUKT' AND b.verwijderd_op IS NULL)
@@ -190,10 +191,18 @@ class PublicatieAchterstand(
 
     private data class Sleutel(val status: DeliveryStatus, val doel: String)
 
-    private companion object {
-        val GETELD = listOf(DeliveryStatus.TE_PUBLICEREN, DeliveryStatus.MISLUKT)
+    companion object {
+        /**
+         * Vanaf wanneer aanmelding `d` van bericht `b` weg mocht. Opnieuw aangeboden aanmeldingen tellen vanaf hun
+         * nieuwe beurt, anders lijkt de publicatie na elke grote storing stil te staan; mislukt die beurt, dan telt
+         * de hele wachttijd weer.
+         */
+        internal const val MOCHT_SINDS =
+            "GREATEST(d.aangemaakt_op, b.publicatietijdstip, CASE WHEN d.pogingen = 0 THEN LEAST(d.volgende_poging, now()) END)"
+
+        private val GETELD = listOf(DeliveryStatus.TE_PUBLICEREN, DeliveryStatus.MISLUKT)
 
         /** Prometheus plakt de eenheid achter de naam: `..._oudste_seconds`. */
-        const val SECONDEN = "seconds"
+        private const val SECONDEN = "seconds"
     }
 }

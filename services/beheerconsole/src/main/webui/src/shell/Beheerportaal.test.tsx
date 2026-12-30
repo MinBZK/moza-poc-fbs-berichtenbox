@@ -4,7 +4,8 @@ import { expect, test, vi } from "vitest";
 import type { Portaal } from "../portalen/portaal";
 import { meld, toon } from "../test/scherm";
 import { Beheerportaal } from "./Beheerportaal";
-import type { Ik } from "./ik";
+import type { Ik, Rol } from "./ik";
+import { useHeeftRol } from "./portaalgegevens";
 
 const OIN = "00000001823288444000";
 
@@ -150,4 +151,20 @@ test("een ander scherm begint bovenaan met de focus op zijn kop; bij terug versc
   expect(scherm.querySelector("h1")?.textContent).toBe("lijst");
   expect(document.activeElement).toBe(scherm.querySelector("h1"));
   expect(scrol).toHaveBeenCalledTimes(2);
+});
+
+const AlleenBeheerder = () => <p>{useHeeftRol("beheerder") ? "met knop" : "zonder knop"}</p>;
+
+test.each<[Rol[], string]>([
+  [["meekijker"], "zonder knop"],
+  [["meekijker", "beheerder"], "met knop"],
+])("een scherm weet of de gebruiker met de rollen %j iets mag veranderen", async (rollen, verwacht) => {
+  const onderdelen = [{ naam: "proef", schermen: [{ pad: "/", rol: "meekijker" as const, menutekst: "Start", inhoud: <AlleenBeheerder /> }] }];
+  const scherm = await open({ onderdelen }, "/", { rollen });
+
+  expect(scherm.textContent).toContain(verwacht);
+});
+
+test("zonder bekende rollen mag de gebruiker niets veranderen", async () => {
+  expect((await toon(<AlleenBeheerder />)).textContent).toBe("zonder knop");
 });

@@ -12,32 +12,36 @@ import jakarta.enterprise.event.Observes
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.beheerportaal.model.Aanlevering
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.beheerportaal.model.Aanmelding
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.beheerportaal.model.Aanmeldingenlijst
+import nl.rijksoverheid.moz.fbs.berichtenmagazijn.beheerportaal.model.Bestemming
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.beheerportaal.model.Handeling
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.beheerportaal.model.Handelingenlijst
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.beheerportaal.model.Instelling
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.beheerportaal.model.Instellingenlijst
+import nl.rijksoverheid.moz.fbs.berichtenmagazijn.beheerportaal.model.OpnieuwAangeboden
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.handelingen.Beheerder
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.handelingen.Beheerderscontrole
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.handelingen.Beheerhandeling
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.handelingen.BeheerhandelingOpslag
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.handelingen.Beheerrol
+import nl.rijksoverheid.moz.fbs.berichtenmagazijn.publicatie.Publicatiedoel
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.publicatie.Wachtrij
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.publicatie.Wachtrijstatus
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.publicatie.WachtendeAanmelding
 import nl.rijksoverheid.moz.fbs.common.SecurityHeaders
 import nl.rijksoverheid.moz.fbs.common.exception.Foutcode
 import nl.rijksoverheid.moz.fbs.common.exception.Problem
+import nl.rijksoverheid.moz.fbs.kern.exception.DomainValidationException
 import nl.rijksoverheid.moz.fbs.kern.exception.Foutspoor
 import org.eclipse.microprofile.config.inject.ConfigProperty
 import org.jboss.logging.Logger
+import java.io.IOException
 import java.net.URI
 import java.util.UUID
 
 /**
  * De beheerportaal-API van het magazijn, onder `<root>/beheerportaal/v1/` op de beheerpoort. Wat hij
  * laat lezen, bevat geen gegevens van ontvangers: het filter dat elk verzoek in het logboek zet, draait
- * op deze poort niet. De ene route die iets verandert, met de hand aanleveren, legt haar verwerking zelf
- * in het logboek vast.
+ * op deze poort niet. Met de hand aanleveren verwerkt die wel, en legt dat zelf in het logboek vast.
  *
  * De beheerpoort kent alleen Vert.x-routes, dus wat JAX-RS op de applicatiepoort doet, staat hier:
  * security-headers, `API-Version`, validatie van de invoer en fouten als problem+json. Het contract
@@ -69,6 +73,7 @@ class BeheerportaalRoutes(
 
         router.route("$basis/*").handler(::zetHeaders).failureHandler(::teGroot)
         route(beheer, HttpMethod.GET, "aanmeldingen", ::aanmeldingen)
+        route(beheer, HttpMethod.POST, "aanmeldingen/_heraanbieden", ::opnieuwAanbieden)
         route(beheer, HttpMethod.GET, "instellingen", ::instellingen)
         route(beheer, HttpMethod.GET, "handelingen", ::handelingen)
         route(beheer, HttpMethod.POST, "aanleveringen", ::aanlevering)
@@ -102,6 +107,7 @@ class BeheerportaalRoutes(
             context,
             Aanmeldingenlijst()
                 .aanmeldingen(gelezen.aanmeldingen.map { it.naarModel() })
+                .bestemmingen(gelezen.perDoel.map { Bestemming().doel(it.doel).aantal(it.aantal) })
                 .page(pagina)
                 .pageSize(grootte)
                 .totalElements(gelezen.totaal)
@@ -128,15 +134,7 @@ class BeheerportaalRoutes(
     }
 
     private fun aanlevering(context: RoutingContext) {
-        val beheerder = beheerder(context, setOf(Beheerrol.BEHEERDER), "Hiervoor is de rol beheerder nodig") ?: return
-
-        val mediatype = context.request().getHeader(HttpHeaders.CONTENT_TYPE)?.substringBefore(';')?.trim()
-
-        if (!mediatype.equals("application/json", ignoreCase = true)) {
-            probleem(context, UNSUPPORTED_MEDIA_TYPE, "Unsupported Media Type", "De body is geen application/json")
-
-            return
-        }
+        val beheerder = beheerderMetJson(context) ?: return
 
         val bericht = try {
             metDeHand.leverAan(beheerder, context.body().buffer()?.bytes ?: ByteArray(0))
@@ -152,13 +150,52 @@ class BeheerportaalRoutes(
         schrijf(context, CREATED, JSON, Aanlevering().berichtId(bericht.berichtId).publicatietijdstip(bericht.publicatietijdstip))
     }
 
+    private fun opnieuwAanbieden(context: RoutingContext) {
+        val beheerder = beheerderMetJson(context) ?: return
+        val doel = doel(context)
+
+        if (doel == null || !wachtrij.kent(doel)) {
+            probleem(context, BAD_REQUEST, "Bad Request", "doel is verplicht en is een bestemming van dit magazijn")
+
+            return
+        }
+
+        antwoord(context, OpnieuwAangeboden().aantal(wachtrij.biedOpnieuwAan(beheerder, doel)))
+    }
+
+    private fun doel(context: RoutingContext): Publicatiedoel? = try {
+        json.readTree(context.body().buffer()?.bytes ?: ByteArray(0)).path("doel").textValue()?.let(::Publicatiedoel)
+    } catch (@Suppress("SwallowedException") ex: IOException) {
+        // Een fout van de aanroeper, geen storing; de melding van Jackson citeert de invoer.
+        null
+    } catch (@Suppress("SwallowedException") ex: DomainValidationException) {
+        null
+    }
+
+    /** De beheerder achter een verzoek met JSON dat iets verandert; `null` als dat niet klopt, en dan is het antwoord al gegeven. */
+    private fun beheerderMetJson(context: RoutingContext): Beheerder? {
+        val beheerder = beheerder(context, setOf(Beheerrol.BEHEERDER), "Hiervoor is de rol beheerder nodig") ?: return null
+        val mediatype = context.request().getHeader(HttpHeaders.CONTENT_TYPE)?.substringBefore(';')?.trim()
+
+        if (mediatype.equals("application/json", ignoreCase = true)) return beheerder
+
+        probleem(context, UNSUPPORTED_MEDIA_TYPE, "Unsupported Media Type", "De body is geen application/json")
+
+        return null
+    }
+
     /** De beheerder achter het verzoek; `null` zonder een van de [rollen], en dan is het antwoord al gegeven. */
     private fun beheerder(context: RoutingContext, rollen: Set<Beheerrol>, weigering: String): Beheerder? {
-        val beheerder = beheerders.stelVast(context.request().getHeader(BEHEERDER_TOKEN))?.takeIf { b -> b.rollen.any { it in rollen } }
+        val beheerder = beheerders.stelVast(context.request().getHeader(BEHEERDER_TOKEN))
 
-        if (beheerder == null) probleem(context, FORBIDDEN, "Forbidden", weigering)
+        if (beheerder != null && beheerder.rollen.any { it in rollen }) return beheerder
 
-        return beheerder
+        // Het portaal laat zo'n verzoek zelf al niet door, dus dit is iemand die de poort rechtstreeks aanroept.
+        if (beheerder != null) log.warnf("Beheerder %s heeft geen van de rollen %s: verzoek geweigerd", beheerder.sub, rollen)
+
+        probleem(context, FORBIDDEN, "Forbidden", weigering)
+
+        return null
     }
 
     /** Quarkus leest de body vóór de routes, en breekt af zodra hij te groot is; [zetHeaders] draait dan niet. */

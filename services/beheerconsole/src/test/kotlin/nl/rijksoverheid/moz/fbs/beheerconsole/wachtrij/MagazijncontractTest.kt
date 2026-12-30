@@ -49,10 +49,17 @@ class MagazijncontractTest {
         assertFalse(rapport.hasErrors(), rapport.messages.toString())
     }
 
+    @Test
+    fun `het nagebootste antwoord op het opnieuw aanbieden volgt de spec van het magazijn`() {
+        val rapport = validator().validateResponse(NagebootstMagazijn.OPNIEUW, Request.Method.POST, respons(Magazijnantwoorden.OPNIEUW_AANGEBODEN))
+
+        assertFalse(rapport.hasErrors(), rapport.messages.toString())
+    }
+
     // Het portaal geeft het verzoek ongewijzigd door, dus de twee schema's horen gelijk te zijn.
     @ParameterizedTest
-    @ValueSource(strings = ["AanleveringRequest", "Ontvanger", "Bijlage", "Aanlevering"])
-    fun `het portaal en het magazijn vragen hetzelfde bij het aanleveren`(schema: String) {
+    @ValueSource(strings = ["AanleveringRequest", "Ontvanger", "Bijlage", "Aanlevering", "OpnieuwAanbiedenRequest", "OpnieuwAangeboden"])
+    fun `het portaal en het magazijn vragen hetzelfde bij een handeling`(schema: String) {
         val bijMagazijn = magazijn.at("/components/schemas/$schema")
         val bijPortaal = portaal.at("/components/schemas/$schema").deepCopy<ObjectNode>().apply { remove("x-beheerportaal") }
 
@@ -114,7 +121,7 @@ class MagazijncontractTest {
     private fun validator() = OpenApiInteractionValidator.createForInlineApiSpecification(Files.readString(SPEC_MAGAZIJN)).build()
 
     private fun respons(body: String, status: Int = 200) =
-        SimpleResponse.Builder.status(status).withContentType("application/json").withHeader("API-Version", "0.4.0").withBody(body).build()
+        SimpleResponse.Builder.status(status).withContentType("application/json").withHeader("API-Version", magazijn.at("/info/version").textValue()).withBody(body).build()
 
     private fun oorzaken(spec: JsonNode): List<String> =
         spec.at("/components/schemas/Aanmelding/properties/oorzaak/enum").map(JsonNode::textValue)

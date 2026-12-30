@@ -9,6 +9,7 @@ const lijst = (pagina: number, totaal: number, extra: object = {}) => {
   const van = pagina * 20;
 
   return {
+    bestemmingen: totaal > 0 ? [{ doel: "aanmeld", aantal: totaal }] : [],
     aanmeldingen: Array.from({ length: Math.max(0, Math.min(20, totaal - van)) }, (_, i) => ({
       id: van + i + 1,
       doel: "aanmeld",

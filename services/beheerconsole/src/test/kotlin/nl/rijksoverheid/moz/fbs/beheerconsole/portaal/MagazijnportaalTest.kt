@@ -147,7 +147,7 @@ class MagazijnportaalTest {
     fun `de spec beschrijft alleen dit portaal`() {
         val spec = Specboom.gepubliceerd()
 
-        assertEquals(setOf("/aanleveringen", "/aanmeldingen", "/aansluiting", "/afhankelijkheden", "/certificaten", "/contracten", "/handelingen", "/ik", "/instellingen", "/meldingen", "/openapi.json", "/wissen"), spec.paden)
+        assertEquals(setOf("/aanleveringen", "/aanmeldingen", "/aanmeldingen/_heraanbieden", "/aansluiting", "/afhankelijkheden", "/certificaten", "/contracten", "/handelingen", "/ik", "/instellingen", "/meldingen", "/openapi.json", "/wissen"), spec.paden)
         assertEquals(setOf("Aanleveringen", "Aanmeldingen", "Aansluiting", "Afhankelijkheden", "Certificaten", "Contracten", "Handelingen", "Ik", "Instellingen", "Meldingen", "Specificatie", "Wissen"), spec.tags)
         assertTrue(spec.componenten.none { "Stelsel" in it }, spec.componenten.toString())
         assertTrue("schemas/Aanmeldingenlijst" in spec.componenten)

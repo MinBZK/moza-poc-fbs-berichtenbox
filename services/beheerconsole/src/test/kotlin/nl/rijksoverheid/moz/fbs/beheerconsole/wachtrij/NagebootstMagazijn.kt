@@ -22,6 +22,8 @@ class NagebootstMagazijn : QuarkusTestResourceLifecycleManager {
 
         const val PAD = "/q/beheerportaal/v1/aanmeldingen"
 
+        const val OPNIEUW = "$PAD/_heraanbieden"
+
         const val INSTELLINGEN = "/q/beheerportaal/v1/instellingen"
 
         const val HANDELINGEN = "/q/beheerportaal/v1/handelingen"
@@ -73,14 +75,16 @@ object Magazijnantwoorden {
 
     const val AANGELEVERD = """{"berichtId":"9e7f2c34-3b0a-4a4e-8f60-1f0f4f3f1a11","publicatietijdstip":"2026-12-24T09:00:00Z"}"""
 
-    const val LEEG = """{"aanmeldingen":[],"page":0,"pageSize":20,"totalElements":0,"totalPages":0}"""
+    const val OPNIEUW_AANGEBODEN = """{"aantal":12}"""
+
+    const val LEEG = """{"aanmeldingen":[],"bestemmingen":[],"page":0,"pageSize":20,"totalElements":0,"totalPages":0}"""
 
     const val EEN = """{"aanmeldingen":[
         {"id":7,"doel":"aanmeld","wachtSinds":"2026-12-23T09:00:00Z","pogingen":0,"volgendePoging":"2026-12-23T09:00:00Z"}
-      ],"page":0,"pageSize":20,"totalElements":1,"totalPages":1}"""
+      ],"bestemmingen":[{"doel":"aanmeld","aantal":1}],"page":0,"pageSize":20,"totalElements":1,"totalPages":1}"""
 
     const val MEER = """{"aanmeldingen":[
         {"id":11,"doel":"notificatie","wachtSinds":"2026-12-23T10:00:00+01:00","pogingen":3,"volgendePoging":"2026-12-23T11:00:00Z","oorzaak":"HTTP_FOUT","httpStatus":503},
         {"id":12,"doel":"aanmeld","wachtSinds":"2026-12-23T09:30:00Z","pogingen":1,"volgendePoging":"2026-12-23T11:30:00Z","oorzaak":"TIMEOUT"}
-      ],"page":2,"pageSize":2,"totalElements":7,"totalPages":4}"""
+      ],"bestemmingen":[{"doel":"aanmeld","aantal":2},{"doel":"notificatie","aantal":5}],"page":2,"pageSize":2,"totalElements":7,"totalPages":4}"""
 }

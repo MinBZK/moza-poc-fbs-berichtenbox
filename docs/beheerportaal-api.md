@@ -232,12 +232,13 @@ dezelfde vragen, #1472 en #1473.
 | Dienst | Route | Doet |
 |---|---|---|
 | Magazijn | `GET /q/beheerportaal/v1/aanmeldingen` | De wachtende en definitief mislukte aanmeldingen (#1803) |
+| Magazijn | `POST /q/beheerportaal/v1/aanmeldingen/_heraanbieden` | Zet de definitief mislukte aanmeldingen voor één bestemming terug in de wachtrij (#1803); alleen met de rol beheerder |
 | Magazijn | `GET /q/beheerportaal/v1/instellingen` | De beveiligingen die uit staan en de instellingen die ontbreken, zonder waarden (#1802) |
 | Magazijn | `GET /q/beheerportaal/v1/handelingen` | Wie welke beheerhandeling deed (#1799); alleen met de rol beheerder of logboekinzage |
 | Magazijn | `POST /q/beheerportaal/v1/aanleveringen` | Levert met de hand een bericht aan (#1916); alleen met de rol beheerder |
 
-Het magazijnportaal toont de eerste route onder *Wachtrij* en de tweede onder *Aansluiting*; de andere
-twee horen bij *Handelingen* en *Bericht aanleveren*. Zijn backend leest de eerste twee met hetzelfde token en geeft de schermen een eigen `GET /api/v1/aanmeldingen` en
+Het magazijnportaal toont de eerste twee routes onder *Wachtrij* en de instellingen onder *Aansluiting*; de andere
+twee horen bij *Handelingen* en *Bericht aanleveren*. Zijn backend leest de aanmeldingen en de instellingen met hetzelfde token en geeft de schermen een eigen `GET /api/v1/aanmeldingen` en
 `GET /api/v1/instellingen`, met de rol meekijker; `MagazijncontractTest` in de beheerconsole houdt het
 portaal aan de spec van het magazijn.
 
@@ -285,6 +286,25 @@ door; het magazijn doet de rest, met dezelfde code als de aanlever-API (`Bericht
   handeling doen met de sessie van een beheerder. Een ingress moet `Host` daarom ongewijzigd doorgeven.
 - **Transport.** Met `FBS_BEHEERPOORT_TLS=podnetwerk` gaan de ontvanger (ook een BSN) en de berichttekst zonder TLS
   over het netwerk tussen de pods. Voor een omgeving met echte berichten hoort de beheerpoort op `app` te staan.
+
+## Opnieuw aanbieden
+
+`POST /q/beheerportaal/v1/aanmeldingen/_heraanbieden` geeft alle definitief mislukte aanmeldingen voor één
+bestemming een nieuwe reeks pogingen.
+
+- **Per bestemming**, niet per aanmelding: na een storing bij een bestemming staan er vaak veel, en de melding
+  `MagazijnPublicatieMislukt` telt ook per bestemming.
+- **Idempotent.** Alleen wat op dat moment definitief mislukt is, verandert. Een bestemming die een aanmelding toch al
+  had, kan haar herkennen aan hetzelfde `id` van het CloudEvent.
+- **In porties** van een halve pollronde. De poller neemt wie het eerst aan de beurt was, over alle bestemmingen heen;
+  tegelijk zouden ze na een grote storing elk nieuw bericht ophouden. De wachttijd telt vanaf de nieuwe beurt, dus een
+  grote groep laat `MagazijnPublicatieStaatStil` niet afgaan zolang het afleveren lukt.
+- **Alleen een bestemming die het magazijn kent**: uit de instellingen, of van een aanmelding die er nog staat. Iets
+  anders is een `400`, zodat er geen vrije tekst in het spoor komt.
+- **Niet voor verwijderde berichten.** Die aanmeldingen blijven staan.
+- **Geen regel in het Logboek Dataverwerkingen** voor de handeling zelf: ze leest niets van het bericht of de
+  ontvanger. Elke leverpoging daarna legt het magazijn vast zoals altijd. In het spoor van beheerhandelingen staan
+  het aantal en de bestemming; slaagt het niet, dan alleen de bestemming.
 
 ## Besluit: het magazijnportaal leest de contracten rechtstreeks bij de FSC-manager
 

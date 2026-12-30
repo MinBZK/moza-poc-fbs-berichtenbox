@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: FBS Berichtenmagazijn Beheerportaal-API
-  version: 0.4.0
+  version: 0.5.0
   description: |
     Wat het magazijnportaal bij het berichtenmagazijn leest en doet. De API staat op de beheerpoort, zonder
     publiek adres, en eist een eigen bearer-token.
@@ -9,8 +9,9 @@ info:
     Geen antwoord bevat gegevens van ontvangers, of iets uit de inhoud van een bericht. Het spoor van
     beheerhandelingen noemt wel het pseudoniem van een beheerder.
 
-    Eén pad verandert iets: `POST /aanleveringen`. Dat verzoek bevat de ontvanger, en het magazijn legt de
-    verwerking vast in het Logboek Dataverwerkingen, zoals bij de Aanlever API.
+    Twee paden veranderen iets. `POST /aanmeldingen/_heraanbieden` bevat geen gegevens van een
+    ontvanger. `POST /aanleveringen` wel, en het magazijn legt die verwerking vast in het Logboek
+    Dataverwerkingen, zoals bij de Aanlever API.
 
     ## Foutcodes
 
@@ -110,6 +111,87 @@ paths:
                 $ref: '#/components/schemas/Problem'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '500':
+          description: Onverwachte fout; `instance` draagt de correlatie-id
+          headers:
+            API-Version:
+              $ref: '#/components/headers/API-Version'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /aanmeldingen/_heraanbieden:
+    post:
+      operationId: postAanmeldingenHeraanbieden
+      tags: [Aanmeldingen]
+      summary: Definitief mislukte aanmeldingen opnieuw aanbieden
+      description: |
+        Zet alle definitief mislukte aanmeldingen voor één bestemming terug in de wachtrij, met een nieuwe
+        reeks pogingen. Die van een verwijderd bericht blijven staan. Voor een beheerder met de rol beheerder
+        bij dit magazijn; de handeling komt in het spoor van beheerhandelingen.
+
+        Idempotent: nog eens hetzelfde verzoek raakt alleen wat sindsdien opnieuw definitief mislukte.
+      parameters:
+        - name: X-Beheerder-Token
+          in: header
+          required: true
+          description: Het access token van de ingelogde beheerder, uitgegeven aan de client van het portaal
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OpnieuwAanbiedenRequest'
+      responses:
+        '200':
+          description: De aanmeldingen staan weer in de wachtrij
+          headers:
+            API-Version:
+              $ref: '#/components/headers/API-Version'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OpnieuwAangeboden'
+        '400':
+          description: De bestemming ontbreekt, is ongeldig of bestaat niet bij dit magazijn
+          headers:
+            API-Version:
+              $ref: '#/components/headers/API-Version'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: De beheerder is niet vast te stellen, of heeft de rol niet
+          headers:
+            API-Version:
+              $ref: '#/components/headers/API-Version'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '413':
+          description: Het hele verzoek is groter dan 40 MiB
+          headers:
+            API-Version:
+              $ref: '#/components/headers/API-Version'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '415':
+          description: De body is geen JSON
+          headers:
+            API-Version:
+              $ref: '#/components/headers/API-Version'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
         '500':
           description: Onverwachte fout; `instance` draagt de correlatie-id
           headers:
@@ -370,12 +452,18 @@ components:
   schemas:
     Aanmeldingenlijst:
       type: object
-      required: [aanmeldingen, page, pageSize, totalElements, totalPages]
+      required: [aanmeldingen, bestemmingen, page, pageSize, totalElements, totalPages]
       properties:
         aanmeldingen:
           type: array
           items:
             $ref: '#/components/schemas/Aanmelding'
+        bestemmingen:
+          type: array
+          description: |
+            Hoeveel aanmeldingen met de gevraagde status er per bestemming zijn, over alle pagina's.
+          items:
+            $ref: '#/components/schemas/Bestemming'
         page:
           type: integer
         pageSize:
@@ -401,11 +489,12 @@ components:
         wachtSinds:
           type: string
           format: date-time
-          description: Vanaf wanneer de aanmelding gepubliceerd mocht worden
+          description: |
+            Vanaf wanneer de aanmelding weg mocht. Na opnieuw aanbieden is dat haar nieuwe beurt, tot die mislukt.
         pogingen:
           type: integer
           minimum: 0
-          description: Aantal mislukte pogingen
+          description: Aantal mislukte pogingen, na opnieuw aanbieden weer vanaf 0
         volgendePoging:
           type: string
           format: date-time
@@ -415,7 +504,7 @@ components:
         oorzaak:
           type: string
           description: |
-            Waarom de laatste poging mislukte. Ontbreekt zonder mislukte poging, en als de poging
+            Waarom de laatste poging mislukte; na opnieuw aanbieden blijft dat staan tot de volgende. Ontbreekt zonder mislukte poging, en als de poging
             mislukte voordat het magazijn de oorzaak vastlegde.
           enum:
             - HTTP_FOUT
@@ -431,6 +520,35 @@ components:
           type: integer
           description: De HTTP-status van het laatste antwoord; alleen bij `HTTP_FOUT`
           example: 503
+    Bestemming:
+      type: object
+      required: [doel, aantal]
+      properties:
+        doel:
+          type: string
+          description: De bestemming zoals het magazijn hem kent
+          example: notificatie
+        aantal:
+          type: integer
+          format: int64
+          minimum: 1
+    OpnieuwAanbiedenRequest:
+      type: object
+      required: [doel]
+      properties:
+        doel:
+          type: string
+          pattern: '^[a-z][a-z0-9-]{0,63}$'
+          description: De bestemming, zoals `doel` in de wachtrij
+          example: aanmeld
+    OpnieuwAangeboden:
+      type: object
+      required: [aantal]
+      properties:
+        aantal:
+          type: integer
+          minimum: 0
+          description: Hoeveel aanmeldingen weer in de wachtrij staan; `0` als er geen definitief mislukt waren
     Instellingenlijst:
       type: object
       required: [meldingen]
@@ -497,12 +615,13 @@ components:
           example: 6f9c2d1e-0b7a-4a53-9a0e-3a1f5c8e2b44
         soort:
           type: string
-          enum: [BERICHT_AANGELEVERD]
+          enum: [BERICHT_AANGELEVERD, AANMELDINGEN_OPNIEUW_AANGEBODEN]
         betreft:
           type: string
           description: |
-            Wat er veranderde, zoals een bericht-id; nooit een gegeven van een ontvanger. Ontbreekt als
-            de handeling mislukte of niet is afgerond.
+            Wat er veranderde: een bericht-id, of hoeveel aanmeldingen voor welke bestemming. Nooit een
+            gegeven van een ontvanger. Slaagde de handeling niet, dan hooguit wat vooraf bekend was, zoals de
+            bestemming.
         uitkomst:
           type: string
           description: |

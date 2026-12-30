@@ -151,8 +151,12 @@ per status en bestemming, en de leeftijd van de oudste aanmelding die al had mog
   bijvoorbeeld na een handmatige wijziging in de database. Het magazijn heeft dan niets verstuurd en
   gaat door met de rest van de wachtrij. De log noemt vlak ervoor welke rij het is (`Outbox-rij
   niet-conform` of `DB-rij corrupt of niet-conform`), zonder de waarden.
-  Na herstel van de bestemming, of van de rij, gaat een aanmelding opnieuw met `UPDATE
-  publicatie_deliveries SET status = 'TE_PUBLICEREN', pogingen = 0, volgende_poging = now() WHERE id =
+  Na herstel van de bestemming biedt een beheerder de aanmeldingen in het beheerportaal opnieuw aan:
+  *Wachtrij*, *Definitief mislukt*, en dan de knop voor die bestemming. Dat geldt voor alle mislukte
+  aanmeldingen voor die bestemming, en komt in het spoor van beheerhandelingen. Zijn het er veel, dan
+  gaan ze in porties van een halve pollronde (`magazijn.publicatie.batch-grootte`, standaard dus 25 per
+  minuut), zodat nieuwe berichten er tussendoor kunnen. Zonder portaal, of
+  voor één aanmelding, kan het in de database: `UPDATE publicatie_deliveries SET status = 'TE_PUBLICEREN', pogingen = 0, volgende_poging = now() WHERE id =
   <nummer> AND status = 'MISLUKT'`. Zonder die laatste voorwaarde gaat bij een verkeerd nummer een al
   gepubliceerde aanmelding nog eens de deur uit. De ontvanger kan door het opnieuw aanbieden alsnog een
   melding krijgen over een ouder bericht. Wil je dat niet, dan loopt `MagazijnPublicatieMislukt` door
@@ -161,7 +165,10 @@ per status en bestemming, en de leeftijd van de oudste aanmelding die al had mog
   stil. In het beheerportaal blijft de melding staan, want Alertmanager stuurt tijdens een silence niets
   door.
   Forensisch onderzoek vereist behoud: de opschoner verwijdert deze rijen niet. Ze verdwijnen pas
-  met het bericht zelf, als de retentie dat definitief wist (de FK cascadeert).
+  met het bericht zelf, als de retentie dat definitief wist (de FK cascadeert). Bied je ze opnieuw aan, dan
+  vervalt dat: na een geslaagde poging zijn `laatste_fout`, `laatste_oorzaak` en `laatste_http_status`
+  gewist, en ruimt de opschoner de rij na dertig dagen op. Stel `laatste_fout` vooraf veilig als je hem nog
+  nodig hebt.
 * **`status = GEPUBLICEERD` ouder dan retentie-interval**: `PublicatieDeliveriesOpschoner`
   ruimt deze elke `magazijn.publicatie.opschonen.interval`. Bij DB-uitval
   ziet de operator `ERROR Outbox-opschoning faalde (persistence|transactie)
@@ -434,7 +441,9 @@ magazijn zegt `Beheerder niet vastgesteld` waarom een token niet telde. Staat er
 `BEHEERHANDELING_NIET_AFGEROND`, dan bleef de uitkomst van een handeling in het spoor op "niet bekend"
 staan. De regel noemt het nummer van de handeling. Staat de echte uitkomst erbij, dan geldt die. Staat er
 "niet zeker", dan bevestigde de database de opslag niet: zoek in het magazijn of het bericht er staat voordat
-iemand het opnieuw aanlevert. Het `berichtId` staat in de regel `LDV_OPSLAG_ONZEKER` vlak ervoor.
+iemand het opnieuw aanlevert. Het `berichtId` staat in de regel `LDV_OPSLAG_ONZEKER` vlak ervoor. Dat geldt
+voor een aanlevering (`BERICHT_AANGELEVERD`). Bij `AANMELDINGEN_OPNIEUW_AANGEBODEN` kan de beheerder het zonder
+risico nog eens doen; welke bestemming het was, staat bij *Handelingen*.
 
 Onder *Aansluiting* toont het portaal de instellingen die aandacht vragen. Elke melding draagt het token
 waarmee het magazijn haar bij de start logt:
@@ -535,7 +544,7 @@ silence. Drempels en de reden ervoor:
 | `MagazijnKoppelingStuk` | critical | Zelfde, maar de oorzaak ligt waarschijnlijk aan onze kant: adres, certificaat, FSC-contract of eigen outway. Een aanmelding mislukt meteen definitief na een 3xx of 4xx, een TLS-fout, een configuratiefout of een bericht dat niet op te bouwen is, en anders na enkele pogingen | Kijk in het dashboard naar de oorzaak. `fsc_fout`: zoek `FSC-foutcode` of `Bericht-publicatie definitief mislukt` in de log en controleer grant-hash, contract en outway; `SERVER_ERROR`, `TRANSACTION_LOG_WRITE_ERROR`, `ERROR_WHILE_AUTHORIZING_REQUEST` en `UNABLE_TO_GET_TOKEN_FOR_GRANT_HASH` kunnen ook van de inway of manager van de ander komen. `http_fout`: adres en toegang. `netwerkfout`: de eigen outway is niet bereikbaar. `tls_fout`: het certificaat van de andere kant (verlopen, verkeerde naam) of onze trust-store. `onverwacht`: een fout in onze eigen code, meld het met de logregel bij het ontwikkelteam. `configuratiefout`: de reden staat in de log bij `categorie=ConfiguratieFout` |
 | `MagazijnToegangGeweigerd` | warning | Zo'n tien keer of vaker in een kwartier vroeg iemand een bericht op, of wijzigde of verwijderde het, dat van een andere ontvanger is: misbruik, of een afnemer die de verkeerde ontvanger meestuurt. Deze melding ziet niet alles: een onbekend bericht-id geeft een `404` en telt niet mee, en wie de ontvanger van een ander opgeeft, krijgt diens berichten zonder weigering | Zoek `Autorisatie geweigerd` in de log (`berichtId`, type ontvanger en `[trace_id:span_id]`). Welke afnemer het was, zoek je op tijdstip in het transactielog van de FSC-inway; verkeer dat niet via de inway kwam, staat daar niet in. Is ook de opgegeven ontvanger nodig, laat dan iemand met inzage in het logboek de regel opzoeken en alleen melden of het steeds dezelfde is. `trace_id` en `span_id` wijzen samen één regel aan; de `trace_id` alleen kan bij meer verzoeken horen, want de aanroeper kan hem meesturen. Meldt het zich vlak na een uitrol van een afnemer, denk dan eerst aan een fout daar |
 | `MagazijnPublicatieStaatStil` | warning | Een aanmelding wacht al meer dan een kwartier op publicatie | Meestal de bestemming: kijk naar de afleverpogingen per uitkomst; zie [Outbox-monitoring](#outbox-monitoring) |
-| `MagazijnPublicatieMislukt` | warning | Er staan definitief mislukte aanmeldingen; het magazijn probeert ze niet opnieuw. Die van een verwijderd bericht tellen niet mee. Bij `notificatie` krijgt de ontvanger geen melding, bij `aanmeld` ziet hij het bericht pas bij zijn volgende ophaalronde. De melding stopt twintig minuten nadat er geen meer staan. Ze stopt ook als het magazijn zo lang niets meet; dat is geen herstel, en dan gaat `MagazijnVerdwenen` of `MagazijnTellingVerouderd` af | Zoek `Bericht-publicatie definitief mislukt` in de log (met `berichtId`, `doel` en `reden`) en herstel de bestemming. Wat de bestemming antwoordde, staat alleen in `laatste_fout`. Bied de aanmeldingen daarna opnieuw aan ([Outbox-monitoring](#outbox-monitoring)) |
+| `MagazijnPublicatieMislukt` | warning | Er staan definitief mislukte aanmeldingen; het magazijn probeert ze niet opnieuw. Die van een verwijderd bericht tellen niet mee. Bij `notificatie` krijgt de ontvanger geen melding, bij `aanmeld` ziet hij het bericht pas bij zijn volgende ophaalronde. De melding stopt twintig minuten nadat er geen meer staan. Ze stopt ook als het magazijn zo lang niets meet; dat is geen herstel, en dan gaat `MagazijnVerdwenen` of `MagazijnTellingVerouderd` af | Zoek `Bericht-publicatie definitief mislukt` in de log (met `berichtId`, `doel` en `reden`) en herstel de bestemming. Wat de bestemming antwoordde, staat alleen in `laatste_fout`. Bied de aanmeldingen daarna opnieuw aan, in het beheerportaal onder *Wachtrij* ([Outbox-monitoring](#outbox-monitoring)) |
 | `MagazijnPublicatieTlsFout` | critical | De TLS-handshake met een bestemming faalt. Zo'n aanmelding krijgt geen retry: elke nieuwe aanmelding naar die bestemming mislukt meteen definitief (`MagazijnPublicatieMislukt` gaat ook af) | Zoek `TLS-handshake faalt bij downstream-aflevering` in de log; controleer het certificaat van de bestemming (verlopen, verkeerde naam) en de trust-store van het magazijn. Lost de melding vanzelf op, dan is dat nog geen herstel: misschien was er een kwartier geen aanmelding |
 | `MagazijnOpschonenFaalt` | warning | De laatste ronde van het opschonen van de outbox mislukte; oude, gepubliceerde aanmeldingen blijven staan | Zoek een `ERROR` met `Outbox-opschoning` in de log (staat die er niet, dan `PublicatieDeliveriesOpschoner`), en controleer de database. De volgende ronde komt een dag later, of vijf minuten na een herstart. De melding dooft zodra een ronde slaagt ([Outbox-monitoring](#outbox-monitoring)) |
 | `MagazijnOpschonenBlijftUit` | warning | Er is al meer dan anderhalve dag geen ronde van het opschonen van de outbox afgerond, ook geen mislukte: hij draait niet, of hij hangt | Zoek in de log op `PublicatieDeliveriesOpschoner` en op meldingen van de scheduler. Een herstart van de pod start na vijf minuten een nieuwe ronde |

@@ -7,7 +7,7 @@ import jakarta.transaction.Transactional.TxType
 import java.time.Clock
 import java.time.Instant
 
-/** [betreft] ontbreekt als de handeling mislukte of niet is afgerond. */
+/** [betreft] is bij een handeling die niet slaagde hooguit wat vooraf bekend was. */
 data class Beheerhandeling(
     val id: Long,
     val begonnenOp: Instant,
@@ -27,19 +27,22 @@ data class Handelingenpagina(val handelingen: List<Beheerhandeling>, val totaal:
 class BeheerhandelingOpslag(private val entityManager: EntityManager, private val klok: Clock) {
 
     @Transactional(TxType.REQUIRES_NEW)
-    fun begin(beheerder: Beheerder, soort: Handelingsoort): Long = (
+    fun begin(beheerder: Beheerder, soort: Handelingsoort, betreft: String?): Long = (
         entityManager.createNativeQuery(
-            "INSERT INTO beheerhandelingen (begonnen_op, beheerder, handeling, uitkomst) VALUES (?1, ?2, ?3, 'BEGONNEN') RETURNING id",
+            "INSERT INTO beheerhandelingen (begonnen_op, beheerder, handeling, betreft, uitkomst) " +
+                "VALUES (?1, ?2, ?3, CAST(?4 AS VARCHAR), 'BEGONNEN') RETURNING id",
         )
             .setParameter(1, klok.instant())
             .setParameter(2, beheerder.sub)
             .setParameter(3, soort.name)
+            .setParameter(4, betreft)
             .singleResult as Number
         ).toLong()
 
+    /** Zonder [betreft] blijft staan wat er bij het begin al bekend was. */
     @Transactional(TxType.REQUIRES_NEW)
     fun rondAf(id: Long, uitkomst: Handelinguitkomst, betreft: String?) {
-        entityManager.createNativeQuery("UPDATE beheerhandelingen SET uitkomst = ?1, betreft = CAST(?2 AS VARCHAR) WHERE id = ?3")
+        entityManager.createNativeQuery("UPDATE beheerhandelingen SET uitkomst = ?1, betreft = COALESCE(CAST(?2 AS VARCHAR), betreft) WHERE id = ?3")
             .setParameter(1, uitkomst.name)
             .setParameter(2, betreft)
             .setParameter(3, id)

@@ -6,15 +6,17 @@ import "@nldd/design-system/text-cell";
 import "@nldd/design-system/rich-text";
 import "@nldd/design-system/segmented-control";
 import "@nldd/design-system/spacer";
-import { useState } from "react";
+import "@nldd/design-system/button";
+import { Fragment, useRef, useState } from "react";
+import { doelnaam } from "../../shell/bestemming";
 import { Bladeren } from "../../shell/Bladeren";
 import { datum } from "../../shell/datum";
-import { doelnaam } from "../../shell/bestemming";
 import { useEvent } from "../../shell/event";
 import { Oordeelbanner } from "../../shell/oordeel";
+import { useHeeftRol } from "../../shell/portaalgegevens";
 import { useVerversen, Verversknop } from "../../shell/verversen";
 import { Voortgang } from "../../shell/Voortgang";
-import { haalAanmeldingen, type Aanmelding, type Aanmeldingenlijst, type Wachtrijstatus } from "./api";
+import { biedOpnieuwAan, haalAanmeldingen, type Aanmelding, type Aanmeldingenlijst, type Wachtrijstatus } from "./api";
 import { leeftijd, oordeel } from "./oordeel";
 
 const OORZAKEN: Record<string, string> = {
@@ -48,6 +50,9 @@ export function WachtrijPagina() {
   const [keuze, setKeuze] = useState<{ status: Wachtrijstatus; pagina: number }>({ status: "WACHTEND", pagina: 0 });
   const [laatste, setLaatste] = useState<Stand>();
   const [fout, setFout] = useState<string>();
+  // Hoger na het opnieuw aanbieden: dan is de lijst meteen anders, misschien ook na een fout.
+  const [ronde, setRonde] = useState(0);
+  const beheerder = useHeeftRol("beheerder");
   const { status, pagina } = keuze;
   // De rijen van de vorige pagina horen niet onder het nieuwe paginanummer te staan, ook niet tijdens het laden.
   const stand = laatste?.pagina === pagina ? laatste : undefined;
@@ -81,7 +86,7 @@ export function WachtrijPagina() {
         if (aanvaard()) setFout(e.message);
       },
     );
-  }, `${status}/${pagina}`);
+  }, `${status}/${pagina}/${ronde}`);
 
   const kiesStatus = (nieuw: Wachtrijstatus) => {
     if (nieuw === status) return;
@@ -131,6 +136,13 @@ export function WachtrijPagina() {
         />
       )}
       <Voortgang laadt={!fout && !stand} bezig="De wachtrij wordt opgehaald." klaar={fout ? "" : `Pagina ${pagina + 1} van ${Math.max(1, paginas)} is opgehaald.`} />
+      {/* Ook bij Wachtend: wie tijdens het verzoek wisselt, hoort de uitkomst nog te zien. */}
+      {beheerder && (
+        <OpnieuwAanbieden
+          mislukt={status === "MISLUKT" ? stand?.lijst.bestemmingen.map((b) => b.doel) : undefined}
+          klaar={() => setRonde((r) => r + 1)}
+        />
+      )}
       {stand && stand.lijst.aanmeldingen.length > 0 && (
         <>
           <nldd-spacer size="16" />
@@ -145,6 +157,94 @@ export function WachtrijPagina() {
       )}
     </nldd-simple-section>
   );
+}
+
+/**
+ * Per bestemming en niet per aanmelding: na een storing bij een bestemming staan er vaak veel. De uitkomst blijft
+ * staan als de lijst daarna leeg is. [mislukt] zijn de bestemmingen met mislukte aanmeldingen, als die in beeld zijn.
+ */
+function OpnieuwAanbieden({ mislukt, klaar }: { mislukt?: string[]; klaar: () => void }) {
+  const doelen = mislukt ?? [];
+  const [bezig, setBezig] = useState<string>();
+  const [uitkomst, setUitkomst] = useState<{ doel: string; aantal: number } | { doel: string; fout: string }>();
+  // Een tweede klik kan binnenkomen voordat React de knop heeft bijgewerkt.
+  const onderweg = useRef(false);
+
+  const biedAan = async (doel: string) => {
+    if (onderweg.current) return;
+
+    onderweg.current = true;
+    setBezig(doel);
+    setUitkomst(undefined);
+
+    try {
+      setUitkomst({ doel, aantal: await biedOpnieuwAan(doel) });
+    } catch (e) {
+      setUitkomst({ doel, fout: (e as Error).message });
+    } finally {
+      onderweg.current = false;
+      setBezig(undefined);
+      klaar();
+    }
+  };
+
+  // Bleef alleen het antwoord weg, dan deed het magazijn het werk wel, en spreekt de fout de lijst tegen.
+  const tochGelukt = uitkomst && "fout" in uitkomst && mislukt && !mislukt.includes(uitkomst.doel);
+
+  return (
+    <>
+      {doelen.length > 0 && (
+        <>
+          <nldd-spacer size="16" />
+          <nldd-rich-text>
+            <p>
+              Is de oorzaak verholpen, dan kun je alle mislukte aanmeldingen voor een bestemming opnieuw aanbieden. Het magazijn
+              probeert ze dan weer een aantal keer. Zijn het er veel, dan gaan ze in porties. Wat opnieuw mislukt, komt hier terug.
+            </p>
+          </nldd-rich-text>
+          {doelen.map((doel) => (
+            <Fragment key={doel}>
+              <nldd-spacer size="8" />
+              <nldd-button
+                appearance="secondary"
+                text={`Opnieuw aanbieden aan ${doelnaam(doel)}`}
+                loading={bezig === doel || undefined}
+                onClick={() => biedAan(doel)}
+              />
+            </Fragment>
+          ))}
+          <nldd-spacer size="16" />
+        </>
+      )}
+      {doelen.length === 0 && uitkomst && <nldd-spacer size="16" />}
+      <div role="status">
+        {bezig && <p>De aanmeldingen worden opnieuw aangeboden.</p>}
+        {uitkomst && "aantal" in uitkomst && (
+          <nldd-banner
+            variant="success"
+            text={gelukt(uitkomst.aantal, doelnaam(uitkomst.doel))}
+            supporting-text={uitkomst.aantal === 0 ? "Misschien zijn ze al eerder opnieuw aangeboden; dat staat dan bij Handelingen." : undefined}
+          />
+        )}
+        {uitkomst && tochGelukt && (
+          <nldd-banner
+            variant="neutral"
+            text={`Er staan geen mislukte aanmeldingen meer voor ${doelnaam(uitkomst.doel)}`}
+            supporting-text="Het opnieuw aanbieden gaf een fout, maar is waarschijnlijk wel gelukt; Handelingen toont dat."
+          />
+        )}
+        {uitkomst && "fout" in uitkomst && !tochGelukt && (
+          <nldd-banner variant="critical" text={`Opnieuw aanbieden aan ${doelnaam(uitkomst.doel)} gaf een fout`} supporting-text={uitkomst.fout} />
+        )}
+      </div>
+    </>
+  );
+}
+
+function gelukt(aantal: number, naam: string) {
+  if (aantal === 0) return `Er stonden geen mislukte aanmeldingen meer voor ${naam}`;
+
+  return aantal === 1 ? `1 aanmelding voor ${naam} staat weer in de wachtrij` : `${aantal} aanmeldingen voor ${naam} staan weer in de wachtrij`;
 }
 
 function Statuskeuze({ status, kies }: { status: Wachtrijstatus; kies: (status: Wachtrijstatus) => void }) {

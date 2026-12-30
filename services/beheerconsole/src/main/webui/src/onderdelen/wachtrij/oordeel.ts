@@ -39,7 +39,7 @@ export function oordeel(status: Wachtrijstatus, totaal: number, oudste: string |
     : {
         variant: "warning",
         tekst: totaal === 1 ? "1 aanmelding is definitief mislukt" : `${totaal} aanmeldingen zijn definitief mislukt`,
-        toelichting: "Het magazijn probeert deze niet opnieuw. Ze blijven staan voor onderzoek.",
+        toelichting: "Het magazijn probeert deze niet vanzelf opnieuw.",
       };
 }
 

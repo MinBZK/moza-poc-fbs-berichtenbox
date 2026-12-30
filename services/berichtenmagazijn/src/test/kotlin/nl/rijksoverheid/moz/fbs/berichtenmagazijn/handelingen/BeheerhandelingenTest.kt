@@ -28,6 +28,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.EnumSource
 import org.junit.jupiter.params.provider.ValueSource
 import java.net.URL
 import java.time.Clock
@@ -134,7 +135,7 @@ class BeheerhandelingenTest {
     @Test
     fun `lukt het vastleggen niet, dan gaat de handeling niet door`() {
         val kapot = mockk<BeheerhandelingOpslag>()
-        every { kapot.begin(any(), any()) } throws IllegalStateException("geen database")
+        every { kapot.begin(any(), any(), any()) } throws IllegalStateException("geen database")
         var gedaan = false
 
         assertThrows<IllegalStateException> {
@@ -147,7 +148,7 @@ class BeheerhandelingenTest {
     @Test
     fun `lukt alleen het afronden niet, dan telt de handeling, met een melding in de log`() {
         val kapot = mockk<BeheerhandelingOpslag>()
-        every { kapot.begin(any(), any()) } returns 12
+        every { kapot.begin(any(), any(), any()) } returns 12
         every { kapot.rondAf(any(), any(), any()) } throws IllegalStateException("geen database")
 
         val log = Logvanger().use { logvanger ->
@@ -155,7 +156,20 @@ class BeheerhandelingenTest {
             logvanger.tekst()
         }
 
-        assertTrue("BEHEERHANDELING_NIET_AFGEROND: handeling 12" in log, log)
+        assertTrue("BEHEERHANDELING_NIET_AFGEROND: handeling 12 (BERICHT_AANGELEVERD) is GESLAAGD" in log, log)
+    }
+
+    @Test
+    fun `wat vooraf bekend is, blijft staan als de handeling mislukt, en maakt anders plaats voor het resultaat`() {
+        assertThrows<IllegalStateException> {
+            handelingen.voerUit<String>(alice, Handelingsoort.AANMELDINGEN_OPNIEUW_AANGEBODEN, { it }, vooraf = "aanmeld") { error("mislukt") }
+        }
+        handelingen.voerUit(alice, Handelingsoort.AANMELDINGEN_OPNIEUW_AANGEBODEN, { it }, vooraf = "aanmeld") { "3 voor aanmeld" }
+
+        assertEquals(
+            setOf(Handelinguitkomst.MISLUKT to "aanmeld", Handelinguitkomst.GESLAAGD to "3 voor aanmeld"),
+            opslag.lees(0, 10).handelingen.map { it.uitkomst to it.betreft }.toSet(),
+        )
     }
 
     // --- bewaren -------------------------------------------------------------------------------------
@@ -200,6 +214,14 @@ class BeheerhandelingenTest {
             .body("handelingen[0].soort", equalTo("BERICHT_AANGELEVERD"))
             .body("handelingen[0].betreft", equalTo("bericht"))
             .body("handelingen[0].uitkomst", equalTo("GESLAAGD"))
+    }
+
+    @ParameterizedTest
+    @EnumSource(Handelingsoort::class)
+    fun `elke soort handeling is te lezen volgens de spec`(soort: Handelingsoort) {
+        handelingen.voerUit(alice, soort, { null }) { }
+
+        lees().statusCode(200).body("handelingen.soort", equalTo(listOf(soort.name)))
     }
 
     @Test
@@ -252,7 +274,7 @@ class BeheerhandelingenTest {
     // Een half vastgelegde handeling heeft geen onderwerp: het veld ontbreekt, en is niet null.
     @Test
     fun `een handeling die niet is afgerond, is als zodanig te zien`() {
-        opslag.begin(alice, Handelingsoort.BERICHT_AANGELEVERD)
+        opslag.begin(alice, Handelingsoort.BERICHT_AANGELEVERD, null)
 
         lees().statusCode(200)
             .body("handelingen[0].uitkomst", equalTo("BEGONNEN"))

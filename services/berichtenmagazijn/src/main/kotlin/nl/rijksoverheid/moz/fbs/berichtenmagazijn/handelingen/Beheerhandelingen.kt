@@ -8,6 +8,7 @@ import org.jboss.logging.Logger
 /** Een handeling die een beheerder in het portaal kan doen. De namen staan ook in de spec van de beheerportaal-API. */
 enum class Handelingsoort {
     BERICHT_AANGELEVERD,
+    AANMELDINGEN_OPNIEUW_AANGEBODEN,
 }
 
 enum class Handelinguitkomst {
@@ -29,10 +30,11 @@ class Beheerhandelingen(private val opslag: BeheerhandelingOpslag) {
 
     /**
      * [betreft] haalt uit het resultaat wat er veranderde, zoals een bericht-id. Nooit een
-     * identificatienummer van een ontvanger: het spoor is er voor iedereen die het mag inzien.
+     * identificatienummer van een ontvanger: het spoor is er voor iedereen die het mag inzien. [vooraf] is wat
+     * daarvan al bekend is, en blijft staan als de handeling niet slaagt.
      */
-    fun <T> voerUit(beheerder: Beheerder, soort: Handelingsoort, betreft: (T) -> String?, handeling: () -> T): T {
-        val id = opslag.begin(beheerder, soort)
+    fun <T> voerUit(beheerder: Beheerder, soort: Handelingsoort, betreft: (T) -> String?, vooraf: String? = null, handeling: () -> T): T {
+        val id = opslag.begin(beheerder, soort, vooraf)
 
         val resultaat = try {
             handeling()
@@ -40,27 +42,27 @@ class Beheerhandelingen(private val opslag: BeheerhandelingOpslag) {
             // Throwable: ook na een Error, zoals een tekort aan geheugen, hoort de uitkomst in het spoor.
             if (Commituitkomst.onzeker(ex)) {
                 // De handeling kan gelukt zijn. "Mislukt" zou de beheerder haar laten herhalen.
-                log.warnf("%s: niet zeker of handeling %d slaagde; hij blijft op BEGONNEN staan", NIET_AFGEROND, id)
+                log.warnf("%s: niet zeker of handeling %d (%s) slaagde; hij blijft op BEGONNEN staan", NIET_AFGEROND, id, soort)
             } else {
-                rondAf(id, Handelinguitkomst.MISLUKT, null)
+                rondAf(id, soort, Handelinguitkomst.MISLUKT, null)
             }
 
             throw ex
         }
 
-        rondAf(id, Handelinguitkomst.GESLAAGD, betreft(resultaat))
+        rondAf(id, soort, Handelinguitkomst.GESLAAGD, betreft(resultaat))
 
         return resultaat
     }
 
     // De handeling is al gedaan (of mislukt) en niet terug te draaien. Faalt het afronden, dan blijft de rij
     // op BEGONNEN staan; de beheerder een fout geven zou hem de handeling laten herhalen.
-    private fun rondAf(id: Long, uitkomst: Handelinguitkomst, betreft: String?) {
+    private fun rondAf(id: Long, soort: Handelingsoort, uitkomst: Handelinguitkomst, betreft: String?) {
         try {
             opslag.rondAf(id, uitkomst, betreft)
         } catch (@Suppress("TooGenericExceptionCaught") ex: Exception) {
             // Exception: faalt pas de commit, dan is dat een checked RollbackException.
-            log.errorf(Foutspoor.van(ex), "%s: handeling %d is %s, maar staat nog op BEGONNEN", NIET_AFGEROND, id, uitkomst)
+            log.errorf(Foutspoor.van(ex), "%s: handeling %d (%s) is %s, maar staat nog op BEGONNEN", NIET_AFGEROND, id, soort, uitkomst)
         }
     }
 
