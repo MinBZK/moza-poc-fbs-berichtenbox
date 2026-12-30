@@ -47,6 +47,8 @@ ingress:
     - type: Exact
       value: /meldingen
     - type: Exact
+      value: /logboek
+    - type: Exact
       value: /handelingen
     - type: Exact
       value: /uitloggen
