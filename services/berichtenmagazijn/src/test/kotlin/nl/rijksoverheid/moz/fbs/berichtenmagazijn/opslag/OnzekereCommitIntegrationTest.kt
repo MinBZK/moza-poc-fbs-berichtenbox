@@ -1,5 +1,9 @@
 package nl.rijksoverheid.moz.fbs.berichtenmagazijn.opslag
 
+import nl.rijksoverheid.moz.fbs.berichtenmagazijn.ldv.Logboekafwijkingen
+import nl.rijksoverheid.moz.fbs.berichtenmagazijn.ldv.LogboekafwijkingOpslag
+import nl.rijksoverheid.moz.fbs.berichtenmagazijn.ldv.Afwijkingstatus
+import nl.rijksoverheid.moz.fbs.berichtenmagazijn.ldv.LogboekMeting
 import io.agroal.api.AgroalDataSource
 import io.micrometer.core.instrument.MeterRegistry
 import io.mockk.mockk
@@ -37,6 +41,12 @@ class OnzekereCommitIntegrationTest {
     private val berichtId = UUID.randomUUID()
 
     private val ldv = mockk<HardDeleteLdvLogger>(relaxed = true)
+
+    @Inject
+    lateinit var afwijkingen: Logboekafwijkingen
+
+    @Inject
+    lateinit var werklijst: LogboekafwijkingOpslag
 
     @BeforeEach
     fun zetKlaar() {
@@ -95,6 +105,12 @@ class OnzekereCommitIntegrationTest {
         // Wacht op de commit die nog loopt; pas een volgende query ziet haar resultaat.
         voerUit("SELECT id FROM berichten WHERE bericht_id = '$berichtId' FOR SHARE")
         assertEquals(1, tel("bericht_id = '$berichtId' AND verwijderd_op IS NOT NULL"))
+
+        afwijkingen.bewaar()
+
+        val geval = werklijst.lees(Afwijkingstatus.OPEN, 0, 100).afwijkingen.map { it.afwijking }.single { "$berichtId" in it.betreft }
+
+        assertEquals(LogboekMeting.Waarschuwing.OPSLAG_ONZEKER to "verwijderen berichtId=$berichtId", geval.soort to geval.betreft)
     }
 
     @Test

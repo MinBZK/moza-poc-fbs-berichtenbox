@@ -28,7 +28,7 @@ beforeEach(() => {
 test("de startpagina toont de schermen die een stand hebben, en iedereen die haar ziet mag die lezen", () => {
   const met = (portaal: Portaal) => schermen(portaal).filter((s) => s.stand);
 
-  expect(met(magazijn).map((s) => s.pad)).toEqual(["/meldingen", "/wachtrij", "/afhankelijkheden", "/aansluiting", "/wissen"]);
+  expect(met(magazijn).map((s) => s.pad)).toEqual(["/meldingen", "/wachtrij", "/afhankelijkheden", "/aansluiting", "/wissen", "/logboek"]);
   expect(met(stelsel).map((s) => s.pad)).toEqual(["/meldingen", "/stelsel"]);
   expect([...met(magazijn), ...met(stelsel)].every((s) => s.rol === "meekijker")).toBe(true);
   // Alleen de aansluiting is duur om op te halen; de rest hoort mee te verversen.
@@ -62,6 +62,22 @@ test.each([
   api({ "aanmeldingen?status=WACHTEND&page=0": wachtend, "aanmeldingen?status=MISLUKT&page=0": mislukt });
 
   expect(await standVan(magazijn, "/wachtrij")).toEqual(verwacht);
+});
+
+test.each([
+  [0, "success", "Er staan geen gevallen open"],
+  [1, "warning", "1 geval op de werklijst moet worden nagekeken"],
+  [12, "warning", "12 gevallen op de werklijst moeten worden nagekeken"],
+])("het logboek telt %i open gevallen", async (totalElements, variant, tekst) => {
+  api({ "logboekafwijkingen?status=OPEN&page=0": { afwijkingen: [], page: 0, pageSize: 20, totalElements, totalPages: 1 } });
+
+  expect(await standVan(magazijn, "/logboek")).toEqual([[variant, tekst, undefined]]);
+});
+
+test("zonder antwoord zegt de stand van het logboek dat hij niet is opgehaald", async () => {
+  api({});
+
+  expect(await standVan(magazijn, "/logboek")).toEqual([["critical", "De werklijst van het logboek is niet opgehaald", expect.any(String)]]);
 });
 
 test.each(["2026-06-01T11:00:00Z", "2026-06-01T13:00:00Z"])("ook hier telt de klok van de browser (%s) niet mee", async (browser) => {

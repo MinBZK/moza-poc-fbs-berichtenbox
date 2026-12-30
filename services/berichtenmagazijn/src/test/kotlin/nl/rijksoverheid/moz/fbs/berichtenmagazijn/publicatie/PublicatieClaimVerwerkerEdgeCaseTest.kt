@@ -1,5 +1,6 @@
 package nl.rijksoverheid.moz.fbs.berichtenmagazijn.publicatie
 
+import nl.rijksoverheid.moz.fbs.berichtenmagazijn.ldv.Logboekafwijkingen
 import io.mockk.Called
 import io.mockk.every
 import io.mockk.justRun
@@ -82,6 +83,7 @@ class PublicatieClaimVerwerkerEdgeCaseTest {
         config = config,
         processingHandler = processingHandler,
         clock = clock,
+        afwijkingen = Logboekafwijkingen(mockk(), Clock.systemUTC()),
     )
 
     private val bericht = Bericht(

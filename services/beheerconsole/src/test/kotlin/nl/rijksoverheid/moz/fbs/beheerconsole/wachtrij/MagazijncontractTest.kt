@@ -42,6 +42,22 @@ class MagazijncontractTest {
     fun `de nagebootste handelingen volgen de spec van het magazijn`(antwoord: String) =
         volgtSpec(NagebootstMagazijn.HANDELINGEN, antwoord)
 
+    @ParameterizedTest
+    @ValueSource(strings = [Magazijnantwoorden.GEEN_AFWIJKINGEN, Magazijnantwoorden.AFWIJKINGEN])
+    fun `de nagebootste logboekafwijkingen volgen de spec van het magazijn`(antwoord: String) =
+        volgtSpec(NagebootstMagazijn.LOGBOEKAFWIJKINGEN, antwoord)
+
+    @Test
+    fun `het portaal en het scherm kennen elke soort logboekafwijking`() {
+        val pad = "/components/schemas/Logboekafwijking/properties/soort/enum"
+        val namen = magazijn.at(pad).map(JsonNode::textValue) + "ONBEKEND"
+        val blok = Files.readString(SCHERM_LOGBOEK).substringAfter("const SOORTEN").substringBefore("\n};")
+        val teksten = Regex("""^ {2}([A-Z_]+): \{$""", RegexOption.MULTILINE).findAll(blok).map { it.groupValues[1] }.toList()
+
+        assertEquals(namen, portaal.at(pad).map(JsonNode::textValue))
+        assertEquals(namen.sorted(), teksten.sorted())
+    }
+
     @Test
     fun `het nagebootste antwoord op een aanlevering volgt de spec van het magazijn`() {
         val rapport = validator().validateResponse(NagebootstMagazijn.AANLEVERINGEN, Request.Method.POST, respons(Magazijnantwoorden.AANGELEVERD, 201))
@@ -56,9 +72,16 @@ class MagazijncontractTest {
         assertFalse(rapport.hasErrors(), rapport.messages.toString())
     }
 
+    @Test
+    fun `het nagebootste antwoord op het afhandelen volgt de spec van het magazijn`() {
+        val rapport = validator().validateResponse(NagebootstMagazijn.AFHANDELEN, Request.Method.POST, respons("""{"wasAlAfgehandeld":false}"""))
+
+        assertFalse(rapport.hasErrors(), rapport.messages.toString())
+    }
+
     // Het portaal geeft het verzoek ongewijzigd door, dus de twee schema's horen gelijk te zijn.
     @ParameterizedTest
-    @ValueSource(strings = ["AanleveringRequest", "Ontvanger", "Bijlage", "Aanlevering", "OpnieuwAanbiedenRequest", "OpnieuwAangeboden"])
+    @ValueSource(strings = ["AanleveringRequest", "Ontvanger", "Bijlage", "Aanlevering", "OpnieuwAanbiedenRequest", "OpnieuwAangeboden", "AfhandelenRequest", "Afgehandeld"])
     fun `het portaal en het magazijn vragen hetzelfde bij een handeling`(schema: String) {
         val bijMagazijn = magazijn.at("/components/schemas/$schema")
         val bijPortaal = portaal.at("/components/schemas/$schema").deepCopy<ObjectNode>().apply { remove("x-beheerportaal") }
@@ -136,6 +159,7 @@ class MagazijncontractTest {
     private companion object {
         val SCHERM_INSTELLINGEN: Path = Path.of("src/main/webui/src/onderdelen/aansluiting/Instellingen.tsx")
 
+        val SCHERM_LOGBOEK: Path = Path.of("src/main/webui/src/onderdelen/logboek/LogboekPagina.tsx")
         val SCHERM_HANDELINGEN: Path = Path.of("src/main/webui/src/onderdelen/handelingen/HandelingenPagina.tsx")
 
         val SCHERM: Path = Path.of("src/main/webui/src/onderdelen/wachtrij/WachtrijPagina.tsx")

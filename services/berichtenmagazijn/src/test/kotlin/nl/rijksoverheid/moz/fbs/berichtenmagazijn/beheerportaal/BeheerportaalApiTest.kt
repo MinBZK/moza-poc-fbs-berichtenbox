@@ -18,6 +18,9 @@ import io.restassured.RestAssured.given
 import io.restassured.response.ValidatableResponse
 import jakarta.inject.Inject
 import jakarta.persistence.EntityManager
+import nl.rijksoverheid.moz.fbs.berichtenmagazijn.ldv.LogboekMeting
+import nl.rijksoverheid.moz.fbs.berichtenmagazijn.ldv.Logboekafwijking
+import nl.rijksoverheid.moz.fbs.berichtenmagazijn.ldv.LogboekafwijkingOpslag
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.opslag.Bericht
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.opslag.BerichtRepository
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.publicatie.Mislukoorzaak
@@ -59,6 +62,12 @@ class BeheerportaalApiTest {
     @TestHTTPResource(value = "/beheerportaal/v1/openapi.json", management = true)
     lateinit var spec: URL
 
+    @TestHTTPResource(value = "/beheerportaal/v1/logboekafwijkingen", management = true)
+    lateinit var logboekafwijkingen: URL
+
+    @Inject
+    lateinit var werklijst: LogboekafwijkingOpslag
+
     @TestHTTPResource(value = "/beheerportaal/v1/instellingen", management = true)
     lateinit var instellingen: URL
 
@@ -80,6 +89,7 @@ class BeheerportaalApiTest {
     fun leeg() = QuarkusTransaction.requiringNew().run {
         deliveries.deleteAll()
         berichten.deleteAll()
+        entityManager.createNativeQuery("DELETE FROM logboekafwijkingen").executeUpdate()
     }
 
     private fun bericht(publicatietijdstip: Instant = nu.minusSeconds(7_200)): Long {
@@ -125,6 +135,44 @@ class BeheerportaalApiTest {
     private fun lees(vararg parameters: Pair<String, Any>): ValidatableResponse =
         given().filter(contract).header("Authorization", "Bearer $PORTAAL")
             .queryParams(parameters.toMap()).`when`().get(aanmeldingen).then()
+
+    // --- de werklijst van het logboek -----------------------------------------------------------------
+
+    private fun leesWerklijst(vararg parameters: Pair<String, Any>): ValidatableResponse =
+        given().filter(contract).header("Authorization", "Bearer $PORTAAL")
+            .queryParams(parameters.toMap()).`when`().get(logboekafwijkingen).then()
+
+    @ParameterizedTest
+    @EnumSource(LogboekMeting.Waarschuwing::class)
+    fun `elke soort afwijking is te lezen volgens de spec`(soort: LogboekMeting.Waarschuwing) {
+        leesWerklijst("status" to "OPEN").statusCode(200).body("afwijkingen", hasSize<Any>(0)).body("totalPages", equalTo(0)).body("pageSize", equalTo(20))
+
+        werklijst.bewaar(Logboekafwijking(nu, soort, "aanleveren berichtId=1"))
+
+        leesWerklijst("status" to "OPEN").statusCode(200)
+            .body("afwijkingen.soort", equalTo(listOf(soort.name)))
+            .body("afwijkingen[0].opgetredenOp", equalTo(nu.toString()))
+            .body("afwijkingen[0].betreft", equalTo("aanleveren berichtId=1"))
+    }
+
+    @Test
+    fun `van de afwijkingen staat de nieuwste eerst, per pagina`() {
+        for (i in listOf(2, 0, 1)) werklijst.bewaar(Logboekafwijking(nu.minusSeconds(i * 60L), LogboekMeting.Waarschuwing.OPSLAG_ONZEKER, "g$i"))
+
+        leesWerklijst("status" to "OPEN", "pageSize" to 2).body("afwijkingen.betreft", equalTo(listOf("g0", "g1"))).body("totalElements", equalTo(3)).body("totalPages", equalTo(2))
+        leesWerklijst("status" to "OPEN", "page" to 1, "pageSize" to 2).body("afwijkingen.betreft", equalTo(listOf("g2"))).body("page", equalTo(1))
+    }
+
+    @Test
+    fun `de werklijst vraagt het token van het portaal, en geldige paginering`() {
+        assertEquals(401, ruw("/q/beheerportaal/v1/logboekafwijkingen", PLATFORM))
+        given().filter(alleenAntwoord).header("Authorization", "Bearer $PORTAAL").`when`().get("$logboekafwijkingen?status=OPEN&pageSize=0").then().statusCode(400)
+
+        for (query in listOf("", "?status=", "?status=open", "?status=OPEN&status=OPEN")) {
+            given().filter(alleenAntwoord).header("Authorization", "Bearer $PORTAAL").`when`().get("$logboekafwijkingen$query").then().statusCode(400)
+                .body("detail", equalTo("status is verplicht en is een van: OPEN, AFGEHANDELD"))
+        }
+    }
 
     // --- wie erbij mag -------------------------------------------------------------------------------
 
@@ -476,7 +524,7 @@ class BeheerportaalApiTest {
             .`when`().get(aanmeldingen.toURI().resolve("bestaat-niet")).then()
             .statusCode(404)
             .contentType("application/problem+json")
-            .header("API-Version", equalTo("0.5.0"))
+            .header("API-Version", equalTo("0.6.0"))
     }
 
     // Een kolomwaarde die de code niet kent, laat de query slagen en de omzetting falen.
@@ -503,7 +551,7 @@ class BeheerportaalApiTest {
             .header("Content-Security-Policy", startsWith("default-src 'none'"))
             .header("X-Content-Type-Options", equalTo("nosniff"))
             .header("Cache-Control", equalTo("no-store"))
-            .header("API-Version", equalTo("0.5.0"))
+            .header("API-Version", equalTo("0.6.0"))
     }
 
     @Test

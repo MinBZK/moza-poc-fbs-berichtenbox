@@ -9,6 +9,7 @@ import { useState } from "react";
 import { doelnaam } from "../../shell/bestemming";
 import { Bladeren } from "../../shell/Bladeren";
 import { datum, datumVan } from "../../shell/datum";
+import { verwerking } from "../../shell/verwerking";
 import { useVerversen, Verversknop } from "../../shell/verversen";
 import { Voortgang } from "../../shell/Voortgang";
 import { haalHandelingen, type Handeling, type Handelingenlijst } from "./api";
@@ -16,6 +17,7 @@ import { haalHandelingen, type Handeling, type Handelingenlijst } from "./api";
 const SOORTEN: Record<string, string> = {
   BERICHT_AANGELEVERD: "Bericht met de hand aangeleverd",
   AANMELDINGEN_OPNIEUW_AANGEBODEN: "Mislukte aanmeldingen opnieuw aangeboden",
+  LOGBOEKAFWIJKING_AFGEHANDELD: "Geval van de werklijst logboek afgehandeld",
   ONBEKEND: "Een handeling die dit portaal niet kent",
 };
 
@@ -27,8 +29,11 @@ const UITKOMSTEN: Record<string, string> = {
 };
 
 /** Het magazijn legt bij opnieuw aanbieden "<aantal> voor <doel>" vast, en alleen het doel als het niet lukte. */
-const betreft = ({ soort, betreft }: Handeling) =>
-  soort === "AANMELDINGEN_OPNIEUW_AANGEBODEN" ? betreft?.replace(/\S+$/, doelnaam) : betreft;
+const betreft = ({ soort, betreft }: Handeling) => {
+  if (soort === "AANMELDINGEN_OPNIEUW_AANGEBODEN") return betreft?.replace(/\S+$/, doelnaam);
+
+  return soort === "LOGBOEKAFWIJKING_AFGEHANDELD" ? betreft && verwerking(betreft) : betreft;
+};
 
 interface Stand {
   lijst: Handelingenlijst;

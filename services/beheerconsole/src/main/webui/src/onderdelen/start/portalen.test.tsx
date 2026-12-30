@@ -6,7 +6,7 @@ import { portaal as stelsel } from "../../portalen/stelsel";
 import { bootsApiNa, json, toon } from "../../test/scherm";
 
 test.each<[string, Portaal, string[]]>([
-  ["Beheer van het berichtenmagazijn", magazijn, ["Meldingen", "Wachtrij", "Afhankelijkheden", "Aansluiting", "Controle op wissen"]],
+  ["Beheer van het berichtenmagazijn", magazijn, ["Meldingen", "Wachtrij", "Afhankelijkheden", "Aansluiting", "Controle op wissen", "Werklijst logboek"]],
   ["Beheer van het berichtenstelsel", stelsel, ["Meldingen", "Magazijnen"]],
 ])("%s: de startpagina toont zijn eigen onderdelen", async (kop, portaal, onderdelen) => {
   bootsApiNa(() => json({}, 500));

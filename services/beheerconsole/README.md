@@ -127,6 +127,9 @@ Onder `/handelingen` staat wie iets veranderde in het magazijnportaal. Het porta
 token van de gebruiker door; het magazijn controleert dat zelf
 ([`docs/beheerportaal-api.md`](../../docs/beheerportaal-api.md), "Besluit: vastleggen wie wat deed").
 
+Onder `/logboek` staan de gevallen waarin het logboek van het magazijn mogelijk niet klopt, gelezen op de beheerpoort
+van het magazijn. Met de rol beheerder is een geval als afgehandeld te markeren; dat komt in het spoor hierboven.
+
 | Variabele | Standaard in dev | Betekenis |
 |---|---|---|
 | `STELSELREGISTER_URL` | `http://localhost:8094` | Het stelselregister; buiten dev en test alleen `https://`. Leeg buiten dev: het stelselportaal start niet; het magazijnportaal wel, het scherm zegt dat de instellingen niet kloppen en de start logt `STELSELREGISTER_NIET_INGERICHT`. Met een adres gelden de regels hieronder in beide portalen |

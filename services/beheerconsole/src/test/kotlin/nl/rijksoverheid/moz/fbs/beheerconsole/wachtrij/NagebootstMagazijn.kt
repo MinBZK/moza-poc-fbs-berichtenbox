@@ -28,6 +28,10 @@ class NagebootstMagazijn : QuarkusTestResourceLifecycleManager {
 
         const val HANDELINGEN = "/q/beheerportaal/v1/handelingen"
 
+        const val LOGBOEKAFWIJKINGEN = "/q/beheerportaal/v1/logboekafwijkingen"
+
+        const val AFHANDELEN = "$LOGBOEKAFWIJKINGEN/_afhandelen"
+
         const val AANLEVERINGEN = "/q/beheerportaal/v1/aanleveringen"
     }
 }
@@ -65,6 +69,13 @@ object Magazijnantwoorden {
         {"id":8,"begonnenOp":"2026-12-24T09:01:00Z","beheerder":"6f9c2d1e-0b7a-4a53-9a0e-3a1f5c8e2b44","soort":"BERICHT_AANGELEVERD","uitkomst":"MISLUKT"},
         {"id":7,"begonnenOp":"2026-12-24T09:00:00Z","beheerder":"0c1d2e3f-1111-4222-8333-444455556666","soort":"BERICHT_AANGELEVERD","uitkomst":"BEGONNEN"}
       ],"page":1,"pageSize":3,"totalElements":6,"totalPages":2}"""
+
+    const val GEEN_AFWIJKINGEN = """{"afwijkingen":[],"page":0,"pageSize":20,"totalElements":0,"totalPages":0}"""
+
+    const val AFWIJKINGEN = """{"afwijkingen":[
+        {"id":9,"opgetredenOp":"2026-12-24T09:02:00Z","soort":"OPSLAG_ONZEKER","betreft":"aanleveren berichtId=9e7f2c34-3b0a-4a4e-8f60-1f0f4f3f1a11"},
+        {"id":8,"opgetredenOp":"2026-12-24T09:01:00Z","soort":"WISSEN_ONTBREEKT","betreft":"wissen berichtId=0c1d2e3f-1111-4222-8333-444455556666","afgehandeldOp":"2026-12-24T10:00:00Z"}
+      ],"page":1,"pageSize":2,"totalElements":4,"totalPages":2}"""
 
     const val AANLEVERING_KAAL =
         """{"ontvanger":{"type":"BSN","waarde":"999993653"},"onderwerp":"Onderwerp","inhoud":"Tekst van het bericht"}"""

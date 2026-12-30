@@ -1,5 +1,6 @@
 package nl.rijksoverheid.moz.fbs.berichtenmagazijn.publicatie
 
+import nl.rijksoverheid.moz.fbs.berichtenmagazijn.ldv.Logboekafwijkingen
 import com.fasterxml.jackson.core.JsonProcessingException
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule
@@ -196,6 +197,7 @@ class PublicatieLogZonderAntwoordtekstTest {
         val client = DownstreamClient(config, mapper, openTelemetry, "prod", SimpleMeterRegistry())
         val verwerker = PublicatieClaimVerwerker(
             claimer, berichten, cloudEventBuilder, client, config, handler, Clock.fixed(nu, ZoneOffset.UTC),
+            Logboekafwijkingen(mockk(), Clock.systemUTC()),
         )
 
         val log = Logvanger().use { vanger ->

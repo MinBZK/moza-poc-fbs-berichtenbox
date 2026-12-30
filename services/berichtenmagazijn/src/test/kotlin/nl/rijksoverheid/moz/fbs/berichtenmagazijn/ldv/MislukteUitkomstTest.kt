@@ -1,5 +1,7 @@
 package nl.rijksoverheid.moz.fbs.berichtenmagazijn.ldv
 
+import java.time.Clock
+import io.mockk.spyk
 import io.micrometer.core.instrument.Metrics
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry
 import io.mockk.every
@@ -37,7 +39,8 @@ import java.util.logging.Logger
 class MislukteUitkomstTest {
 
     private val processingHandler = mockk<ProcessingHandler>()
-    private val mislukteUitkomst = MislukteUitkomst(processingHandler)
+    private val afwijkingen = spyk(Logboekafwijkingen(mockk(), Clock.systemUTC()))
+    private val mislukteUitkomst = MislukteUitkomst(processingHandler, afwijkingen)
     private val fout = IllegalStateException("Failing row contains (1, 999993653, Beste heer)")
     private val kenmerken = "aanleveren berichtId=5f0c3e4a-0000-4000-8000-000000000001"
 
@@ -144,6 +147,10 @@ class MislukteUitkomstTest {
         logregels.forEach { logregel ->
             assertTrue(melding.contains(logregel.spanContext.spanId), "span_id ${logregel.spanContext.spanId} ontbreekt")
         }
+
+        val plekken = logregels.joinToString { "${it.spanContext.traceId}:${it.spanContext.spanId}" }
+
+        verify(exactly = 1) { afwijkingen.meld(LogboekMeting.Waarschuwing.UITKOMST_ONTBREEKT, "$kenmerken [$plekken]") }
     }
 
     @Test
@@ -172,6 +179,7 @@ class MislukteUitkomstTest {
             logregels.all { logregel -> meldingen.any { it.contains(logregel.spanContext.spanId) } },
             "alle logregels moeten als verloren gemeld zijn — was: $meldingen",
         )
+        verify(exactly = 1) { afwijkingen.meld(LogboekMeting.Waarschuwing.UITKOMST_ONTBREEKT, any()) }
     }
 
     @Test

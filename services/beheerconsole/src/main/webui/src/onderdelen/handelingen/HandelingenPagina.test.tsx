@@ -53,6 +53,8 @@ test.each([
   ["AANMELDINGEN_OPNIEUW_AANGEBODEN", "aanmeld", "Berichtenuitvraag"],
   ["AANMELDINGEN_OPNIEUW_AANGEBODEN", undefined, null],
   ["BERICHT_AANGELEVERD", "1 voor aanmeld", "1 voor aanmeld"],
+  ["LOGBOEKAFWIJKING_AFGEHANDELD", "geval 12: wissen berichtId=1a-2b", "geval 12: wissen van bericht 1a-2b"],
+  ["LOGBOEKAFWIJKING_AFGEHANDELD", undefined, null],
 ])("%s betreft bij '%s': '%s'", async (soort, betreft, verwacht) => {
   bootsApiNa(() => json(lijst(0, 1, { soort, betreft })));
 

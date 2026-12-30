@@ -11,6 +11,7 @@ test("elk scherm staat onder zijn eigen pad, met zijn rol", () => {
     ["/afhankelijkheden", "Afhankelijkheden", "meekijker"],
     ["/aansluiting", "Aansluiting", "meekijker"],
     ["/wissen", "Controle op wissen", "meekijker"],
+    ["/logboek", "Werklijst logboek", "meekijker"],
     ["/handelingen", "Handelingen", ["beheerder", "logboekinzage"]],
   ]);
 });

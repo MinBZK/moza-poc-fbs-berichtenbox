@@ -10,6 +10,7 @@ import nl.mijnoverheidzakelijk.ldv.logboekdataverwerking.LogboekWriteException
 import nl.mijnoverheidzakelijk.ldv.logboekdataverwerking.Logregel
 import nl.mijnoverheidzakelijk.ldv.logboekdataverwerking.ProcessingHandler
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.ldv.LogboekMeting
+import nl.rijksoverheid.moz.fbs.berichtenmagazijn.ldv.Logboekafwijkingen
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.ldv.MislukteUitkomst
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.opslag.Bericht
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.opslag.Commituitkomst
@@ -62,10 +63,11 @@ class Berichtaanlevering(
     private val logboekContext: LogboekContext,
     private val processingHandler: ProcessingHandler,
     private val publicatieConfig: PublicatieConfig,
+    private val afwijkingen: Logboekafwijkingen,
 ) {
 
     private val log = Logger.getLogger(Berichtaanlevering::class.java)
-    private val mislukteUitkomst = MislukteUitkomst(processingHandler)
+    private val mislukteUitkomst = MislukteUitkomst(processingHandler, afwijkingen)
 
     fun leverAan(invoer: Aanleverinvoer, herkomst: Ketenherkomst? = null): Bericht {
         val (bericht, logregels) = valideerEnLegVast(invoer, herkomst)
@@ -91,7 +93,7 @@ class Berichtaanlevering(
                     Commituitkomst.sqlStates(ex).ifEmpty { listOf("onbekend") }.joinToString(),
                     kenmerken,
                 )
-                LogboekMeting.waarschuwing(LogboekMeting.Waarschuwing.OPSLAG_ONZEKER)
+                afwijkingen.meld(LogboekMeting.Waarschuwing.OPSLAG_ONZEKER, kenmerken)
             } else {
                 mislukteUitkomst.legZekereFoutVast(logregels, ex, kenmerken)
             }

@@ -2,7 +2,9 @@ package nl.rijksoverheid.moz.fbs.beheerconsole.wachtrij
 
 import io.quarkus.arc.properties.IfBuildProperty
 import jakarta.enterprise.context.ApplicationScoped
+import jakarta.ws.rs.WebApplicationException
 import nl.rijksoverheid.moz.fbs.beheerconsole.Portaal
+import nl.rijksoverheid.moz.fbs.common.exception.FbsFoutException
 import org.eclipse.microprofile.rest.client.inject.RestClient
 
 /** Leest bij het eigen magazijn, met het token van dit portaal. */
@@ -13,13 +15,21 @@ class Magazijnlezer(
     private val verbinding: Magazijnverbinding,
 ) {
 
-    /** [wat] is het onderdeel zoals de log het noemt, met een hoofdletter; [toegangsmiddel] wat het magazijn kan weigeren. */
-    fun <T : Any> lees(wat: String, toegangsmiddel: String = PORTAALTOKEN, vraag: MagazijnClient.(autorisatie: String?) -> T?): T {
+    /**
+     * [wat] is het onderdeel zoals de log het noemt, met een hoofdletter; [toegangsmiddel] wat het magazijn kan weigeren.
+     * [weigering]: zie [Bronlezer.lees].
+     */
+    fun <T : Any> lees(
+        wat: String,
+        toegangsmiddel: String = PORTAALTOKEN,
+        weigering: (WebApplicationException) -> FbsFoutException? = { null },
+        vraag: MagazijnClient.(autorisatie: String?) -> T?,
+    ): T {
         val bron = bron(wat, toegangsmiddel)
 
         if (!verbinding.ingericht) throw bron.configuratiefout("is niet ingesteld (${MagazijnClient.ADRES})")
 
-        return bron.lees { magazijn.vraag(verbinding.autorisatie) }
+        return bron.lees(weigering) { magazijn.vraag(verbinding.autorisatie) }
     }
 
     /** Een verplicht veld uit het antwoord. */

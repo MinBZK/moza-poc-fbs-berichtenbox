@@ -1,5 +1,6 @@
 package nl.rijksoverheid.moz.fbs.berichtenmagazijn.publicatie
 
+import nl.rijksoverheid.moz.fbs.berichtenmagazijn.ldv.Logboekafwijkingen
 import nl.mijnoverheidzakelijk.ldv.logboekdataverwerking.Logregel
 import io.opentelemetry.api.trace.SpanContext
 import io.mockk.Called
@@ -61,6 +62,7 @@ class PublicatieClaimVerwerkerMissingBerichtTest {
         config = config,
         processingHandler = processingHandler,
         clock = clock,
+        afwijkingen = Logboekafwijkingen(mockk(), Clock.systemUTC()),
     )
 
     private val claim = PublicatieClaim(

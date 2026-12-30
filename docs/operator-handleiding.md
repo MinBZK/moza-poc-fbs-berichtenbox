@@ -247,6 +247,16 @@ niet (Logius-standaarden/logboek-dataverwerkingen#314).
   (ook een mislukte TLS-handshake, in de meetwaarden `tls_fout`), `OpbouwFout`). De foutmelding zelf staat er nooit in,
   want die rijen gaan bij een inzageverzoek naar buiten; het foutbeeld staat, gesaneerd, in de
   applicatielog.
+* **De werklijst.** Elk geval met een van de vier codes hieronder komt ook in de tabel `logboekafwijkingen` van
+  het magazijn, en staat in het magazijnportaal onder *Werklijst logboek*. Het blijft daar staan, ook na een
+  herstart, tot een beheerder het als afgehandeld markeert. Dat verandert niets aan het logboek zelf: herstel het
+  geval eerst. Wie het afhandelde, staat bij *Handelingen* (`LOGBOEKAFWIJKING_AFGEHANDELD`),
+  zolang de bewaartermijn daarvan loopt; het geval zelf ruimt het magazijn niet op. Het magazijn bewaart een nieuw geval binnen tien seconden. Is de database
+  weg, dan wacht het in het geheugen tot die er weer is. Stopt de pod voor die tijd, dan staat het geval alleen in
+  de applicatielog. Bij een gewone stop zegt `LOGBOEKAFWIJKING_NIET_BEWAARD` (ERROR) hoeveel gevallen er ontbreken,
+  en bij een volle wachtrij (10.000 gevallen) om welk geval het gaat. Stopt de pod hard, of antwoordt de database niet voordat het platform de pod
+  afbreekt, dan ontbreekt die regel.
+  Zoek na een databasestoring daarom ook in de log op de vier codes.
 * **`LDV_UITKOMST_ONTBREEKT`** (ERROR, met soort verwerking, `berichtId`, bij publiceren ook doel
   en `claimId`, en de `trace_id:span_id` van de betrokken logregels): de ERROR-child kon niet
   worden opgeslagen. De verwerking is mislukt, maar het logboek toont haar als geslaagd. Dat is
@@ -260,12 +270,13 @@ niet (Logius-standaarden/logboek-dataverwerkingen#314).
   verwijderen) is het omgekeerd: het logboek toont de verwerking als mislukt. Is de wijziging niet
   doorgevoerd, dan klopt dat; is ze toch doorgevoerd, dan is het onder-rapportage. Kijk ook of de
   logregel er staat: lag het logboek er tegelijk uit, dan ontbreekt hij, zonder eigen melding.
-* **`LDV_ZONDER_LOGREGEL`** (ERROR, met methode en pad): een wijzigend verzoek (status bijwerken,
+* **`LDV_ZONDER_LOGREGEL`** (ERROR, met de soort wijziging en `berichtId`): een wijzigend verzoek (status bijwerken,
   verwijderen) kreeg een 500 omdat het logboek niet kon schrijven, maar de wijziging was al
   doorgevoerd: de wrapper schrijft pas ná de methode. Zoek eerst in het logboek op de
   `trace_id:span_id` uit de regel `Failed to export` van de wrapper: was de database alleen traag
   (meer dan 15 seconden), dan kan de logregel er toch staan. Ontbreekt hij, meld dat dan en herstel
-  hem handmatig; het pad noemt het `berichtId`. Een aanlevering valt hier niet onder: die schrijft
+  hem handmatig. Faalde het logboek al vóór de wijziging, bijvoorbeeld omdat zijn schema
+  ontbreekt, dan is er niets gewijzigd en telt het verzoek als geweigerd. Een aanlevering valt hier niet onder: die schrijft
   het logboek vóór de opslag, en telt als geweigerd. Ook daar kan de logregel er toch staan, zonder
   dat er een bericht is opgeslagen; dat is over-rapportage.
 * **`LDV_WISSEN_ONTBREEKT`** (ERROR, met `berichtId` en type ontvanger): het definitief wissen
@@ -442,8 +453,8 @@ magazijn zegt `Beheerder niet vastgesteld` waarom een token niet telde. Staat er
 staan. De regel noemt het nummer van de handeling. Staat de echte uitkomst erbij, dan geldt die. Staat er
 "niet zeker", dan bevestigde de database de opslag niet: zoek in het magazijn of het bericht er staat voordat
 iemand het opnieuw aanlevert. Het `berichtId` staat in de regel `LDV_OPSLAG_ONZEKER` vlak ervoor. Dat geldt
-voor een aanlevering (`BERICHT_AANGELEVERD`). Bij `AANMELDINGEN_OPNIEUW_AANGEBODEN` kan de beheerder het zonder
-risico nog eens doen; welke bestemming het was, staat bij *Handelingen*.
+voor een aanlevering (`BERICHT_AANGELEVERD`). Bij `LOGBOEKAFWIJKING_AFGEHANDELD` en `AANMELDINGEN_OPNIEUW_AANGEBODEN` kan de beheerder het zonder
+risico nog eens doen; welk geval of welke bestemming het was, staat bij *Handelingen*.
 
 Onder *Aansluiting* toont het portaal de instellingen die aandacht vragen. Elke melding draagt het token
 waarmee het magazijn haar bij de start logt:
@@ -524,7 +535,8 @@ beoordeelt zijn instellingen dan.
 
 De alertregels staan in [`beheer/meldingen/berichtenmagazijn.yml`](../beheer/meldingen/berichtenmagazijn.yml) en horen bij
 het product; een organisatie laadt ze op haar eigen Prometheus, Mimir of Grafana. Elke regel noemt
-deze sectie als `runbook_url`. Previews melden niet (`omgeving=~"pr-.*"` valt erbuiten), en elke
+deze sectie als `runbook_url`; die over de werklijst van het logboek noemen
+[Uitkomst van een verwerking in het logboek](#uitkomst-van-een-verwerking-in-het-logboek). Previews melden niet (`omgeving=~"pr-.*"` valt erbuiten), en elke
 regel behalve `…LevertGeenMeetgegevens` telt per omgeving en per magazijn (het label `magazijn`, de OIN): twee magazijnen in één omgeving verbergen elkaar dan niet. De ernst staat als label `severity`: `critical` of `warning`, de
 gangbare waarden waarop routeringsregels meestal kiezen. Een `…Verdwenen` die na zeven dagen vanzelf
 oplost, is geen herstel; zet bij een bewust opgeheven magazijn of omgeving, of een gewijzigde OIN, een
@@ -557,7 +569,8 @@ silence. Drempels en de reden ervoor:
 | `MagazijnWisrondeBlijftUit` | warning | Er is al meer dan anderhalve dag geen wisronde gedraaid, terwijl het magazijn er toen al was (ook als de pods intussen herstartten) | De log van `HardDeleteJob` en de scheduler (`retentie.hard-delete.cron`). De achterstand hierboven wordt alleen bij een start en na een ronde gemeten, dus die regel ziet dit mogelijk niet |
 | `MagazijnWissenFouten` | warning | Fouten bij het wissen: een bericht niet te wissen (of dat is onbekend), gewist zonder logregel, of een afgebroken ronde. Mislukt een hele batch, dan stopt de ronde | De log van `HardDeleteService`; bij `logboek`, en bij `wissen` met onbekende uitkomst, ook `LDV_WISSEN_ONTBREEKT` |
 | `MagazijnLogboekWeigert` | critical | Het logboek kon een verwerking niet vastleggen; het magazijn faalt dicht | De database van het logboek, en de log op `Onverwachte exception` met `type=…LogboekWriteException` of `type=…SpanStorageException` |
-| `MagazijnLogboekWaarschuwing` | warning | Een alert-token van het logboek (label `code`) | Per token in [Logging & observability](#logging--observability) |
+| `MagazijnLogboekWaarschuwing` | warning | Een alert-token van het logboek (label `code`) | Elk geval staat in het magazijnportaal onder *Werklijst logboek*; wat te doen staat per token in [Uitkomst van een verwerking in het logboek](#uitkomst-van-een-verwerking-in-het-logboek) |
+| `MagazijnWerklijstNietBewaard` | warning | Een pod heeft al vijf minuten gevallen voor de werklijst van het logboek die niet in de database komen; de werklijst in het portaal is dan niet volledig, ook als die zegt dat er niets openstaat | Zoek `logboekafwijkingen nog niet bewaard` in de log voor de oorzaak (database weg, schijf vol, rechten). Herstart de pod niet voordat de database weer schrijft: dan staan de gevallen alleen nog in de log |
 
 ## Pre-existing aandachtspunten
 

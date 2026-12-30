@@ -125,28 +125,12 @@ class LdvOntbrekendSchemaTest {
         )
     }
 
-    // Bij een @Logboek-methode schrijft de wrapper pas ná de methode: het bericht is dan al
-    // verwijderd. Dat is geen weigering, maar een verwerking zonder logregel.
+    // Ontbreekt het schema, dan faalt de wrapper al vóór de methode.
     @Test
-    fun `een verwijdering zonder logregel telt als afwijking, niet als weigering`() {
-        val berichtId = UUID.randomUUID()
-
-        QuarkusTransaction.requiringNew().run {
-            berichten.save(
-                Bericht(
-                    berichtId = berichtId,
-                    afzender = Oin("00000001003214345000"),
-                    ontvanger = Bsn("999993653"),
-                    onderwerp = "Verwijderen zonder logboekschema",
-                    inhoud = "Inhoud",
-                    tijdstipOntvangst = Instant.now(),
-                    publicatietijdstip = Instant.now(),
-                ),
-            )
-        }
-
-        val code = LogboekMeting.ZONDER_LOGREGEL_TOKEN
-        val zonderVooraf = registry.get("fbs.logboek.waarschuwing").tag("code", code).counter().count()
+    fun `een verwijdering gaat dan niet door, en telt als geweigerd en niet als wijziging zonder logregel`() {
+        val berichtId = bericht()
+        val teller = registry.get("fbs.logboek.waarschuwing").tag("code", LogboekMeting.ZONDER_LOGREGEL_TOKEN).counter()
+        val zonderVooraf = teller.count()
         val geweigerdVooraf = registry.get("fbs.logboek.geweigerd").counter().count()
 
         given()
@@ -156,12 +140,33 @@ class LdvOntbrekendSchemaTest {
             .then()
             .statusCode(500)
 
-        assertEquals(zonderVooraf + 1, registry.get("fbs.logboek.waarschuwing").tag("code", code).counter().count())
-        assertEquals(geweigerdVooraf, registry.get("fbs.logboek.geweigerd").counter().count())
+        assertEquals(1, aantalBerichten("bericht_id = '$berichtId' AND verwijderd_op IS NULL"))
+        assertEquals(zonderVooraf, teller.count())
+        assertEquals(geweigerdVooraf + 1, registry.get("fbs.logboek.geweigerd").counter().count())
     }
 
-    private fun aantalBerichten(): Int = dataSource.connection.use { connectie ->
-        connectie.prepareStatement("SELECT count(*) AS aantal FROM berichten").use { telling ->
+    private fun bericht(): UUID {
+        val berichtId = UUID.randomUUID()
+
+        QuarkusTransaction.requiringNew().run {
+            berichten.save(
+                Bericht(
+                    berichtId = berichtId,
+                    afzender = Oin("00000001003214345000"),
+                    ontvanger = Bsn("999993653"),
+                    onderwerp = "Wijzigen zonder logboekschema",
+                    inhoud = "Inhoud",
+                    tijdstipOntvangst = Instant.now(),
+                    publicatietijdstip = Instant.now(),
+                ),
+            )
+        }
+
+        return berichtId
+    }
+
+    private fun aantalBerichten(voorwaarde: String = "true"): Int = dataSource.connection.use { connectie ->
+        connectie.prepareStatement("SELECT count(*) AS aantal FROM berichten WHERE $voorwaarde").use { telling ->
             telling.executeQuery().use { rijen ->
                 rijen.next()
 

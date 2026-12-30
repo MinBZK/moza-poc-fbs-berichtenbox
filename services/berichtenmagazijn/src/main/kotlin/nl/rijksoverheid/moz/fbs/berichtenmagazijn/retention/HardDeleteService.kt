@@ -4,6 +4,7 @@ import io.quarkus.runtime.StartupEvent
 import jakarta.enterprise.context.ApplicationScoped
 import jakarta.enterprise.event.Observes
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.ldv.LogboekMeting
+import nl.rijksoverheid.moz.fbs.berichtenmagazijn.ldv.Logboekafwijkingen
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.opslag.Commituitkomst
 import nl.rijksoverheid.moz.fbs.kern.exception.Foutspoor
 import org.jboss.logging.Logger
@@ -33,6 +34,7 @@ class HardDeleteService(
     private val ldv: HardDeleteLdvLogger,
     private val config: RetentionConfig,
     private val meting: HardDeleteMeting,
+    private val afwijkingen: Logboekafwijkingen,
 ) {
 
     private val log = Logger.getLogger(HardDeleteService::class.java)
@@ -231,7 +233,7 @@ class HardDeleteService(
                 candidate.berichtId,
                 candidate.ontvangerType,
             )
-            LogboekMeting.waarschuwing(LogboekMeting.Waarschuwing.WISSEN_ONTBREEKT)
+            afwijkingen.meld(LogboekMeting.Waarschuwing.WISSEN_ONTBREEKT, "wissen berichtId=${candidate.berichtId}, onbekend of het gewist is")
         }
 
         return KandidaatUitkomst.FOUT
@@ -249,7 +251,7 @@ class HardDeleteService(
                 candidate.berichtId,
                 candidate.ontvangerType,
             )
-            LogboekMeting.waarschuwing(LogboekMeting.Waarschuwing.WISSEN_ONTBREEKT)
+            afwijkingen.meld(LogboekMeting.Waarschuwing.WISSEN_ONTBREEKT, "wissen berichtId=${candidate.berichtId}")
             KandidaatUitkomst.VERWIJDERD_LDV_FOUT
         }
 

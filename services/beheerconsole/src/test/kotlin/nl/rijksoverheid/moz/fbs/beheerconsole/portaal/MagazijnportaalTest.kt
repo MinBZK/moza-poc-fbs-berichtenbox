@@ -147,8 +147,8 @@ class MagazijnportaalTest {
     fun `de spec beschrijft alleen dit portaal`() {
         val spec = Specboom.gepubliceerd()
 
-        assertEquals(setOf("/aanleveringen", "/aanmeldingen", "/aanmeldingen/_heraanbieden", "/aansluiting", "/afhankelijkheden", "/certificaten", "/contracten", "/handelingen", "/ik", "/instellingen", "/meldingen", "/openapi.json", "/wissen"), spec.paden)
-        assertEquals(setOf("Aanleveringen", "Aanmeldingen", "Aansluiting", "Afhankelijkheden", "Certificaten", "Contracten", "Handelingen", "Ik", "Instellingen", "Meldingen", "Specificatie", "Wissen"), spec.tags)
+        assertEquals(setOf("/aanleveringen", "/aanmeldingen", "/aanmeldingen/_heraanbieden", "/aansluiting", "/afhankelijkheden", "/certificaten", "/contracten", "/handelingen", "/ik", "/instellingen", "/logboekafwijkingen", "/logboekafwijkingen/_afhandelen", "/meldingen", "/openapi.json", "/wissen"), spec.paden)
+        assertEquals(setOf("Aanleveringen", "Aanmeldingen", "Aansluiting", "Afhankelijkheden", "Certificaten", "Contracten", "Handelingen", "Ik", "Instellingen", "Logboek", "Meldingen", "Specificatie", "Wissen"), spec.tags)
         assertTrue(spec.componenten.none { "Stelsel" in it }, spec.componenten.toString())
         assertTrue("schemas/Aanmeldingenlijst" in spec.componenten)
     }
@@ -197,6 +197,7 @@ class MagazijnportaalTest {
         assertTrue("api/v1/contracten" in app, "de bundel leest de contracten van het magazijn niet")
         assertTrue("api/v1/certificaten" in app, "de bundel leest de certificaten van het magazijn niet")
         assertTrue("api/v1/handelingen" in app, "de bundel leest de handelingen bij het magazijn niet")
+        assertTrue("api/v1/logboekafwijkingen" in app, "de bundel leest de werklijst van het logboek niet")
         assertTrue("api/v1/aanleveringen" in app, "de bundel levert niet aan bij het magazijn")
         assertTrue("api/v1/instellingen" in app, "de bundel leest de instellingen van het magazijn niet")
     }
