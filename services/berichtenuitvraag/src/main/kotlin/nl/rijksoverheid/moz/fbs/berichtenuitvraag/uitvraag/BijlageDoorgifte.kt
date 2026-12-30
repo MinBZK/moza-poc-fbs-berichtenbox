@@ -22,6 +22,7 @@ class BijlageDoorgifte(
     private val vertxRequest: CurrentVertxRequest,
     private val streams: Bijlagestreams,
     private val config: BijlageConfig,
+    private val meting: HandelingMeting,
 ) {
 
     /**
@@ -50,6 +51,7 @@ class BijlageDoorgifte(
             throw e
         }
 
+        val rondAf = meting.streamt(verzoek)
         val maxStilstand = config.maxStilstand()
         val stilgevallen = AtomicBoolean(false)
         val bewaking = verzoek.vertx().setPeriodic(BEWAKING_MS) {
@@ -63,6 +65,7 @@ class BijlageDoorgifte(
             verzoek.vertx().cancelTimer(bewaking)
             vrijgave()
             bijlage.sluitAlsOngeschreven()
+            rondAf(HandelingMeting.Uitkomst.AFGEBROKEN)
         }
 
         verzoek.addEndHandler { ruimOp() }
@@ -76,7 +79,9 @@ class BijlageDoorgifte(
         return StreamingOutput { doel ->
             try {
                 bijlage.schrijfNaar(doel) { verzoek.response().closed() }
+                rondAf(HandelingMeting.Uitkomst.GESLAAGD)
             } catch (e: BijlageOverdrachtAfgebroken) {
+                rondAf(HandelingMeting.Uitkomst.MISLUKT)
                 log.errorf(
                     e,
                     "magazijn-bijlage: overdracht afgebroken nadat het antwoord begonnen was (%s) [%s:%s]",

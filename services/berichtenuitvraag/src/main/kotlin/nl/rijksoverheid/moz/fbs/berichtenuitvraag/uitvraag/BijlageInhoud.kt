@@ -28,6 +28,11 @@ class BijlageInhoud internal constructor(
     private val begin: ByteArray,
     private val rest: InputStream?,
     private val magazijnResponse: Response?,
+    /**
+     * Krijgt één keer de fout waarmee het magazijn de rest afbrak, of `null` als het magazijn niets te
+     * verwijten valt: ook als de afnemer wegviel of de rest nooit gelezen is.
+     */
+    private val naOverdracht: (BijlageOverdrachtAfgebroken?) -> Unit = {},
 ) {
 
     private val toestand = AtomicReference(Toestand.ONGESCHREVEN)
@@ -53,6 +58,8 @@ class BijlageInhoud internal constructor(
             throw BijlageNietAfgeleverd(IOException("het verzoek was al voorbij"))
         }
 
+        var magazijnfout: BijlageOverdrachtAfgebroken? = null
+
         try {
             schrijf { doel.write(begin) }
 
@@ -67,9 +74,14 @@ class BijlageInhoud internal constructor(
             // Ook het laatste stuk nog onder de bewaking: anders schrijft Quarkus het pas bij het
             // sluiten, als de plek al vrij is en niets meer op een afnemer let die niet leest.
             schrijf { doel.flush() }
+        } catch (e: BijlageOverdrachtAfgebroken) {
+            magazijnfout = e
+
+            throw e
         } finally {
             toestand.set(Toestand.GESLOTEN)
             sluitMagazijnResponse()
+            naOverdracht(magazijnfout)
         }
     }
 
@@ -79,7 +91,10 @@ class BijlageInhoud internal constructor(
      * [schrijfNaar] zelf, op de thread die de stream leest.
      */
     fun sluitAlsOngeschreven() {
-        if (toestand.compareAndSet(Toestand.ONGESCHREVEN, Toestand.GESLOTEN)) sluitMagazijnResponse()
+        if (!toestand.compareAndSet(Toestand.ONGESCHREVEN, Toestand.GESLOTEN)) return
+
+        sluitMagazijnResponse()
+        naOverdracht(null)
     }
 
     /** Of de write die nu loopt al langer dan [grens] op de afnemer wacht. */

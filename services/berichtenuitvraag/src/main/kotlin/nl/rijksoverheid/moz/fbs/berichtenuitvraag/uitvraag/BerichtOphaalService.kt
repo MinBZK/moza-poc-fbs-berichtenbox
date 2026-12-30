@@ -6,6 +6,7 @@ import jakarta.ws.rs.ProcessingException
 import jakarta.ws.rs.WebApplicationException
 import jakarta.ws.rs.core.Response
 import nl.rijksoverheid.moz.fbs.berichtensessiecache.Sessiecache
+import nl.rijksoverheid.moz.fbs.berichtensessiecache.berichten.Bericht as CacheBericht
 import nl.rijksoverheid.moz.fbs.berichtenuitvraag.api.model.Bericht
 import nl.rijksoverheid.moz.fbs.common.exception.FbsFoutException
 import nl.rijksoverheid.moz.fbs.common.exception.Foutcode
@@ -42,6 +43,7 @@ class BerichtOphaalService(
     private val sessiecache: Sessiecache,
     private val magazijnRouter: MagazijnRouter,
     private val afzendernamen: Afzendernamen,
+    private val meting: DoorstuurMeting,
 ) {
     fun haalBericht(xOntvanger: String, magazijnId: String, berichtId: UUID): Bericht {
         val domeinBericht = zoekBerichtInCache(xOntvanger, magazijnId, berichtId)
@@ -73,7 +75,7 @@ class BerichtOphaalService(
 
         val detail = try {
             mapUpstreamFout(log, MAGAZIJN_DETAIL) {
-                magazijn.bericht(xOntvanger, berichtId)
+                meting.meet(magazijnId, ::beoordeel) { magazijn.bericht(xOntvanger, berichtId) }
             }
         } catch (e: WebApplicationException) {
             // mapUpstreamFout logt zijn eigen 502-gevallen; een propagerende 4xx ging tot nu toe
@@ -97,14 +99,20 @@ class BerichtOphaalService(
         // Het contract eist een niet-lege tekst. Levert een magazijn er tóch een, dan is een leeg
         // scherm niet van een leeg bericht te onderscheiden; luid falen is hier het bruikbare
         // signaal, voor de gebruiker en voor de beheerder van dat magazijn.
-        if (detail.inhoud.isBlank()) {
+        val inhoud = detail?.inhoud
+
+        if (inhoud.isNullOrBlank()) {
             log.errorf("%s: magazijn leverde lege berichttekst (berichtId=%s magazijnId=%s) → 502", MAGAZIJN_DETAIL, berichtId, magazijnId)
 
             throw upstreamBadGateway("$MAGAZIJN_DETAIL: lege berichttekst")
         }
 
-        return detail.inhoud
+        return inhoud
     }
+
+    /** Zonder tekst is het antwoord niet bruikbaar, ook al was het een 200. */
+    private fun beoordeel(detail: MagazijnBerichtInhoud?): DoorstuurMeting.Uitkomst =
+        if (detail?.inhoud.isNullOrBlank()) DoorstuurMeting.Uitkomst.FOUTANTWOORD else DoorstuurMeting.Uitkomst.GESLAAGD
 
     fun haalBijlage(xOntvanger: String, magazijnId: String, berichtId: UUID, bijlageId: UUID): BijlageInhoud {
         // Lookup-then-route: cache is authoritative voor welk magazijn de
@@ -122,16 +130,100 @@ class BerichtOphaalService(
         // naam de deur uit — of ze bestaan, blijft het oordeel van het magazijn.
         val bestandsnaam = bericht.bijlagen.firstOrNull { it.bijlageId == bijlageId }?.naam
 
+        val doorsturing = meting.start(bericht.magazijnId)
+
+        val response = vraagBijlage(magazijn, doorsturing, xOntvanger, bericht, bijlageId)
+
+        // Bij het doorgeven van de rest gaat de response mee in de BijlageInhoud, die hem dan sluit.
+        var doorgegeven = false
+
+        try {
+            // Primair mappingpad: bij een `Response`-returntype geeft de REST-client de
+            // upstream-status rauw terug (gooit niet), dus elke niet-2xx komt hier langs.
+            // magazijnFout propageert 4xx status-behoudend en mapt de rest (ook een 3xx, die
+            // anders als bijlage onder een 200 zou doorgaan) → 502.
+            if (response.status !in 200..299) {
+                doorsturing.klaar(DoorstuurMeting.uitkomstVan(response.status))
+
+                // Een 4xx geeft de afnemer zelf te zien; de rest wordt een 502 die zonder deze regel
+                // nergens de status van het magazijn noemt.
+                if (response.status !in 400..499) {
+                    log.errorf("magazijn-bijlage: magazijn gaf %d → 502 (berichtId=%s magazijnId=%s)", response.status, berichtId, bericht.magazijnId)
+                }
+
+                throw magazijnFout(response.status)
+            }
+
+            // Pak de raw Content-Type-header (niet `response.mediaType`, die
+            // parsed naar `MediaType?` en geeft null bij een ongeldig MIME-type;
+            // de fail-closed-fallback in [BijlageContentTypeFilter] hoort die
+            // case af te handelen). Volledig ontbrekende header is hier wel
+            // een echte upstream-bug → 502.
+            val mimeType = response.getHeaderString("Content-Type")
+
+            if (mimeType == null) {
+                doorsturing.klaar(DoorstuurMeting.Uitkomst.FOUTANTWOORD)
+
+                throw upstreamBadGateway("magazijn-bijlage zonder Content-Type")
+            }
+
+            // Het begin lezen kan zelf falen (bv. op een afgekapte/corrupte stream). Dat is een
+            // upstream-storing, niet onze fout → 502; zonder deze wrap zou het als 500 naar de
+            // UncaughtExceptionMapper lekken. Het gebeurt nog binnen de @Logboek-methode, dus de
+            // logregel krijgt de fout mee.
+            val (bron, begin) = try {
+                doorsturing.tijdens {
+                    val bron = response.readEntity(InputStream::class.java)
+
+                    bron to bron.readNBytes(BijlageInhoud.BEGIN_BYTES)
+                }
+            } catch (e: ProcessingException) {
+                throw leesfout(e, berichtId, bericht.magazijnId)
+            } catch (e: IOException) {
+                throw leesfout(e, berichtId, bericht.magazijnId)
+            }
+
+            // readNBytes geeft alleen bij het einde van de stream minder dan gevraagd.
+            if (begin.size < BijlageInhoud.BEGIN_BYTES) {
+                doorsturing.klaar(DoorstuurMeting.Uitkomst.GESLAAGD)
+
+                return BijlageInhoud(mimeType, bestandsnaam, begin.size.toLong(), begin, rest = null, magazijnResponse = null)
+            }
+
+            doorgegeven = true
+            doorsturing.beantwoord()
+
+            return BijlageInhoud(mimeType, bestandsnaam, lengteVan(response), begin, rest = bron, magazijnResponse = response) { fout ->
+                if (fout == null) doorsturing.klaar(DoorstuurMeting.Uitkomst.GESLAAGD) else doorsturing.klaar(fout)
+            }
+        } finally {
+            // Een falende close mag de echte fout niet maskeren (vandaar runCatching),
+            // maar op warn: een aanhoudend faaltje hier betekent een lekkende connection
+            // pool en moet in prod zichtbaar zijn, niet onder debug verdwijnen.
+            if (!doorgegeven) {
+                runCatching { response.close() }
+                    .onFailure { log.warnf(it, "kon upstream-response niet sluiten na magazijn-bijlage-read (mogelijk connectie-pool-lek)") }
+            }
+        }
+    }
+
+    private fun vraagBijlage(
+        magazijn: MagazijnClient,
+        doorsturing: DoorstuurMeting.Doorsturing,
+        xOntvanger: String,
+        bericht: CacheBericht,
+        bijlageId: UUID,
+    ): Response {
         // `bijlage` heeft een `Response`-returntype: dán past de Quarkus REST-client
         // géén default exception-mapper toe en geeft elke upstream-status (ook >=400)
-        // rauw terug. De statusgebaseerde mapping gebeurt daarom hieronder op
-        // `response.status` (de niet-2xx-tak), níet hier. Dit try/catch dekt alleen de
+        // rauw terug. De statusgebaseerde mapping gebeurt daarom in
+        // [haalBijlage] op `response.status` (de niet-2xx-tak), níet hier. Dit try/catch dekt alleen de
         // randgevallen waarin de client tóch gooit: een transport-storing vóór het
         // HTTP-antwoord komt als ProcessingException, en een proxy-/client-laag kan een
         // WebApplicationException gooien. In beide gevallen sluiten we de eventuele
         // upstream-response (connectie-lek) en mappen 4xx status-behoudend / rest → 502.
-        val response = try {
-            magazijn.bijlage(xOntvanger, berichtId, bijlageId)
+        return try {
+            doorsturing.tijdens { magazijn.bijlage(xOntvanger, bericht.berichtId, bijlageId) }
         } catch (e: WebApplicationException) {
             val status = e.response?.status
 
@@ -152,7 +244,7 @@ class BerichtOphaalService(
                     e,
                     "magazijn-bijlage upstream-fout (status=%s) → 502 (berichtId=%s magazijnId=%s)",
                     status?.toString() ?: "geen response",
-                    berichtId,
+                    bericht.berichtId,
                     bericht.magazijnId,
                 )
 
@@ -161,67 +253,9 @@ class BerichtOphaalService(
 
             throw magazijnFout(status)
         } catch (e: ProcessingException) {
-            log.errorf(e, "magazijn-bijlage transport-fout → 502 (berichtId=%s magazijnId=%s)", berichtId, bericht.magazijnId)
+            log.errorf(e, "magazijn-bijlage transport-fout → 502 (berichtId=%s magazijnId=%s)", bericht.berichtId, bericht.magazijnId)
 
             throw magazijnFout(502)
-        }
-
-        // Bij het doorgeven van de rest gaat de response mee in de BijlageInhoud, die hem dan sluit.
-        var doorgegeven = false
-
-        try {
-            // Primair mappingpad: bij een `Response`-returntype geeft de REST-client de
-            // upstream-status rauw terug (gooit niet), dus elke niet-2xx komt hier langs.
-            // magazijnFout propageert 4xx status-behoudend en mapt de rest (ook een 3xx, die
-            // anders als bijlage onder een 200 zou doorgaan) → 502.
-            if (response.status !in 200..299) {
-                // Een 4xx geeft de afnemer zelf te zien; de rest wordt een 502 die zonder deze regel
-                // nergens de status van het magazijn noemt.
-                if (response.status !in 400..499) {
-                    log.errorf("magazijn-bijlage: magazijn gaf %d → 502 (berichtId=%s magazijnId=%s)", response.status, berichtId, bericht.magazijnId)
-                }
-
-                throw magazijnFout(response.status)
-            }
-
-            // Pak de raw Content-Type-header (niet `response.mediaType`, die
-            // parsed naar `MediaType?` en geeft null bij een ongeldig MIME-type;
-            // de fail-closed-fallback in [BijlageContentTypeFilter] hoort die
-            // case af te handelen). Volledig ontbrekende header is hier wel
-            // een echte upstream-bug → 502.
-            val mimeType = response.getHeaderString("Content-Type")
-                ?: throw upstreamBadGateway("magazijn-bijlage zonder Content-Type")
-
-            // Het begin lezen kan zelf falen (bv. op een afgekapte/corrupte stream). Dat is een
-            // upstream-storing, niet onze fout → 502; zonder deze wrap zou het als 500 naar de
-            // UncaughtExceptionMapper lekken. Het gebeurt nog binnen de @Logboek-methode, dus de
-            // logregel krijgt de fout mee.
-            val (bron, begin) = try {
-                val bron = response.readEntity(InputStream::class.java)
-
-                bron to bron.readNBytes(BijlageInhoud.BEGIN_BYTES)
-            } catch (e: ProcessingException) {
-                throw leesfout(e, berichtId, bericht.magazijnId)
-            } catch (e: IOException) {
-                throw leesfout(e, berichtId, bericht.magazijnId)
-            }
-
-            // readNBytes geeft alleen bij het einde van de stream minder dan gevraagd.
-            if (begin.size < BijlageInhoud.BEGIN_BYTES) {
-                return BijlageInhoud(mimeType, bestandsnaam, begin.size.toLong(), begin, rest = null, magazijnResponse = null)
-            }
-
-            doorgegeven = true
-
-            return BijlageInhoud(mimeType, bestandsnaam, lengteVan(response), begin, rest = bron, magazijnResponse = response)
-        } finally {
-            // Een falende close mag de echte fout niet maskeren (vandaar runCatching),
-            // maar op warn: een aanhoudend faaltje hier betekent een lekkende connection
-            // pool en moet in prod zichtbaar zijn, niet onder debug verdwijnen.
-            if (!doorgegeven) {
-                runCatching { response.close() }
-                    .onFailure { log.warnf(it, "kon upstream-response niet sluiten na magazijn-bijlage-read (mogelijk connectie-pool-lek)") }
-            }
         }
     }
 

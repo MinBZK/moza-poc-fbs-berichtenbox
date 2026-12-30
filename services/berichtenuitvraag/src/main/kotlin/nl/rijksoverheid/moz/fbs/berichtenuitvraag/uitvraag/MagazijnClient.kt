@@ -65,13 +65,15 @@ interface MagazijnClient {
      * niet, want het magazijn modelleert `status` als object waar uitvraag een enum-string
      * gebruikt en Jackson die twee vormen niet op één type deserialiseert (dezelfde botsing
      * als bij [patchBericht]). De overige velden komen uit de sessiecache.
+     *
+     * `null` bij een antwoord zonder body: de REST-client geeft dat bij een 204 of een kale `null`.
      */
     @GET
     @Path("/{berichtId}")
     fun bericht(
         @HeaderParam("X-Ontvanger") xOntvanger: String,
         @PathParam("berichtId") berichtId: UUID,
-    ): MagazijnBerichtInhoud
+    ): MagazijnBerichtInhoud?
 
     @GET
     @Path("/{berichtId}/bijlagen/{bijlageId}")

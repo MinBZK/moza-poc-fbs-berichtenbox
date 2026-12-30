@@ -10,6 +10,7 @@ import jakarta.enterprise.context.ApplicationScoped
 import jakarta.enterprise.event.Observes
 import jakarta.ws.rs.ProcessingException
 import jakarta.ws.rs.WebApplicationException
+import nl.rijksoverheid.moz.fbs.berichtensessiecache.OpgehaaldeBerichtenMeting
 import nl.rijksoverheid.moz.fbs.berichtensessiecache.OphaalrondeMeting
 import nl.rijksoverheid.moz.fbs.berichtensessiecache.SessiecacheMeting
 import nl.rijksoverheid.moz.fbs.berichtensessiecache.magazijn.CircuitActie
@@ -820,6 +821,7 @@ internal class BerichtensessiecacheService(
     ): MagazijnBevragingVoltooid = when (result) {
         is MagazijnResult.Success -> {
             alleBerichten.addAll(result.berichten)
+            OpgehaaldeBerichtenMeting.opgehaald(result.magazijnId, result.berichten.size)
             tellers.geslaagd.incrementAndGet()
 
             if (result.afgekapt) {

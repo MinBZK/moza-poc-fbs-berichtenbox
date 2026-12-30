@@ -325,6 +325,73 @@ class UitvraagKetenE2eTest {
     lateinit var meetgegevens: URL
 
     @Test
+    fun `de berichtenstroom telt per handeling en per magazijn, zonder ontvanger of bericht`() {
+        val bsn = "999990019"
+        val berichtId = "44444444-4444-4444-4444-444444444444"
+        val berichtB = "55555555-5555-5555-5555-555555555555"
+        val vooraf = berichtenstroom()
+        stubProfielOptIn(bsn, OIN_A, OIN_B)
+        stubMagazijnBericht(magazijnA, berichtId, bsn, "magazijn-a", OIN_A)
+        stubMagazijnBericht(magazijnB, berichtB, bsn, "magazijn-b", OIN_B)
+        magazijnA.stubFor(wmPatch(urlPathMatching("/api/v1/berichten/$berichtId")).willReturn(aResponse().withStatus(204)))
+        magazijnA.stubFor(wmDelete(urlPathMatching("/api/v1/berichten/$berichtId")).willReturn(aResponse().withStatus(204)))
+        magazijnB.stubFor(get(urlEqualTo("/api/v1/berichten/$berichtB")).willReturn(aResponse().withStatus(500)))
+
+        fun verzoek() = given().header("X-Ontvanger", "BSN:$bsn").header("X-Sessie", sessie(bsn))
+        fun wijzig(body: String) = verzoek().header("Content-Type", "application/merge-patch+json").body(body)
+
+        repeat(2) { verzoek().`when`().get("/api/v1/berichten/_ophalen").then().statusCode(200) }
+
+        verzoek().`when`().get("/api/v1/berichten/$berichtId?magazijnId=$OIN_A").then().statusCode(200)
+        wijzig("""{"status":"gelezen"}""").`when`().patch("/api/v1/berichten/$berichtId?magazijnId=$OIN_A").then().statusCode(200)
+        wijzig("""{"map":"werk"}""").`when`().patch("/api/v1/berichten/$berichtId?magazijnId=$OIN_A").then().statusCode(200)
+        verzoek().`when`().delete("/api/v1/berichten/$berichtId?magazijnId=$OIN_A").then().statusCode(204)
+        verzoek().`when`().get("/api/v1/berichten/$berichtId?magazijnId=$OIN_A").then().statusCode(410)
+        verzoek().`when`().get("/api/v1/berichten/$berichtB?magazijnId=$OIN_B").then().statusCode(502)
+
+        // Zonder sessie komt het verzoek niet bij de resource, en een onbekend magazijn hoort geen reeks te krijgen.
+        given().header("X-Ontvanger", "BSN:$bsn").`when`().get("/api/v1/berichten/$berichtB?magazijnId=$OIN_B").then().statusCode(401)
+        verzoek().`when`().delete("/api/v1/berichten/$berichtB?magazijnId=$ONBEKEND_MAGAZIJN").then().statusCode(502)
+
+        assertEquals(
+            mapOf(
+                // Twee rondes: elk bericht telt twee keer.
+                "fbs_berichten_opgehaald_total $OIN_A" to 2.0,
+                "fbs_berichten_opgehaald_total $OIN_B" to 2.0,
+                "fbs_handeling_seconds_count bericht_openen geslaagd" to 1.0,
+                "fbs_handeling_seconds_count bericht_openen geweigerd" to 2.0,
+                "fbs_handeling_seconds_count bericht_openen mislukt" to 1.0,
+                "fbs_handeling_seconds_count status_wijzigen geslaagd" to 1.0,
+                "fbs_handeling_seconds_count bericht_verplaatsen geslaagd" to 1.0,
+                "fbs_handeling_seconds_count bericht_verwijderen geslaagd" to 1.0,
+                "fbs_handeling_seconds_count bericht_verwijderen mislukt" to 1.0,
+                "fbs_magazijn_doorsturen_total $OIN_A geslaagd" to 4.0,
+                "fbs_magazijn_doorsturen_total $OIN_B foutantwoord" to 1.0,
+                "fbs_magazijn_doorsturen_duur_seconds_count $OIN_A" to 4.0,
+                "fbs_magazijn_doorsturen_duur_seconds_count $OIN_B" to 1.0,
+            ),
+            berichtenstroom().mapValues { (reeks, waarde) -> waarde - (vooraf[reeks] ?: 0.0) }.filterValues { it != 0.0 },
+        )
+
+        val tekst = given().`when`().get(meetgegevens).then().statusCode(200).extract().asString()
+
+        for (gegeven in listOf(bsn, berichtId, berichtB, sessie(bsn), ONBEKEND_MAGAZIJN)) {
+            assertFalse(gegeven in tekst, "een ontvanger, bericht, sessie of vrij gekozen magazijn in de meetgegevens")
+        }
+    }
+
+    /** De tellers van de berichtenstroom, als `<naam> <labels>` zonder de labels van de dienst. */
+    private fun berichtenstroom(): Map<String, Double> =
+        given().`when`().get(meetgegevens).then().statusCode(200).extract().asString().lines()
+            .filter { regel -> STROOMTELLERS.any { regel.startsWith(it) } }
+            .associate { regel ->
+                val labels = listOf("magazijn", "handeling", "uitkomst")
+                    .mapNotNull { Regex("[{,]$it=\"([^\"]*)\"").find(regel)?.groupValues?.get(1) }
+
+                (listOf(regel.substringBefore('{')) + labels).joinToString(" ") to regel.substringAfterLast(' ').toDouble()
+            }
+
+    @Test
     fun `uitgaande aanroepen zijn per bestemming te zien`() {
         val bsn = "999990019"
         val berichtId = "33333333-3333-3333-3333-333333333333"
@@ -1103,6 +1170,16 @@ private val OIN_B = WireMockBackendsResource.OIN_B
 
 private val OPHAALTELLERS =
     listOf("fbs_ophaalronde_seconds_count{", "fbs_magazijn_bevraging_total{", "fbs_magazijn_bevraging_duur_seconds_count{")
+
+/** Een geldige OIN die niet in het register staat. */
+private const val ONBEKEND_MAGAZIJN = "00000007777777777000"
+
+private val STROOMTELLERS = listOf(
+    "fbs_berichten_opgehaald_total{",
+    "fbs_handeling_seconds_count{",
+    "fbs_magazijn_doorsturen_total{",
+    "fbs_magazijn_doorsturen_duur_seconds_count{",
+)
 
 // Gelijk aan `berichtensessiecache.magazijn-page-size`; een grotere stub-pagina wijst de lezer af.
 private const val MAGAZIJN_PAGINA = 100

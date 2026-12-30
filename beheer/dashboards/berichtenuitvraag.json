@@ -1080,6 +1080,260 @@
     },
     {
       "type": "row",
+      "title": "Berichtenstroom",
+      "id": 60,
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 92
+      },
+      "panels": []
+    },
+    {
+      "type": "timeseries",
+      "title": "Opgehaalde berichten",
+      "description": "Bruikbare berichten die de magazijnen in ophaalrondes leverden, per interval: in totaal en per magazijn (OIN). Ongeldige en afgekapte tellen niet mee. Elke ronde haalt de lijst opnieuw op, dus een bericht telt in elke ronde weer mee.",
+      "id": 61,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 93
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum(increase(fbs_berichten_opgehaald_total{dienst=\"berichtenuitvraag\", omgeving=~\"$omgeving\", instance=~\"$instance\"}[$__rate_interval]))",
+          "legendFormat": "totaal"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (magazijn) (increase(fbs_berichten_opgehaald_total{dienst=\"berichtenuitvraag\", omgeving=~\"$omgeving\", instance=~\"$instance\"}[$__rate_interval]))",
+          "legendFormat": "{{magazijn}}"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Handelingen van ondernemers",
+      "description": "Geslaagde handelingen per interval: een bericht openen, verplaatsen of verwijderen, de status wijzigen, een bijlage downloaden.",
+      "id": 62,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 93
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (handeling) (increase(fbs_handeling_seconds_count{dienst=\"berichtenuitvraag\", omgeving=~\"$omgeving\", instance=~\"$instance\", uitkomst=\"geslaagd\"}[$__rate_interval]))",
+          "legendFormat": "{{handeling}}"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Niet geslaagde handelingen",
+      "description": "Per interval. Geweigerd: een 4xx, zoals een verlopen sessie of een bericht dat er niet meer is. Mislukt: een storing bij ons of bij het magazijn. Afgebroken: de ondernemer wachtte het antwoord niet af of las een bijlage te lang niet, of de overdracht werd onderbroken.",
+      "id": 63,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 101
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (handeling, uitkomst) (increase(fbs_handeling_seconds_count{dienst=\"berichtenuitvraag\", omgeving=~\"$omgeving\", instance=~\"$instance\", uitkomst!=\"geslaagd\"}[$__rate_interval]))",
+          "legendFormat": "{{handeling}} {{uitkomst}}"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Duur per handeling",
+      "description": "Gemiddelde van verzoek tot antwoord, ook van handelingen die niet slaagden. Bij een bijlage vanaf 1 MiB tot de laatste byte, dus met de snelheid van de afnemer erin.",
+      "id": 64,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 101
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (handeling) (rate(fbs_handeling_seconds_sum{dienst=\"berichtenuitvraag\", omgeving=~\"$omgeving\", instance=~\"$instance\"}[$__rate_interval])) / sum by (handeling) (rate(fbs_handeling_seconds_count{dienst=\"berichtenuitvraag\", omgeving=~\"$omgeving\", instance=~\"$instance\"}[$__rate_interval]))",
+          "legendFormat": "{{handeling}}"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Mislukt doorsturen per magazijn",
+      "description": "Handelingen die naar een magazijn (OIN) gingen en daar niet slaagden, per interval en soort. Ophaalrondes tellen hier niet mee. Geweigerd is een 4xx: het magazijn werkt, maar kent het bericht niet of weigert de toegang.",
+      "id": 65,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 109
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (magazijn, uitkomst) (increase(fbs_magazijn_doorsturen_total{dienst=\"berichtenuitvraag\", omgeving=~\"$omgeving\", instance=~\"$instance\", uitkomst!=\"geslaagd\"}[$__rate_interval]))",
+          "legendFormat": "{{magazijn}} {{uitkomst}}"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Duur van het doorsturen per magazijn",
+      "description": "Gemiddelde tot het antwoord van het magazijn (OIN), ook van mislukte aanroepen. Bij een bijlage tot de eerste MiB binnen is.",
+      "id": 66,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 109
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (magazijn) (rate(fbs_magazijn_doorsturen_duur_seconds_sum{dienst=\"berichtenuitvraag\", omgeving=~\"$omgeving\", instance=~\"$instance\"}[$__rate_interval])) / sum by (magazijn) (rate(fbs_magazijn_doorsturen_duur_seconds_count{dienst=\"berichtenuitvraag\", omgeving=~\"$omgeving\", instance=~\"$instance\"}[$__rate_interval]))",
+          "legendFormat": "{{magazijn}}"
+        }
+      ]
+    },
+    {
+      "type": "row",
       "title": "Logboek Dataverwerkingen",
       "id": 13,
       "collapsed": false,
@@ -1087,7 +1341,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 92
+        "y": 117
       },
       "panels": []
     },
@@ -1104,7 +1358,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 93
+        "y": 118
       },
       "fieldConfig": {
         "defaults": {
@@ -1144,7 +1398,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 93
+        "y": 118
       },
       "fieldConfig": {
         "defaults": {
@@ -1180,7 +1434,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 101
+        "y": 126
       },
       "panels": []
     },
@@ -1197,7 +1451,7 @@
         "h": 8,
         "w": 8,
         "x": 0,
-        "y": 102
+        "y": 127
       },
       "fieldConfig": {
         "defaults": {
@@ -1237,7 +1491,7 @@
         "h": 8,
         "w": 8,
         "x": 8,
-        "y": 102
+        "y": 127
       },
       "fieldConfig": {
         "defaults": {
@@ -1277,7 +1531,7 @@
         "h": 8,
         "w": 8,
         "x": 16,
-        "y": 102
+        "y": 127
       },
       "fieldConfig": {
         "defaults": {
