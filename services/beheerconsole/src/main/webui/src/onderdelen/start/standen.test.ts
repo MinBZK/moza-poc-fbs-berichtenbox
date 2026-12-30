@@ -37,6 +37,7 @@ test("de startpagina toont de schermen die een stand hebben, en iedereen die haa
 
 const lijst = (totalElements: number, ...sinds: string[]) => ({
   aanmeldingen: sinds.map((wachtSinds, id) => ({ id, doel: "aanmeld", wachtSinds, pogingen: 1, volgendePoging: wachtSinds })),
+  opgesteldOp: NU.toISOString(),
   page: 0,
   pageSize: 20,
   totalElements,
@@ -61,6 +62,18 @@ test.each([
   api({ "aanmeldingen?status=WACHTEND&page=0": wachtend, "aanmeldingen?status=MISLUKT&page=0": mislukt });
 
   expect(await standVan(magazijn, "/wachtrij")).toEqual(verwacht);
+});
+
+test.each(["2026-06-01T11:00:00Z", "2026-06-01T13:00:00Z"])("ook hier telt de klok van de browser (%s) niet mee", async (browser) => {
+  vi.setSystemTime(new Date(browser));
+  api({
+    "aanmeldingen?status=WACHTEND&page=0": lijst(1, "2026-06-01T11:44:00Z"),
+    "aanmeldingen?status=MISLUKT&page=0": lijst(0),
+    meldingen: { meldingen: [], opgesteldOp: NU.toISOString(), volledigVanaf: "2026-06-01T10:00:00Z", laatsteHartslag: "2026-06-01T11:59:30Z" },
+  });
+
+  expect((await standVan(magazijn, "/wachtrij"))[0]).toEqual(["warning", "Er wacht 1 aanmelding", "De oudste wacht 16 minuten"]);
+  expect(await standVan(magazijn, "/meldingen")).toEqual([["success", "Er lopen geen meldingen", undefined]]);
 });
 
 const melding = (ernst: string, status = "ACTIEF", naam = ernst) => ({ id: naam + status, naam, status, ernst, labels: {}, begonnenOp: "", laatstOntvangenOp: "" });

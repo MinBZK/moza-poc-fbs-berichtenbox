@@ -18,6 +18,7 @@ test.each([
   ["een andere foutstatus", antwoord("{}", 403), "het portaal kon de wachtrij niet ophalen (403)"],
   ["een HTML-pagina", antwoord("<html>", 200, "text/html"), "het antwoord was geen wachtrij; log mogelijk opnieuw in"],
   ["kapotte JSON", antwoord("{", 200), "het antwoord van het portaal was niet te lezen"],
+  ["een lijst zonder opgesteldOp", antwoord('{"aanmeldingen":[]}', 200), "het antwoord van het portaal was niet te lezen"],
 ])("%s geeft een leesbare melding", async (_, gegeven, melding) => {
   bootsApiNa(() => gegeven);
 

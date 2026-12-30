@@ -1155,12 +1155,18 @@ components:
     Aanmeldingenlijst:
       x-beheerportaal: magazijn
       type: object
-      required: [aanmeldingen, page, pageSize, totalElements, totalPages, _links]
+      required: [aanmeldingen, opgesteldOp, page, pageSize, totalElements, totalPages, _links]
       properties:
         aanmeldingen:
           type: array
           items:
             $ref: '#/components/schemas/Aanmelding'
+        opgesteldOp:
+          type: string
+          format: date-time
+          description: |
+            Het moment van dit antwoord volgens de console. Zet `wachtSinds` hiertegen af en niet tegen de eigen
+            klok: loopt die voor of achter, dan lijkt een aanmelding langer of korter te wachten.
         page:
           type: integer
         pageSize:

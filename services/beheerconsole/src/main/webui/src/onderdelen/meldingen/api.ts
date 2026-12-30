@@ -1,3 +1,4 @@
+import { isTijdstip } from "../../shell/datum";
 import { vraag } from "../../shell/vraag";
 
 // De typen volgen het schema Meldingenoverzicht in beheerconsole-api.yaml.
@@ -22,8 +23,6 @@ export interface Meldingenoverzicht {
   laatsteHartslag?: string;
 }
 
-const onleesbaar = (iso: string) => Number.isNaN(Date.parse(iso));
-
 export async function haalMeldingen(): Promise<Meldingenoverzicht> {
   const antwoord = await vraag("api/v1/meldingen");
 
@@ -37,8 +36,8 @@ export async function haalMeldingen(): Promise<Meldingenoverzicht> {
   // De melding van de JSON-lezer is Engels en zegt een beheerder niets.
   const overzicht: Meldingenoverzicht | undefined = await antwoord.json().catch(() => undefined);
 
-  // Met een onleesbaar tijdstip is elke vergelijking onwaar, en zou een zwijgende monitoring in orde lijken.
-  if (!overzicht || [overzicht.opgesteldOp, overzicht.volledigVanaf, overzicht.laatsteHartslag ?? overzicht.opgesteldOp].some(onleesbaar)) {
+  // Anders zou een zwijgende monitoring in orde lijken.
+  if (!overzicht || ![overzicht.opgesteldOp, overzicht.volledigVanaf, overzicht.laatsteHartslag ?? overzicht.opgesteldOp].every(isTijdstip)) {
     throw new Error("het antwoord van de console was niet te lezen");
   }
 

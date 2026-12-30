@@ -99,7 +99,6 @@ export function WachtrijPagina() {
   };
 
   // Aantallen en bladerknoppen blijven staan tijdens het laden en na een fout, zodat er een weg terug is.
-  const totaal = laatste?.lijst.totalElements;
   const paginas = laatste?.lijst.totalPages ?? 0;
 
   return (
@@ -125,7 +124,9 @@ export function WachtrijPagina() {
           supporting-text={stand ? `${fout}. Hieronder de stand van ${datumVan(stand.opgehaaldOm)}.` : fout}
         />
       )}
-      {!fout && totaal !== undefined && <Oordeelbanner oordeel={oordeel(status, totaal, laatste?.oudste, laatste?.opgehaaldOm ?? new Date())} />}
+      {!fout && laatste && (
+        <Oordeelbanner oordeel={oordeel(status, laatste.lijst.totalElements, laatste.oudste, new Date(laatste.lijst.opgesteldOp))} />
+      )}
       <Voortgang laadt={!fout && !stand} bezig="De wachtrij wordt opgehaald." klaar={fout ? "" : `Pagina ${pagina + 1} van ${Math.max(1, paginas)} is opgehaald.`} />
       {stand && stand.lijst.aanmeldingen.length > 0 && (
         <>
@@ -174,7 +175,7 @@ function Tabel({ status, stand }: { status: Wachtrijstatus; stand: Stand }) {
       {stand.lijst.aanmeldingen.map((a) => (
         <nldd-table-row key={a.id}>
           <nldd-text-cell row-header text={DOELEN[a.doel] ?? a.doel} supporting-text={`nummer ${a.id}`} />
-          <nldd-text-cell text={datum(a.wachtSinds)} supporting-text={wachtend ? leeftijd(a.wachtSinds, stand.opgehaaldOm) : undefined} />
+          <nldd-text-cell text={datum(a.wachtSinds)} supporting-text={wachtend ? leeftijd(a.wachtSinds, new Date(stand.lijst.opgesteldOp)) : undefined} />
           <nldd-text-cell text={String(a.pogingen)} />
           <nldd-text-cell text={fouttekst(a)} supporting-text={a.httpStatus === undefined ? undefined : `HTTP-status ${a.httpStatus}`} />
           <nldd-text-cell text={datum(a.volgendePoging)} />

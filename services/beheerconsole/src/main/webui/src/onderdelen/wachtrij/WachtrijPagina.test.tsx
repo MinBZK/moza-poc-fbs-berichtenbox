@@ -17,6 +17,7 @@ const lijst = (pagina: number, totaal: number, extra: object = {}) => {
       volgendePoging: "2026-06-01T12:05:00Z",
       ...extra,
     })),
+    opgesteldOp: new Date().toISOString(),
     page: pagina,
     pageSize: 20,
     totalElements: totaal,
@@ -307,6 +308,25 @@ test("wacht de oudste meer dan een kwartier, dan waarschuwt de balk, ook op een 
   await naarPagina(scherm, 2);
   expect(nummers(scherm)).toHaveLength(20);
   expect([balk()?.variant, balk()?.getAttribute("supporting-text")]).toEqual(["warning", "De oudste wacht 1 uur"]);
+});
+
+// De computer van de beheerder loopt een uur voor of achter op de console.
+test.each(["2026-06-01T11:00:00Z", "2026-06-01T13:00:00Z"])("de klok van de browser (%s) telt niet mee voor de wachttijd", async (browser) => {
+  vi.setSystemTime(new Date(browser));
+  let wachtSinds = "2026-06-01T11:44:00Z";
+  bootsApiNa(() => json({ ...lijst(0, 1, { wachtSinds }), opgesteldOp: NU.toISOString() }));
+  const scherm = await toon(<WachtrijPagina />);
+  const stand = () => {
+    const balk = scherm.querySelector("nldd-banner");
+    const rij = [...scherm.querySelectorAll("nldd-table-row:not([slot]) nldd-text-cell")][1];
+
+    return [balk?.variant, balk?.getAttribute("supporting-text"), rij.getAttribute("supporting-text")];
+  };
+  expect(stand()).toEqual(["warning", "De oudste wacht 16 minuten", "16 minuten"]);
+
+  wachtSinds = "2026-06-01T11:46:00Z";
+  await wacht(HALVE_MINUUT);
+  expect(stand()).toEqual(["neutral", "De oudste wacht 14 minuten", "14 minuten"]);
 });
 
 test("is de oudste verwerkt, dan geldt de volgende", async () => {

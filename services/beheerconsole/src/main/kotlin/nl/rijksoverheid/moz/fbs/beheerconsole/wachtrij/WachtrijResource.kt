@@ -12,12 +12,14 @@ import nl.rijksoverheid.moz.fbs.beheerconsole.api.model.Aanmeldingenlijst
 import nl.rijksoverheid.moz.fbs.beheerconsole.api.model.Link
 import nl.rijksoverheid.moz.fbs.beheerconsole.api.model.Links
 import nl.rijksoverheid.moz.fbs.beheerconsole.toegang.Rol
+import java.time.Clock
 
 /** De publicatie-wachtrij van het eigen magazijn, gelezen op zijn beheerpoort. */
 @IfBuildProperty(name = Portaal.SLEUTEL, stringValue = Portaal.MAGAZIJN)
 @RolesAllowed(Rol.MEEKIJKER)
 class WachtrijResource(
     private val magazijn: Magazijnlezer,
+    private val klok: Clock,
     @param:Context private val adres: UriInfo,
 ) : AanmeldingenApi {
 
@@ -33,6 +35,7 @@ class WachtrijResource(
 
         return Aanmeldingenlijst(
             lijst.aanmeldingen.verplicht().map { aanmelding(it.verplicht()) },
+            klok.instant(),
             lijst.page.verplicht(),
             lijst.pageSize.verplicht(),
             lijst.totalElements.verplicht(),

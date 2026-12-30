@@ -20,6 +20,7 @@ import io.quarkus.test.junit.TestProfile
 import io.quarkus.test.security.TestSecurity
 import io.restassured.RestAssured.given
 import java.time.Duration
+import java.time.Instant
 import java.util.logging.Level
 import nl.rijksoverheid.moz.fbs.beheerconsole.toegang.Rolvertaling
 import nl.rijksoverheid.moz.fbs.beheerconsole.toegang.Testrollen
@@ -114,6 +115,18 @@ class WachtrijResourceTest {
             .body("totalElements", is_(7))
             .body("totalPages", is_(4))
             .body("_links.self.href", is_("/api/v1/aanmeldingen?status=MISLUKT&page=2&pageSize=2"))
+    }
+
+    // Hiertegen zet het scherm de wachttijd af, dus het moet de tijd van dit antwoord zijn.
+    @Test
+    fun `de lijst zegt wanneer hij is opgesteld`() {
+        magazijnGeeft(okJson(Magazijnantwoorden.EEN))
+        val voor = Instant.now()
+
+        val opgesteldOp = Instant.parse(given().filter(spec).`when`().get(WACHTEND).then().statusCode(200).extract().path("opgesteldOp"))
+
+        assertFalse(opgesteldOp.isBefore(voor))
+        assertFalse(opgesteldOp.isAfter(Instant.now()))
     }
 
     @Test
