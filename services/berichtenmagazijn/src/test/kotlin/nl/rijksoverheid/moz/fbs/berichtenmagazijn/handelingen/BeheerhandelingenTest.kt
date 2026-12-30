@@ -28,6 +28,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.EnumSource
 import org.junit.jupiter.params.provider.ValueSource
 import java.net.URL
 import java.time.Clock
@@ -213,6 +214,14 @@ class BeheerhandelingenTest {
             .body("handelingen[0].soort", equalTo("BERICHT_AANGELEVERD"))
             .body("handelingen[0].betreft", equalTo("bericht"))
             .body("handelingen[0].uitkomst", equalTo("GESLAAGD"))
+    }
+
+    @ParameterizedTest
+    @EnumSource(Handelingsoort::class)
+    fun `elke soort handeling is te lezen volgens de spec`(soort: Handelingsoort) {
+        handelingen.voerUit(alice, soort, { null }) { }
+
+        lees().statusCode(200).body("handelingen.soort", equalTo(listOf(soort.name)))
     }
 
     @Test
