@@ -24,7 +24,8 @@ import java.util.concurrent.atomic.AtomicLong
  * `te_publiceren` telt alleen aanmeldingen waarvan het publicatietijdstip voorbij is: een bericht
  * dat volgende week gepubliceerd mag worden, is geen achterstand. De leeftijd loopt vanaf het moment
  * dat de aanmelding mocht gaan, ook tijdens een retry. Voor `mislukt` is er alleen het aantal: die
- * rijen zijn terminaal, dus een leeftijd zegt niets over nu.
+ * rijen zijn terminaal, dus een leeftijd zegt niets over nu. Is het bericht verwijderd, dan telt de
+ * mislukte aanmelding niet mee: die hoeft niemand meer te herstellen.
  *
  * Periodiek geteld en niet per scrape, zodat een scrape de database niet raakt. Elke pod telt
  * dezelfde tabel, dus over pods hoort `max()`, geen `sum()`. De labels zijn begrensd: `status` is
@@ -151,7 +152,7 @@ class PublicatieAchterstand(
                        GREATEST(0, EXTRACT(EPOCH FROM now() - MIN(GREATEST(d.aangemaakt_op, b.publicatietijdstip))))
                 FROM publicatie_deliveries d
                 JOIN berichten b ON b.id = d.bericht_db_id
-                WHERE d.status = 'MISLUKT'
+                WHERE (d.status = 'MISLUKT' AND b.verwijderd_op IS NULL)
                    OR (d.status = 'TE_PUBLICEREN' AND b.publicatietijdstip <= now())
                 GROUP BY d.status, d.doel
                 """.trimIndent(),

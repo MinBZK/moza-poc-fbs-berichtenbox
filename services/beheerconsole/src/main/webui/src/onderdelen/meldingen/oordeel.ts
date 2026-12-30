@@ -1,5 +1,5 @@
 import { beoordeel, type Oordeel } from "../../shell/oordeel";
-import { haalMeldingen, type Melding, type Meldingenoverzicht } from "./api";
+import type { Melding, Meldingenoverzicht } from "./api";
 
 // De hartslag van de monitoring komt elke minuut; tien minuten stilte is geen toeval meer.
 const HARTSLAG_MAX_MS = 10 * 60_000;
@@ -68,4 +68,4 @@ export function oordeel({ meldingen, opgesteldOp, volledigVanaf, laatsteHartslag
   return oordelen.length > 0 ? oordelen : [{ variant: "success", tekst: "Er lopen geen meldingen" }];
 }
 
-export const haalStand = () => beoordeel(haalMeldingen, "De meldingen zijn niet opgehaald", oordeel);
+export const haalStand = (haal: () => Promise<Meldingenoverzicht>) => beoordeel(haal, "De meldingen zijn niet opgehaald", oordeel);

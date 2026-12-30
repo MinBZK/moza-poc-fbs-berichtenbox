@@ -278,6 +278,35 @@ class PostgresPublicatieClaimerIntegrationTest {
         assertEquals(2 + anderen.size, rijen.size, rijen.keys.toString())
     }
 
+    @Test
+    @Transactional
+    fun `een mislukte aanmelding van een verwijderd bericht telt niet mee, een wachtende wel`() {
+        val nu = Instant.now()
+        val ids = List(3) { maakBericht(nu.minusSeconds(60)) }
+        val claims = claimer.claimNuVerwerkbaar(maxBatch = 100)
+            .filterIsInstance<PublicatieClaim>()
+            .filter { it.doel.key == AANMELD }
+            .associateBy { it.berichtId }
+
+        ids.take(2).forEach {
+            claimer.markeerMislukt(claims.getValue(it).claimId, "test", Mislukoorzaak.HTTP_FOUT, volgendePoging = null, httpStatus = null)
+        }
+
+        verwijder(ids[0])
+        verwijder(ids[2])
+
+        val aantal = achterstand.telRijen().filter { it.doel == AANMELD }.associate { it.status to it.aantal }
+
+        assertEquals(mapOf(DeliveryStatus.MISLUKT to 1L, DeliveryStatus.TE_PUBLICEREN to 1L), aantal)
+    }
+
+    private fun verwijder(berichtId: UUID) {
+        deliveries.getEntityManager()
+            .createNativeQuery("UPDATE berichten SET verwijderd_op = now() WHERE bericht_id = :id")
+            .setParameter("id", berichtId)
+            .executeUpdate()
+    }
+
     // De leeftijd loopt vanaf het latere van aanmelding en publicatietijdstip.
     @Test
     @Transactional

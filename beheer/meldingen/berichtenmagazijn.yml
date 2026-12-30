@@ -142,15 +142,17 @@ groups:
           description: "De oudste aanmelding had al meer dan 15 minuten weg moeten zijn, ook tijdens een retry. Wat te doen: de bestemming is meestal de oorzaak; kijk naar de afleverpogingen per uitkomst en de outbox-monitoring in de handleiding."
           runbook_url: https://github.com/MinBZK/moza-poc-fbs-berichtenbox/blob/main/docs/operator-handleiding.md#meldingen
 
-      # Een verwijderd bericht (bericht_ontbreekt) hoeft niet aangemeld te worden, dus daar is niets te doen.
+      # Op het aantal dat er staat, niet op nieuwe mislukkingen: anders lost de melding vanzelf op terwijl er niets
+      # hersteld is. De telling staat na een herstart kort op 0; keep_firing_for overbrugt dat.
       - alert: MagazijnPublicatieMislukt
-        expr: sum by (omgeving, magazijn, doel) (increase(fbs_publicatie_mislukt_total{dienst="berichtenmagazijn", omgeving!~"pr-.*", oorzaak!="bericht_ontbreekt"}[15m])) > 0
+        expr: max by (omgeving, magazijn, doel) (fbs_publicatie_achterstand{dienst="berichtenmagazijn", omgeving!~"pr-.*", status="mislukt"}) > 0
         for: 0m
+        keep_firing_for: 5m
         labels:
           severity: warning
         annotations:
-          summary: "Een aanmelding voor {{ $labels.doel }} is bij magazijn {{ $labels.magazijn }} definitief mislukt"
-          description: "Alle pogingen zijn op, of de fout krijgt geen retry; het magazijn probeert deze aanmelding niet opnieuw. Bij notificatie krijgt de ontvanger geen melding; bij aanmeld ziet hij het bericht pas bij zijn volgende ophaalronde. Wat te doen: zoek 'Bericht-publicatie definitief mislukt' in de log (berichtId, doel, reden) en herstel de bestemming; wat die antwoordde, staat alleen in laatste_fout in de database; de rij blijft staan voor onderzoek (outbox-monitoring)."
+          summary: "Bij magazijn {{ $labels.magazijn }} staan definitief mislukte aanmeldingen voor {{ $labels.doel }}"
+          description: "Alle pogingen zijn op, of de fout krijgt geen retry; het magazijn probeert deze aanmeldingen niet opnieuw. Bij notificatie krijgt de ontvanger geen melding; bij aanmeld ziet hij het bericht pas bij zijn volgende ophaalronde. Wat te doen: zoek 'Bericht-publicatie definitief mislukt' in de log (berichtId, doel, reden) en herstel de bestemming; wat die antwoordde, staat alleen in laatste_fout in de database. Bied ze daarna opnieuw aan (outbox-monitoring in de handleiding). De melding loopt tot er geen mislukte aanmeldingen meer staan."
           runbook_url: https://github.com/MinBZK/moza-poc-fbs-berichtenbox/blob/main/docs/operator-handleiding.md#meldingen
 
       # Naast MagazijnPublicatieMislukt, die ook afgaat: hier is de oorzaak bekend, en elke volgende

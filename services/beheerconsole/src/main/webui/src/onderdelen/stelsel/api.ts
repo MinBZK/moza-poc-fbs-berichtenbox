@@ -31,3 +31,10 @@ export async function haalStelseloverzicht(): Promise<Stelseloverzicht> {
     throw new Error("het antwoord van de console was niet te lezen");
   });
 }
+
+/** De naam per OIN; niet uit een document dat bij de controle is afgekeurd. */
+export async function haalMagazijnnamen(): Promise<Record<string, string>> {
+  const { verificatie, organisaties } = await haalStelseloverzicht();
+
+  return verificatie.status === "ONGELDIG" ? {} : Object.fromEntries(organisaties.map((o) => [o.oin, o.naam]));
+}

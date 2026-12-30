@@ -1,6 +1,7 @@
 import { isTijdstip } from "../../shell/datum";
 import { eisVers } from "../../shell/vers";
 import { vraag } from "../../shell/vraag";
+import type { HaalNamen } from "./namen";
 
 // De typen volgen het schema Meldingenoverzicht in beheerconsole-api.yaml.
 export interface Melding {
@@ -12,6 +13,8 @@ export interface Melding {
   beschrijving?: string;
   handleiding?: string;
   labels: Record<string, string>;
+  /** Van de organisatie achter het label `magazijn`; die vult het scherm aan, als hij bekend is. */
+  magazijnnaam?: string;
   begonnenOp: string;
   opgelostOp?: string;
   laatstOntvangenOp: string;
@@ -47,4 +50,21 @@ export async function haalMeldingen(): Promise<Meldingenoverzicht> {
   eisVers(PAD, overzicht.opgesteldOp);
 
   return overzicht;
+}
+
+/** Met de naam van de organisatie in plaats van haar OIN, die een beheerder niet uit het hoofd kent. */
+export async function haalMeldingenMetNamen(haalNamen: HaalNamen): Promise<Meldingenoverzicht> {
+  const [overzicht, namen] = await Promise.all([haalMeldingen(), haalNamen()]);
+
+  return {
+    ...overzicht,
+    meldingen: overzicht.meldingen.map((melding) => {
+      const oin = melding.labels.magazijn;
+      const magazijnnaam = oin ? namen[oin] : undefined;
+
+      if (!magazijnnaam) return melding;
+
+      return { ...melding, magazijnnaam, samenvatting: melding.samenvatting?.replaceAll(oin, () => magazijnnaam) };
+    }),
+  };
 }
