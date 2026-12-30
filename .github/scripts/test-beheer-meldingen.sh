@@ -322,6 +322,8 @@ muteer "op proef telt als hersteld" berichtenuitvraag.yml 'fbs_magazijn_circuit{
 muteer "een pod zonder verkeer verbergt een overgeslagen magazijn" berichtenuitvraag.yml 'max by (omgeving, magazijn)' 'min by (omgeving, magazijn)'
 muteer "op proef zonder verkeer telt als uitval" berichtenuitvraag.yml 'onbereikbaar|overgeslagen"}[10m])) > 0' 'onbereikbaar|overgeslagen"}[10m])) >= 0'
 muteer "een geslaagde bevraging op een andere pod telt niet" berichtenuitvraag.yml 'uitkomst="geslaagd"}[5m]' 'uitkomst="geen_plek"}[5m]'
+muteer "een bereikbare instantie verbergt een andere" berichtenuitvraag.yml 'min by (omgeving) (fbs_opslag_bereikbaar' 'max by (omgeving) (fbs_opslag_bereikbaar'
+muteer "opslag pas vol bij 90%" berichtenuitvraag.yml ') > 0.85' ') > 0.9'
 muteer "4xx telt als uitval" berichtenuitvraag.yml 'outcome=~"SERVER_ERROR|UNKNOWN"' 'outcome!="SUCCESS"'
 muteer "wisronde zonder geheugen" berichtenmagazijn.yml '(max_over_time(fbs_retentie_laatste_ronde_seconds{dienst="berichtenmagazijn", omgeving!~"pr-.*"}[3d]))' '(fbs_retentie_laatste_ronde_seconds{dienst="berichtenmagazijn", omgeving!~"pr-.*"})'
 muteer "herstarts zonder drempel" berichtenmagazijn.yml '[1h])) >= 3' '[1h])) >= 1'

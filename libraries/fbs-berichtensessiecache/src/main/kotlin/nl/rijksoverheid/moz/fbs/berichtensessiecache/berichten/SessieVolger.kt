@@ -7,6 +7,7 @@ import io.smallrye.mutiny.operators.multi.processors.UnicastProcessor
 import io.smallrye.mutiny.subscription.Cancellable
 import io.smallrye.mutiny.subscription.MultiEmitter
 import jakarta.enterprise.context.ApplicationScoped
+import nl.rijksoverheid.moz.fbs.berichtensessiecache.BerichtenboxMeting
 import nl.rijksoverheid.moz.fbs.berichtensessiecache.sessie.SessieRegister
 import nl.rijksoverheid.moz.fbs.kern.identificatie.Identificatienummer
 import org.eclipse.microprofile.config.inject.ConfigProperty
@@ -113,7 +114,10 @@ internal class SessieVolger(
                 opEinde = emitter::complete,
             )
 
+            val sluit = BerichtenboxMeting.geopend()
+
             emitter.onTermination {
+                sluit()
                 afmelding.afmelden()
                 doorgifte.cancel()
                 einde.cancel()

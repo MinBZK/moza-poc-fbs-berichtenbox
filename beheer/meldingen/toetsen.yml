@@ -466,6 +466,59 @@ tests:
           - exp_labels: {severity: warning, omgeving: test, magazijn: A}
           - exp_labels: {severity: warning, omgeving: test, magazijn: D}
 
+  # Eén instantie zonder opslag meldt, ook als een andere hem wel bereikt. Een onderbreking van een minuut niet.
+  - name: de tijdelijke opslag is onbereikbaar
+    interval: 1m
+    input_series:
+      - series: 'fbs_opslag_bereikbaar{dienst="berichtenuitvraag", omgeving="test", instance="a"}'
+        values: '1x4 0x15'
+      - series: 'fbs_opslag_bereikbaar{dienst="berichtenuitvraag", omgeving="test", instance="b"}'
+        values: '1x20'
+      - series: 'fbs_opslag_bereikbaar{dienst="berichtenuitvraag", omgeving="acceptatie", instance="a"}'
+        values: '1x4 0 1 0 1 0 1 0 1 0 1 0 1'
+      # Nog niet gemeten.
+      - series: 'fbs_opslag_bereikbaar{dienst="berichtenuitvraag", omgeving="productie", instance="a"}'
+        values: 'NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN'
+      - series: 'fbs_opslag_bereikbaar{dienst="berichtenuitvraag", omgeving="pr-1", instance="a"}'
+        values: '0x20'
+    alert_rule_test:
+      - eval_time: 6m
+        alertname: UitvraagOpslagOnbereikbaar
+        exp_alerts: []
+      - eval_time: 9m
+        alertname: UitvraagOpslagOnbereikbaar
+        exp_alerts:
+          - exp_labels: {severity: critical, omgeving: test}
+
+  # Rond de 85%, en zonder ingesteld maximum.
+  - name: de tijdelijke opslag is bijna vol
+    interval: 1m
+    input_series:
+      - series: 'fbs_opslag_geheugen_bytes{dienst="berichtenuitvraag", omgeving="test", instance="a"}'
+        values: '860x20'
+      - series: 'fbs_opslag_geheugen_maximum_bytes{dienst="berichtenuitvraag", omgeving="test", instance="a"}'
+        values: '1000x20'
+      - series: 'fbs_opslag_geheugen_bytes{dienst="berichtenuitvraag", omgeving="acceptatie", instance="a"}'
+        values: '850x20'
+      - series: 'fbs_opslag_geheugen_maximum_bytes{dienst="berichtenuitvraag", omgeving="acceptatie", instance="a"}'
+        values: '1000x20'
+      - series: 'fbs_opslag_geheugen_bytes{dienst="berichtenuitvraag", omgeving="productie", instance="a"}'
+        values: '999x20'
+      - series: 'fbs_opslag_geheugen_maximum_bytes{dienst="berichtenuitvraag", omgeving="productie", instance="a"}'
+        values: 'NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN'
+      - series: 'fbs_opslag_geheugen_bytes{dienst="berichtenuitvraag", omgeving="pr-1", instance="a"}'
+        values: '999x20'
+      - series: 'fbs_opslag_geheugen_maximum_bytes{dienst="berichtenuitvraag", omgeving="pr-1", instance="a"}'
+        values: '1000x20'
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: UitvraagOpslagBijnaVol
+        exp_alerts: []
+      - eval_time: 10m
+        alertname: UitvraagOpslagBijnaVol
+        exp_alerts:
+          - exp_labels: {severity: warning, omgeving: test}
+
   # --- stelseldocument en sleutel ------------------------------------------------------------------------
 
   - name: het stelseldocument verloopt

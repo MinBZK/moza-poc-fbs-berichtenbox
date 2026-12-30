@@ -1,7 +1,10 @@
 package nl.rijksoverheid.moz.fbs.berichtensessiecache.berichten
 
+import io.micrometer.core.instrument.Metrics
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry
 import io.smallrye.mutiny.Uni
 import io.smallrye.mutiny.helpers.test.AssertSubscriber
+import nl.rijksoverheid.moz.fbs.berichtensessiecache.BerichtenboxMeting
 import nl.rijksoverheid.moz.fbs.berichtensessiecache.sessie.SessieEinde
 import nl.rijksoverheid.moz.fbs.berichtensessiecache.sessie.SessieGeldigheid
 import nl.rijksoverheid.moz.fbs.berichtensessiecache.sessie.SessieRegister
@@ -62,6 +65,36 @@ class SessieVolgerTest {
         volgend.wachtTot { items -> items.count { it is SessieGebeurtenis.BerichtBijgekomen } == aantal }
         val bijgekomen = volgend.items.filterIsInstance<SessieGebeurtenis.BerichtBijgekomen>()
         assertEquals(berichten, bijgekomen.map { it.bericht })
+    }
+
+    @Test
+    fun `een berichtenbox telt als open tot hij sluit, ook als de sessie eindigt of niet bestaat`() {
+        val registry = SimpleMeterRegistry()
+        Metrics.addRegistry(registry)
+
+        try {
+            BerichtenboxMeting.registreer()
+            fun open() = registry.get("fbs.berichtenbox.open").gauge().value()
+            val vooraf = open()
+            startSessie(ontvanger)
+            startSessie(ander)
+
+            val eerste = volg(ontvanger).also { it.wachtTot { items -> items.isNotEmpty() } }
+            val tweede = volg(ander).also { it.wachtTot { items -> items.isNotEmpty() } }
+            assertEquals(vooraf + 2, open())
+
+            eerste.cancel()
+            assertEquals(vooraf + 1, open())
+
+            aanmeldingen.stop()
+            tweede.awaitCompletion()
+            assertEquals(vooraf, open())
+
+            volger.volg(Bsn("999991772"), "geen-sessie").subscribe().withSubscriber(AssertSubscriber.create(10)).awaitCompletion()
+            assertEquals(vooraf, open())
+        } finally {
+            Metrics.removeRegistry(registry)
+        }
     }
 
     @Test
@@ -577,6 +610,8 @@ class SessieVolgerTest {
         override fun veeg(kenmerk: String): Uni<Boolean> = throw UnsupportedOperationException()
 
         override fun stelUit(kenmerk: String): Uni<Unit> = throw UnsupportedOperationException()
+
+        override fun aantalOntvangersMetSessie(): Uni<Long> = throw UnsupportedOperationException()
     }
 
     private companion object {

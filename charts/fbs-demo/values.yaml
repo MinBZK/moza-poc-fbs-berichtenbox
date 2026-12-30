@@ -68,6 +68,10 @@ images:
   toxiproxy: ghcr.io/shopify/toxiproxy:2.13.0@sha256:9941f0357759e6c9bfe0ad45e20c415100505113da0f5c436cfd0a4d27579fdc
   redis: docker.io/redis/redis-stack-server:7.4.0-v3@sha256:7d8e657d60d525534d6abe96e7645ab30ef1b4f1ffedc6eeb2d4d4283b3a49b9
 
+redis:
+  # Onder de geheugenlimiet van de container (resources.redis), met ruimte voor wat Redis zelf nodig heeft.
+  maxmemory: 400mb
+
 # Bestaande Secrets; de chart maakt ze niet, zodat er geen geheim in values belandt.
 geheimen:
   # Keys REDIS_PASSWORD en BEHEER_TOKEN. Dezelfde REDIS_PASSWORD gaat naar de uitvraag.

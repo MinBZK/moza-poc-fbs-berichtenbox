@@ -83,6 +83,28 @@ groups:
           description: "Na herhaalde storingen (time-out, 5xx of geen verbinding) slaat de uitvraag dit magazijn over; ondernemers zien de berichten ervan niet. Wat te doen: de soort fout staat in het dashboard bij Mislukte bevragingen per magazijn; kijk of het magazijn draait, en naar de FSC-outway als die ertussen zit. De melding lost op na een geslaagde bevraging, of als tien minuten niemand het magazijn bevroeg: dat laatste is geen herstel."
           runbook_url: https://github.com/MinBZK/moza-poc-fbs-berichtenbox/blob/main/docs/operator-handleiding-uitvraag.md#meldingen
 
+      # Per instantie gemeten: één die de opslag niet bereikt, geeft zijn ondernemers al een storing.
+      - alert: UitvraagOpslagOnbereikbaar
+        expr: min by (omgeving) (fbs_opslag_bereikbaar{dienst="berichtenuitvraag", omgeving!~"pr-.*"}) == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "De tijdelijke berichtenopslag in {{ $labels.omgeving }} is niet bereikbaar"
+          description: "Minstens één instantie van de uitvraag krijgt al twee minuten geen antwoord van Redis; ondernemers krijgen daar een storing in plaats van hun berichten. Wat te doen: draait Redis, klopt REDIS_HOSTS met REDIS_PASSWORD, en laat het netwerk de verbinding toe? Het dashboard toont bij Opslag bereikbaar om welke instantie het gaat."
+          runbook_url: https://github.com/MinBZK/moza-poc-fbs-berichtenbox/blob/main/docs/operator-handleiding-uitvraag.md#meldingen
+
+      # Zonder ingesteld maximum (maxmemory 0) is het maximum NaN en gaat deze regel niet af.
+      - alert: UitvraagOpslagBijnaVol
+        expr: max by (omgeving) (fbs_opslag_geheugen_bytes{dienst="berichtenuitvraag", omgeving!~"pr-.*"} / fbs_opslag_geheugen_maximum_bytes{dienst="berichtenuitvraag", omgeving!~"pr-.*"}) > 0.85
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "De tijdelijke berichtenopslag in {{ $labels.omgeving }} is voor meer dan 85% vol"
+          description: "Is de opslag vol, dan weigert Redis te schrijven en werkt de berichtenbox voor niemand meer, ook niet voor wie al is ingelogd; UitvraagOpslagOnbereikbaar gaat dan niet af. Wat te doen: kijk eerst of UitvraagLogboekWaarschuwing met sessie_veger_faalt afgaat, want dan blijven verlopen gegevens staan. Zo niet, verhoog dan maxmemory en de geheugenlimiet van Redis."
+          runbook_url: https://github.com/MinBZK/moza-poc-fbs-berichtenbox/blob/main/docs/operator-handleiding-uitvraag.md#meldingen
+
       - alert: UitvraagLogboekWeigert
         expr: sum by (omgeving) (increase(fbs_logboek_geweigerd_total{dienst="berichtenuitvraag", omgeving!~"pr-.*"}[5m])) > 0
         for: 0m

@@ -213,7 +213,9 @@ redis:
     - name: REDIS_PASSWORD
       valueFrom: {secretKeyRef: {name: {{ $v.geheimen.demo }}, key: REDIS_PASSWORD}}
     # Zonder persistence: de sessiecache is vluchtig, en zo schrijft Redis niets buiten /data.
-    - {name: REDIS_ARGS, value: "--requirepass $(REDIS_PASSWORD) --save '' --appendonly no"}
+    # Het maximum ligt onder de geheugenlimiet: een volle Redis weigert dan te schrijven in plaats van
+    # afgebroken te worden, en de melding dat hij bijna vol is, heeft een grens om tegen te meten.
+    - {name: REDIS_ARGS, value: "--requirepass $(REDIS_PASSWORD) --save '' --appendonly no --maxmemory {{ $v.redis.maxmemory }}"}
   inkomend:
     - {label: {{ $redis }}, poorten: [6379]}
 {{- end -}}

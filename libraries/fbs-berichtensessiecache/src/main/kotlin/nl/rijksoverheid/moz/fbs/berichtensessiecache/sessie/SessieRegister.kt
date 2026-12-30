@@ -87,6 +87,12 @@ internal interface SessieRegister {
      * Staat het er niet (meer) in, of ligt zijn verloop al later, dan verandert er niets.
      */
     fun stelUit(kenmerk: String): Uni<Unit>
+
+    /**
+     * Hoeveel ontvangers minstens één lopende sessie hebben. Wie op twee apparaten is ingelogd, telt één
+     * keer: de verloopindex houdt per ontvanger alleen het laatste verloop bij.
+     */
+    fun aantalOntvangersMetSessie(): Uni<Long>
 }
 
 /** Wat [SessieRegister.start] deed. */
@@ -260,6 +266,9 @@ internal class RedisSessieRegister(
 
         return voerUit(SessieScripts.UITSTEL, listOf(VERLOOP_INDEX), argumenten).replaceWith(Unit)
     }
+
+    override fun aantalOntvangersMetSessie(): Uni<Long> =
+        voerUit(SessieScripts.TEL, listOf(VERLOOP_INDEX), emptyList()).map { it.toLong() }
 
     private fun voerUit(script: String, ontvanger: Identificatienummer, argumenten: List<String>) =
         voerUit(script, sleutels(BerichtenCache.kenmerk(ontvanger)), argumenten)

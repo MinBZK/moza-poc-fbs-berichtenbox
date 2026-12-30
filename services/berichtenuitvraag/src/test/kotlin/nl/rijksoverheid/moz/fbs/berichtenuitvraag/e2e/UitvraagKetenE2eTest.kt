@@ -392,6 +392,44 @@ class UitvraagKetenE2eTest {
             }
 
     @Test
+    fun `de tijdelijke opslag is te volgen, zonder ontvanger of sessie`() {
+        val bsn = "999990019"
+        stubProfielOptIn(bsn, OIN_A)
+        stubMagazijnBericht(magazijnA, "66666666-6666-6666-6666-666666666666", bsn, "magazijn-a", OIN_A)
+        val sessieId = sessie(bsn)
+        fun verzoek() = given().header("X-Ontvanger", "BSN:$bsn").header("X-Sessie", sessieId).`when`()
+        val vooraf = opgevraagdeLijsten()
+
+        verzoek().get("/api/v1/berichten").then().statusCode(409)
+        verzoek().get("/api/v1/berichten/_ophalen").then().statusCode(200)
+        repeat(2) { verzoek().get("/api/v1/berichten").then().statusCode(200) }
+        verzoek().get("/api/v1/berichten?pagina=1").then().statusCode(200)
+
+        assertEquals(
+            mapOf("niet_opgehaald" to 1.0, "geleverd" to 2.0),
+            opgevraagdeLijsten().mapValues { (uitkomst, aantal) -> aantal - (vooraf[uitkomst] ?: 0.0) }.filterValues { it != 0.0 },
+        )
+
+        val tekst = scrape()
+
+        for (naam in listOf("fbs_opslag_bereikbaar", "fbs_opslag_geheugen_bytes", "fbs_opslag_geheugen_maximum_bytes", "fbs_ontvangers_met_sessie", "fbs_berichtenbox_open")) {
+            assertEquals(1, tekst.lines().count { it.startsWith("$naam{") }, naam)
+        }
+
+        assertEquals(1.0, tekst.lines().first { it.startsWith("fbs_opslag_bereikbaar{") }.substringAfterLast(' ').toDouble())
+
+        for (gegeven in listOf(bsn, sessieId)) {
+            assertFalse(gegeven in tekst, "een ontvanger of sessie in de meetgegevens")
+        }
+    }
+
+    private fun opgevraagdeLijsten(): Map<String, Double> =
+        scrape().lines().filter { it.startsWith("fbs_lijst_opgevraagd_total{") }
+            .associate { it.substringAfter("uitkomst=\"").substringBefore('"') to it.substringAfterLast(' ').toDouble() }
+
+    private fun scrape(): String = given().`when`().get(meetgegevens).then().statusCode(200).extract().asString()
+
+    @Test
     fun `uitgaande aanroepen zijn per bestemming te zien`() {
         val bsn = "999990019"
         val berichtId = "33333333-3333-3333-3333-333333333333"

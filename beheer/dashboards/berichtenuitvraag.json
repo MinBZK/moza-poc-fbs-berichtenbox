@@ -1334,6 +1334,241 @@
     },
     {
       "type": "row",
+      "title": "Tijdelijke opslag en open berichtenboxen",
+      "id": 70,
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 117
+      },
+      "panels": []
+    },
+    {
+      "type": "timeseries",
+      "title": "Ingelogde ondernemers",
+      "description": "Ondernemers met minstens één lopende sessie. Wie op twee apparaten is ingelogd, telt één keer. Elke instantie meet hetzelfde totaal, dus de instantiekeuze maakt niet uit.",
+      "id": 71,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 118
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "max by (omgeving) (fbs_ontvangers_met_sessie{dienst=\"berichtenuitvraag\", omgeving=~\"$omgeving\", instance=~\"$instance\"})",
+          "legendFormat": "{{omgeving}}"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Open berichtenboxen",
+      "description": "Berichtenboxen die nu openstaan en nieuwe berichten vanzelf tonen, per instantie. Telt per venster: twee vensters van dezelfde ondernemer tellen twee keer.",
+      "id": 72,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 118
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (instance) (fbs_berichtenbox_open{dienst=\"berichtenuitvraag\", omgeving=~\"$omgeving\", instance=~\"$instance\"})",
+          "legendFormat": "{{instance}}"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Opgevraagde berichtenlijsten en ophaalrondes",
+      "description": "Aantal per interval, alleen de eerste pagina. geleverd: de lijst stond klaar in de tijdelijke opslag, ook vlak na een ophaalronde. niet_opgehaald: er moest eerst een ophaalronde komen; het normale geval na het inloggen. ophalen_bezig: die ronde liep nog. ophalen_mislukt: de ophaalronde mislukte. storing: de opslag gaf geen leesbaar antwoord, of er ging iets onverwachts mis; ligt de opslag eruit, kijk dan bij Opslag bereikbaar. Veel meer geleverd dan ophaalrondes: de opslag doet zijn werk.",
+      "id": 73,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 126
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (uitkomst) (increase(fbs_lijst_opgevraagd_total{dienst=\"berichtenuitvraag\", omgeving=~\"$omgeving\", instance=~\"$instance\"}[$__rate_interval]))",
+          "legendFormat": "{{uitkomst}}"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum(increase(fbs_ophaalronde_seconds_count{dienst=\"berichtenuitvraag\", omgeving=~\"$omgeving\", instance=~\"$instance\"}[$__rate_interval]))",
+          "legendFormat": "ophaalrondes"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Geheugen van de opslag",
+      "description": "Gebruikt, en het ingestelde maximum (maxmemory). Zonder lijn voor het maximum is er geen ingesteld, en volgt er geen melding als de opslag bijna vol is.",
+      "id": 74,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 126
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "max by (omgeving) (fbs_opslag_geheugen_bytes{dienst=\"berichtenuitvraag\", omgeving=~\"$omgeving\", instance=~\"$instance\"})",
+          "legendFormat": "gebruikt"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "max by (omgeving) (fbs_opslag_geheugen_maximum_bytes{dienst=\"berichtenuitvraag\", omgeving=~\"$omgeving\", instance=~\"$instance\"})",
+          "legendFormat": "maximum"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Opslag bereikbaar",
+      "description": "1: de instantie bereikt de tijdelijke opslag. 0: niet, en dan werkt de berichtenbox op die instantie niet.",
+      "id": 75,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 134
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "max": 1,
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "min by (instance) (fbs_opslag_bereikbaar{dienst=\"berichtenuitvraag\", omgeving=~\"$omgeving\", instance=~\"$instance\"})",
+          "legendFormat": "{{instance}}"
+        }
+      ]
+    },
+    {
+      "type": "row",
       "title": "Logboek Dataverwerkingen",
       "id": 13,
       "collapsed": false,
@@ -1341,7 +1576,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 117
+        "y": 142
       },
       "panels": []
     },
@@ -1358,7 +1593,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 118
+        "y": 143
       },
       "fieldConfig": {
         "defaults": {
@@ -1398,7 +1633,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 118
+        "y": 143
       },
       "fieldConfig": {
         "defaults": {
@@ -1434,7 +1669,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 126
+        "y": 151
       },
       "panels": []
     },
@@ -1451,7 +1686,7 @@
         "h": 8,
         "w": 8,
         "x": 0,
-        "y": 127
+        "y": 152
       },
       "fieldConfig": {
         "defaults": {
@@ -1491,7 +1726,7 @@
         "h": 8,
         "w": 8,
         "x": 8,
-        "y": 127
+        "y": 152
       },
       "fieldConfig": {
         "defaults": {
@@ -1531,7 +1766,7 @@
         "h": 8,
         "w": 8,
         "x": 16,
-        "y": 127
+        "y": 152
       },
       "fieldConfig": {
         "defaults": {
