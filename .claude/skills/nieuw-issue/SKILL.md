@@ -82,7 +82,7 @@ hang het dan rechtstreeks onder #238 en meld dat bij het opleveren.
 
 ## 4. Maak het issue aan
 
-Labels: `Lovelace` (teambord) + precies één van `Story` (wens of gedragsverandering) of `Taak`
+Labels: `Turing-Team` (teambord) + precies één van `Story` (wens of gedragsverandering) of `Taak`
 (uitvoerend, ondersteunend werk) + `refine` (blijft staan tot de refinement hem eraf haalt).
 `feature` is voorbehouden aan de groep-issues zelf; gebruik dat hier niet.
 
@@ -90,7 +90,7 @@ Labels: `Lovelace` (teambord) + precies één van `Story` (wens of gedragsverand
 gh issue create --repo MinBZK/MijnOverheidZakelijk \
   --title "<functionele titel>" \
   --body-file <bestand> \
-  --label Lovelace --label Story --label refine
+  --label Turing-Team --label Story --label refine
 ```
 
 Het issue komt vanzelf in project
