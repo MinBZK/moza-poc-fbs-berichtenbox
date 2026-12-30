@@ -2,6 +2,7 @@ package nl.rijksoverheid.moz.fbs.berichtenuitvraag.uitvraag
 
 import com.atlassian.oai.validator.OpenApiInteractionValidator
 import com.atlassian.oai.validator.restassured.OpenApiValidationFilter
+import io.micrometer.core.instrument.MeterRegistry
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
@@ -88,6 +89,34 @@ class BijlageStreamenTest {
     @TestHTTPResource("/api/v1/berichten")
     lateinit var berichten: URL
 
+    @Inject
+    lateinit var registry: MeterRegistry
+
+    private var voorafGeteld = emptyMap<String, Double>()
+
+    /** Wat er sinds het begin van de test bijkwam: de handeling, en de uitkomst en de duur bij het stubmagazijn. */
+    private fun geteld(): Map<String, Double> {
+        val handelingen = registry.find("fbs.handeling").timers()
+            .associate { "${it.id.getTag("handeling")} ${it.id.getTag("uitkomst")}" to it.count().toDouble() }
+        val doorgestuurd = registry.find("fbs.magazijn.doorsturen").tag("magazijn", BijlageMagazijnStub.OIN).counters()
+            .associate { "magazijn ${it.id.getTag("uitkomst")}" to it.count() }
+        val duur = registry.get("fbs.magazijn.doorsturen.duur").tag("magazijn", BijlageMagazijnStub.OIN).timer().count().toDouble()
+
+        return handelingen + doorgestuurd + ("magazijn duur" to duur)
+    }
+
+    /** De download telt pas na de laatste byte, op een andere thread dan die van de test: dus wachten. */
+    private fun telt(handeling: String, magazijn: String) {
+        val verwacht = mapOf("bijlage_downloaden $handeling" to 1.0, "magazijn $magazijn" to 1.0, "magazijn duur" to 1.0)
+        val tot = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+
+        fun erbij() = geteld().mapValues { (reeks, waarde) -> waarde - voorafGeteld.getValue(reeks) }.filterValues { it != 0.0 }
+
+        while (erbij() != verwacht && System.nanoTime() < tot) Thread.sleep(20)
+
+        assertEquals(verwacht, erbij())
+    }
+
     private val processingHandler: ProcessingHandler = mockk(relaxed = true)
     private val http: HttpClient = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build()
     private val berichtId = UUID.randomUUID()
@@ -112,6 +141,7 @@ class BijlageStreamenTest {
 
     @BeforeEach
     fun zetKlaar() {
+        voorafGeteld = geteld()
         BijlageMagazijnStub.reset()
         sessiecache.reset()
         sessies.clear()
@@ -223,6 +253,7 @@ class BijlageStreamenTest {
             .extract()
 
         assertArrayEquals(inhoud, antwoord.asByteArray())
+        telt("geslaagd", magazijn = "geslaagd")
         logregelZonderFoutEnNietsOnverwachts()
     }
 
@@ -276,6 +307,7 @@ class BijlageStreamenTest {
         assertTrue("berichtId=$berichtId" in melding, melding)
         assertTrue("magazijnId=${BijlageMagazijnStub.OIN}" in melding, "de OIN hoort voluit in de log — $melding")
         assertFalse("999990019" in melding, "geen BSN in de log — $melding")
+        telt("mislukt", magazijn = "onbereikbaar")
         // De afnemer kreeg al een deel: de verstrekking blijft staan, liever te veel dan te weinig.
         logregelZonderFoutEnNietsOnverwachts()
     }
@@ -307,6 +339,7 @@ class BijlageStreamenTest {
             .header("Content-Disposition", nullValue())
             .body("type", equalTo("urn:fbs:fout:keten-fout"))
 
+        telt("mislukt", magazijn = "onbereikbaar")
         val (_, melding) = wachtOpMelding(BerichtOphaalService::class.java, "body-read mislukt")
         assertTrue("[${LOGBOEK_SPAN.traceId}:${LOGBOEK_SPAN.spanId}]" in melding, melding)
 
@@ -328,6 +361,7 @@ class BijlageStreamenTest {
         val antwoord = http.send(verzoek(), BodyHandlers.ofString())
 
         assertEquals(500, antwoord.statusCode())
+        telt("mislukt", magazijn = "geslaagd")
         assertEquals(BijlageMagazijnStub.Afloop.VOLLEDIG_GESCHREVEN, BijlageMagazijnStub.afloopVoor(berichtId), "de uitvraag hoort de magazijn-response te sluiten")
     }
 
@@ -351,6 +385,7 @@ class BijlageStreamenTest {
 
         val (niveau, _) = wachtOpMelding(BijlageDoorgifte::class.java, "brak de bijlage-download af")
         assertEquals(Level.FINE.intValue(), niveau.intValue(), "een geannuleerde download hoort op debug")
+        telt("afgebroken", magazijn = "geslaagd")
         assertEquals(BijlageMagazijnStub.Afloop.VOLLEDIG_GESCHREVEN, BijlageMagazijnStub.afloopVoor(berichtId), "de uitvraag hoort de magazijn-response te sluiten")
         logregelZonderFoutEnNietsOnverwachts()
     }

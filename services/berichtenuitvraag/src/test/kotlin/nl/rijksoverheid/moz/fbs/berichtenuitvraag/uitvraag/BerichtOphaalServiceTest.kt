@@ -1,5 +1,6 @@
 package nl.rijksoverheid.moz.fbs.berichtenuitvraag.uitvraag
 
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
@@ -37,7 +38,8 @@ class BerichtOphaalServiceTest {
     private val afzendernamen: Afzendernamen = mockk {
         every { naamVoor(any<Bericht>()) } returns "Magazijn A"
     }
-    private val service = BerichtOphaalService(sessiecache, router, afzendernamen)
+    private val registry = SimpleMeterRegistry()
+    private val service = BerichtOphaalService(sessiecache, router, afzendernamen, DoorstuurMeting(registry, mockk()))
 
     private fun domeinBericht(
         berichtId: UUID,

@@ -35,6 +35,7 @@ class BerichtBeheerService(
     private val sessiecache: Sessiecache,
     private val magazijnRouter: MagazijnRouter,
     private val afzendernamen: Afzendernamen,
+    private val meting: DoorstuurMeting,
 ) {
 
     fun patch(ontvanger: String, berichtId: UUID, magazijnId: String, patch: BerichtPatch): Bericht {
@@ -63,7 +64,7 @@ class BerichtBeheerService(
         val magazijn = magazijnRouter.forMagazijn(magazijnId)
 
         mapUpstreamFout(log, "magazijn-PATCH") {
-            magazijn.patchBericht(ontvanger, berichtId, UitvraagDtoMapper.toMagazijnPatch(patch))
+            meting.meet(magazijnId) { magazijn.patchBericht(ontvanger, berichtId, UitvraagDtoMapper.toMagazijnPatch(patch)) }
         }
 
         val ontvangerId = Identificatienummer.fromHeader(ontvanger)
@@ -114,7 +115,7 @@ class BerichtBeheerService(
         val magazijn = magazijnRouter.forMagazijn(magazijnId)
 
         mapUpstreamFout(log, "magazijn-DELETE") {
-            magazijn.verwijderBericht(ontvanger, berichtId)
+            meting.meet(magazijnId) { magazijn.verwijderBericht(ontvanger, berichtId) }
         }
 
         val ontvangerId = Identificatienummer.fromHeader(ontvanger)

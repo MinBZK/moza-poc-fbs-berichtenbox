@@ -31,6 +31,7 @@ class UitvraagResource(
     private val logboekContext: LogboekContext,
     @param:Context private val request: ContainerRequestContext,
     private val doorgifte: BijlageDoorgifte,
+    private val meting: HandelingMeting,
 ) : UitvraagApi {
 
     @Logboek(name = "uitvraag-lijst", processingActivityId = ProcessingActivities.UITVRAAG_LEZEN)
@@ -85,6 +86,8 @@ class UitvraagResource(
     @Logboek(name = "uitvraag-patch", processingActivityId = ProcessingActivities.UITVRAAG_BEHEER)
     override fun updateBerichtMetadata(berichtId: UUID, xOntvanger: String, magazijnId: String, berichtPatch: BerichtPatch): Bericht {
         registreerLdvSubject(xOntvanger)
+
+        if (berichtPatch.map != null) meting.verplaatst()
 
         return beheerService.patch(xOntvanger, berichtId, magazijnId, berichtPatch)
     }
