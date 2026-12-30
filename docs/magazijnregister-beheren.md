@@ -1,15 +1,17 @@
 # Het magazijnregister beheren zonder nieuwe uitrol
 
+**Status:** Voorstel, nog niet besloten
+
 Waar de lijst van aangesloten magazijnen staat, hoe een wijziging doorwerkt, en hoe het beheer
 voorlopig is afgeschermd. Uitzoekwerk voor MinBZK/MijnOverheidZakelijk#1484; het bouwen is #1485. Er is
 nog niets van gebouwd: tot die tijd is het register configuratie van beide diensten.
 
-De drie besluiten hieronder zijn op 30 december 2026 genomen door de opdrachtgever. De uitwerking eronder
-is een voorstel voor de refinement van #1485.
+De drie keuzes hieronder hebben op 30 december 2026 de voorkeur van de opdrachtgever en worden nog aan een
+collega voorgelegd. De uitwerking eronder is bedoeld voor de refinement van #1485.
 
 ## Samenvatting
 
-| Vraag | Besluit |
+| Vraag | Voorstel |
 |---|---|
 | Waar staat de lijst? | In het **stelselregister**, in een eigen PostgreSQL-database. Dat is de enige bron |
 | Hoe komt een wijziging bij de uitvraag? | De uitvraag haalt **elke minuut de volledige lijst** op via een afgeschermde route op de beheerpoort van het stelselregister, met een eigen token |

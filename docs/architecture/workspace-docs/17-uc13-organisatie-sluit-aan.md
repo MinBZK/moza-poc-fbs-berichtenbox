@@ -95,10 +95,10 @@ sequenceDiagram
 
 - De stelselbeheerder kan het register niet zelf bijwerken. Het register is een instelling van de
   uitvraag en van het Stelselregister, elk apart. Een organisatie opnemen vraagt een nieuwe
-  uitrol van beide, en niet te herleiden is wie wat wanneer wijzigde. Besloten is dat het Stelselregister de
+  uitrol van beide, en niet te herleiden is wie wat wanneer wijzigde. Het voorstel is dat het Stelselregister de
   enige bron wordt en de uitvraag de lijst daar elke minuut ophaalt
   ([uitwerking](https://github.com/MinBZK/moza-poc-fbs-berichtenbox/blob/main/docs/magazijnregister-beheren.md));
-  dat is nog niet gebouwd ([#1485](https://github.com/MinBZK/MijnOverheidZakelijk/issues/1485)).
+  dat is nog niet besloten en niet gebouwd ([#1484](https://github.com/MinBZK/MijnOverheidZakelijk/issues/1484), [#1485](https://github.com/MinBZK/MijnOverheidZakelijk/issues/1485)).
 - De stelselbeheerder kan niet zien welke magazijnen zijn opgenomen, en of uitvraag en
   Stelselregister dezelfde lijst gebruiken ([#1483](https://github.com/MinBZK/MijnOverheidZakelijk/issues/1483)).
 - Een organisatie kan een magazijn nog niet met één handeling neerzetten en aanmelden. Op Fundament
