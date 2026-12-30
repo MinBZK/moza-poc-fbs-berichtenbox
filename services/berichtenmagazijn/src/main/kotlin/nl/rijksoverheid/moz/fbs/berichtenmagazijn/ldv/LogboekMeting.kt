@@ -4,10 +4,11 @@ import io.micrometer.core.instrument.Counter
 import io.micrometer.core.instrument.MeterRegistry
 import io.micrometer.core.instrument.Metrics
 import io.quarkus.runtime.StartupEvent
-import io.vertx.ext.web.RoutingContext
 import jakarta.enterprise.context.ApplicationScoped
 import jakarta.enterprise.event.Observes
 import jakarta.inject.Inject
+import jakarta.ws.rs.container.ContainerRequestContext
+import jakarta.ws.rs.core.Context
 import jakarta.ws.rs.core.Response
 import jakarta.ws.rs.ext.ExceptionMapper
 import jakarta.ws.rs.ext.Provider
@@ -44,30 +45,28 @@ object LogboekMeting {
     }
 
     /**
-     * Een lezend verzoek, of een dat het logboek vóór de verwerking schrijft, is geweigerd: er is
-     * niets gebeurd. Bij elk ander wijzigend verzoek schrijft de wrapper pas ná de methode; dan is de
-     * wijziging doorgevoerd zonder logregel, en dat is een afwijking die gemeld moet worden.
+     * [wijziging] is wat het verzoek al had doorgevoerd toen het logboek faalde (zie [DOORGEVOERD_PROPERTY]). Is dat er,
+     * dan is dat een wijziging zonder logregel, en die moet gemeld worden. Is het er niet, dan is er niets gebeurd: een
+     * lezend verzoek, een aanlevering (die schrijft het logboek vóór de opslag), of een wijziging waarvoor
+     * het logboek al faalde voordat ze begon, bijvoorbeeld omdat zijn schema ontbreekt.
      */
-    fun schrijffout(methode: String, pad: String, afwijkingen: Logboekafwijkingen, registry: MeterRegistry = Metrics.globalRegistry) {
-        if (methode in LEZEND || "$methode $pad" in VOORAF_VASTGELEGD) {
+    fun schrijffout(wijziging: String?, afwijkingen: Logboekafwijkingen, registry: MeterRegistry = Metrics.globalRegistry) {
+        if (wijziging == null) {
             geweigerd(registry)
         } else {
-            log.errorf(
-                "%s: verwerking doorgevoerd zonder logregel in het logboek (methode=%s, pad=%s)",
-                ZONDER_LOGREGEL_TOKEN,
-                methode,
-                pad,
-            )
-            afwijkingen.meld(Waarschuwing.ZONDER_LOGREGEL, "$methode $pad")
+            log.errorf("%s: verwerking doorgevoerd zonder logregel in het logboek (%s)", ZONDER_LOGREGEL_TOKEN, wijziging)
+            afwijkingen.meld(Waarschuwing.ZONDER_LOGREGEL, wijziging)
         }
     }
 
+    /**
+     * De property op het verzoek met wat het doorvoerde, zonder gegevens van een ontvanger. Elke `@Logboek`-methode
+     * die iets wijzigt, zet hem zodra de wijziging vaststaat: de wrapper kan zowel vóór als na de methode falen,
+     * met dezelfde exceptie.
+     */
+    const val DOORGEVOERD_PROPERTY = "fbs.logboek.doorgevoerd"
+
     const val ZONDER_LOGREGEL_TOKEN = "LDV_ZONDER_LOGREGEL"
-
-    private val LEZEND = setOf("GET", "HEAD", "OPTIONS")
-
-    /** Een aanlevering legt de logregel vast vóór de opslag; faalt dat, dan is er niets opgeslagen. */
-    private val VOORAF_VASTGELEGD = setOf("POST /api/v1/aanleveringen")
 
     private val log = Logger.getLogger(LogboekMeting::class.java)
 
@@ -99,7 +98,7 @@ class LogboekMetingStart {
  * [UncaughtExceptionMapper].
  *
  * Niet elk geval is een weigering: de wrapper schrijft bij een `@Logboek`-methode pas ná de methode.
- * Bij een wijzigend verzoek is de wijziging dan al doorgevoerd, zonder logregel.
+ * Bij een wijzigend verzoek kan de wijziging dan al doorgevoerd zijn, zonder logregel.
  *
  * Twee types, want de wrapper meldt een schrijffout op twee manieren: als [LogboekWriteException] bij
  * de bevestiging, en als [SpanStorageException] als de opslag al bij het afsluiten van de span faalt.
@@ -107,8 +106,8 @@ class LogboekMetingStart {
 @Provider
 class LogboekSchrijffoutMapper : ExceptionMapper<LogboekWriteException> {
 
-    @Inject
-    lateinit var verzoek: RoutingContext
+    @Context
+    lateinit var verzoek: ContainerRequestContext
 
     @Inject
     lateinit var afwijkingen: Logboekafwijkingen
@@ -116,7 +115,7 @@ class LogboekSchrijffoutMapper : ExceptionMapper<LogboekWriteException> {
     private val vangnet = UncaughtExceptionMapper()
 
     override fun toResponse(exception: LogboekWriteException): Response {
-        LogboekMeting.schrijffout(verzoek.request().method().name(), verzoek.normalizedPath(), afwijkingen)
+        LogboekMeting.schrijffout(verzoek.getProperty(LogboekMeting.DOORGEVOERD_PROPERTY) as? String, afwijkingen)
 
         return vangnet.toResponse(exception)
     }
@@ -126,8 +125,8 @@ class LogboekSchrijffoutMapper : ExceptionMapper<LogboekWriteException> {
 @Provider
 class LogboekOpslagfoutMapper : ExceptionMapper<SpanStorageException> {
 
-    @Inject
-    lateinit var verzoek: RoutingContext
+    @Context
+    lateinit var verzoek: ContainerRequestContext
 
     @Inject
     lateinit var afwijkingen: Logboekafwijkingen
@@ -135,7 +134,7 @@ class LogboekOpslagfoutMapper : ExceptionMapper<SpanStorageException> {
     private val vangnet = UncaughtExceptionMapper()
 
     override fun toResponse(exception: SpanStorageException): Response {
-        LogboekMeting.schrijffout(verzoek.request().method().name(), verzoek.normalizedPath(), afwijkingen)
+        LogboekMeting.schrijffout(verzoek.getProperty(LogboekMeting.DOORGEVOERD_PROPERTY) as? String, afwijkingen)
 
         return vangnet.toResponse(exception)
     }

@@ -702,7 +702,7 @@ paths:
       description: |
         Het geval gaat van `OPEN` naar `AFGEHANDELD`; aan het logboek zelf verandert niets. Alleen met de rol
         beheerder; het magazijn controleert die zelf en legt de handeling vast. Kent het magazijn het geval niet,
-        dan is het antwoord een `502`.
+        dan is het antwoord een `400`.
 
         Idempotent: na een `502` of zonder antwoord kan hetzelfde verzoek zonder risico nog eens.
       parameters:
@@ -854,7 +854,7 @@ components:
       required: true
       schema:
         type: string
-        example: 0.2.0
+        example: 0.3.0
 
   schemas:
     Stelseloverzicht:
@@ -1396,7 +1396,7 @@ components:
           enum: [BERICHT_AANGELEVERD, AANMELDINGEN_OPNIEUW_AANGEBODEN, LOGBOEKAFWIJKING_AFGEHANDELD, ONBEKEND]
         betreft:
           type: string
-          description: 'Wat er veranderde: een bericht-id, hoeveel aanmeldingen voor welke bestemming, of welk geval uit het logboek. Slaagde de handeling niet, dan hooguit wat vooraf bekend was, zoals de bestemming.'
+          description: 'Wat er veranderde: een bericht-id, hoeveel aanmeldingen voor welke bestemming, of welk geval van de werklijst. Slaagde de handeling niet, dan hooguit wat vooraf bekend was, zoals de bestemming.'
         uitkomst:
           type: string
           description: '`BEGONNEN`: nooit afgerond, dus niet bekend of het lukte. `ONBEKEND` als bij `soort`.'

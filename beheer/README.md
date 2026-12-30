@@ -46,7 +46,7 @@ de bereikbaarheid van andere diensten in uitvraag en magazijn. Wat elke meetwaar
 
 Elke regel heeft een `severity` (`critical` of `warning`, de gangbare waarden waarop
 routeringsregels meestal kiezen), een `summary`, een `description` die zegt wat de beheerder moet
-doen, en een `runbook_url` naar de sectie "Meldingen" van de operator-handleiding van de dienst.
+doen, en een `runbook_url` naar de sectie "Meldingen" van de operator-handleiding van de dienst, of naar de sectie met de stappen als die er is.
 Previews melden niet: elke selector heeft `omgeving!~"pr-.*"`. Elke regel behalve
 `…LevertGeenMeetgegevens` telt per omgeving, en die van het magazijn ook per magazijn, zodat een
 gezond magazijn een vastgelopen magazijn niet verbergt.

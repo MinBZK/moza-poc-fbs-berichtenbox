@@ -33,6 +33,8 @@ import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
 import java.net.URL
 import java.time.Instant
+import java.util.concurrent.Callable
+import java.util.concurrent.Executors
 
 /** Een geval van de werklijst afhandelen over HTTP, op de beheerpoort: wat er verandert, en wie het mag. */
 @QuarkusTest
@@ -137,6 +139,29 @@ class LogboekafwijkingAfhandelenTest {
         repeat(2) { handelAf("""{"id": $id}""").statusCode(200) }
 
         assertEquals(listOf(255, 255), spoor.lees(0, 10).handelingen.map { it.betreft?.length })
+    }
+
+    @Test
+    fun `van gelijktijdige verzoeken handelt er precies een het geval af`() {
+        val id = geval("a")
+        val threads = Executors.newFixedThreadPool(4)
+
+        val uitkomsten = try {
+            threads.invokeAll(List(4) { Callable { handelAf("""{"id": $id}""").statusCode(200).extract().path<Boolean>("wasAlAfgehandeld") } }).map { it.get() }
+        } finally {
+            threads.shutdown()
+        }
+
+        assertEquals(1, uitkomsten.count { !it }, uitkomsten.toString())
+    }
+
+    @Test
+    fun `een nummer dat alleen na afronden of omzetten bestaat, is een 400`() {
+        val id = geval("a")
+
+        listOf("$id.5", "\"$id\"", "$id.0").forEach { handelAf("""{"id": $it}""").statusCode(400) }
+
+        assertEquals(listOf(id), ids(Afwijkingstatus.OPEN))
     }
 
     // De database weigert pas bij de commit; de code is die van een geweigerde constraint, dus geen onzekere commit.

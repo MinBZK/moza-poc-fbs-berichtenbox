@@ -131,7 +131,7 @@ class BerichtenResource(
         val ontvanger = Identificatienummer.fromHeader(xOntvanger)
         registreerLdvSubject(ontvanger)
 
-        val bericht = meldOnzekereCommit(berichtId) {
+        val bericht = wijzig("status wijzigen berichtId=$berichtId") {
             beheerService.wijzigStatus(
                 berichtId = berichtId,
                 ontvanger = ontvanger,
@@ -152,26 +152,30 @@ class BerichtenResource(
     override fun verwijderBericht(berichtId: UUID, xOntvanger: String) {
         val ontvanger = Identificatienummer.fromHeader(xOntvanger)
         registreerLdvSubject(ontvanger)
-        meldOnzekereCommit(berichtId) { beheerService.verwijder(berichtId, ontvanger) }
+        wijzig("verwijderen berichtId=$berichtId") { beheerService.verwijder(berichtId, ontvanger) }
     }
 
-    /** Het logboek krijgt van `@Logboek` een mislukte verwerking, ook als de database de wijziging toch vastlegde. */
+    /**
+     * Voert de wijziging door en onthoudt dat op het verzoek, voor als het logboek daarna faalt. [omschrijving] komt in
+     * de log en op de werklijst, dus zonder gegevens van de ontvanger.
+     */
+    // Het logboek krijgt van `@Logboek` een mislukte verwerking, ook als de database de wijziging toch vastlegde.
     // Elke fout gaat ongewijzigd door; hier telt alleen of de commit onzeker is.
     @Suppress("TooGenericExceptionCaught")
-    private fun <T> meldOnzekereCommit(berichtId: UUID, wijziging: () -> T): T =
+    private fun <T> wijzig(omschrijving: String, wijziging: () -> T): T =
         try {
-            wijziging()
+            wijziging().also { request.setProperty(LogboekMeting.DOORGEVOERD_PROPERTY, omschrijving) }
         } catch (ex: Exception) {
             if (Commituitkomst.onzeker(ex)) {
                 log.warnf(
                     "%s: uitkomst van de wijziging onzeker na %s (SQLState %s); " +
-                        "het logboek toont haar als mislukt, als het schrijven daarvan lukte (berichtId=%s)",
+                        "het logboek toont haar als mislukt, als het schrijven daarvan lukte (%s)",
                     Berichtaanlevering.OPSLAG_ONZEKER_ALERT_TOKEN,
                     ex.javaClass.name,
                     Commituitkomst.sqlStates(ex).ifEmpty { listOf("onbekend") }.joinToString(),
-                    berichtId,
+                    omschrijving,
                 )
-                afwijkingen.meld(LogboekMeting.Waarschuwing.OPSLAG_ONZEKER, "beheren berichtId=$berichtId")
+                afwijkingen.meld(LogboekMeting.Waarschuwing.OPSLAG_ONZEKER, omschrijving)
             }
 
             throw ex

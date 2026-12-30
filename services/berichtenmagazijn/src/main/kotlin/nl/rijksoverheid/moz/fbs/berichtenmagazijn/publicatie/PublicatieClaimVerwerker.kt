@@ -35,7 +35,7 @@ import java.time.Instant
  * `markeerGeslaagd`, dan wordt de claim opnieuw verzonden. Downstream-idempotency op
  * `(source, id)` is daarom verplicht; [CloudEventBuilder] geeft een deterministische id.
  */
-// Elke parameter is een eigen stap in het verwerken van een claim; groeperen geeft alleen een extra laag.
+// Elke parameter is een zelfstandige afhankelijkheid; groeperen geeft alleen een extra laag.
 @Suppress("LongParameterList")
 @ApplicationScoped
 class PublicatieClaimVerwerker(

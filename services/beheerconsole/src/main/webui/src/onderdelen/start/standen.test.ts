@@ -66,8 +66,8 @@ test.each([
 
 test.each([
   [0, "success", "Er staan geen gevallen open"],
-  [1, "warning", "1 geval in het logboek vraagt herstel"],
-  [12, "warning", "12 gevallen in het logboek vragen herstel"],
+  [1, "warning", "1 geval op de werklijst moet worden nagekeken"],
+  [12, "warning", "12 gevallen op de werklijst moeten worden nagekeken"],
 ])("het logboek telt %i open gevallen", async (totalElements, variant, tekst) => {
   api({ "logboekafwijkingen?status=OPEN&page=0": { afwijkingen: [], page: 0, pageSize: 20, totalElements, totalPages: 1 } });
 

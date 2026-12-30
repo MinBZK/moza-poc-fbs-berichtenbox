@@ -260,7 +260,19 @@ groups:
           severity: warning
         annotations:
           summary: "Waarschuwing van het logboek bij magazijn {{ $labels.magazijn }}: {{ $labels.code }}"
-          description: "Het logboek geeft een verwerking mogelijk onjuist weer, of gegevens verdwijnen zonder logregel. Wat te doen: in het magazijnportaal staat elk geval onder 'Werklijst logboek'; de stappen per code staan in de operator-handleiding."
+          description: "Het logboek geeft een verwerking mogelijk onjuist weer, of gegevens verdwijnen zonder logregel. Wat te doen: in het magazijnportaal staat elk geval onder 'Werklijst logboek' (hapert de database van het magazijn, dan pas na herstel); de stappen per code staan in de operator-handleiding."
+          runbook_url: https://github.com/MinBZK/moza-poc-fbs-berichtenbox/blob/main/docs/operator-handleiding.md#uitkomst-van-een-verwerking-in-het-logboek
+
+      # Lezen kan dan nog lukken, en dan toont het portaal ten onrechte dat er geen gevallen openstaan. max: elke pod
+      # heeft zijn eigen wachtrij. Het bewaren draait elke tien seconden.
+      - alert: MagazijnWerklijstNietBewaard
+        expr: max by (omgeving, magazijn) (fbs_logboek_afwijkingen_wachtend{dienst="berichtenmagazijn", omgeving!~"pr-.*"}) > 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Magazijn {{ $labels.magazijn }} kan gevallen voor de werklijst van het logboek niet opslaan"
+          description: "Minstens één pod heeft al vijf minuten gevallen in het geheugen die niet in de database komen; de werklijst in het magazijnportaal is dan niet volledig. Wat te doen: zoek 'logboekafwijkingen nog niet bewaard' in de log voor de oorzaak (database weg, schijf vol, rechten). Herstart de pod niet voordat de database weer schrijft: dan staan de gevallen alleen nog in de log."
           runbook_url: https://github.com/MinBZK/moza-poc-fbs-berichtenbox/blob/main/docs/operator-handleiding.md#uitkomst-van-een-verwerking-in-het-logboek
 
       # De meting van een pod faalde: de database is weg, of er was geen connection vrij. Twee minuten, dus

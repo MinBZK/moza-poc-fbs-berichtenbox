@@ -1,6 +1,8 @@
 package nl.rijksoverheid.moz.fbs.beheerconsole.logboek
 
 import com.atlassian.oai.validator.OpenApiInteractionValidator
+import com.atlassian.oai.validator.report.LevelResolver
+import com.atlassian.oai.validator.report.ValidationReport
 import com.atlassian.oai.validator.restassured.OpenApiValidationFilter
 import com.github.tomakehurst.wiremock.client.ResponseDefinitionBuilder
 import com.github.tomakehurst.wiremock.client.WireMock.aResponse
@@ -38,6 +40,13 @@ class LogboekafwijkingenResourceTest {
     private val magazijn = NagebootstMagazijn.server
 
     private val spec = OpenApiValidationFilter(OpenApiInteractionValidator.createForSpecificationUrl("openapi/beheerconsole-api.yaml").build())
+
+    /** Voor een verzoek dat de spec bewust niet volgt: alleen het antwoord telt. */
+    private val alleenAntwoord = OpenApiValidationFilter(
+        OpenApiInteractionValidator.createForSpecificationUrl("openapi/beheerconsole-api.yaml")
+            .withLevelResolver(LevelResolver.create().withLevel("validation.request", ValidationReport.Level.IGNORE).build())
+            .build(),
+    )
 
     @BeforeEach
     fun herstel() = magazijn.resetAll()
@@ -118,6 +127,9 @@ class LogboekafwijkingenResourceTest {
     @ParameterizedTest
     @ValueSource(strings = ["", "?status=", "?status=open", "?status=OPEN&page=-1", "?status=OPEN&pageSize=0", "?status=OPEN&pageSize=101"])
     fun `zonder geldige status of paginering is het een 400`(query: String) {
-        given().`when`().get("/api/v1/logboekafwijkingen$query").then().statusCode(400)
+        given().filter(alleenAntwoord).`when`().get("/api/v1/logboekafwijkingen$query").then().statusCode(400)
+            .body("type", is_("urn:fbs:fout:ongeldig-verzoek"))
+
+        magazijn.verify(0, getRequestedFor(urlPathEqualTo(NagebootstMagazijn.LOGBOEKAFWIJKINGEN)))
     }
 }

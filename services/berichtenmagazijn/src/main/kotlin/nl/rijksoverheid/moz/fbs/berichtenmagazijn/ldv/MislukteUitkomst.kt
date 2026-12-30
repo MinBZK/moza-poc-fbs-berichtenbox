@@ -20,8 +20,8 @@ import org.jboss.logging.Logger
  * betrokkene en gaat bij een inzageverzoek naar buiten, dus een ruwe exceptie-message
  * (`Failing row contains (…)`) mag er via geen enkele aanroep in komen.
  *
- * [kenmerken] in beide methodes identificeert de verwerking in de applicatielog wanneer de
- * uitkomst verloren gaat; alleen gegevens zonder persoonsgegevens (`berichtId`, doel).
+ * [kenmerken] in beide methodes identificeert de verwerking, in de applicatielog en op de werklijst in
+ * het magazijnportaal, wanneer de uitkomst verloren gaat; alleen gegevens zonder persoonsgegevens (`berichtId`, doel).
  */
 class MislukteUitkomst(private val processingHandler: ProcessingHandler, private val afwijkingen: Logboekafwijkingen) {
 

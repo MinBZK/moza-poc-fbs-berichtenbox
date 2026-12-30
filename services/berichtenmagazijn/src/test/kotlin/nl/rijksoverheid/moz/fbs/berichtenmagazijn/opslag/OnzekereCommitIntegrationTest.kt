@@ -110,7 +110,7 @@ class OnzekereCommitIntegrationTest {
 
         val geval = werklijst.lees(Afwijkingstatus.OPEN, 0, 100).afwijkingen.map { it.afwijking }.single { "$berichtId" in it.betreft }
 
-        assertEquals(LogboekMeting.Waarschuwing.OPSLAG_ONZEKER to "beheren berichtId=$berichtId", geval.soort to geval.betreft)
+        assertEquals(LogboekMeting.Waarschuwing.OPSLAG_ONZEKER to "verwijderen berichtId=$berichtId", geval.soort to geval.betreft)
     }
 
     @Test

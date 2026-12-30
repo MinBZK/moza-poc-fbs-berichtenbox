@@ -9,13 +9,15 @@ import "@nldd/design-system/link";
 import "@nldd/design-system/button";
 import "@nldd/design-system/cell";
 import "@nldd/design-system/segmented-control";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Bladeren } from "../../shell/Bladeren";
 import { datum, datumVan } from "../../shell/datum";
 import { useEvent } from "../../shell/event";
 import { Oordeelbanner } from "../../shell/oordeel";
 import { useHeeftRol } from "../../shell/portaalgegevens";
 import { useVerversen, Verversknop } from "../../shell/verversen";
+import { SessieVerlopenBijVersturen } from "../../shell/vraag";
+import { verwerking } from "../../shell/verwerking";
 import { Voortgang } from "../../shell/Voortgang";
 import { haalAfwijkingen, handelAf, type Afwijking, type Afwijkingenlijst, type Afwijkingstatus } from "./api";
 import { oordeel } from "./oordeel";
@@ -30,18 +32,18 @@ const SOORTEN: Record<string, { mis: string; doen: string }> = {
   },
   OPSLAG_ONZEKER: {
     mis: "Niet zeker of de wijziging is opgeslagen",
-    doen: "Zoek het bericht op in het magazijn en vergelijk het met het logboek. Kijk eerst of het er staat voordat iemand het opnieuw aanlevert.",
+    doen: "Laat nakijken of de wijziging is doorgevoerd, en of het logboek hetzelfde zegt. Gaat het om een nieuw bericht, lever het dan pas opnieuw aan als vaststaat dat het er niet is.",
   },
   ZONDER_LOGREGEL: {
     mis: "Gewijzigd, maar de regel in het logboek ontbreekt",
     doen: "Kijk of de regel alsnog in het logboek staat. Zo niet, laat hem dan toevoegen.",
   },
   WISSEN_ONTBREEKT: {
-    mis: "Definitief gewist zonder regel in het logboek",
-    doen: "Laat de ontbrekende regel toevoegen. Staat erbij dat onbekend is of het bericht gewist is, kijk dan eerst of het er nog staat.",
+    mis: "Een bericht is gewist, of misschien gewist, zonder dat dit is vastgelegd",
+    doen: "Laat nakijken of het bericht er nog staat. Zo ja, dan wist het magazijn het later alsnog. Zo nee, laat dan vastleggen dat het gewist is.",
   },
   ONBEKEND: {
-    mis: "Een geval dat dit portaal niet kent",
+    mis: "Een soort geval die dit portaal niet kent",
     doen: "Kijk in de handleiding van het magazijn.",
   },
 };
@@ -109,10 +111,10 @@ export function LogboekPagina() {
       </nldd-title>
       <nldd-rich-text>
         <p>
-          Het magazijn legt elke verwerking van persoonsgegevens vast in het logboek. Hieronder staan de
+          Het magazijn legt verwerkingen van persoonsgegevens vast in het logboek. Hieronder staan de
           gevallen waarin het logboek mogelijk niet klopt met wat er echt gebeurde. Die moet iemand met de
-          hand nakijken en herstellen. Is dat gedaan, dan markeert een beheerder
-          het geval als afgehandeld; aan het logboek zelf verandert dat niets.
+          hand nakijken en herstellen. Is dat gedaan, dan markeert een beheerder het geval als afgehandeld;
+          aan het logboek zelf verandert dat niets.
         </p>
       </nldd-rich-text>
       <nldd-link href={HANDLEIDING} text="Stappen per geval in de handleiding" target="_blank" rel="noopener noreferrer" />
@@ -131,7 +133,7 @@ export function LogboekPagina() {
       {!fout && laatste && status === "OPEN" && <Oordeelbanner oordeel={oordeel(laatste.lijst.totalElements)} />}
       {!fout && status === "AFGEHANDELD" && laatste?.lijst.totalElements === 0 && <nldd-banner variant="neutral" text="Er zijn nog geen afgehandelde gevallen" />}
       <Voortgang laadt={!fout && !stand} bezig="De werklijst wordt opgehaald." klaar={fout ? "" : `Pagina ${pagina + 1} van ${Math.max(1, paginas)} is opgehaald.`} />
-      <Uitkomst uitkomst={afhandeling.uitkomst} />
+      <Uitkomst uitkomst={afhandeling.uitkomst} inLijst={stand?.lijst.afwijkingen.some((a) => a.id === afhandeling.uitkomst?.id) ?? false} />
       {stand && stand.lijst.afwijkingen.length > 0 && (
         <>
           <nldd-spacer size="16" />
@@ -153,12 +155,15 @@ type Afhandeluitkomst = { id: number; al: boolean } | { id: number; fout: string
 interface Afhandeling {
   /** Het geval waarvoor een verzoek loopt. */
   bezig?: number;
+  /** Wat hier is afgehandeld: staat het nog in de lijst, dan is die nog niet ververst. */
+  gedaan: ReadonlySet<number>;
   uitkomst?: Afhandeluitkomst;
   handelAf: (id: number) => void;
 }
 
 function useAfhandelen(klaar: () => void): Afhandeling {
   const [bezig, setBezig] = useState<number>();
+  const [gedaan, setGedaan] = useState<ReadonlySet<number>>(new Set());
   const [uitkomst, setUitkomst] = useState<Afhandeluitkomst>();
   // Een tweede klik kan binnenkomen voordat React de knop heeft bijgewerkt.
   const onderweg = useRef(false);
@@ -171,25 +176,39 @@ function useAfhandelen(klaar: () => void): Afhandeling {
     setUitkomst(undefined);
 
     try {
-      setUitkomst({ id, al: await handelAf(id) });
+      const al = await handelAf(id);
+
+      setUitkomst({ id, al });
+      setGedaan((eerder) => new Set(eerder).add(id));
+      klaar();
     } catch (e) {
       setUitkomst({ id, fout: (e as Error).message });
+
+      // Er is dan niets veranderd, en verversen laadt de pagina opnieuw: de melding zou meteen weg zijn.
+      if (!(e instanceof SessieVerlopenBijVersturen)) klaar();
     } finally {
       onderweg.current = false;
       setBezig(undefined);
-      klaar();
     }
   };
 
-  return { bezig, uitkomst, handelAf: doe };
+  return { bezig, gedaan, uitkomst, handelAf: doe };
 }
 
 /** Blijft staan als het geval uit de lijst verdwijnt, en ook als de gebruiker intussen de andere lijst kiest. */
-function Uitkomst({ uitkomst }: { uitkomst?: Afhandeluitkomst }) {
+function Uitkomst({ uitkomst, inLijst }: { uitkomst?: Afhandeluitkomst; inLijst: boolean }) {
+  const ref = useRef<HTMLDivElement>(null);
+
+  // De knop met de focus verdwijnt met het geval; wie met het toetsenbord werkt, begon dan weer bovenaan de pagina.
+  // Na een fout verdwijnt het geval soms pas bij het verversen.
+  useEffect(() => {
+    if (uitkomst && document.activeElement === document.body) ref.current?.focus({ preventScroll: true });
+  }, [uitkomst, inLijst]);
+
   return (
     <>
       {uitkomst && <nldd-spacer size="16" />}
-      <div role="status">
+      <div role="status" ref={ref} tabIndex={-1}>
         {uitkomst && "al" in uitkomst && (
           <nldd-banner variant="success" text={uitkomst.al ? `Geval ${uitkomst.id} was al afgehandeld` : `Geval ${uitkomst.id} is afgehandeld`} />
         )}
@@ -235,9 +254,10 @@ function Tabel({ status, afwijkingen, afhandeling }: { status: Afwijkingstatus; 
         return (
           <nldd-table-row key={a.id}>
             <nldd-text-cell row-header text={datum(a.opgetredenOp)} supporting-text={`geval ${a.id}`} />
-            <nldd-text-cell text={mis} supporting-text={a.betreft} />
+            <nldd-text-cell text={mis} supporting-text={verwerking(a.betreft)} />
             <nldd-text-cell text={open ? doen : a.afgehandeldOp && datum(a.afgehandeldOp)} />
-            {knop && (
+            {knop?.gedaan.has(a.id) && <nldd-text-cell text="Afgehandeld" />}
+            {knop && !knop.gedaan.has(a.id) && (
               <nldd-cell>
                 <nldd-button
                   appearance="secondary"
@@ -245,6 +265,7 @@ function Tabel({ status, afwijkingen, afhandeling }: { status: Afwijkingstatus; 
                   text="Afhandelen"
                   accessible-label={`Afhandelen: geval ${a.id}`}
                   loading={knop.bezig === a.id || undefined}
+                  disabled={(knop.bezig !== undefined && knop.bezig !== a.id) || undefined}
                   onClick={() => knop.handelAf(a.id)}
                 />
               </nldd-cell>

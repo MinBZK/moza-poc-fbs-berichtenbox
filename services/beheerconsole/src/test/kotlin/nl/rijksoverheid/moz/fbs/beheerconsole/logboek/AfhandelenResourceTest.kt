@@ -94,10 +94,21 @@ class AfhandelenResourceTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = ["", "null", "{}", """{"id":null}""", """{"id":0}""", """{"id":"x"}""", "geen json"])
+    @ValueSource(strings = ["", "null", "{}", """{"id":null}""", """{"id":0}""", """{"id":"x"}""", """{"id":"12"}""", """{"id":12.9}""", """{"id":12.0}""", "geen json"])
     fun `zonder geldig nummer is het een 400, en het magazijn krijgt geen vraag`(body: String) {
         handelAf(body).statusCode(400).body("type", is_("urn:fbs:fout:ongeldig-verzoek"))
         nietGevraagd()
+    }
+
+    @Test
+    fun `kent het magazijn het geval niet, dan is het een 400 zonder zijn tekst`() {
+        magazijnGeeft(
+            aResponse().withStatus(400).withHeader("Content-Type", "application/problem+json")
+                .withBody("""{"type":"urn:fbs:fout:ongeldig-verzoek","detail":"tekst-van-het-magazijn"}"""),
+        )
+
+        handelAf().statusCode(400).body("type", is_("urn:fbs:fout:ongeldig-verzoek"))
+            .body("detail", is_("Dit geval staat niet op de werklijst van het magazijn"))
     }
 
     @ParameterizedTest

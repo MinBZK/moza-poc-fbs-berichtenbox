@@ -94,7 +94,7 @@ test.each([
   expect(verzoeken(api)).toEqual([{ id: 5 }]);
   expect(uitkomst(scherm)?.getAttribute("text")).toBe(melding);
   expect(namen(scherm)).toEqual(["Afhandelen: geval 7"]);
-  expect(tekst(scherm)).toContain("1 geval in het logboek vraagt herstel");
+  expect(tekst(scherm)).toContain("1 geval op de werklijst moet worden nagekeken");
 });
 
 test("een tweede klik terwijl het loopt, stuurt niets", async () => {
@@ -110,6 +110,7 @@ test("een tweede klik terwijl het loopt, stuurt niets", async () => {
 
   expect(verzoeken(api)).toEqual([{ id: 7 }]);
   expect(knoppen(scherm).map((k) => k.loading)).toEqual([true, false]);
+  expect(knoppen(scherm).map((k) => k.disabled)).toEqual([false, true]);
 });
 
 const probleem = (status: number, type: string) => () => json({ type: `urn:fbs:fout:${type}` }, status);
@@ -117,6 +118,7 @@ const probleem = (status: number, type: string) => () => json({ type: `urn:fbs:f
 test.each([
   ["geen toegang", probleem(403, "geen-toegang"), "je mag met dit account"],
   ["een weigering met een reden", () => json({ type: "urn:fbs:fout:geen-toegang", detail: "het adres klopt niet" }, 403), "het adres klopt niet"],
+  ["een geval dat het magazijn niet kent", probleem(400, "ongeldig-verzoek"), "er is niets afgehandeld"],
   ["een antwoord dat te lang duurt", () => Promise.reject(new DOMException("", "TimeoutError")), "het is niet bekend of het gelukt is"],
   ["een verkeerde inrichting", probleem(502, "configuratie-mismatch"), "niet goed op elkaar ingesteld"],
   ["een magazijn dat niet antwoordt", probleem(502, "keten-fout"), "staat het geval nog in de lijst, probeer het dan gerust nog eens"],
@@ -133,15 +135,146 @@ test.each([
   expect(uitkomst(scherm)?.getAttribute("text")).toBe("Geval 7 afhandelen gaf een fout");
   expect(uitkomst(scherm)?.getAttribute("supporting-text")).toContain(melding);
   expect(namen(scherm)).toHaveLength(1);
+  expect(knoppen(scherm)[0].loading).toBeFalsy();
 });
 
-test("is de sessie verlopen, dan is er zeker niets gebeurd", async () => {
-  bootsMagazijnNa([[7]], () => ({ type: "opaqueredirect", status: 0 }) as Response);
-
+test("is de sessie verlopen, dan is er zeker niets gebeurd, en herlaadt de pagina de melding niet weg", async () => {
+  let verlopen = false;
+  const api = bootsApiNa(() => (verlopen ? ({ type: "opaqueredirect", status: 0 } as Response) : lijst([7])));
   const scherm = await toonPagina();
 
+  verlopen = true;
   await druk(scherm);
 
   expect(tekst(scherm)).toContain("sessie is verlopen");
   expect(tekst(scherm)).not.toContain("niet bekend of het gelukt is");
+  expect(api.mock.lastCall![0]).toContain(AFHANDELEN);
+});
+
+test("gevallen gaan na elkaar, ook na een fout", async () => {
+  const open = [3, 2, 1];
+  let stuk = true;
+  const api = bootsApiNa((pad) => {
+    if (!pad.endsWith(AFHANDELEN)) return lijst(open);
+    if (stuk) return json({}, 502);
+
+    open.shift();
+
+    return json({ wasAlAfgehandeld: false });
+  });
+  const scherm = await toonPagina();
+
+  await druk(scherm);
+  expect(uitkomst(scherm)?.getAttribute("text")).toBe("Geval 3 afhandelen gaf een fout");
+
+  stuk = false;
+
+  for (const id of [3, 2, 1]) {
+    await druk(scherm);
+    expect(uitkomst(scherm)?.getAttribute("text")).toBe(`Geval ${id} is afgehandeld`);
+  }
+
+  expect(verzoeken(api)).toEqual([3, 3, 2, 1].map((id) => ({ id })));
+  expect(tekst(scherm)).toContain("Er staan geen gevallen open");
+});
+
+test("tijdens een nieuwe poging staat de vorige uitkomst er niet meer", async () => {
+  const tweede = uitgesteld();
+  let vraag = 0;
+  bootsMagazijnNa([[7, 5], [5]], () => (vraag++ === 0 ? json({ wasAlAfgehandeld: false }) : tweede.belofte));
+  const scherm = await toonPagina();
+  await druk(scherm);
+
+  await druk(scherm);
+
+  expect(uitkomst(scherm)).toBeNull();
+});
+
+test("is het toch gelukt na een fout, dan is het geval meteen weg", async () => {
+  bootsMagazijnNa([[7, 5], [5]], probleem(502, "keten-fout"));
+  const scherm = await toonPagina();
+
+  await druk(scherm);
+
+  expect(namen(scherm)).toEqual(["Afhandelen: geval 5"]);
+});
+
+test("zolang de lijst na het afhandelen niet ververst is, is het geval niet nog eens af te handelen", async () => {
+  const ververst = uitgesteld();
+  let vraag = 0;
+  bootsApiNa((pad) => {
+    if (pad.endsWith(AFHANDELEN)) return json({ wasAlAfgehandeld: false });
+
+    return vraag++ === 0 ? lijst([7, 5]) : ververst.belofte;
+  });
+  const scherm = await toonPagina();
+
+  await druk(scherm);
+
+  expect(tekst(scherm)).toContain("betreft-7");
+  expect(namen(scherm)).toEqual(["Afhandelen: geval 5"]);
+});
+
+test.each([
+  ["gelukt", () => json({ wasAlAfgehandeld: false })],
+  ["mislukt", () => json({}, 502)],
+])("na het afhandelen (%s) blijft de focus op de pagina, bij de uitkomst of op de knop", async (_geval, antwoord) => {
+  bootsMagazijnNa([[7, 5], [5]], antwoord);
+  const scherm = await toonPagina();
+
+  knoppen(scherm)[0].shadowRoot?.querySelector("button")?.focus();
+  expect(document.activeElement).toBe(knoppen(scherm)[0]);
+  await druk(scherm);
+
+  expect(document.activeElement).not.toBe(document.body);
+});
+
+test("staat de focus ergens anders, dan blijft hij daar", async () => {
+  bootsMagazijnNa([[7], []]);
+  const scherm = await toonPagina();
+  const elders = document.body.appendChild(document.createElement("input"));
+
+  elders.focus();
+  await druk(scherm);
+
+  expect(uitkomst(scherm)).not.toBeNull();
+  expect(document.activeElement).toBe(elders);
+});
+
+test.each([
+  [21, 2, 20, 20],
+  [41, 3, 40, 20],
+  [61, 4, 25, 5],
+  [21, 2, 0, 0],
+])("van %i gevallen op pagina %i het laatste afhandelen, met daarna %i, toont de laatste pagina die er is", async (vooraf, pagina, erna, rijen) => {
+  let totaal = vooraf;
+  const api = bootsApiNa((pad) => {
+    if (pad.endsWith(AFHANDELEN)) {
+      totaal = erna;
+
+      return json({ wasAlAfgehandeld: false });
+    }
+
+    const page = Number(new URL(pad, "http://x").searchParams.get("page"));
+    const ids = Array.from({ length: Math.max(0, Math.min(20, totaal - page * 20)) }, (_, i) => page * 20 + i + 1);
+
+    return json({
+      afwijkingen: ids.map((id) => ({ id, opgetredenOp: "2026-12-24T09:00:00Z", soort: "OPSLAG_ONZEKER", betreft: `betreft-${id}` })),
+      page,
+      pageSize: 20,
+      totalElements: totaal,
+      totalPages: Math.ceil(totaal / 20),
+    });
+  });
+  const scherm = await toonPagina();
+  await klikIn(scherm.querySelector("nldd-pagination"), `[aria-label="Ga naar pagina ${pagina}"]`);
+  await act(async () => {});
+
+  await druk(scherm);
+  await act(async () => {});
+
+  expect(knoppen(scherm)).toHaveLength(rijen);
+  expect(uitkomst(scherm)?.getAttribute("text")).toContain("is afgehandeld");
+  expect(new URL(api.mock.lastCall![0], "http://x").searchParams.get("page")).toBe(String(Math.max(0, Math.ceil(erna / 20) - 1)));
+  expect(api.mock.calls.some(([pad]) => pad.includes("page=-1"))).toBe(false);
 });

@@ -584,7 +584,7 @@ components:
       required: true
       schema:
         type: string
-        example: "0.4.0"
+        example: "0.6.0"
 
   responses:
     Unauthorized:
@@ -766,7 +766,7 @@ components:
         betreft:
           type: string
           description: |
-            Wat er veranderde: een bericht-id, hoeveel aanmeldingen voor welke bestemming, of welk geval uit het logboek. Nooit een
+            Wat er veranderde: een bericht-id, hoeveel aanmeldingen voor welke bestemming, of welk geval van de werklijst. Nooit een
             gegeven van een ontvanger. Slaagde de handeling niet, dan hooguit wat vooraf bekend was, zoals de
             bestemming.
         uitkomst:

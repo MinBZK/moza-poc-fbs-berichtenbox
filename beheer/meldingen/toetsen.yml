@@ -771,6 +771,27 @@ tests:
         exp_alerts:
           - exp_labels: {severity: warning, omgeving: test, code: sessie_veger_faalt}
 
+  # A: één van twee pods houdt gevallen vast. B: één geval dat binnen vijf minuten bewaard is.
+  - name: gevallen voor de werklijst die niet in de database komen
+    interval: 1m
+    input_series:
+      - series: 'fbs_logboek_afwijkingen_wachtend{dienst="berichtenmagazijn", omgeving="test", magazijn="A", instance="1"}'
+        values: '0x20'
+      - series: 'fbs_logboek_afwijkingen_wachtend{dienst="berichtenmagazijn", omgeving="test", magazijn="A", instance="2"}'
+        values: '0 1x19'
+      - series: 'fbs_logboek_afwijkingen_wachtend{dienst="berichtenmagazijn", omgeving="test", magazijn="B"}'
+        values: '0 3x4 0x15'
+      - series: 'fbs_logboek_afwijkingen_wachtend{dienst="berichtenmagazijn", omgeving="pr-512", magazijn="A"}'
+        values: '9x20'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: MagazijnWerklijstNietBewaard
+        exp_alerts: []
+      - eval_time: 7m
+        alertname: MagazijnWerklijstNietBewaard
+        exp_alerts:
+          - exp_labels: {severity: warning, omgeving: test, magazijn: A}
+
   # --- de magazijnen vanuit de uitvraag -----------------------------------------------------------------
 
   - name: een magazijn dat uitvalt

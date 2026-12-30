@@ -39,6 +39,8 @@ export async function handelAf(id: number): Promise<boolean> {
 
   if (antwoord.status === 200 && typeof inhoud?.wasAlAfgehandeld === "boolean") return inhoud.wasAlAfgehandeld;
 
+  if (antwoord.status === 400) throw new Error("dit geval staat niet op de werklijst van het magazijn; er is niets afgehandeld");
+
   // Zonder type komt het antwoord van iets tussen de browser en het portaal in.
   if (antwoord.status === 403) throw new Error((inhoud?.type && inhoud.detail) || "je mag met dit account geen gevallen afhandelen");
 

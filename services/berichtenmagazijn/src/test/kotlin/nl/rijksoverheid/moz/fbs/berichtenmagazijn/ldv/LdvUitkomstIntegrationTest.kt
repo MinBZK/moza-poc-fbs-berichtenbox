@@ -45,6 +45,7 @@ import org.junit.jupiter.api.assertThrows
 import java.time.Duration
 import java.time.Instant
 import java.util.Optional
+import java.util.UUID
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.logging.Handler
@@ -87,6 +88,12 @@ class LdvUitkomstIntegrationTest {
 
     @Inject
     lateinit var metDeHand: MetDeHandAanleveren
+
+    @Inject
+    lateinit var afwijkingen: Logboekafwijkingen
+
+    @Inject
+    lateinit var werklijst: LogboekafwijkingOpslag
 
     private var ontvanger: String? = null
     private var afnemer: DownstreamHttpServer? = null
@@ -408,6 +415,45 @@ class LdvUitkomstIntegrationTest {
         verwerkPoging()
 
         assertEquals(1, stub.aantalAanroepen)
+    }
+
+    // Bij een `@Logboek`-methode schrijft de wrapper pas na de methode: de wijziging staat dan al. Het pad is van de
+    // aanroeper; een matrixparameter hoort niet op de werklijst te komen.
+    @Test
+    fun `een doorgevoerde wijziging zonder logregel staat op de werklijst, zonder tekst van de aanroeper`() {
+        val bsn = gebruik(ONTVANGER_FAIL_CLOSED)
+        val berichtId = leverAanEnGeefBerichtId(bsn)
+        val vooraf = LogboekMeting.geweigerdTeller(Metrics.globalRegistry).count()
+        weigerInserts("logboek_dataverwerkingen", voorwaarde = "true")
+
+        wijzig(bsn).contentType("application/merge-patch+json").body("""{"gelezen": true}""")
+            .patch("/api/v1/berichten/$berichtId;notitie=$bsn").then().statusCode(500)
+        wijzig(bsn).delete("/api/v1/berichten/$berichtId").then().statusCode(500)
+
+        assertEquals(
+            listOf("verwijderen berichtId=$berichtId", "status wijzigen berichtId=$berichtId").map { LogboekMeting.Waarschuwing.ZONDER_LOGREGEL to it },
+            gevallenVan(berichtId),
+        )
+        assertEquals(vooraf, LogboekMeting.geweigerdTeller(Metrics.globalRegistry).count())
+    }
+
+    @Test
+    fun `een wijziging die zelf niet lukte, staat niet op de werklijst als ook het logboek faalt`() {
+        val bsn = gebruik(ONTVANGER_FAIL_CLOSED)
+        val berichtId = UUID.randomUUID().toString()
+        weigerInserts("logboek_dataverwerkingen", voorwaarde = "true")
+
+        wijzig(bsn).delete("/api/v1/berichten/$berichtId").then().statusCode(404)
+
+        assertEquals(emptyList<Any>(), gevallenVan(berichtId))
+    }
+
+    private fun wijzig(bsn: String) = given().urlEncodingEnabled(false).header("X-Ontvanger", "BSN:$bsn").`when`()
+
+    private fun gevallenVan(berichtId: String): List<Pair<LogboekMeting.Waarschuwing, String>> {
+        afwijkingen.bewaar()
+
+        return werklijst.lees(Afwijkingstatus.OPEN, 0, 100).afwijkingen.map { it.afwijking.soort to it.afwijking.betreft }.filter { berichtId in it.second }
     }
 
     @Test
