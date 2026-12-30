@@ -79,6 +79,8 @@ gezond magazijn een vastgelopen magazijn niet verbergt.
 | Sleutelketen < 30 dagen | Gelijk aan de waarschuwing in de log van de dienst |
 | Sleutelketen < 7 dagen (critical) | De laatste week |
 | Magazijn een kwartier overgeslagen | Ruim langer dan een herstart. De regel eist ook een mislukte of overgeslagen bevraging in de laatste tien minuten en geen geslaagde in de laatste vijf: zonder verkeer blijft een hersteld magazijn "op proef" staan. Keerzijde: een magazijn dat minder dan eens per tien minuten bevraagd wordt, geeft geen melding |
+| Tijdelijke opslag twee minuten onbereikbaar | Langer dan een herstart van Redis, die dus geen melding geeft. Ondernemers op die instantie krijgen vanaf het begin een storing |
+| Tijdelijke opslag > 85% van `maxmemory` | Ruimte om in te grijpen voordat Redis schrijven weigert. Zonder `maxmemory` is er geen maximum en dus geen melding |
 | Magazijn: > 50% van de aanroepen zonder antwoord of met een 5xx | Eén mislukte aanroep is geen uitval; de helft wel. Een 403, 404 of 410 is een gewoon antwoord |
 
 ## Toetsen

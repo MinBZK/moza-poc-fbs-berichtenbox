@@ -5,7 +5,7 @@ package nl.rijksoverheid.moz.fbs.berichtensessiecache.sessie
  * stap beslissen of er nog een lopende sessie is en wat er dan met de gegevens gebeurt; een losse
  * reeks commando's laat twee pods tegelijk "ik ben de laatste" concluderen.
  *
- * Alle scripts behalve [KANDIDATEN], [UITSTEL] en [MARKEER] delen dezelfde KEYS (zie
+ * Alle scripts behalve [KANDIDATEN], [UITSTEL], [MARKEER] en [TEL] delen dezelfde KEYS (zie
  * [RedisSessieRegister.sleutels]):
  * 1. `$k:sessies` — ZSET, lid `sha256(sessie-id)`, score het verloop in ms;
  * 2. `$k:sessies:plafond` — HASH, lid → plafond: start + maximale duur in ms;
@@ -371,5 +371,13 @@ internal object SessieScripts {
         redis.call('ZADD', KEYS[1], 'NX', tijdInMs(), ARGV[1])
         redis.call('PEXPIRE', KEYS[1], ARGV[4])
         return 1
+    """.trimIndent()
+
+    /**
+     * Afwijkende KEYS: alleen de verloopindex. Het aantal ontvangers met een lopende sessie. Een score tot
+     * en met "nu" is een opruiming die nog op de veegtaak wacht, en telt niet.
+     */
+    val TEL = GEDEELD + "\n\n" + """
+        return redis.call('ZCOUNT', KEYS[1], '(' .. string.format('%.0f', tijdInMs()), '+inf')
     """.trimIndent()
 }

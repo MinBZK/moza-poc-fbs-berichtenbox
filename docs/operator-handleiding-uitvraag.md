@@ -228,6 +228,27 @@ Een hogere batchgrootte betekent minder round-trips naar Redis: een ronde van 27
 round-trips in totaal. Er is geen reden om de batchgrootte aan te passen zolang
 `max-waiting-handlers` op de default staat.
 
+## Geheugen van de tijdelijke opslag
+
+Zet `maxmemory` op Redis, ruim onder de geheugenlimiet van de container (bijvoorbeeld 400 MB bij een
+limiet van 512 MB), en laat `maxmemory-policy` op de standaard `noeviction` staan.
+
+- **Zonder maximum** groeit Redis tot de container wordt afgebroken, en dan is elke sessie weg. De
+  melding `UitvraagOpslagBijnaVol` gaat dan ook nooit af. De uitvraag logt daarvoor na de start
+  `Tijdelijke opslag heeft geen geheugenmaximum`.
+- **Met `noeviction`** weigert een volle Redis te schrijven. De berichtenbox werkt dan voor niemand meer,
+  ook niet voor wie al is ingelogd: elk verzoek verlengt eerst de sessie, en dat is een schrijfactie.
+  Wat er staat, blijft staan. Een andere policy gooit sessies en berichten weg zonder logregel.
+- **Vol is niet onbereikbaar.** Redis antwoordt nog, dus `UitvraagOpslagOnbereikbaar` gaat niet af.
+
+Gaat de melding af, kijk dan eerst naar `sessie_veger_faalt`: faalt het opruimen, dan blijven verlopen
+gegevens staan, en tellen die ondernemers in het dashboard nog mee als ingelogd. Is dat het niet, geef
+Redis dan meer geheugen.
+
+De uitvraag meet dit elke 15 seconden (`berichtensessiecache.opslag-meting-interval`), op elke instantie.
+Daarvoor heeft haar Redis-account het commando `INFO` nodig. Zonder dat recht blijft het geheugen onbekend
+en meldt de log `Tijdelijke opslag geeft zijn geheugen niet prijs`; de rest van de meting werkt door.
+
 ## Cache-levensduur
 
 De env-var tussen haakjes geldt in de profielen `prod`, `staging` en `acceptatie`. Daarbuiten (dev,
@@ -478,6 +499,8 @@ oplost, is geen herstel; zet bij een bewust opgeheven of hernoemde omgeving een 
 | `UitvraagFoutpercentageHoog` | critical | Meer dan 5% van de verzoeken eindigt in een 5xx. Een 429 (`te-veel-sessies`: meer gelijktijdige sessies voor één ontvanger dan `max-per-ontvanger`) telt in teller noch noemer. Een 503 `te-veel-open-berichtenboxen` of `te-veel-gelijktijdige-downloads` (een plafond per instantie) telt wél mee | Gaat `UitvraagLogboekWeigert` of `UitvraagMagazijnFaalt` ook af? Staat het verkeer op een piek, dan is een plafond de oorzaak. Anders de log op `errorId` en Redis |
 | `UitvraagMagazijnFaalt` | warning | Meer dan de helft van de aanroepen van één magazijn (label `address`) eindigt zonder antwoord (`UNKNOWN`, bijvoorbeeld een geweigerde verbinding) of in een 5xx. Een 403, 404 of 410 is een gewoon antwoord en telt niet | Ondernemers zien de berichten van dat magazijn niet; de andere gaan door. Bereikbaarheid van het magazijn, en de FSC-outway als die ertussen zit. Via een outway is `address` die outway, voor alle magazijnen erachter: dan meldt de regel pas als meer dan de helft faalt (`UitvraagMagazijnOvergeslagen` telt per magazijn, alleen voor ophaalrondes) |
 | `UitvraagMagazijnOvergeslagen` | warning | De uitvraag slaat één magazijn (label `magazijn`, de OIN) al een kwartier over na herhaalde storingen (time-out, 5xx of geen verbinding), en geen enkele instantie kreeg er berichten van | Ondernemers zien de berichten van dat magazijn niet. De soort fout staat in het dashboard bij *Mislukte bevragingen per magazijn*. Kijk of het magazijn draait, en naar de FSC-outway als die ertussen zit. De melding lost op na een geslaagde bevraging, of als tien minuten niemand het magazijn bevroeg: dat laatste is geen herstel |
+| `UitvraagOpslagOnbereikbaar` | critical | Minstens één instantie krijgt al twee minuten geen antwoord van Redis | Ondernemers op die instantie krijgen een storing. Draait Redis, kloppen `REDIS_HOSTS` en `REDIS_PASSWORD`, laat het netwerk de verbinding toe? Welke instantie: dashboard, *Opslag bereikbaar* |
+| `UitvraagOpslagBijnaVol` | warning | Redis gebruikt meer dan 85% van `maxmemory` | Zie [Geheugen van de tijdelijke opslag](#geheugen-van-de-tijdelijke-opslag) |
 | `UitvraagLogboekWeigert` | critical | Het logboek kon een verwerking niet vastleggen; de uitvraag faalt dicht | De database van het logboek (`LDV_POSTGRES_URL`), en de log op `Onverwachte exception` met `type=…LogboekWriteException` of `type=…SpanStorageException` |
 | `UitvraagLogboekWaarschuwing` | warning | Een alert-token van het logboek of de sessiecache (label `code`), zoals `sessie_veger_faalt` | Per token in deze handleiding. Bij `sessie_veger_faalt` en `opruimen_na_schrijven` wist de Redis-TTL zonder logregel als het opruimen binnen de vangnet-marge niet alsnog lukt |
 

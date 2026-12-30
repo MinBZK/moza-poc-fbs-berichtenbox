@@ -73,10 +73,10 @@ internal class BlockingSessiecache(
         paginaGrootte: Int?,
         afzender: String?,
         map: String?,
-    ): BerichtenPagina {
+    ): BerichtenPagina = BerichtenboxMeting.lijst(pagina) {
         val aggregatie = requireGereedStatus(ontvanger)
 
-        return awaitOrServiceUnavailable {
+        awaitOrServiceUnavailable {
             service.getBerichten(pagina ?: 0, effectieveGrootte(paginaGrootte), ontvanger, afzender, map)
         }.copy(volledigheid = aggregatie.volledigheid())
     }

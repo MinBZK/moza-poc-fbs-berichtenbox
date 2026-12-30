@@ -1,8 +1,8 @@
 package nl.rijksoverheid.moz.fbs.berichtensessiecache
 
 import io.micrometer.core.instrument.Counter
-import io.micrometer.core.instrument.Gauge
 import io.micrometer.core.instrument.Metrics
+import io.micrometer.core.instrument.Tags
 import io.micrometer.core.instrument.Timer
 import io.smallrye.mutiny.Multi
 import jakarta.ws.rs.WebApplicationException
@@ -66,7 +66,7 @@ internal object OphaalrondeMeting {
         for (grens in Grens.entries) {
             wachttijdTimer(grens)
 
-            vervangGauge("fbs.magazijn.bevraging.wachtend", "grens", grens.label, "Bevragingen die nu op een plek wachten") {
+            vervangGauge("fbs.magazijn.bevraging.wachtend", "Bevragingen die nu op een plek wachten", Tags.of("grens", grens.label)) {
                 wachtenden.getValue(grens).get().toDouble()
             }
         }
@@ -75,7 +75,7 @@ internal object OphaalrondeMeting {
             Bevragingsuitkomst.entries.forEach { bevragingTeller(magazijnId, it) }
             duurTimer(magazijnId)
 
-            vervangGauge("fbs.magazijn.circuit", "magazijn", magazijnId, "0 = normaal, 1 = op proef, 2 = overgeslagen") {
+            vervangGauge("fbs.magazijn.circuit", "0 = normaal, 1 = op proef, 2 = overgeslagen", Tags.of("magazijn", magazijnId)) {
                 stand(magazijnId).waarde.toDouble()
             }
         }
@@ -192,17 +192,6 @@ internal object OphaalrondeMeting {
             .description("Hoe lang bevragingen wachtten op een plek, alleen die moesten wachten")
             .tag("grens", grens.label)
             .register(registry)
-
-    // De globale registry overleeft een live reload; `register` geeft dan de oude gauge terug, die de
-    // vorige circuit breaker blijft lezen.
-    private fun vervangGauge(naam: String, label: String, labelwaarde: String, uitleg: String, waarde: () -> Double) {
-        registry.find(naam).tag(label, labelwaarde).gauge()?.let(registry::remove)
-
-        Gauge.builder(naam) { waarde() }
-            .description(uitleg)
-            .tag(label, labelwaarde)
-            .register(registry)
-    }
 
     private const val CONFLICT = 409
 }

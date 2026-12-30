@@ -23,6 +23,8 @@ services:
     image: docker.io/redis/redis-stack-server:7.4.0-v3
     environment:
       TZ: Europe/Amsterdam
+      # Zonder maximum tonen de meetgegevens geen grens, en gaat de melding dat de opslag bijna vol is nooit af.
+      REDIS_ARGS: --maxmemory 400mb
     ports:
       - "${DEMO_BIND:-127.0.0.1}:6379:6379"
     healthcheck:

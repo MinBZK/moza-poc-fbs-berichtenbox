@@ -42,4 +42,6 @@ internal class MockSessieRegister : SessieRegister {
     override fun veeg(kenmerk: String): Uni<Boolean> = Uni.createFrom().item(false)
 
     override fun stelUit(kenmerk: String): Uni<Unit> = Uni.createFrom().item(Unit)
+
+    override fun aantalOntvangersMetSessie(): Uni<Long> = Uni.createFrom().item(1L)
 }
