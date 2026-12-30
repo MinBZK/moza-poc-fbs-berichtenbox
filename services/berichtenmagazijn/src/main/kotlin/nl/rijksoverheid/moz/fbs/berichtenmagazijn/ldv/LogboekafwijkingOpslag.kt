@@ -67,6 +67,11 @@ class LogboekafwijkingOpslag(private val entityManager: EntityManager, private v
             .setParameter(2, id)
             .executeUpdate() > 0
 
+    /** Een open geval blijft staan, hoe oud het ook is. */
+    @Transactional(TxType.REQUIRES_NEW)
+    fun verwijderAfgehandeldVoor(grens: Instant): Int =
+        entityManager.createNativeQuery("DELETE FROM logboekafwijkingen WHERE afgehandeld_op < ?1").setParameter(1, grens).executeUpdate()
+
     private fun afwijking(rij: Array<Any?>) = BewaardeAfwijking(
         id = (rij[0] as Number).toLong(),
         afwijking = Logboekafwijking(
