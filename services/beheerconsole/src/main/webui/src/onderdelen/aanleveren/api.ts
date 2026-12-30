@@ -25,7 +25,7 @@ export class NietAangeleverd extends Error {}
 export class NietBekend extends Error {
   constructor(verstuurd: string) {
     super(
-      `Je verstuurde het op ${datum(verstuurd)}. Open Handelingen in een nieuw tabblad, dan blijft dit formulier staan, en zoek de regel van rond dat tijdstip met jouw nummer. ` +
+      `Je verstuurde het op ${datum(verstuurd)}, volgens de klok van deze computer. Open Handelingen in een nieuw tabblad, dan blijft dit formulier staan, en zoek de regel van rond dat tijdstip met jouw nummer. ` +
         "Staat daar Geslaagd, dan is het bericht aangeleverd. Staat daar Mislukt, of is er na een paar minuten nog geen regel, dan kun je het opnieuw versturen. " +
         "Staat daar 'Niet bekend of het gelukt is', vraag het dan na bij wie het magazijn technisch beheert: opnieuw versturen geeft misschien een tweede bericht.",
     );

@@ -32,7 +32,6 @@ const waar = (labels: Record<string, string>) =>
 
 export function MeldingenPagina() {
   const [overzicht, setOverzicht] = useState<Meldingenoverzicht>();
-  const [opgehaaldOm, setOpgehaaldOm] = useState<string>();
   const [fout, setFout] = useState<string>();
 
   const verversing = useVerversen((aanvaard) => {
@@ -41,7 +40,6 @@ export function MeldingenPagina() {
         if (!aanvaard()) return;
 
         setOverzicht(o);
-        setOpgehaaldOm(new Date().toISOString());
         setFout(undefined);
       },
       (e: Error) => {
@@ -56,13 +54,13 @@ export function MeldingenPagina() {
       <nldd-title size="display-2">
         <h1>Meldingen</h1>
       </nldd-title>
-      <Verversknop verversing={verversing} stand={datum(opgehaaldOm)} mislukt={fout !== undefined} />
+      <Verversknop verversing={verversing} stand={datum(overzicht?.opgesteldOp)} mislukt={fout !== undefined} />
       <nldd-spacer size="16" />
       {fout && (
         <nldd-banner
           variant="critical"
           text="De meldingen zijn niet opgehaald"
-          supporting-text={opgehaaldOm ? `${fout}. Hieronder de stand van ${datum(opgehaaldOm)}.` : fout}
+          supporting-text={overzicht ? `${fout}. Hieronder de stand van ${datum(overzicht.opgesteldOp)}.` : fout}
         />
       )}
       {!fout && !overzicht && <p>De meldingen worden opgehaald.</p>}

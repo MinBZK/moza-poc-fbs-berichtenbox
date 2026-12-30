@@ -8,7 +8,7 @@ import "@nldd/design-system/segmented-control";
 import "@nldd/design-system/spacer";
 import { useState } from "react";
 import { Bladeren } from "../../shell/Bladeren";
-import { datum, datumVan } from "../../shell/datum";
+import { datum } from "../../shell/datum";
 import { useEvent } from "../../shell/event";
 import { Oordeelbanner } from "../../shell/oordeel";
 import { useVerversen, Verversknop } from "../../shell/verversen";
@@ -44,9 +44,8 @@ interface Stand {
   lijst: Aanmeldingenlijst;
   /** De gevraagde pagina, waar de rijen bij horen. */
   pagina: number;
-  opgehaaldOm: Date;
-  /** Vanaf wanneer de langst wachtende aanmelding wacht; die staat alleen op de eerste pagina. */
-  oudste?: string;
+  /** De laatst opgehaalde eerste pagina: alleen daar staat de langst wachtende aanmelding. */
+  eerste?: Aanmeldingenlijst;
 }
 
 export function WachtrijPagina() {
@@ -78,8 +77,7 @@ export function WachtrijPagina() {
         setLaatste((vorige) => ({
           lijst,
           pagina,
-          opgehaaldOm: new Date(),
-          oudste: pagina === 0 ? lijst.aanmeldingen[0]?.wachtSinds : vorige?.oudste,
+          eerste: pagina === 0 ? lijst : vorige?.eerste,
         }));
         setFout(undefined);
       },
@@ -113,7 +111,7 @@ export function WachtrijPagina() {
           pogingen, of meteen bij een fout die niet vanzelf overgaat.
         </p>
       </nldd-rich-text>
-      <Verversknop verversing={verversing} stand={stand && datumVan(stand.opgehaaldOm)} mislukt={fout !== undefined} />
+      <Verversknop verversing={verversing} stand={stand && datum(stand.lijst.opgesteldOp)} mislukt={fout !== undefined} />
       <nldd-spacer size="24" />
       <Statuskeuze status={status} kies={kiesStatus} />
       <nldd-spacer size="16" />
@@ -121,11 +119,20 @@ export function WachtrijPagina() {
         <nldd-banner
           variant="critical"
           text="De wachtrij is niet opgehaald"
-          supporting-text={stand ? `${fout}. Hieronder de stand van ${datumVan(stand.opgehaaldOm)}.` : fout}
+          supporting-text={stand ? `${fout}. Hieronder de stand van ${datum(stand.lijst.opgesteldOp)}.` : fout}
         />
       )}
+      {/* De wachttijd van de oudste hoort bij het antwoord waar hij in stond; anders loopt hij op een volgende pagina
+          door, ook als die aanmelding al weg is. */}
       {!fout && laatste && (
-        <Oordeelbanner oordeel={oordeel(status, laatste.lijst.totalElements, laatste.oudste, new Date(laatste.lijst.opgesteldOp))} />
+        <Oordeelbanner
+          oordeel={oordeel(
+            status,
+            laatste.lijst.totalElements,
+            laatste.eerste?.aanmeldingen[0]?.wachtSinds,
+            new Date((laatste.eerste ?? laatste.lijst).opgesteldOp),
+          )}
+        />
       )}
       <Voortgang laadt={!fout && !stand} bezig="De wachtrij wordt opgehaald." klaar={fout ? "" : `Pagina ${pagina + 1} van ${Math.max(1, paginas)} is opgehaald.`} />
       {stand && stand.lijst.aanmeldingen.length > 0 && (

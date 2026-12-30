@@ -1,5 +1,5 @@
 import { beforeEach, expect, test, vi } from "vitest";
-import { bootsApiNa, json, klik, klikIn, tekst, toon, uitgesteld, wacht } from "../../test/scherm";
+import { bootsApiNa, json, klik, klikIn, opgesteldNu, tekst, toon, uitgesteld, wacht } from "../../test/scherm";
 import { WachtrijPagina } from "./WachtrijPagina";
 
 const NU = new Date("2026-06-01T12:00:00Z");
@@ -17,7 +17,7 @@ const lijst = (pagina: number, totaal: number, extra: object = {}) => {
       volgendePoging: "2026-06-01T12:05:00Z",
       ...extra,
     })),
-    opgesteldOp: new Date().toISOString(),
+    opgesteldOp: opgesteldNu(),
     page: pagina,
     pageSize: 20,
     totalElements: totaal,
@@ -314,7 +314,8 @@ test("wacht de oudste meer dan een kwartier, dan waarschuwt de balk, ook op een 
 test.each(["2026-06-01T11:00:00Z", "2026-06-01T13:00:00Z"])("de klok van de browser (%s) telt niet mee voor de wachttijd", async (browser) => {
   vi.setSystemTime(new Date(browser));
   let wachtSinds = "2026-06-01T11:44:00Z";
-  bootsApiNa(() => json({ ...lijst(0, 1, { wachtSinds }), opgesteldOp: NU.toISOString() }));
+  let opgesteldOp = NU.toISOString();
+  bootsApiNa(() => json({ ...lijst(0, 1, { wachtSinds }), opgesteldOp }));
   const scherm = await toon(<WachtrijPagina />);
   const stand = () => {
     const balk = scherm.querySelector("nldd-banner");
@@ -325,8 +326,24 @@ test.each(["2026-06-01T11:00:00Z", "2026-06-01T13:00:00Z"])("de klok van de brow
   expect(stand()).toEqual(["warning", "De oudste wacht 16 minuten", "16 minuten"]);
 
   wachtSinds = "2026-06-01T11:46:00Z";
+  opgesteldOp = "2026-06-01T12:00:00.001Z";
   await wacht(HALVE_MINUUT);
   expect(stand()).toEqual(["neutral", "De oudste wacht 14 minuten", "14 minuten"]);
+
+  await klikVerversen(scherm);
+  expect(tekst(scherm)).toContain("Je ziet de stand van 1 jun 2026, 14:00;");
+});
+
+test("op een volgende pagina loopt de wachttijd van de oudste niet door", async () => {
+  bootsApiNa((pad) => json(lijst(paginaUit(pad), 21, { wachtSinds: "2026-06-01T11:59:00Z" })));
+  const scherm = await toon(<WachtrijPagina />);
+
+  await naarPagina(scherm, 2);
+  await wacht(40 * HALVE_MINUUT);
+
+  const balk = scherm.querySelector("nldd-banner");
+  expect(nummers(scherm)).toEqual(["nummer 21"]);
+  expect([balk?.variant, balk?.getAttribute("supporting-text")]).toEqual(["neutral", "De oudste wacht 1 minuut"]);
 });
 
 test("is de oudste verwerkt, dan geldt de volgende", async () => {

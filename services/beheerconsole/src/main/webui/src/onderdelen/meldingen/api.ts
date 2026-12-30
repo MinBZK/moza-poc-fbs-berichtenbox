@@ -1,4 +1,5 @@
 import { isTijdstip } from "../../shell/datum";
+import { eisVers } from "../../shell/vers";
 import { vraag } from "../../shell/vraag";
 
 // De typen volgen het schema Meldingenoverzicht in beheerconsole-api.yaml.
@@ -23,8 +24,10 @@ export interface Meldingenoverzicht {
   laatsteHartslag?: string;
 }
 
+const PAD = "api/v1/meldingen";
+
 export async function haalMeldingen(): Promise<Meldingenoverzicht> {
-  const antwoord = await vraag("api/v1/meldingen");
+  const antwoord = await vraag(PAD);
 
   if (!antwoord.ok) throw new Error(`de console kon de meldingen niet ophalen (${antwoord.status})`);
 
@@ -37,9 +40,11 @@ export async function haalMeldingen(): Promise<Meldingenoverzicht> {
   const overzicht: Meldingenoverzicht | undefined = await antwoord.json().catch(() => undefined);
 
   // Anders zou een zwijgende monitoring in orde lijken.
-  if (!overzicht || ![overzicht.opgesteldOp, overzicht.volledigVanaf, overzicht.laatsteHartslag ?? overzicht.opgesteldOp].every(isTijdstip)) {
+  if (!overzicht || ![overzicht.volledigVanaf, overzicht.laatsteHartslag ?? overzicht.volledigVanaf].every(isTijdstip)) {
     throw new Error("het antwoord van de console was niet te lezen");
   }
+
+  eisVers(PAD, overzicht.opgesteldOp);
 
   return overzicht;
 }

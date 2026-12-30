@@ -51,6 +51,11 @@ export const klikIn = (component: Element | null, selector: string) =>
 export const json = (inhoud: unknown, status = 200) =>
   new Response(JSON.stringify(inhoud), { status, headers: { "Content-Type": "application/json" } });
 
+let antwoorden = 0;
+
+/** Het tijdstip van nu, elke keer een ander: zoals de console, die op de microseconde telt. */
+export const opgesteldNu = () => new Date().toISOString().replace("Z", `${String(antwoorden++ % 1000).padStart(3, "0")}Z`);
+
 /** Elk verzoek van het scherm gaat naar [antwoord], met het pad en de query. */
 export function bootsApiNa(antwoord: (pad: string) => Response | Promise<Response>) {
   const api = vi.fn(async (pad: string, _opties?: RequestInit) => antwoord(pad));

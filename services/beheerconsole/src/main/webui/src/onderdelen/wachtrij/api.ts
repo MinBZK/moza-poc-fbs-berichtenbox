@@ -1,5 +1,5 @@
 import { haalVanBron } from "../../shell/bron";
-import { isTijdstip } from "../../shell/datum";
+import { eisVers } from "../../shell/vers";
 
 export type Wachtrijstatus = "WACHTEND" | "MISLUKT";
 
@@ -24,15 +24,18 @@ export interface Aanmeldingenlijst {
 }
 
 export async function haalAanmeldingen(status: Wachtrijstatus, pagina: number): Promise<Aanmeldingenlijst> {
-  const lijst = await haalVanBron<Aanmeldingenlijst>(`api/v1/aanmeldingen?status=${status}&page=${pagina}`, {
+  const pad = `api/v1/aanmeldingen?status=${status}&page=${pagina}`;
+  const lijst = await haalVanBron<Aanmeldingenlijst | null>(pad, {
     configuratie: "het portaal heeft geen toegang tot het magazijn; de instellingen kloppen niet, dus opnieuw proberen helpt niet",
     bron: "het magazijn gaf geen bruikbaar antwoord",
     portaal: "het portaal kon de wachtrij niet ophalen",
     vorm: "het antwoord was geen wachtrij; log mogelijk opnieuw in",
   });
 
+  if (!lijst) throw new Error("het antwoord van het portaal was niet te lezen");
+
   // Anders zou een aanmelding die te lang wacht geen waarschuwing geven.
-  if (!isTijdstip(lijst.opgesteldOp)) throw new Error("het antwoord van het portaal was niet te lezen");
+  eisVers(pad, lijst.opgesteldOp);
 
   return lijst;
 }

@@ -68,7 +68,8 @@ test.each(["2026-06-01T11:00:00Z", "2026-06-01T13:00:00Z"])("ook hier telt de kl
   vi.setSystemTime(new Date(browser));
   api({
     "aanmeldingen?status=WACHTEND&page=0": lijst(1, "2026-06-01T11:44:00Z"),
-    "aanmeldingen?status=MISLUKT&page=0": lijst(0),
+    // Een eigen tijd: de wachttijd hoort bij de lijst waar de aanmelding in staat.
+    "aanmeldingen?status=MISLUKT&page=0": { ...lijst(0), opgesteldOp: "2026-06-01T12:30:00Z" },
     meldingen: { meldingen: [], opgesteldOp: NU.toISOString(), volledigVanaf: "2026-06-01T10:00:00Z", laatsteHartslag: "2026-06-01T11:59:30Z" },
   });
 

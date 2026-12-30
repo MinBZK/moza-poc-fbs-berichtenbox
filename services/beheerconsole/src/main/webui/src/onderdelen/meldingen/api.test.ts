@@ -13,8 +13,9 @@ test.each([
   ["een HTML-pagina", antwoord("<html>", 200, "text/html"), "het antwoord was geen lijst met meldingen; log mogelijk opnieuw in"],
   ["kapotte JSON", antwoord("{", 200), "het antwoord van de console was niet te lezen"],
   ["een antwoord zonder inhoud", antwoord("null", 200), "het antwoord van de console was niet te lezen"],
-  ["een antwoord zonder opgesteldOp", overzicht({ opgesteldOp: undefined, laatsteHartslag: TIJD }), "het antwoord van de console was niet te lezen"],
-  ["een onleesbare volledigVanaf", overzicht({ volledigVanaf: "straks" }), "het antwoord van de console was niet te lezen"],
+  ["een antwoord zonder opgesteldOp", overzicht({ opgesteldOp: undefined }), "dit portaal begrijpt het antwoord niet; laad de pagina opnieuw, mogelijk is er een andere versie"],
+  ["een onleesbare opgesteldOp", overzicht({ opgesteldOp: "straks" }), "dit portaal begrijpt het antwoord niet; laad de pagina opnieuw, mogelijk is er een andere versie"],
+  ["een onleesbare volledigVanaf", overzicht({ volledigVanaf: "straks", laatsteHartslag: TIJD }), "het antwoord van de console was niet te lezen"],
   ["een onleesbare hartslag", overzicht({ laatsteHartslag: "net" }), "het antwoord van de console was niet te lezen"],
 ])("%s geeft een leesbare melding", async (_, gegeven, melding) => {
   bootsApiNa(() => gegeven);

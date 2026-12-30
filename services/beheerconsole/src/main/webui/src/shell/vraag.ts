@@ -77,7 +77,7 @@ export async function verstuur(pad: string, inhoud: unknown): Promise<Response> 
  * per minuut.
  */
 export async function vraag(pad: string): Promise<Response> {
-  const antwoord = await haal(pad, { headers: { Accept: "application/json" } }, ANTWOORD_MS);
+  const antwoord = await haal(pad, { headers: { Accept: "application/json" }, cache: "no-store" }, ANTWOORD_MS);
 
   if (antwoord.type !== "opaqueredirect") return antwoord;
 
