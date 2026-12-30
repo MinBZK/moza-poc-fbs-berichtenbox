@@ -252,8 +252,10 @@ niet (Logius-standaarden/logboek-dataverwerkingen#314).
   herstart, tot een beheerder het als afgehandeld markeert. Dat verandert niets aan het logboek zelf: herstel het
   geval eerst. Wie het afhandelde, staat bij *Handelingen* (`LOGBOEKAFWIJKING_AFGEHANDELD`),
   zolang de bewaartermijn daarvan loopt. Een jaar na het afhandelen verwijdert het magazijn het geval
-  (`RETENTIE_LOGBOEKAFWIJKINGEN_BEWAARTERMIJN`, standaard `P1Y`; een wijziging geldt ook voor wat er al staat). Een
-  open geval verdwijnt nooit vanzelf. Het magazijn bewaart een nieuw geval binnen tien seconden. Is de database
+  (`RETENTIE_LOGBOEKAFWIJKINGEN_BEWAARTERMIJN`, standaard `P1Y`; een wijziging geldt ook voor wat er al staat). Met
+  een ongeldige termijn start het magazijn niet. Elke nacht zegt de log hoeveel gevallen er verdwenen, ook als dat er
+  nul zijn. Een open geval verdwijnt nooit vanzelf. *Handelingen* noemt het bericht-id van het geval ook, tot
+  `RETENTIE_BEHEERHANDELINGEN_BEWAARTERMIJN` afloopt: verkort je de ene termijn, verkort dan ook de andere. Het magazijn bewaart een nieuw geval binnen tien seconden. Is de database
   weg, dan wacht het in het geheugen tot die er weer is. Stopt de pod voor die tijd, dan staat het geval alleen in
   de applicatielog. Bij een gewone stop zegt `LOGBOEKAFWIJKING_NIET_BEWAARD` (ERROR) hoeveel gevallen er ontbreken,
   en bij een volle wachtrij (10.000 gevallen) om welk geval het gaat. Stopt de pod hard, of antwoordt de database niet voordat het platform de pod

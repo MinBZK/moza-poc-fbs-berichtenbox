@@ -1,13 +1,17 @@
 package nl.rijksoverheid.moz.fbs.berichtenmagazijn.ldv
 
 import io.quarkus.narayana.jta.QuarkusTransaction
+import io.quarkus.runtime.Startup
 import io.quarkus.scheduler.Scheduled
 import io.quarkus.test.junit.QuarkusTest
 import jakarta.inject.Inject
 import jakarta.persistence.EntityManager
+import nl.rijksoverheid.moz.fbs.testhulp.Logvanger
 import org.eclipse.microprofile.config.ConfigProvider
+import org.eclipse.microprofile.config.inject.ConfigProperty
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
@@ -65,16 +69,33 @@ class LogboekafwijkingOpschonerTest {
     }
 
     @Test
-    fun `een lege lijst is geen fout`() {
-        ruimOp()
+    fun `een ronde zonder werk is ook in de log te zien`() {
+        val log = Logvanger().use {
+            ruimOp()
+            it.tekst()
+        }
 
+        assertTrue("0 afgehandelde logboekafwijkingen verwijderd" in log, log)
         assertEquals(emptyList<String>(), betreft(Afwijkingstatus.AFGEHANDELD))
     }
 
     @ParameterizedTest
-    @ValueSource(strings = ["P0D", "-P1Y"])
-    fun `een bewaartermijn van niets start niet`(termijn: String) {
-        assertThrows<IllegalArgumentException> { ruimOp(termijn) }
+    @ValueSource(strings = ["P0D", "-P1Y", "1Y", "P1Y-", "een jaar"])
+    fun `een ongeldige bewaartermijn wordt geweigerd, met de naam van de instelling`(termijn: String) {
+        val fout = assertThrows<IllegalArgumentException> { ruimOp(termijn) }
+
+        assertTrue("retentie.logboekafwijkingen.bewaartermijn" in fout.message.orEmpty(), fout.message)
+    }
+
+    // Zonder `@Startup` valt een ongeldige termijn pas op bij de eerste nachtelijke ronde. De twee termijnen zijn
+    // standaard gelijk, dus een verwisselde instelling valt alleen hier op.
+    @Test
+    fun `de opschoner ontstaat bij de start en leest zijn eigen instelling`() {
+        val klasse = LogboekafwijkingOpschoner::class.java
+        val instellingen = klasse.constructors.flatMap { it.parameters.toList() }.mapNotNull { it.getAnnotation(ConfigProperty::class.java)?.name }
+
+        assertTrue(klasse.isAnnotationPresent(Startup::class.java))
+        assertEquals(setOf("retentie.logboekafwijkingen.bewaartermijn"), instellingen.toSet())
     }
 
     @Test
@@ -87,7 +108,7 @@ class LogboekafwijkingOpschonerTest {
 
     // De andere tests roepen het opruimen zelf aan; zonder deze valt een verdwenen planning niet op.
     @Test
-    fun `het opruimen is gepland, en een lopende ronde slaat de volgende over`() {
+    fun `het opruimen is gepland, en een ronde vervalt zolang de vorige nog loopt`() {
         val planning = LogboekafwijkingOpschoner::class.java.getDeclaredMethod("ruimOp").getAnnotation(Scheduled::class.java)
 
         assertEquals("{retentie.logboekafwijkingen.cron}", planning.cron)

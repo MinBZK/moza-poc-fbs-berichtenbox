@@ -78,7 +78,8 @@ test("zonder afgehandelde gevallen zegt het scherm dat", async () => {
 
   await kies(scherm, "AFGEHANDELD");
 
-  expect(tekst(scherm)).toContain("Er zijn nog geen afgehandelde gevallen");
+  expect(tekst(scherm)).toContain("Er zijn geen afgehandelde gevallen");
+  expect(tekst(scherm)).toContain("Een afgehandeld geval verdwijnt na de bewaartermijn.");
   expect(tekst(scherm)).not.toContain("Er staan geen gevallen open");
 });
 

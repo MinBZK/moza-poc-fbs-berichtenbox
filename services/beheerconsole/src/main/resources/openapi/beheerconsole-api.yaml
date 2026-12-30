@@ -644,7 +644,8 @@ paths:
       summary: Gevallen waarin logboek en werkelijkheid uiteenlopen
       description: |
         `OPEN` geeft de gevallen die nog openstaan, `AFGEHANDELD` die een beheerder afhandelde; de laatste
-        eerst.
+        eerst. Een afgehandeld geval verdwijnt na de bewaartermijn van het magazijn, standaard een jaar; een
+        open geval nooit.
       parameters:
         - name: status
           in: query

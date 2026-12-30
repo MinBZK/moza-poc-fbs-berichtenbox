@@ -312,7 +312,8 @@ paths:
       description: |
         `OPEN` geeft de gevallen die nog openstaan, `AFGEHANDELD` die een beheerder afhandelde; de laatste
         eerst. Een open geval vraagt herstel met de hand; de operator-handleiding zegt per soort hoe. Een
-        nieuw geval staat hier na enkele seconden, of zodra de database weer werkt.
+        nieuw geval staat hier na enkele seconden, of zodra de database weer werkt. Een afgehandeld geval
+        verdwijnt na de bewaartermijn, standaard een jaar; een open geval nooit.
       parameters:
         - name: status
           in: query

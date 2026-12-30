@@ -131,7 +131,7 @@ export function LogboekPagina() {
         />
       )}
       {!fout && laatste && status === "OPEN" && <Oordeelbanner oordeel={oordeel(laatste.lijst.totalElements)} />}
-      {!fout && status === "AFGEHANDELD" && laatste?.lijst.totalElements === 0 && <nldd-banner variant="neutral" text="Er zijn nog geen afgehandelde gevallen" />}
+      {!fout && status === "AFGEHANDELD" && laatste?.lijst.totalElements === 0 && <nldd-banner variant="neutral" text="Er zijn geen afgehandelde gevallen" supporting-text="Een afgehandeld geval verdwijnt na de bewaartermijn." />}
       <Voortgang laadt={!fout && !stand} bezig="De werklijst wordt opgehaald." klaar={fout ? "" : `Pagina ${pagina + 1} van ${Math.max(1, paginas)} is opgehaald.`} />
       <Uitkomst uitkomst={afhandeling.uitkomst} inLijst={stand?.lijst.afwijkingen.some((a) => a.id === afhandeling.uitkomst?.id) ?? false} />
       {stand && stand.lijst.afwijkingen.length > 0 && (
