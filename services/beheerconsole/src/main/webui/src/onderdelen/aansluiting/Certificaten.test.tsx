@@ -28,7 +28,7 @@ test("alles geldig: een groen oordeel en per certificaat de einddatum", async ()
 });
 
 test("elke status heeft zijn eigen tekst", async () => {
-  const scherm = await toonMet(geldig, binnenkort, verlopen, nogNiet, nietGelezen);
+  const scherm = await toonMet(geldig, binnenkort, verlopen, nogNiet, nietGelezen, { ...geldig, naam: "x", status: "NIEUW" });
 
   expect(rijen(scherm).map((r) => r.slice(2))).toEqual([
     [expect.stringMatching(/^Geldig tot 1 juni 2027/), null],
@@ -36,6 +36,7 @@ test("elke status heeft zijn eigen tekst", async () => {
     [expect.stringMatching(/^Verlopen op 1 juni 2027/), null],
     [expect.stringMatching(/^Pas geldig vanaf 1 januari 2026/), null],
     ["Niet gelezen", "Het stelseldocument is niet opgehaald."],
+    ["Niet bekend", expect.stringContaining("kent deze stand niet")],
   ]);
 });
 

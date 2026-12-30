@@ -10,7 +10,7 @@ import "@nldd/design-system/spacer";
 import { type ReactNode, useRef, useState } from "react";
 import { datumVan } from "../../shell/datum";
 import type { Scherm } from "../../shell/onderdeel";
-import { opErnst, type Oordeel, Oordeelbanner, type Stand } from "../../shell/oordeel";
+import { isErnstiger, opErnst, type Oordeel, Oordeelbanner, type Stand } from "../../shell/oordeel";
 import { useSchermlink } from "../../shell/schermlink";
 import { useVerversen, Verversknop } from "../../shell/verversen";
 import { Voortgang } from "../../shell/Voortgang";
@@ -54,9 +54,11 @@ export function StartPagina({ kop, uitleg, schermen }: { kop: string; uitleg: Re
       // Elke rij apart, zodat een trage bron de rest niet ophoudt.
       laatste.current = { ...laatste.current, [pad]: { oordelen, om: new Date() } };
       setStanden(laatste.current);
+      // Boven een rij die erger is, mag de balk niet tot het einde van de ronde geruststellen.
+      setSamen((balk) => (balk && isErnstiger(oordelen[0], balk) ? samenvatting(rijen, laatste.current) : balk));
     });
 
-    // De balk pas na de hele ronde: een schermlezer leest hem bij elke wijziging opnieuw voor.
+    // Verder pas na de hele ronde: een schermlezer leest de balk bij elke wijziging opnieuw voor.
     void Promise.all(verwerkt).then(() => {
       if (!aanvaard()) return;
 
@@ -83,8 +85,9 @@ export function StartPagina({ kop, uitleg, schermen }: { kop: string; uitleg: Re
       <Verversknop verversing={{ ...verversing, wissel }} stand={stand} mislukt={mislukt} />
       {verversing.gepauzeerd && mislukt && stand && <p>Wat wel opgehaald is, is de stand van {stand}.</p>}
       <nldd-spacer size="24" />
-      {/* Met een key: een schermlezer meldt een ernstiger stand alleen zeker als de banner nieuw is. */}
-      {samen && <Oordeelbanner key={samen.variant} oordeel={samen} />}
+      {/* Alleen een kritieke banner is een alert, en die meldt een schermlezer zeker als hij nieuw is. De andere zijn
+          een statusmelding: daarvan meldt hij juist een wijziging in het bestaande element. */}
+      {samen && <Oordeelbanner key={samen.variant === "critical" ? "alert" : "status"} oordeel={samen} />}
       <Voortgang laadt={!samen} bezig="De stand wordt opgehaald." klaar={mislukt ? "" : "De stand is opgehaald."} />
       <nldd-spacer size="16" />
       <nldd-table columns="minmax(148px,1fr) minmax(180px,3fr)" sm-columns="minmax(140px,1fr) minmax(0,2fr)" accessible-label="De stand per onderdeel">
@@ -143,7 +146,7 @@ const ook = (rest: Oordeel[]) => {
 const onderdelen = (aantal: number) => (aantal === 1 ? "1 onderdeel" : `${aantal} onderdelen`);
 
 function samenvatting(rijen: Scherm[], standen: Standen): Oordeel {
-  const met = (kies: (ergste: Oordeel) => boolean | undefined) => rijen.filter((s) => kies(standen[s.pad].oordelen[0])).map((s) => s.menutekst);
+  const met = (kies: (oordeel: Oordeel) => boolean | undefined) => rijen.filter((s) => standen[s.pad].oordelen.some(kies)).map((s) => s.menutekst);
   const onbekend = met((o) => o.nietOpgehaald);
   const info = met((o) => o.variant === "neutral");
   const aandacht = met((o) => !o.nietOpgehaald && o.variant !== "neutral" && o.variant !== "success");
@@ -152,7 +155,7 @@ function samenvatting(rijen: Scherm[], standen: Standen): Oordeel {
     return {
       variant: met((o) => o.variant === "critical").length > 0 ? "critical" : "warning",
       tekst: `${onderdelen(aandacht.length)} ${aandacht.length === 1 ? "vraagt" : "vragen"} aandacht`,
-      toelichting: zinnen(aandacht.join(", "), onbekend.length > 0 && `Niet bekend: ${onbekend.join(", ")}`),
+      toelichting: zinnen(aandacht.join(", "), onbekend.length > 0 && `Niet alles bekend van: ${onbekend.join(", ")}`),
     };
   }
 

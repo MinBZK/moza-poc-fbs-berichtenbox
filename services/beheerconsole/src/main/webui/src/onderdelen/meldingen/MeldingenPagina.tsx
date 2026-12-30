@@ -85,7 +85,7 @@ function Tabel({ meldingen }: { meldingen: Melding[] }) {
       {meldingen.map((m) => (
         <nldd-table-row key={m.id}>
           <nldd-cell>
-            {m.status === "ACTIEF" ? (
+            {m.status !== "OPGELOST" ? (
               <nldd-badge color={m.ernst === "critical" ? "critical" : "warning"} text={m.ernst === "critical" ? "Kritiek" : "Waarschuwing"} />
             ) : (
               <nldd-badge color="success" text="Opgelost" />

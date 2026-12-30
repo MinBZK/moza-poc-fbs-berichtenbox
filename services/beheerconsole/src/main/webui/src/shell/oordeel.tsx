@@ -26,6 +26,8 @@ const rang = (o: Oordeel) => ERNST.indexOf(o.variant) * 2 + (o.nietOpgehaald ? 1
 /** Het ergste eerst. */
 export const opErnst = (oordelen: Oordeel[]) => [...oordelen].sort((a, b) => rang(a) - rang(b));
 
+export const isErnstiger = (a: Oordeel, b: Oordeel) => ERNST.indexOf(a.variant) < ERNST.indexOf(b.variant);
+
 /** Haalt gegevens op en oordeelt erover. Lukt dat niet, dan is dat het oordeel, met [kop] als tekst. */
 export const beoordeel = <T,>(haal: () => Promise<T>, kop: string | ((fout: Error) => string), oordeel: (gegevens: T) => Oordeel[]): Promise<Oordeel[]> =>
   haal().then(

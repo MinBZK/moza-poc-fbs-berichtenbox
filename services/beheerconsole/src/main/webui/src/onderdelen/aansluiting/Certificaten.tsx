@@ -54,7 +54,9 @@ function geldigheid({ status, geldigVanaf = "", geldigTot = "", reden }: Certifi
       return [`Pas geldig vanaf ${langeDatum(geldigVanaf)}`];
     case "VERLOOPT_BINNENKORT":
       return [`Geldig tot ${langeDatum(geldigTot)}`, "Verloopt binnen 28 dagen"];
-    default:
+    case "GELDIG":
       return [`Geldig tot ${langeDatum(geldigTot)}`];
+    default:
+      return ["Niet bekend", "Dit scherm kent deze stand niet. Ververs de pagina; mogelijk is er een nieuwe versie"];
   }
 }

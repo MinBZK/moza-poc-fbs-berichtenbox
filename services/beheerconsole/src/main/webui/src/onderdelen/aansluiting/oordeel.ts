@@ -54,6 +54,8 @@ export function certificaatoordeel(certificaten: Certificaat[]): Oordeel {
   const namen = (...statussen: Certificaat["status"][]) =>
     certificaten.filter((c) => statussen.includes(c.status)).map((c) => c.naam).join(", ");
 
+  if (certificaten.length === 0) return { variant: "warning", tekst: "Er zijn geen certificaten gelezen" };
+
   const ongeldig = namen("VERLOPEN", "NOG_NIET_GELDIG");
   const binnenkort = namen("VERLOOPT_BINNENKORT");
   const nietGelezen = certificaten

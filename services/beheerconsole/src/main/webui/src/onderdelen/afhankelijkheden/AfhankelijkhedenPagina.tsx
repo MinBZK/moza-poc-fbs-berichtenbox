@@ -46,6 +46,8 @@ const STAND: Record<Afhankelijkheid["stand"], (a: Afhankelijkheid) => [stand: st
   GEEN_AANROEPEN: () => ["Niet bekend", "Er zijn geen aanroepen gemeten; kort na een start van het magazijn kunnen de eerste ontbreken"],
 };
 
+const ONBEKEND = (): [string, string] => ["Niet bekend", "Dit scherm kent deze stand niet. Ververs de pagina; mogelijk is er een nieuwe versie"];
+
 export function AfhankelijkhedenPagina() {
   const [stand, setStand] = useState<{ lijst: Afhankelijkhedenlijst; opgehaaldOm: Date }>();
   const [fout, setFout] = useState<string>();
@@ -99,7 +101,7 @@ export function AfhankelijkhedenPagina() {
               <nldd-text-cell text="Laatste kwartier" />
             </nldd-table-row>
             {lijst.afhankelijkheden.map((a) => {
-              const [tekst, toelichting] = STAND[a.stand](a);
+              const [tekst, toelichting] = (STAND[a.stand] ?? ONBEKEND)(a);
 
               return (
                 <nldd-table-row key={a.naam}>

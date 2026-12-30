@@ -24,7 +24,7 @@ const genoemd = (lopend: Melding[]) => {
 
 /** Rekent met de klok van de console, die de tijdstippen ook zette; die van de browser kan minuten afwijken. */
 export function oordeel({ meldingen, opgesteldOp, volledigVanaf, laatsteHartslag }: Meldingenoverzicht): Oordeel[] {
-  const lopend = meldingen.filter((m) => m.status === "ACTIEF");
+  const lopend = meldingen.filter((m) => m.status !== "OPGELOST");
   const toen = new Date(opgesteldOp).getTime();
   const volledig = new Date(volledigVanaf).getTime();
   // Kort na een herstart van de console kan een lopende melding nog ontbreken.
