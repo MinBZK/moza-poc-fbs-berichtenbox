@@ -145,38 +145,23 @@ de log een `WARN` met de lock-TTL). Verhoog dan `aggregation-lock-ttl` mee, of `
 `max-concurrent`). Er is geen startup-controle op deze verhouding — het aantal organisaties van een
 ondernemer is bij het opstarten niet bekend.
 
-### De wachtrij volgen in de log
+### De wachtrij volgen
 
-Per ophaalronde staan er twee regels op `INFO`, en die beantwoorden samen de vraag of iedereen aan
-bod kwam:
+Het dashboard "Berichtenuitvraag" toont onder *Ophaalrondes* hoeveel bevragingen wachten, per grens:
 
-```
-Ophaalronde: 100 bevragingen, 50 tegelijk, 50 in de wachtrij
-Ophaalronde afgerond in 2431 ms: 100 van 100 organisaties bevraagd (91 geslaagd, 9 niet)
-```
+| `grens` | Waarop gewacht wordt | Wat het zegt |
+|---|---|---|
+| `ronde` | Een plek binnen de eigen ronde (`max-parallel-per-ronde`) | Gewoon bij een ondernemer met meer organisaties dan die grens |
+| `totaal` | Een permit, omdat alle rondes samen op `max-concurrent` zitten | Drukte, of een traag magazijn dat permits bezet houdt. Verloopt het wachtbudget, dan telt de bevraging als `geen_plek` |
 
-Staat er in de tweede regel een lager eerste getal dan het tweede, dan is een organisatie
-verdwenen zonder uitkomst — dat hoort niet te kunnen en is een bevinding, geen capaciteitssignaal.
+De meetwaarden zijn `fbs_magazijn_bevraging_wachtend` en `fbs_magazijn_bevraging_wachttijd_seconds_*`
+([`operations/meetgegevens.md`](operations/meetgegevens.md)).
 
-Zet de categorie op `DEBUG` en je ziet er per organisatie bij wanneer ze aan de beurt kwam en of
-ze op een permit heeft gewacht:
-
-```
-QUARKUS_LOG_CATEGORY__nl_rijksoverheid_moz_fbs_berichtensessiecache__LEVEL=DEBUG
-```
-
-```
-Magazijn 00000009000000000001 aan de beurt (1 van 100, 0 ms na de start van de ronde)
-...
-Magazijn 00000009000000000051 aan de beurt (51 van 100, 118 ms na de start van de ronde)
-Magazijn 00000009000000000051 wacht op een vrije permit (0 van 50 vrij, al 0 ms onderweg)
-Magazijn 00000009000000000051 kreeg een permit na 84 ms wachten
-```
-
-De eerste vijftig staan op ~0 ms, de rest schuift op zodra er een plek vrijkomt: dat is de
-ronde-wachtrij. De `wacht op een vrije permit`-regels komen daar pas bij als er meerdere
-ophaalrondes tegelijk lopen — binnen één ronde is er per definitie een permit vrij op het moment
-dat de wachtrij een organisatie oppakt. In dev staat deze categorie al op `DEBUG`.
+Wil je één ronde uitzoeken, dan staat in de log op `INFO` hoeveel organisaties ze bevroeg en hoe lang
+dat duurde. Met `QUARKUS_LOG_CATEGORY__nl_rijksoverheid_moz_fbs_berichtensessiecache__LEVEL=DEBUG`
+staat er per organisatie bij wanneer ze aan de beurt kwam. *Bevraagd* plus *niet opgehaald*
+hoort gelijk te zijn aan het totaal. *Niet opgehaald* is meestal drukte (`geen_plek`). Is de som lager,
+dan verdween er een organisatie zonder uitkomst: dat is een fout.
 
 **De half-open probe van de circuit breaker kan nu zo lang als het wachtbudget bezet zijn.** Staat
 een magazijn op half-open (één proef-call na een open circuit) en moet die proef-call op een permit
@@ -491,7 +476,8 @@ oplost, is geen herstel; zet bij een bewust opgeheven of hernoemde omgeving een 
 | `UitvraagVerdwenen` | critical | De uitvraag in één omgeving leverde de afgelopen zeven dagen wel meetgegevens, nu niet meer | Zelfde als hierboven, voor die omgeving |
 | `UitvraagHerstartSteeds` | warning | Drie of meer herstarts in een uur | De log vlak voor elke herstart, en of het geheugen op is (OOM) |
 | `UitvraagFoutpercentageHoog` | critical | Meer dan 5% van de verzoeken eindigt in een 5xx. Een 429 (`te-veel-sessies`: meer gelijktijdige sessies voor één ontvanger dan `max-per-ontvanger`) telt in teller noch noemer. Een 503 `te-veel-open-berichtenboxen` of `te-veel-gelijktijdige-downloads` (een plafond per instantie) telt wél mee | Gaat `UitvraagLogboekWeigert` of `UitvraagMagazijnFaalt` ook af? Staat het verkeer op een piek, dan is een plafond de oorzaak. Anders de log op `errorId` en Redis |
-| `UitvraagMagazijnFaalt` | warning | Meer dan de helft van de aanroepen van één magazijn (label `address`) eindigt zonder antwoord (`UNKNOWN`, bijvoorbeeld een geweigerde verbinding) of in een 5xx. Een 403, 404 of 410 is een gewoon antwoord en telt niet | Ondernemers zien de berichten van dat magazijn niet; de andere gaan door. Bereikbaarheid van het magazijn, en de FSC-outway als die ertussen zit. Via een outway is `address` die outway, voor alle magazijnen erachter: dan meldt de regel pas als meer dan de helft faalt (een teller per magazijn wacht op MinBZK/MijnOverheidZakelijk#1472) |
+| `UitvraagMagazijnFaalt` | warning | Meer dan de helft van de aanroepen van één magazijn (label `address`) eindigt zonder antwoord (`UNKNOWN`, bijvoorbeeld een geweigerde verbinding) of in een 5xx. Een 403, 404 of 410 is een gewoon antwoord en telt niet | Ondernemers zien de berichten van dat magazijn niet; de andere gaan door. Bereikbaarheid van het magazijn, en de FSC-outway als die ertussen zit. Via een outway is `address` die outway, voor alle magazijnen erachter: dan meldt de regel pas als meer dan de helft faalt (`UitvraagMagazijnOvergeslagen` telt per magazijn, alleen voor ophaalrondes) |
+| `UitvraagMagazijnOvergeslagen` | warning | De uitvraag slaat één magazijn (label `magazijn`, de OIN) al een kwartier over na herhaalde storingen (time-out, 5xx of geen verbinding), en geen enkele instantie kreeg er berichten van | Ondernemers zien de berichten van dat magazijn niet. De soort fout staat in het dashboard bij *Mislukte bevragingen per magazijn*. Kijk of het magazijn draait, en naar de FSC-outway als die ertussen zit. De melding lost op na een geslaagde bevraging, of als tien minuten niemand het magazijn bevroeg: dat laatste is geen herstel |
 | `UitvraagLogboekWeigert` | critical | Het logboek kon een verwerking niet vastleggen; de uitvraag faalt dicht | De database van het logboek (`LDV_POSTGRES_URL`), en de log op `Onverwachte exception` met `type=…LogboekWriteException` of `type=…SpanStorageException` |
 | `UitvraagLogboekWaarschuwing` | warning | Een alert-token van het logboek of de sessiecache (label `code`), zoals `sessie_veger_faalt` | Per token in deze handleiding. Bij `sessie_veger_faalt` en `opruimen_na_schrijven` wist de Redis-TTL zonder logregel als het opruimen binnen de vangnet-marge niet alsnog lukt |
 

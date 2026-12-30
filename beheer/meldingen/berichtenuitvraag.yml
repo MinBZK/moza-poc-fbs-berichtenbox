@@ -57,7 +57,7 @@ groups:
       # Een magazijn dat de verbinding weigert, telt als UNKNOWN; een 5xx als SERVER_ERROR. Een 403, 404 of
       # 410 (CLIENT_ERROR) is een gewoon antwoord en telt niet als uitval. Per `address`: staan alle
       # magazijnen achter één FSC-outway, dan delen ze dat adres en verdunt een gezond magazijn een falend.
-      # Een teller per magazijn (OIN) wacht op MinBZK/MijnOverheidZakelijk#1472.
+      # UitvraagMagazijnOvergeslagen hieronder telt per magazijn (OIN), maar alleen ophaalrondes.
       - alert: UitvraagMagazijnFaalt
         expr: sum by (omgeving, address) (rate(http_client_requests_seconds_count{dienst="berichtenuitvraag", omgeving!~"pr-.*", clientName="none", outcome=~"SERVER_ERROR|UNKNOWN"}[5m])) / sum by (omgeving, address) (rate(http_client_requests_seconds_count{dienst="berichtenuitvraag", omgeving!~"pr-.*", clientName="none"}[5m])) > 0.5
         for: 5m
@@ -66,6 +66,21 @@ groups:
         annotations:
           summary: "Meer dan de helft van de aanroepen van magazijn {{ $labels.address }} mislukt"
           description: "Ondernemers zien de berichten van dit magazijn niet of onvolledig; de andere magazijnen gaan door. Loopt het verkeer via een FSC-outway, dan is address die outway en meldt deze regel pas als meer dan de helft van alle magazijnen erachter faalt. Wat te doen: de bereikbaarheid van het magazijn, en de FSC-outway als die ertussen zit."
+          runbook_url: https://github.com/MinBZK/moza-poc-fbs-berichtenbox/blob/main/docs/operator-handleiding-uitvraag.md#meldingen
+
+      # De circuit breaker per magazijn en per pod: 2 = overgeslagen, 1 = de volgende bevraging is de half-open
+      # probe. Onder verkeer wisselt een onbereikbaar magazijn tussen die twee. De max over de pods: een pod die
+      # het magazijn niet bevroeg, staat op 0 en zegt niets. Stand 1 is geen bewijs dat het nog weg is, want
+      # zonder verkeer blijft die staan: daarom ook een mislukte of overgeslagen bevraging in tien minuten, en
+      # geen geslaagde op welke pod ook. Het venster is korter dan de for, anders meldt één korte storing.
+      - alert: UitvraagMagazijnOvergeslagen
+        expr: max by (omgeving, magazijn) (fbs_magazijn_circuit{dienst="berichtenuitvraag", omgeving!~"pr-.*"}) > 0 and sum by (omgeving, magazijn) (increase(fbs_magazijn_bevraging_total{dienst="berichtenuitvraag", omgeving!~"pr-.*", uitkomst=~"timeout|foutantwoord|onbereikbaar|overgeslagen"}[10m])) > 0 unless sum by (omgeving, magazijn) (increase(fbs_magazijn_bevraging_total{dienst="berichtenuitvraag", omgeving!~"pr-.*", uitkomst="geslaagd"}[5m])) > 0
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Magazijn {{ $labels.magazijn }} levert al een kwartier geen berichten"
+          description: "Na herhaalde storingen (time-out, 5xx of geen verbinding) slaat de uitvraag dit magazijn over; ondernemers zien de berichten ervan niet. Wat te doen: de soort fout staat in het dashboard bij Mislukte bevragingen per magazijn; kijk of het magazijn draait, en naar de FSC-outway als die ertussen zit. De melding lost op na een geslaagde bevraging, of als tien minuten niemand het magazijn bevroeg: dat laatste is geen herstel."
           runbook_url: https://github.com/MinBZK/moza-poc-fbs-berichtenbox/blob/main/docs/operator-handleiding-uitvraag.md#meldingen
 
       - alert: UitvraagLogboekWeigert

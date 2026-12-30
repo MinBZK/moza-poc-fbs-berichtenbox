@@ -53,7 +53,8 @@ gezond magazijn een vastgelopen magazijn niet verbergt.
 
 - **Uitgaande aanroepen tellen per `address`.** Staan alle magazijnen achter één FSC-outway, dan delen
   ze dat adres, en meldt `UitvraagMagazijnFaalt` pas als meer dan de helft van alle magazijnen erachter
-  faalt. Een teller per magazijn (OIN) wacht op MinBZK/MijnOverheidZakelijk#1472.
+  faalt. `UitvraagMagazijnOvergeslagen` telt per magazijn (OIN), ook achter een outway, maar alleen
+  ophaalrondes.
 
 - **Foutpercentage:** meer dan 5% 5xx over vijf minuten, vijf minuten lang. Een melding komt dus
   binnen tien minuten. Een 429 telt in teller noch noemer: begrenzing met een 429 is geen fout, en een
@@ -77,6 +78,7 @@ gezond magazijn een vastgelopen magazijn niet verbergt.
 | Stelseldocument < 1 uur geldig | Het document is 24 uur geldig en wordt ruim eerder vernieuwd |
 | Sleutelketen < 30 dagen | Gelijk aan de waarschuwing in de log van de dienst |
 | Sleutelketen < 7 dagen (critical) | De laatste week |
+| Magazijn een kwartier overgeslagen | Ruim langer dan een herstart. De regel eist ook een mislukte of overgeslagen bevraging in de laatste tien minuten en geen geslaagde in de laatste vijf: zonder verkeer blijft een hersteld magazijn "op proef" staan. Keerzijde: een magazijn dat minder dan eens per tien minuten bevraagd wordt, geeft geen melding |
 | Magazijn: > 50% van de aanroepen zonder antwoord of met een 5xx | Eén mislukte aanroep is geen uitval; de helft wel. Een 403, 404 of 410 is een gewoon antwoord |
 
 ## Toetsen
