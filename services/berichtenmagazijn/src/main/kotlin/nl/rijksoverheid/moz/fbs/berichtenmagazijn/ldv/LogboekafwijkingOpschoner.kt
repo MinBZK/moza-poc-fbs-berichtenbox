@@ -3,12 +3,12 @@ package nl.rijksoverheid.moz.fbs.berichtenmagazijn.ldv
 import io.quarkus.runtime.Startup
 import io.quarkus.scheduler.Scheduled
 import jakarta.enterprise.context.ApplicationScoped
+import nl.rijksoverheid.moz.fbs.berichtenmagazijn.retention.bewaartermijn
 import org.eclipse.microprofile.config.inject.ConfigProperty
 import org.jboss.logging.Logger
 import java.time.Clock
 import java.time.Period
 import java.time.ZoneOffset
-import java.time.format.DateTimeParseException
 
 /**
  * Verwijdert gevallen van de werklijst die langer dan de bewaartermijn geleden zijn afgehandeld. Een open geval
@@ -27,9 +27,7 @@ class LogboekafwijkingOpschoner(
 
     private val log = Logger.getLogger(LogboekafwijkingOpschoner::class.java)
 
-    private val bewaartermijn: Period = periode(bewaartermijn).also {
-        require(!it.isZero && !it.isNegative) { "$INSTELLING moet langer zijn dan nul: anders verdwijnt een geval zodra het is afgehandeld" }
-    }
+    private val bewaartermijn: Period = bewaartermijn(INSTELLING, bewaartermijn)
 
     // Een mislukte ronde logt de scheduler zelf; de volgende ronde haalt hem in.
     @Scheduled(
@@ -43,12 +41,6 @@ class LogboekafwijkingOpschoner(
 
         // Ook bij nul: anders is "niets te doen" niet te onderscheiden van "nooit gedraaid".
         log.infof("%d afgehandelde logboekafwijkingen verwijderd na de bewaartermijn van %s", verwijderd, bewaartermijn)
-    }
-
-    private fun periode(waarde: String): Period = try {
-        Period.parse(waarde)
-    } catch (e: DateTimeParseException) {
-        throw IllegalArgumentException("$INSTELLING is geen geldige periode, zoals P1Y: '$waarde'", e)
     }
 
     private companion object {

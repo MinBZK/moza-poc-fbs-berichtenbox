@@ -448,7 +448,7 @@ beheerder, met dezelfde identity provider als het portaal:
 | `BEHEERPORTAAL_OIDC_ISSUER` | De `iss` van de tokens, bijvoorbeeld `https://keycloak.example/realms/beheer` |
 | `BEHEERPORTAAL_OIDC_CLIENT_ID` | De client van het magazijnportaal; een token van een andere client telt niet |
 | `BEHEERPORTAAL_OIDC_JWKS_URL` | Alleen als de sleutels niet op `<issuer>/protocol/openid-connect/certs` staan. Buiten dev/test `https` |
-| `RETENTIE_BEHEERHANDELINGEN_BEWAARTERMIJN` | Hoe lang het spoor blijft staan; standaard `P1Y`, een jaar. Een wijziging geldt ook voor wat er al staat |
+| `RETENTIE_BEHEERHANDELINGEN_BEWAARTERMIJN` | Hoe lang het spoor blijft staan; standaard `P1Y`, een jaar. Een wijziging geldt ook voor wat er al staat. Met een ongeldige termijn start het magazijn niet |
 
 Zet de eerste twee samen; met één ervan start het magazijn niet. Zonder beide logt de start
 `BEHEERDER_NIET_VAST_TE_STELLEN` en weigert het magazijn alles wat een beheerder vraagt. In de log van het
