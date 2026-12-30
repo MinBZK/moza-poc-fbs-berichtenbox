@@ -17,6 +17,7 @@ Object.assign(globalThis, {
     unobserve() {}
     disconnect() {}
   },
+  scrollTo() {},
   // Altijd "nee": de brede weergave.
   matchMedia: (media: string) => Object.assign(new EventTarget(), { media, matches: false }),
 });

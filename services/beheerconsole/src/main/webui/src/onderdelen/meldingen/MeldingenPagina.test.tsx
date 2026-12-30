@@ -36,6 +36,7 @@ test.each([
   [[], "Er lopen geen meldingen"],
   [[melding("a", "OPGELOST")], "Er lopen geen meldingen"],
   [[melding("a")], "Er loopt een melding"],
+  [[melding("a", "NIEUW")], "Er loopt een melding"],
   [[melding("a"), melding("b"), melding("c", "OPGELOST")], "Er lopen 2 meldingen"],
 ])("meldingen %#: %s", async (meldingen, verwacht) => {
   bootsApiNa(() => json(overzicht(meldingen)));
@@ -95,12 +96,12 @@ test("een rij toont ernst, plaats, tijden en handleiding", async () => {
     handleiding: "https://voorbeeld.nl/h",
   };
   const opgelost = { ...melding("b", "OPGELOST"), opgelostOp: "2026-06-01T11:30:00Z" };
-  bootsApiNa(() => json(overzicht([kritiek, melding("c"), opgelost])));
+  bootsApiNa(() => json(overzicht([kritiek, melding("c"), opgelost, melding("d", "NIEUW")])));
 
   const scherm = await toon(<MeldingenPagina />);
   const teksten = [...scherm.querySelectorAll("nldd-text-cell")].map((c) => c.getAttribute("text"));
 
-  expect([...scherm.querySelectorAll("nldd-badge")].map((b) => b.getAttribute("text"))).toEqual(["Kritiek", "Waarschuwing", "Opgelost"]);
+  expect([...scherm.querySelectorAll("nldd-badge")].map((b) => b.getAttribute("text"))).toEqual(["Kritiek", "Waarschuwing", "Opgelost", "Waarschuwing"]);
   // Zonder de onzichtbare scheiding maakt het designsysteem de tekst tussen de sterretjes vet.
   expect(teksten).toContain("omgeving test, magazijn *\u200B*x*\u200B*");
   expect(teksten).toContain("1 jun 2026, 13:00");

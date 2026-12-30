@@ -7,10 +7,12 @@ import "@nldd/design-system/rich-text";
 import "@nldd/design-system/spacer";
 import { useEffect, useState } from "react";
 import { langeDatum } from "../../shell/datum";
+import { Oordeelbanner } from "../../shell/oordeel";
 import { haalAansluiting, type Aansluiting } from "./api";
 import { Certificaten } from "./Certificaten";
 import { Contracten } from "./Contracten";
 import { Instellingen } from "./Instellingen";
+import { documentoordeel } from "./oordeel";
 
 export function AansluitingPagina() {
   const [aansluiting, setAansluiting] = useState<Aansluiting>();
@@ -81,7 +83,8 @@ function Stand({ aansluiting }: { aansluiting: Aansluiting }) {
 
   return (
     <>
-      <Oordeel aansluiting={aansluiting} />
+      <Oordeelbanner oordeel={documentoordeel(aansluiting)} />
+      <Voorbehoud aansluiting={aansluiting} />
       {inschrijving && (
         <>
           <nldd-spacer size="16" />
@@ -119,29 +122,12 @@ function Gegeven({ naam, waarde }: { naam: string; waarde: string }) {
   );
 }
 
-// Of het magazijn erin staat, telt pas als het document zelf te vertrouwen is; daarom gaat de verificatie voor.
-function Oordeel({ aansluiting: { oin, verificatie, inschrijving, document } }: { aansluiting: Aansluiting }) {
-  if (verificatie.status === "GELDIG") {
-    return inschrijving ? (
-      <nldd-banner variant="success" text="Je magazijn staat in het stelseldocument" />
-    ) : (
-      <nldd-banner
-        variant="critical"
-        text="Je magazijn staat niet in het stelseldocument"
-        supporting-text={`Er is geen inschrijving met OIN ${oin}. Neem contact op met de stelselbeheerder.`}
-      />
-    );
-  }
-
-  const ongeldig = verificatie.status === "ONGELDIG";
+// Zonder geldige verificatie zegt de inschrijving weinig; dat staat eronder.
+function Voorbehoud({ aansluiting: { oin, verificatie, inschrijving, document } }: { aansluiting: Aansluiting }) {
+  if (verificatie.status === "GELDIG") return null;
 
   return (
     <>
-      <nldd-banner
-        variant={ongeldig ? "critical" : "warning"}
-        text={ongeldig ? "Het stelseldocument is niet geldig" : "Het stelseldocument is niet getoetst"}
-        supporting-text={verificatie.reden}
-      />
       <nldd-spacer size="16" />
       {document && (
         <nldd-rich-text>

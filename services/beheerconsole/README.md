@@ -183,6 +183,12 @@ of start het stelselregister met een eigen keystore (`docs/operator-handleiding-
 Het magazijnportaal zet in de kop en in de titel van het tabblad van welke organisatie het is: de naam uit het
 stelseldocument, of de OIN als de app die naam niet kan ophalen of het document niet klopt.
 
+De startpagina toont per scherm de actuele stand. Een scherm doet mee met `stand` in zijn `Scherm`; die haalt zijn
+gegevens op en geeft een `Oordeel` terug, uit dezelfde functie (`onderdelen/<naam>/oordeel.ts`) als de balk op het
+scherm zelf, zodat de twee elkaar niet tegenspreken. De startpagina ververst elke halve minuut. Met
+`hoogstensElkeMinuten` haalt ze een stand minder vaak op: dat geldt voor de aansluiting, waarvoor het portaal
+certificaten leest en de FSC-manager bevraagt.
+
 ## Tests van de schermen
 
 De schermen hebben eigen tests (`*.test.tsx` naast het bestand, met Vitest), met de echte componenten van

@@ -10,9 +10,11 @@ import { useState } from "react";
 import { Bladeren } from "../../shell/Bladeren";
 import { datum, datumVan } from "../../shell/datum";
 import { useEvent } from "../../shell/event";
+import { Oordeelbanner } from "../../shell/oordeel";
 import { useVerversen, Verversknop } from "../../shell/verversen";
 import { Voortgang } from "../../shell/Voortgang";
 import { haalAanmeldingen, type Aanmelding, type Aanmeldingenlijst, type Wachtrijstatus } from "./api";
+import { leeftijd, oordeel } from "./oordeel";
 
 const DOELEN: Record<string, string> = {
   aanmeld: "Berichtenuitvraag",
@@ -32,22 +34,6 @@ const OORZAKEN: Record<string, string> = {
   ONBEKEND: "Een oorzaak die dit portaal niet kent",
 };
 
-const aantal = (n: number, enkel: string, meer: string) => `${n} ${n === 1 ? enkel : meer}`;
-
-const leeftijd = (iso: string, nu: Date) => {
-  const minuten = Math.floor((nu.getTime() - new Date(iso).getTime()) / 60_000);
-
-  if (Number.isNaN(minuten)) return undefined;
-
-  if (minuten < 1) return "minder dan een minuut";
-
-  if (minuten < 60) return aantal(minuten, "minuut", "minuten");
-
-  if (minuten < 48 * 60) return aantal(Math.floor(minuten / 60), "uur", "uur");
-
-  return aantal(Math.floor(minuten / (24 * 60)), "dag", "dagen");
-};
-
 const fouttekst = (a: Aanmelding) => {
   if (a.oorzaak) return OORZAKEN[a.oorzaak] ?? OORZAKEN.ONBEKEND;
 
@@ -59,6 +45,8 @@ interface Stand {
   /** De gevraagde pagina, waar de rijen bij horen. */
   pagina: number;
   opgehaaldOm: Date;
+  /** Vanaf wanneer de langst wachtende aanmelding wacht; die staat alleen op de eerste pagina. */
+  oudste?: string;
 }
 
 export function WachtrijPagina() {
@@ -87,7 +75,12 @@ export function WachtrijPagina() {
           return;
         }
 
-        setLaatste({ lijst, pagina, opgehaaldOm: new Date() });
+        setLaatste((vorige) => ({
+          lijst,
+          pagina,
+          opgehaaldOm: new Date(),
+          oudste: pagina === 0 ? lijst.aanmeldingen[0]?.wachtSinds : vorige?.oudste,
+        }));
         setFout(undefined);
       },
       (e: Error) => {
@@ -132,7 +125,7 @@ export function WachtrijPagina() {
           supporting-text={stand ? `${fout}. Hieronder de stand van ${datumVan(stand.opgehaaldOm)}.` : fout}
         />
       )}
-      {!fout && totaal !== undefined && <Samenvatting status={status} totaal={totaal} />}
+      {!fout && totaal !== undefined && <Oordeelbanner oordeel={oordeel(status, totaal, laatste?.oudste, laatste?.opgehaaldOm ?? new Date())} />}
       <Voortgang laadt={!fout && !stand} bezig="De wachtrij wordt opgehaald." klaar={fout ? "" : `Pagina ${pagina + 1} van ${Math.max(1, paginas)} is opgehaald.`} />
       {stand && stand.lijst.aanmeldingen.length > 0 && (
         <>
@@ -147,26 +140,6 @@ export function WachtrijPagina() {
         </>
       )}
     </nldd-simple-section>
-  );
-}
-
-function Samenvatting({ status, totaal }: { status: Wachtrijstatus; totaal: number }) {
-  if (status === "WACHTEND") {
-    return totaal === 0 ? (
-      <nldd-banner variant="success" text="Er wachten geen aanmeldingen" />
-    ) : (
-      <nldd-banner variant="neutral" text={totaal === 1 ? "Er wacht 1 aanmelding" : `Er wachten ${totaal} aanmeldingen`} />
-    );
-  }
-
-  return totaal === 0 ? (
-    <nldd-banner variant="success" text="Er zijn geen definitief mislukte aanmeldingen" />
-  ) : (
-    <nldd-banner
-      variant="warning"
-      text={totaal === 1 ? "1 aanmelding is definitief mislukt" : `${totaal} aanmeldingen zijn definitief mislukt`}
-      supporting-text="Het magazijn probeert deze niet opnieuw. Ze blijven staan voor onderzoek."
-    />
   );
 }
 

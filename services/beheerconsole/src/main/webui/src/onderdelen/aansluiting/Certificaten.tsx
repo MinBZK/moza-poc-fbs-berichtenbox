@@ -4,7 +4,9 @@ import "@nldd/design-system/text-cell";
 import "@nldd/design-system/spacer";
 import { useEffect, useState } from "react";
 import { langeDatum } from "../../shell/datum";
+import { Oordeelbanner } from "../../shell/oordeel";
 import { haalCertificaten, type Certificaat } from "./api";
+import { certificaatoordeel } from "./oordeel";
 
 export function Certificaten() {
   const [certificaten, setCertificaten] = useState<Certificaat[]>();
@@ -20,7 +22,7 @@ export function Certificaten() {
 
   return (
     <>
-      <Oordeel certificaten={certificaten} />
+      <Oordeelbanner oordeel={certificaatoordeel(certificaten)} />
       <nldd-spacer size="16" />
       <nldd-table columns="minmax(130px,1fr) minmax(130px,1fr)" accessible-label="Certificaten van je magazijn">
         <nldd-table-row slot="header">
@@ -52,25 +54,9 @@ function geldigheid({ status, geldigVanaf = "", geldigTot = "", reden }: Certifi
       return [`Pas geldig vanaf ${langeDatum(geldigVanaf)}`];
     case "VERLOOPT_BINNENKORT":
       return [`Geldig tot ${langeDatum(geldigTot)}`, "Verloopt binnen 28 dagen"];
-    default:
+    case "GELDIG":
       return [`Geldig tot ${langeDatum(geldigTot)}`];
+    default:
+      return ["Niet bekend", "Dit scherm kent deze stand niet. Ververs de pagina; mogelijk is er een nieuwe versie"];
   }
-}
-
-// Het ergste eerst. Een certificaat dat niet gelezen is, mag niet onder een groen oordeel verdwijnen.
-function Oordeel({ certificaten }: { certificaten: Certificaat[] }) {
-  const namen = (...statussen: Certificaat["status"][]) =>
-    certificaten.filter((c) => statussen.includes(c.status)).map((c) => c.naam).join(", ");
-
-  const ongeldig = namen("VERLOPEN", "NOG_NIET_GELDIG");
-  const binnenkort = namen("VERLOOPT_BINNENKORT");
-  const nietGelezen = namen("NIET_GELEZEN");
-
-  if (ongeldig) return <nldd-banner variant="critical" text="Niet elk certificaat is geldig" supporting-text={ongeldig} />;
-
-  if (binnenkort) return <nldd-banner variant="warning" text="Niet elk certificaat is nog lang geldig" supporting-text={binnenkort} />;
-
-  if (nietGelezen) return <nldd-banner variant="warning" text="Niet elk certificaat is gelezen" supporting-text={nietGelezen} />;
-
-  return <nldd-banner variant="success" text="De gelezen certificaten zijn geldig" />;
 }

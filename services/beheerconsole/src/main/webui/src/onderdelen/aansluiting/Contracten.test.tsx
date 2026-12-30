@@ -45,7 +45,7 @@ test("per soort staat er wat het contract betekent, met de naam of anders de OIN
 });
 
 test("elke status heeft zijn eigen tekst", async () => {
-  const statussen = ["GELDIG", "VERLOOPT_BINNENKORT", "VOORGESTELD", "VERLOPEN", "AFGEWEZEN", "INGETROKKEN", "ONBEKEND"];
+  const statussen = ["GELDIG", "VERLOOPT_BINNENKORT", "VOORGESTELD", "VERLOPEN", "AFGEWEZEN", "INGETROKKEN", "ONBEKEND", "NIEUW"];
   const scherm = await toonMet(...statussen.map((s) => met(s, s)));
 
   expect(rijen(scherm).map((r) => r.slice(2))).toEqual([
@@ -55,6 +55,7 @@ test("elke status heeft zijn eigen tekst", async () => {
     [expect.stringMatching(/^Verlopen op 1 juni 2027/), null],
     ["Afgewezen", null],
     ["Ingetrokken", null],
+    ["Onbekend", "De FSC-manager gaf een status die dit portaal niet kent"],
     ["Onbekend", "De FSC-manager gaf een status die dit portaal niet kent"],
   ]);
 });
