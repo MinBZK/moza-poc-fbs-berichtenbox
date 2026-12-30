@@ -20,7 +20,7 @@ export const leeftijd = (iso: string, nu: Date) => {
 // Vanaf dan waarschuwt ook de monitoring (MagazijnPublicatieStaatStil).
 const TE_LANG_MS = 15 * 60_000;
 
-/** [oudste] is vanaf wanneer de langst wachtende aanmelding weg had gemogen. */
+/** [oudste] is vanaf wanneer de langst wachtende aanmelding weg had gemogen; [nu] is de klok van de console, niet die van de browser. */
 export function oordeel(status: Wachtrijstatus, totaal: number, oudste: string | undefined, nu: Date): Oordeel {
   if (status === "WACHTEND") {
     if (totaal === 0) return { variant: "success", tekst: "Er wachten geen aanmeldingen" };
@@ -44,14 +44,14 @@ export function oordeel(status: Wachtrijstatus, totaal: number, oudste: string |
 }
 
 /** Beide lijsten samen. [wachtend] is de eerste pagina, en die begint met de oudste. */
-const totaaloordeel = (wachtend: Aanmeldingenlijst, mislukt: Aanmeldingenlijst, nu: Date): Oordeel[] => [
-  oordeel("WACHTEND", wachtend.totalElements, wachtend.aanmeldingen[0]?.wachtSinds, nu),
-  oordeel("MISLUKT", mislukt.totalElements, undefined, nu),
+const totaaloordeel = (wachtend: Aanmeldingenlijst, mislukt: Aanmeldingenlijst): Oordeel[] => [
+  oordeel("WACHTEND", wachtend.totalElements, wachtend.aanmeldingen[0]?.wachtSinds, new Date(wachtend.opgesteldOp)),
+  oordeel("MISLUKT", mislukt.totalElements, undefined, new Date(mislukt.opgesteldOp)),
 ];
 
 export const haalStand = () =>
   beoordeel(
     () => Promise.all([haalAanmeldingen("WACHTEND", 0), haalAanmeldingen("MISLUKT", 0)]),
     "De wachtrij is niet opgehaald",
-    ([wachtend, mislukt]) => totaaloordeel(wachtend, mislukt, new Date()),
+    ([wachtend, mislukt]) => totaaloordeel(wachtend, mislukt),
   );

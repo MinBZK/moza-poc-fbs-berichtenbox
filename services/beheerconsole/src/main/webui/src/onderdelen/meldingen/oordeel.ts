@@ -22,9 +22,10 @@ const genoemd = (lopend: Melding[]) => {
   return [...teksten.slice(0, GENOEMD), ...(teksten.length > GENOEMD ? [`en nog ${teksten.length - GENOEMD}`] : [])].join("; ");
 };
 
-export function oordeel({ meldingen, volledigVanaf, laatsteHartslag }: Meldingenoverzicht, opgehaaldOm: Date): Oordeel[] {
+/** Rekent met de klok van de console, die de tijdstippen ook zette; die van de browser kan minuten afwijken. */
+export function oordeel({ meldingen, opgesteldOp, volledigVanaf, laatsteHartslag }: Meldingenoverzicht): Oordeel[] {
   const lopend = meldingen.filter((m) => m.status !== "OPGELOST");
-  const toen = opgehaaldOm.getTime();
+  const toen = new Date(opgesteldOp).getTime();
   const volledig = new Date(volledigVanaf).getTime();
   // Kort na een herstart van de console kan een lopende melding nog ontbreken.
   const onvolledig = toen < volledig;
@@ -67,4 +68,4 @@ export function oordeel({ meldingen, volledigVanaf, laatsteHartslag }: Meldingen
   return oordelen.length > 0 ? oordelen : [{ variant: "success", tekst: "Er lopen geen meldingen" }];
 }
 
-export const haalStand = () => beoordeel(haalMeldingen, "De meldingen zijn niet opgehaald", (overzicht) => oordeel(overzicht, new Date()));
+export const haalStand = () => beoordeel(haalMeldingen, "De meldingen zijn niet opgehaald", oordeel);

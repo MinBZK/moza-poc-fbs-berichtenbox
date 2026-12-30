@@ -182,7 +182,7 @@ test.each<[string, () => Response | Promise<Response>]>([
   const scherm = await verstuur();
 
   expect(tekst(scherm)).toContain("Het is niet bekend of het bericht is aangeleverd");
-  for (const deel of ["24 dec 2026", "10:42", "Open Handelingen in een nieuw tabblad", "Niet bekend of het gelukt is"]) expect(tekst(scherm)).toContain(deel);
+  for (const deel of ["24 dec 2026", "10:42", "volgens de klok van deze computer", "Open Handelingen in een nieuw tabblad", "Niet bekend of het gelukt is"]) expect(tekst(scherm)).toContain(deel);
 });
 
 test("een bestand dat niet te lezen is, wordt niet verstuurd", async () => {

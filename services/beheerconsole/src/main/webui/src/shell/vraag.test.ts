@@ -20,7 +20,7 @@ test("een gewoon antwoord komt ongewijzigd terug, ook bij een foutstatus", async
 
   await expect(vraag("api/v1/ik")).resolves.toBe(antwoord);
 
-  expect(api).toHaveBeenCalledWith("/api/v1/ik", expect.objectContaining({ redirect: "manual", signal: expect.any(AbortSignal) }));
+  expect(api).toHaveBeenCalledWith("/api/v1/ik", expect.objectContaining({ cache: "no-store", redirect: "manual", signal: expect.any(AbortSignal) }));
   expect(reload).not.toHaveBeenCalled();
 });
 

@@ -32,7 +32,6 @@ const waar = (labels: Record<string, string>) =>
 
 export function MeldingenPagina() {
   const [overzicht, setOverzicht] = useState<Meldingenoverzicht>();
-  const [opgehaaldOm, setOpgehaaldOm] = useState<string>();
   const [fout, setFout] = useState<string>();
 
   const verversing = useVerversen((aanvaard) => {
@@ -41,7 +40,6 @@ export function MeldingenPagina() {
         if (!aanvaard()) return;
 
         setOverzicht(o);
-        setOpgehaaldOm(new Date().toISOString());
         setFout(undefined);
       },
       (e: Error) => {
@@ -56,19 +54,17 @@ export function MeldingenPagina() {
       <nldd-title size="display-2">
         <h1>Meldingen</h1>
       </nldd-title>
-      <Verversknop verversing={verversing} stand={datum(opgehaaldOm)} mislukt={fout !== undefined} />
+      <Verversknop verversing={verversing} stand={datum(overzicht?.opgesteldOp)} mislukt={fout !== undefined} />
       <nldd-spacer size="16" />
       {fout && (
         <nldd-banner
           variant="critical"
           text="De meldingen zijn niet opgehaald"
-          supporting-text={opgehaaldOm ? `${fout}. Hieronder de stand van ${datum(opgehaaldOm)}.` : fout}
+          supporting-text={overzicht ? `${fout}. Hieronder de stand van ${datum(overzicht.opgesteldOp)}.` : fout}
         />
       )}
       {!fout && !overzicht && <p>De meldingen worden opgehaald.</p>}
-      {/* Afgezet tegen het moment van ophalen en niet tegen nu: na een lange pauze is de stand oud, en zou de
-          monitoring ten onrechte zwijgen tot het verse antwoord er is. */}
-      {!fout && overzicht && opgehaaldOm && oordeel(overzicht, new Date(opgehaaldOm)).map((o) => <Oordeelbanner key={o.tekst} oordeel={o} />)}
+      {!fout && overzicht && oordeel(overzicht).map((o) => <Oordeelbanner key={o.tekst} oordeel={o} />)}
       {meldingen && meldingen.length > 0 && <Tabel meldingen={meldingen} />}
     </nldd-simple-section>
   );

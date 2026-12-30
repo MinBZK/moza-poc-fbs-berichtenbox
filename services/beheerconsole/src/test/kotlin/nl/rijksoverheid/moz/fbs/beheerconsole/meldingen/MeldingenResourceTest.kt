@@ -14,6 +14,7 @@ import org.hamcrest.Matchers.equalTo
 import org.hamcrest.Matchers.hasSize
 import org.hamcrest.Matchers.notNullValue
 import org.hamcrest.Matchers.nullValue
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.NullSource
@@ -109,6 +110,17 @@ class MeldingenResourceTest {
     @Test
     fun `de lijst zegt vanaf wanneer hij volledig is`() {
         given().`when`().get("/api/v1/meldingen").then().statusCode(200).body("volledigVanaf", notNullValue())
+    }
+
+    // Hiertegen zet het scherm de hartslag af, dus het moet de tijd van dit antwoord zijn.
+    @Test
+    fun `de lijst zegt wanneer hij is opgesteld`() {
+        val voor = Instant.now()
+
+        val opgesteldOp = Instant.parse(given().`when`().get("/api/v1/meldingen").then().statusCode(200).extract().path("opgesteldOp"))
+
+        assertFalse(opgesteldOp.isBefore(voor))
+        assertFalse(opgesteldOp.isAfter(Instant.now()))
     }
 
     @Test

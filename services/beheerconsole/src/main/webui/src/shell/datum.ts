@@ -33,3 +33,6 @@ export const datum = (iso: string) => {
 
   return Number.isNaN(d.getTime()) ? iso : datumVan(d);
 };
+
+/** Of een tijdstip uit de API te lezen is. Met een onleesbaar tijdstip is elke vergelijking onwaar. */
+export const isTijdstip = (iso?: string): iso is string => iso !== undefined && !Number.isNaN(Date.parse(iso));

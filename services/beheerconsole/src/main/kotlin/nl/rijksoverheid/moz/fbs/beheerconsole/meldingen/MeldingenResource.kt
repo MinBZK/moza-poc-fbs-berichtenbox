@@ -7,13 +7,15 @@ import nl.rijksoverheid.moz.fbs.beheerconsole.api.model.Links
 import nl.rijksoverheid.moz.fbs.beheerconsole.api.model.Melding
 import nl.rijksoverheid.moz.fbs.beheerconsole.api.model.Meldingenoverzicht
 import nl.rijksoverheid.moz.fbs.beheerconsole.toegang.Rol
+import java.time.Clock
 
 /** Het scherm leest hier; Alertmanager stuurt naar de beheerpoort ([MeldingenWebhook]). */
 @RolesAllowed(Rol.MEEKIJKER)
-class MeldingenResource(private val register: Meldingenregister) : MeldingenApi {
+class MeldingenResource(private val register: Meldingenregister, private val klok: Clock) : MeldingenApi {
 
     override fun getMeldingen(): Meldingenoverzicht =
-        Meldingenoverzicht(register.lijst().map(::melding), register.volledigVanaf, LINKS).laatsteHartslag(register.laatsteHartslag)
+        Meldingenoverzicht(register.lijst().map(::melding), klok.instant(), register.volledigVanaf, LINKS)
+            .laatsteHartslag(register.laatsteHartslag)
 
     private fun melding(m: Meldingenregister.Melding) =
         Melding(m.id, m.naam, if (m.actief) Melding.StatusEnum.ACTIEF else Melding.StatusEnum.OPGELOST, m.labels, m.begonnenOp, m.laatstOntvangenOp)
