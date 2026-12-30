@@ -210,6 +210,7 @@ Wat je hoe dan ook moet weten:
 | `services/stelselregister/src/main/resources/openapi/stelselregister-api.yaml` | OpenAPI spec stelseldocument, met de verificatiestappen voor afnemers |
 | `docs/analyse-rollen-beheerportalen.md` | De rollen in de beheerportalen (meekijker, beheerder, logboekinzage), waar ze vandaan komen en hoe ze op de keten-autorisatie (AuthZEN) aansluiten |
 | `docs/beheerportaal-api.md`            | Hoe een beheerportaal een dienst bevraagt en bedient (beheerpoort, eigen token per pad, eigen spec), de toestand uit Prometheus leest en naar een dashboard linkt |
+| `docs/magazijnregister-beheren.md`     | Besluit: het magazijnregister komt in een database van het stelselregister, de uitvraag haalt het elke minuut op; doorwerking, afscherming en de opdeling van de bouw (nog niet gebouwd) |
 | `docs/stelseldocument-toepassingsprofiel.md` | Hoe FBS het stelseldocument uit BK Connect invult: vorm, geldigheid, verificatie, afwijkingen |
 | `demo/environment/stelselregister/`    | Sleutelketen voor de demo (`pki/maak-keten.sh`); de inrichting op ZAD staat in `demo/environment/zad-demo/stelselregister.md` |
 | `docs/architecture/`                   | C4 model (Structurizr DSL)                                      |
