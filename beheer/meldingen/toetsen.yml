@@ -207,14 +207,14 @@ tests:
       # Een andere status telt niet.
       - series: 'fbs_publicatie_achterstand_oudste_seconds{dienst="berichtenmagazijn", omgeving="test", magazijn="B", status="mislukt", doel="aanmeld"}'
         values: '99999x20'
-      # Het magazijn herstart bij 30m (geen reeks, dan 0); bij 60m is alles hersteld.
+      # Het magazijn herstart bij 30m (geen reeks, dan 0); vanaf 61m is alles hersteld.
       - series: 'fbs_publicatie_achterstand{dienst="berichtenmagazijn", omgeving="test", magazijn="B", status="mislukt", doel="notificatie"}'
-        values: '0 0 0 1x26 _x2 0 1x27 0x20'
+        values: '0 0 0 1x26 stale _ 0x1 1x26 0x40'
       # Wachten is geen mislukking.
       - series: 'fbs_publicatie_achterstand{dienst="berichtenmagazijn", omgeving="test", magazijn="B", status="te_publiceren", doel="aanmeld"}'
-        values: '7x80'
+        values: '7x100'
       - series: 'fbs_publicatie_achterstand{dienst="berichtenmagazijn", omgeving="pr-512", magazijn="B", status="mislukt", doel="notificatie"}'
-        values: '7x80'
+        values: '7x100'
     alert_rule_test:
       - eval_time: 3m
         alertname: MagazijnPublicatieStaatStil
@@ -236,13 +236,37 @@ tests:
         exp_alerts:
           - exp_labels: {severity: warning, omgeving: test, magazijn: B, doel: notificatie}
       # Een herstart van het magazijn lost niets op.
-      - eval_time: 32m
+      - eval_time: 33m
         alertname: MagazijnPublicatieMislukt
         exp_alerts:
           - exp_labels: {severity: warning, omgeving: test, magazijn: B, doel: notificatie}
-      - eval_time: 70m
+      - eval_time: 79m
+        alertname: MagazijnPublicatieMislukt
+        exp_alerts:
+          - exp_labels: {severity: warning, omgeving: test, magazijn: B, doel: notificatie}
+      - eval_time: 83m
         alertname: MagazijnPublicatieMislukt
         exp_alerts: []
+
+  # Na de herstart bij 20m slaagt de telling nooit meer: er is steeds een melding die dat zegt of nog loopt.
+  - name: de telling faalt na een herstart, terwijl er mislukte aanmeldingen staan
+    interval: 1m
+    input_series:
+      - series: 'fbs_publicatie_achterstand{dienst="berichtenmagazijn", omgeving="test", magazijn="A", status="mislukt", doel="aanmeld"}'
+        values: '25x19 0x40'
+      - series: 'fbs_publicatie_achterstand_gemeten_op_seconds{dienst="berichtenmagazijn", omgeving="test", magazijn="A"}'
+        values: '0+60x19 0x40'
+      - series: 'process_uptime_seconds{dienst="berichtenmagazijn", omgeving="test", magazijn="A"}'
+        values: '0+60x19 0+60x40'
+    alert_rule_test:
+      - eval_time: 38m
+        alertname: MagazijnPublicatieMislukt
+        exp_alerts:
+          - exp_labels: {severity: warning, omgeving: test, magazijn: A, doel: aanmeld}
+      - eval_time: 38m
+        alertname: MagazijnTellingVerouderd
+        exp_alerts:
+          - exp_labels: {severity: warning, omgeving: test, magazijn: A}
 
   # A: veel en een groot deel. B: even veel, maar een klein deel. C: alles afgekeurd, maar weinig. D: precies
   # twintig. E: 21 van 41, over twee redenen. F: precies de helft, want een storing is geen afkeuring.

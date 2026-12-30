@@ -143,16 +143,17 @@ groups:
           runbook_url: https://github.com/MinBZK/moza-poc-fbs-berichtenbox/blob/main/docs/operator-handleiding.md#meldingen
 
       # Op het aantal dat er staat, niet op nieuwe mislukkingen: anders lost de melding vanzelf op terwijl er niets
-      # hersteld is. De telling staat na een herstart kort op 0; keep_firing_for overbrugt dat.
+      # hersteld is. Na een herstart staat de stand op 0 tot de eerste telling slaagt. keep_firing_for overbrugt dat, en
+      # ook een telling die blijft falen: na een kwartier zegt MagazijnTellingVerouderd dat deze regel niets meer ziet.
       - alert: MagazijnPublicatieMislukt
         expr: max by (omgeving, magazijn, doel) (fbs_publicatie_achterstand{dienst="berichtenmagazijn", omgeving!~"pr-.*", status="mislukt"}) > 0
         for: 0m
-        keep_firing_for: 5m
+        keep_firing_for: 20m
         labels:
           severity: warning
         annotations:
           summary: "Bij magazijn {{ $labels.magazijn }} staan definitief mislukte aanmeldingen voor {{ $labels.doel }}"
-          description: "Alle pogingen zijn op, of de fout krijgt geen retry; het magazijn probeert deze aanmeldingen niet opnieuw. Bij notificatie krijgt de ontvanger geen melding; bij aanmeld ziet hij het bericht pas bij zijn volgende ophaalronde. Wat te doen: zoek 'Bericht-publicatie definitief mislukt' in de log (berichtId, doel, reden) en herstel de bestemming; wat die antwoordde, staat alleen in laatste_fout in de database. Bied ze daarna opnieuw aan (outbox-monitoring in de handleiding). De melding loopt tot er geen mislukte aanmeldingen meer staan."
+          description: "Alle pogingen zijn op, of de fout krijgt geen retry; het magazijn probeert deze aanmeldingen niet opnieuw. Bij notificatie krijgt de ontvanger geen melding; bij aanmeld ziet hij het bericht pas bij zijn volgende ophaalronde. Wat te doen: zoek 'Bericht-publicatie definitief mislukt' in de log (berichtId, doel, reden) en herstel de bestemming; wat die antwoordde, staat alleen in laatste_fout in de database. Bied ze daarna opnieuw aan (outbox-monitoring in de handleiding). De melding stopt twintig minuten nadat er geen mislukte aanmeldingen meer staan. Ze stopt ook als het magazijn zo lang niets meet; dat is geen herstel, en dan gaat MagazijnVerdwenen of MagazijnTellingVerouderd af."
           runbook_url: https://github.com/MinBZK/moza-poc-fbs-berichtenbox/blob/main/docs/operator-handleiding.md#meldingen
 
       # Naast MagazijnPublicatieMislukt, die ook afgaat: hier is de oorzaak bekend, en elke volgende
@@ -196,7 +197,7 @@ groups:
           runbook_url: https://github.com/MinBZK/moza-poc-fbs-berichtenbox/blob/main/docs/operator-handleiding.md#meldingen
 
       # Ook als de telling sinds de start nooit slaagde (gemeten_op 0): na tien minuten draaien hoort
-      # er een te zijn. Juist na een deploy die de telling breekt, staat MagazijnPublicatieStaatStil anders blind.
+      # er een te zijn. Juist na een deploy die de telling breekt, staan MagazijnPublicatieStaatStil en MagazijnPublicatieMislukt anders blind.
       - alert: MagazijnTellingVerouderd
         expr: (time() - max by (omgeving, magazijn) (fbs_publicatie_achterstand_gemeten_op_seconds{dienst="berichtenmagazijn", omgeving!~"pr-.*"})) > 600 and on (omgeving, magazijn) max by (omgeving, magazijn) (process_uptime_seconds{dienst="berichtenmagazijn", omgeving!~"pr-.*"}) > 600
         for: 5m
@@ -204,7 +205,7 @@ groups:
           severity: warning
         annotations:
           summary: "De telling van de publicatie-achterstand van magazijn {{ $labels.magazijn }} loopt meer dan tien minuten achter"
-          description: "De telling draait elke minuut; staat hij stil of slaagde hij nooit, dan zegt MagazijnPublicatieStaatStil niets meer (MagazijnPublicatieMislukt telt los van de telling). Wat te doen: de log op 'Telling van de publicatie-achterstand mislukt', en de database."
+          description: "De telling draait elke minuut; staat hij stil of slaagde hij nooit, dan zeggen MagazijnPublicatieStaatStil en MagazijnPublicatieMislukt niets meer: een nieuwe mislukking geeft geen melding, en een opgeloste melding is geen herstel. Wat te doen: de log op 'Telling van de publicatie-achterstand mislukt', en de database."
           runbook_url: https://github.com/MinBZK/moza-poc-fbs-berichtenbox/blob/main/docs/operator-handleiding.md#meldingen
 
       - alert: MagazijnWissenStaatStil

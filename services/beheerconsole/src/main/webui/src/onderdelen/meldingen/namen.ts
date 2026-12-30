@@ -25,7 +25,8 @@ export function onthoudNamen(haal: HaalNamen): HaalNamen {
           bekend = namen;
           opgehaaldOm = Date.now();
         },
-        () => {},
+        // Het scherm toont de OIN; de reden staat hier voor wie zoekt waarom de naam ontbreekt.
+        (e: unknown) => console.warn("Namen van organisaties niet opgehaald", e),
       )
       .finally(() => (bezig = undefined));
 

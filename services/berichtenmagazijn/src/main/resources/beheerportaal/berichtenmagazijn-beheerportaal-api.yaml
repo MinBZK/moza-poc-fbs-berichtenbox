@@ -61,7 +61,8 @@ paths:
       description: |
         Na het opslaan meldt het magazijn elk bericht aan bij zijn bestemmingen. `WACHTEND` geeft de
         aanmeldingen die gepubliceerd mogen worden en dat nog niet zijn, de oudste eerst. `MISLUKT`
-        geeft de aanmeldingen die het magazijn niet opnieuw probeert, de laatste mislukking eerst.
+        geeft de aanmeldingen die het magazijn niet opnieuw probeert, de laatste mislukking eerst; die van een
+        verwijderd bericht staan er niet bij.
       parameters:
         - name: status
           in: query

@@ -264,6 +264,22 @@ class BeheerportaalApiTest {
 
     // Een rij van vóór de kolom: het veld ontbreekt, en is niet null.
     @Test
+    fun `een verwijderd bericht staat niet bij mislukt, wel bij wachtend`() {
+        val verwijderd = bericht()
+
+        QuarkusTransaction.requiringNew().run {
+            entityManager.createNativeQuery("UPDATE berichten SET verwijderd_op = now() WHERE id = ?1").setParameter(1, verwijderd).executeUpdate()
+        }
+
+        aanmelding(verwijderd, status = "MISLUKT", pogingen = 3)
+        aanmelding(verwijderd, doel = "aanmeld", pogingen = 1)
+        aanmelding(status = "MISLUKT", pogingen = 5)
+
+        lees("status" to "MISLUKT").body("totalElements", equalTo(1)).body("aanmeldingen.pogingen", equalTo(listOf(5)))
+        lees("status" to "WACHTEND").body("totalElements", equalTo(1)).body("aanmeldingen.pogingen", equalTo(listOf(1)))
+    }
+
+    @Test
     fun `zonder vastgelegde oorzaak ontbreekt het veld`() {
         aanmelding(status = "MISLUKT", pogingen = 2)
 

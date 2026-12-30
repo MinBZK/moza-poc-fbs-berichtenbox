@@ -327,8 +327,10 @@ muteer "certificaatfout dooft te snel" "een certificaatfout meldt per bestemming
 muteer "wachtende aanmeldingen tellen als mislukt" "de publicatie staat stil" berichtenmagazijn.yml ', status="mislukt"}) > 0' '}) > 0'
 muteer "een herstart lost mislukte aanmeldingen op" "de publicatie staat stil" berichtenmagazijn.yml 'status="mislukt"}) > 0
         for: 0m
-        keep_firing_for: 5m' 'status="mislukt"}) > 0
+        keep_firing_for: 20m' 'status="mislukt"}) > 0
         for: 0m'
+muteer "een blijvend falende telling geeft Opgelost" "de telling faalt na een herstart" berichtenmagazijn.yml 'keep_firing_for: 20m' 'keep_firing_for: 15m'
+muteer "herstel blijft te lang gemeld" "de publicatie staat stil" berichtenmagazijn.yml 'keep_firing_for: 20m' 'keep_firing_for: 25m'
 muteer "tien weigeringen melden al" "een piek in geweigerde toegang" berichtenmagazijn.yml 'uitkomst="geweigerd"}[15m])) > 10' 'uitkomst="geweigerd"}[15m])) >= 10'
 muteer "een storing telt als afkeuring" "een piek in afkeuringen" berichtenmagazijn.yml 'ongeldige_invoer|te_groot"}[30m])) / ' 'ongeldige_invoer|te_groot|interne_fout"}[30m])) / '
 muteer "afkeuringen zonder ondergrens" "een piek in afkeuringen" berichtenmagazijn.yml '[30m])) > 20' '[30m])) > 0'
