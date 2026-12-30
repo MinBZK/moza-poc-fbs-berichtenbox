@@ -242,7 +242,7 @@ test("een gesloten scherm haalt niets meer op", async () => {
 });
 
 test("een melding noemt de organisatie bij haar naam, met de OIN erbij", async () => {
-  const over = (id: string, oin: string) => ({ ...melding(id), samenvatting: `Magazijn ${oin} staat stil`, labels: { omgeving: "test", magazijn: oin, doel: "aanmeld" } });
+  const over = (id: string, oin: string) => ({ ...melding(id), samenvatting: `Magazijn ${oin} meldt niets aan bij aanmeld`, labels: { omgeving: "test", magazijn: oin, doel: "aanmeld" } });
   bootsApiNa(() => json(overzicht([over("a", "00000000000000000001"), over("b", "00000000000000000002"), melding("c")])));
 
   const scherm = await toon(<MeldingenPagina haal={() => haalMeldingenMetNamen(async () => ({ "00000000000000000001": "Dienst $& **A**" }))} />);
@@ -252,9 +252,24 @@ test("een melding noemt de organisatie bij haar naam, met de OIN erbij", async (
 
   const naam = "Dienst $& *\u200B*A*\u200B*";
   expect(cellen).toEqual([
-    [[`Magazijn ${naam} staat stil`, null], [`${naam}, omgeving test, doel aanmeld`, "magazijn 00000000000000000001"]],
-    [["Magazijn 00000000000000000002 staat stil", null], ["omgeving test, doel aanmeld", "magazijn 00000000000000000002"]],
+    [[`Magazijn ${naam} meldt niets aan bij Berichtenuitvraag`, null], [`${naam}, omgeving test, doel aanmeld`, "magazijn 00000000000000000001"]],
+    [["Magazijn 00000000000000000002 meldt niets aan bij Berichtenuitvraag", null], ["omgeving test, doel aanmeld", "magazijn 00000000000000000002"]],
     [["Melding c", null], ["omgeving test", null]],
   ]);
-  expect(scherm.querySelector("nldd-banner")?.getAttribute("supporting-text")).toContain(`Magazijn ${naam} staat stil`);
+  expect(scherm.querySelector("nldd-banner")?.getAttribute("supporting-text")).toContain(`Magazijn ${naam} meldt niets aan bij Berichtenuitvraag`);
+});
+
+test.each([
+  ["aanmeld", "Een aanmelding voor aanmeld wacht", "Een aanmelding voor Berichtenuitvraag wacht"],
+  ["notificatie", "Mislukte aanmeldingen voor notificatie", "Mislukte aanmeldingen voor Notificatieservice"],
+  ["iets.nieuws", "Mislukte aanmeldingen voor iets.nieuws", "Mislukte aanmeldingen voor iets.nieuws"],
+  [undefined, "Er komt geen aanmeld binnen", "Er komt geen aanmeld binnen"],
+  ["aanmeld", undefined, "MagazijnTraag"],
+])("een melding over de bestemming %s noemt haar bij haar naam: %s", async (doel, samenvatting, verwacht) => {
+  bootsApiNa(() => json(overzicht([{ ...melding("a"), samenvatting, labels: { omgeving: "test", ...(doel && { doel }) } }])));
+
+  const scherm = await toon(<MeldingenPagina haal={() => haalMeldingenMetNamen(async () => ({}))} />);
+  const cellen = [...scherm.querySelectorAll("nldd-table-row:not([slot]) nldd-text-cell")].map((c) => c.getAttribute("text"));
+
+  expect(cellen.slice(0, 2)).toEqual([verwacht, doel ? `omgeving test, doel ${doel}` : "omgeving test"]);
 });

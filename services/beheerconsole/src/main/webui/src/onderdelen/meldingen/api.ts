@@ -1,3 +1,4 @@
+import { doelnaam } from "../../shell/bestemming";
 import { isTijdstip } from "../../shell/datum";
 import { eisVers } from "../../shell/vers";
 import { vraag } from "../../shell/vraag";
@@ -52,7 +53,14 @@ export async function haalMeldingen(): Promise<Meldingenoverzicht> {
   return overzicht;
 }
 
-/** Met de naam van de organisatie in plaats van haar OIN, die een beheerder niet uit het hoofd kent. */
+/** De alertregel kent alleen de sleutel van een bestemming; een heel woord, want "aanmeld" zit ook in "aanmelding". */
+const metBestemming = ({ samenvatting, labels: { doel } }: Melding) =>
+  doel && doelnaam(doel) !== doel ? samenvatting?.replace(new RegExp(`\\b${doel}\\b`), doelnaam(doel)) : samenvatting;
+
+/**
+ * Met de naam van de organisatie in plaats van haar OIN, die een beheerder niet uit het hoofd kent, en die van de
+ * bestemming in plaats van haar sleutel. De labels blijven zoals ze zijn: daarop zoekt een beheerder in de log.
+ */
 export async function haalMeldingenMetNamen(haalNamen: HaalNamen): Promise<Meldingenoverzicht> {
   const [overzicht, namen] = await Promise.all([haalMeldingen(), haalNamen()]);
 
@@ -62,9 +70,11 @@ export async function haalMeldingenMetNamen(haalNamen: HaalNamen): Promise<Meldi
       const oin = melding.labels.magazijn;
       const magazijnnaam = oin ? namen[oin] : undefined;
 
-      if (!magazijnnaam) return melding;
+      const samenvatting = metBestemming(melding);
 
-      return { ...melding, magazijnnaam, samenvatting: melding.samenvatting?.replaceAll(oin, () => magazijnnaam) };
+      if (!magazijnnaam) return { ...melding, samenvatting };
+
+      return { ...melding, magazijnnaam, samenvatting: samenvatting?.replaceAll(oin, () => magazijnnaam) };
     }),
   };
 }
