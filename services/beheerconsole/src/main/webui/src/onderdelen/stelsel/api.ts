@@ -22,5 +22,12 @@ export async function haalStelseloverzicht(): Promise<Stelseloverzicht> {
 
   if (!antwoord.ok) throw new Error(`de console kon het overzicht niet maken (${antwoord.status})`);
 
-  return antwoord.json();
+  if (!antwoord.headers.get("Content-Type")?.includes("application/json")) {
+    throw new Error("het antwoord was geen overzicht van magazijnen; log mogelijk opnieuw in");
+  }
+
+  // De melding van de JSON-lezer is Engels en zegt een beheerder niets.
+  return antwoord.json().catch(() => {
+    throw new Error("het antwoord van de console was niet te lezen");
+  });
 }

@@ -73,13 +73,22 @@ test.each([
   [[info, matig], ["warning", "1 onderdeel vraagt aandacht", "S1"]],
   [[matig, slecht, goed], ["critical", "2 onderdelen vragen aandacht", "S0, s1"]],
   [[goed, weg], ["critical", "Van 1 onderdeel is de stand niet bekend", "s1"]],
-  [[weg, weg, matig], ["critical", "1 onderdeel vraagt aandacht", "S2. Niet bekend: s0, s1"]],
+  [[weg, weg, matig], ["critical", "1 onderdeel vraagt aandacht", "S2. Niet alles bekend van: s0, s1"]],
   [[weg, info, weg], ["critical", "Van 2 onderdelen is de stand niet bekend", "s0, s2"]],
   [[{ variant: "nieuw", tekst: "?" } as never], ["warning", "1 onderdeel vraagt aandacht", "S0"]],
 ])("de balk vat samen: %#", async (oordelen, verwacht) => {
   const houder = await start(...oordelen.map((o, i) => scherm(`s${i}`, vast(o))));
 
   expect(banner(houder)).toEqual(verwacht);
+});
+
+test.each([
+  [[weg, matig], ["critical", "1 onderdeel vraagt aandacht", "Een. Niet alles bekend van: Een"]],
+  [[slecht, weg], ["critical", "1 onderdeel vraagt aandacht", "Een. Niet alles bekend van: Een"]],
+  [[weg, goed], ["critical", "Van 1 onderdeel is de stand niet bekend", "Een"]],
+  [[matig, info], ["warning", "1 onderdeel vraagt aandacht", "Een"]],
+])("de balk telt elk oordeel van een onderdeel mee: %#", async (oordelen, verwacht) => {
+  expect(banner(await start(scherm("Een", vast(...oordelen))))).toEqual(verwacht);
 });
 
 test("een trage bron houdt de rest niet op, en tot die er is staat er geen samenvatting", async () => {
@@ -127,8 +136,8 @@ test("elke halve minuut volgt een nieuwe stand, en van wat duur is hooguit elke 
   expect(rijen(houder)[1]).toEqual(["Duur", "critical", "Actie nodig", "Het staat stil", "Stand van 1 jun 2026, 14:05; ververst hooguit elke 5 minuten"]);
 });
 
-test("ook na een fout blijft wat duur is hooguit elke vijf minuten", async () => {
-  const duur = vi.fn(async () => [slecht, weg]);
+test.each([[[weg]], [[slecht, weg]]])("ook na een fout blijft wat duur is hooguit elke vijf minuten: %#", async (oordelen) => {
+  const duur = vi.fn(async () => oordelen);
 
   await start(scherm("Duur", { haal: duur, hoogstensElkeMinuten: 5 }));
   await wacht(9 * HALVE_MINUUT);
@@ -151,21 +160,35 @@ test("na het hervatten is alles vers, ook wat duur is", async () => {
   expect(banner(houder)?.[0]).toBe("critical");
 });
 
-test("een ouder antwoord dat later komt, vervangt het nieuwere niet", async () => {
+test("een ouder antwoord dat later komt, vervangt het nieuwere niet en zet de tijd niet terug", async () => {
   let geef: (o: Oordeel[]) => void = () => {};
   const haal = vi.fn(async () => [goed]).mockImplementationOnce(() => new Promise((klaar) => (geef = klaar)));
   const houder = await start(scherm("Een", { haal }));
 
-  await wacht(HALVE_MINUUT);
+  await wacht(2 * HALVE_MINUUT);
   geef([slecht]);
   await wacht(0);
 
   expect(rijen(houder)[0][3]).toBe("Loopt goed");
   expect(banner(houder)?.[1]).toBe("Alles is in orde");
+
+  await klikIn(houder.querySelector("nldd-button"), "button");
+  expect(tekst(houder)).toContain("Je ziet de stand van 1 jun 2026, 14:01;");
 });
 
-test("de balk wijzigt één keer per ronde, ook als de bronnen na elkaar antwoorden", async () => {
-  const na = (ms: number, oordeel: Oordeel) => () => new Promise<Oordeel[]>((klaar) => setTimeout(() => klaar([oordeel]), ms));
+const na = (ms: number, oordeel: Oordeel) => () => new Promise<Oordeel[]>((klaar) => setTimeout(() => klaar([oordeel]), ms));
+
+test("de tijd bij een rij is die van het antwoord, de tijd van de hele stand die van het begin", async () => {
+  const houder = await start(scherm("Traag", { haal: na(61_000, goed), hoogstensElkeMinuten: 5 }));
+
+  await wacht(61_000);
+  expect(rijen(houder)[0][4]).toContain("Stand van 1 jun 2026, 14:01;");
+
+  await klikIn(houder.querySelector("nldd-button"), "button");
+  expect(tekst(houder)).toContain("Je ziet de stand van 1 jun 2026, 14:00;");
+});
+
+test("wordt een rij erger dan de balk, dan wacht de balk niet op de rest; verder wijzigt hij aan het eind", async () => {
   const een = vi.fn(async () => [goed]);
   const twee = vi.fn(async () => [goed]);
   const houder = await start(scherm("Een", { haal: een }), scherm("Twee", { haal: twee }));
@@ -174,18 +197,28 @@ test("de balk wijzigt één keer per ronde, ook als de bronnen na elkaar antwoor
   twee.mockImplementation(na(3000, slecht));
   await wacht(HALVE_MINUUT + 2000);
   expect(rijen(houder).map((r) => r[3])).toEqual(["Het staat stil", "Loopt goed"]);
-  expect(banner(houder)?.[1]).toBe("Alles is in orde");
+  expect(banner(houder)).toEqual(["critical", "1 onderdeel vraagt aandacht", "Een"]);
 
   await wacht(1000);
   expect(banner(houder)?.[1]).toBe("2 onderdelen vragen aandacht");
+
+  een.mockImplementation(na(1000, goed));
+  await wacht(HALVE_MINUUT - 1000);
+  expect(rijen(houder)[0][3]).toBe("Loopt goed");
+  expect(banner(houder)?.[1]).toBe("2 onderdelen vragen aandacht");
+
+  await wacht(1000);
+  expect(banner(houder)?.[1]).toBe("1 onderdeel vraagt aandacht");
 });
 
-test("een ernstiger stand krijgt een nieuwe balk, een even ernstige niet", async () => {
-  const haal = vi.fn(async () => [matig]);
+test("alleen een kritieke stand krijgt een nieuwe balk", async () => {
+  const haal = vi.fn(async () => [goed]);
   const houder = await start(scherm("Een", { haal }));
   const eerste = houder.querySelector("nldd-banner");
 
+  haal.mockResolvedValue([matig]);
   await wacht(HALVE_MINUUT);
+  expect(banner(houder)?.[0]).toBe("warning");
   expect(houder.querySelector("nldd-banner")).toBe(eerste);
 
   haal.mockResolvedValue([slecht]);
@@ -208,6 +241,7 @@ test("na pauzeren volgt er niets nieuws, en staat er van wanneer de stand is", a
 test("mislukte er iets, dan staat er tijdens de pauze hoe je het opnieuw probeert, en van wanneer de rest is", async () => {
   const houder = await start(scherm("Een", vast(goed)), scherm("Twee", vast(slecht, weg)));
 
+  expect(tekst(houder)).not.toContain("Wat wel opgehaald is");
   await klikIn(houder.querySelector("nldd-button"), "button");
 
   expect(tekst(houder)).toContain("Hervat het verversen om het opnieuw te proberen.");

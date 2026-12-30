@@ -32,11 +32,14 @@ export function oordeel({ ingericht, omgeving, afhankelijkheden }: Afhankelijkhe
 
   const stuk = met((a) => a.stand === "STORING_BIJ_DIENST" || a.stand === "FOUT_IN_KOPPELING");
   const deels = met((a) => a.stand === "BEREIKBAAR" && (a.percentageMislukt ?? 0) > 0);
-  const onbekend = met((a) => !["BEREIKBAAR", "STORING_BIJ_DIENST", "FOUT_IN_KOPPELING"].includes(a.stand));
+  const vreemd = met((a) => !["BEREIKBAAR", "STORING_BIJ_DIENST", "FOUT_IN_KOPPELING", "GEEN_AANROEPEN"].includes(a.stand));
+  const onbekend = met((a) => a.stand === "GEEN_AANROEPEN");
 
   if (stuk) return { variant: "critical", tekst: "Bij een of meer diensten mislukten de laatste aanroepen", toelichting: stuk };
 
   if (deels) return { variant: "warning", tekst: "Een deel van de aanroepen mislukte", toelichting: deels };
+
+  if (vreemd) return { variant: "warning", tekst: "Dit scherm kent niet elke stand", toelichting: vreemd };
 
   if (onbekend) return { variant: "neutral", tekst: "Niet van elke dienst is bekend of hij bereikbaar was", toelichting: onbekend };
 

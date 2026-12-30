@@ -192,3 +192,10 @@ test("lukt het eerste verzoek niet, dan staat er geen tabel en geen stand", asyn
   expect(banners(scherm)).toEqual([["critical", "De afhankelijkheden zijn niet opgehaald", expect.stringContaining("weigert het portaal")]]);
   expect(tekst(scherm)).not.toContain("Laatste kwartier");
 });
+
+test("een stand die dit scherm niet kent, breekt het scherm niet", async () => {
+  const scherm = await toonMet(bereikbaar, { naam: "aanmeld", stand: "NIEUW" });
+
+  expect(banners(scherm)).toEqual([["warning", "Dit scherm kent niet elke stand", "Berichtenuitvraag"]]);
+  expect(rijen(scherm)[1].slice(2)).toEqual(["Niet bekend", expect.stringContaining("kent deze stand niet")]);
+});

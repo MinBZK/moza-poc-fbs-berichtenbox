@@ -5,6 +5,7 @@ import type { Portaal } from "../../portalen/portaal";
 import { bootsApiNa, json } from "../../test/scherm";
 import { certificaatoordeel, contractoordeel } from "../aansluiting/oordeel";
 import { oordeel as afhankelijkhedenoordeel } from "../afhankelijkheden/oordeel";
+import { oordeel as wisoordeel } from "../wissen/oordeel";
 
 const NU = new Date("2026-06-01T12:00:00Z");
 
@@ -69,6 +70,7 @@ test.each([
   [[melding("critical", "OPGELOST")], "success", "Er lopen geen meldingen", undefined],
   [[melding("warning"), melding("critical", "OPGELOST")], "warning", "Er loopt een melding", "warning"],
   [[melding("warning"), melding("critical")], "critical", "Er lopen 2 meldingen", "critical; warning"],
+  [[melding("critical", "NIEUW")], "critical", "Er loopt een melding", "critical"],
   [[{ ...melding("warning"), samenvatting: "Er wacht iets" }], "warning", "Er loopt een melding", "Er wacht iets"],
   [["a", "b", "**c**"].map((naam) => melding("warning", "ACTIEF", naam)), "warning", "Er lopen 3 meldingen", "a; b; *\u200B*c*\u200B*"],
   [["a", "b", "c", "d", "e"].map((naam) => melding("warning", "ACTIEF", naam)), "warning", "Er lopen 5 meldingen", "a; b; c; en nog 2"],
@@ -108,7 +110,8 @@ test("afhankelijkheden en wissen zeggen hetzelfde als hun eigen scherm", async (
 const REDEN = "handtekening klopt niet";
 
 test.each([
-  ["GELDIG", 0, "success", "Het stelseldocument is geldig", "Er zijn 0 magazijnen aangesloten"],
+  ["GELDIG", 0, "warning", "Er zijn geen magazijnen aangesloten", "Het stelseldocument is geldig, maar er staat geen magazijn in"],
+  ["ONGELDIG", 0, "critical", "Het stelseldocument is niet geldig", REDEN],
   ["GELDIG", 1, "success", "Het stelseldocument is geldig", "Er is 1 magazijn aangesloten"],
   ["GELDIG", 2, "success", "Het stelseldocument is geldig", "Er zijn 2 magazijnen aangesloten"],
   ["ONGELDIG", 2, "critical", "Het stelseldocument is niet geldig", REDEN],
@@ -128,6 +131,15 @@ test("zonder stelseldocument staat dat er, en niet dat het overzicht ontbreekt",
   expect(await standVan(stelsel, "/stelsel")).toEqual([["critical", "Geen stelseldocument", expect.any(String)]]);
 });
 
+test.each([
+  ["een HTML-pagina", () => new Response("<html>", { headers: { "Content-Type": "text/html" } }), /log mogelijk opnieuw in$/],
+  ["kapotte JSON", () => new Response("{", { headers: { "Content-Type": "application/json" } }), /^het antwoord van de console was niet te lezen$/],
+])("%s in plaats van het stelseloverzicht geeft een leesbare melding", async (_, antwoord, verwacht) => {
+  bootsApiNa(antwoord);
+
+  expect(await standVan(stelsel, "/stelsel")).toEqual([["critical", "Het overzicht van magazijnen is niet opgehaald", expect.stringMatching(verwacht)]]);
+});
+
 const contract = (dienst: string, status: string) => ({ soort: "AFGENOMEN", dienst, partij: "1", status }) as never;
 const certificaat = (naam: string, status: string) => ({ naam, status }) as never;
 
@@ -144,9 +156,34 @@ test.each([
 
 test("wat een scherm niet kent, wordt nooit groen", () => {
   expect(certificaatoordeel([certificaat("g", "GELDIG"), certificaat("x", "NIEUW")])).toMatchObject({ variant: "warning", toelichting: "x" });
-  expect(
-    afhankelijkhedenoordeel({ ingericht: true, omgeving: "test", afhankelijkheden: [{ naam: "x", stand: "NIEUW" }] } as never).variant,
-  ).toBe("neutral");
+  expect(certificaatoordeel([])).toMatchObject({ variant: "warning", tekst: "Er zijn geen certificaten gelezen" });
+});
+
+test.each([
+  [["NIEUW"], "warning", "Dit scherm kent niet elke stand", "NIEUW"],
+  [["GEEN_AANROEPEN"], "neutral", "Niet van elke dienst is bekend of hij bereikbaar was", "GEEN_AANROEPEN"],
+  [["GEEN_AANROEPEN", "BEREIKBAAR", "NIEUW"], "warning", "Dit scherm kent niet elke stand", "NIEUW"],
+  [["NIEUW", "FOUT_IN_KOPPELING"], "critical", "Bij een of meer diensten mislukten de laatste aanroepen", "FOUT_IN_KOPPELING"],
+])("een stand die niet bekend is, weegt zwaarder dan geen aanroepen: %j", (standen, variant, tekst, toelichting) => {
+  const afhankelijkheden = standen.map((stand) => ({ naam: stand, stand }));
+
+  expect(afhankelijkhedenoordeel({ ingericht: true, omgeving: "test", afhankelijkheden } as never)).toEqual({ variant, tekst, toelichting });
+});
+
+const GEEN_MONITORING = "Dit portaal heeft geen verbinding met de monitoring";
+const TE_LANG = "Er kunnen berichten langer bewaard blijven dan de bewaartermijn.";
+const wissen = (stand: string) => wisoordeel({ ingericht: true, omgeving: "test", stand } as never);
+
+test.each([
+  ["contracten", contractoordeel({ ingericht: false, contracten: [] }), "Dit portaal heeft geen verbinding met een FSC-manager"],
+  ["afhankelijkheden", afhankelijkhedenoordeel({ ingericht: false, omgeving: "test", afhankelijkheden: [] }), GEEN_MONITORING],
+  ["wissen zonder monitoring", wisoordeel({ ingericht: false, omgeving: "test" }), GEEN_MONITORING],
+  ["wissen met fouten", wissen("FOUTEN"), "Op het scherm staat wat er misging en wat je kunt doen"],
+  ["wissen dat achterloopt", wissen("LOOPT_ACHTER"), TE_LANG],
+  ["wissen dat stilstaat", wissen("STAAT_STIL"), TE_LANG],
+])("aanwijzingen voor de technisch beheerder staan niet op de startpagina: %s", (_, { kort, toelichting }, verwacht) => {
+  expect(kort).toBe(verwacht);
+  expect(toelichting).not.toBe(verwacht);
 });
 
 test("een antwoord dat het portaal niet begrijpt, heet geen storing bij de bron", async () => {

@@ -7,10 +7,16 @@ const VERIFICATIE = {
   NIET_GETOETST: { variant: "warning", tekst: "Het stelseldocument is niet getoetst" },
 } as const;
 
-export const oordeel = ({ verificatie }: Stelseloverzicht): Oordeel => ({
-  ...(VERIFICATIE[verificatie.status] ?? { variant: "warning", tekst: "Dit scherm kent de stand van het stelseldocument niet" }),
-  toelichting: verificatie.reden,
-});
+export function oordeel({ verificatie, organisaties }: Stelseloverzicht): Oordeel {
+  if (verificatie.status === "GELDIG" && organisaties.length === 0) {
+    return { variant: "warning", tekst: "Er zijn geen magazijnen aangesloten", toelichting: "Het stelseldocument is geldig, maar er staat geen magazijn in" };
+  }
+
+  return {
+    ...(VERIFICATIE[verificatie.status] ?? { variant: "warning", tekst: "Dit scherm kent de stand van het stelseldocument niet" }),
+    toelichting: verificatie.reden,
+  };
+}
 
 // Alleen een 502 zegt iets over het stelseldocument; sessie, netwerk en andere fouten niet.
 export const foutkop = (fout: Error) => (fout instanceof GeenStelseldocument ? "Geen stelseldocument" : "Het overzicht van magazijnen is niet opgehaald");

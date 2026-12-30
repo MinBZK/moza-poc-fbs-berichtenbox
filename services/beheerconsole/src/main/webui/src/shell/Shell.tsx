@@ -34,7 +34,8 @@ const volgSmal = (gewijzigd: () => void) => {
 
 /**
  * Een ander scherm begint bovenaan, met de focus op zijn kop. Anders verdwijnt de focus samen met de aangeklikte link,
- * en blijft de scrollpositie van het vorige scherm staan. Bij terug en vooruit herstelt de browser de positie zelf.
+ * en blijft de scrollpositie van het vorige scherm staan. Bij terug en vooruit gaat alleen de focus mee: de positie
+ * herstelt de browser, zo ver als het scherm op dat moment al gevuld is.
  */
 function useBeginBovenaan() {
   const { pathname } = useLocation();
@@ -47,13 +48,16 @@ function useBeginBovenaan() {
 
     vorig.current = pathname;
 
-    if (soort === "POP") return;
-
     const kop = inhoud.current?.querySelector("h1") ?? inhoud.current;
 
-    window.scrollTo(0, 0);
+    if (soort !== "POP") window.scrollTo(0, 0);
+
     kop?.setAttribute("tabindex", "-1");
-    kop?.focus({ preventScroll: true });
+
+    // Pas in het volgende frame is de kop getekend; eerder neemt hij bij terug en vooruit de focus niet aan.
+    const frame = requestAnimationFrame(() => kop?.focus({ preventScroll: true }));
+
+    return () => cancelAnimationFrame(frame);
   }, [pathname, soort]);
 
   return inhoud;

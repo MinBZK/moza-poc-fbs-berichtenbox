@@ -109,24 +109,45 @@ const Terug = () => {
   return <button onClick={() => navigeer(-1)}>terug</button>;
 };
 
-test("een ander scherm begint bovenaan met de focus op zijn kop, behalve bij terug", async () => {
+const frame = () => act(() => new Promise<void>((klaar) => requestAnimationFrame(() => klaar())));
+
+test("een ander scherm begint bovenaan met de focus op zijn kop; bij terug verschuift alleen de focus", async () => {
+  const focus = vi.spyOn(HTMLElement.prototype, "focus");
   const scrol = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+  // De div voorkomt dat React de kop hergebruikt; echte schermen zijn elk een eigen component.
   const schermen = [
-    { pad: "/", rol: "meekijker" as const, menutekst: "Start", inhoud: <h1>start</h1> },
+    { pad: "/", rol: "meekijker" as const, menutekst: "Start", inhoud: <div><h1>start</h1></div> },
     { pad: "/lijst", rol: "meekijker" as const, menutekst: "Lijst", inhoud: <><h1>lijst</h1><Terug /></> },
   ];
   const scherm = await open({ onderdelen: [{ naam: "proef", schermen }] });
+  const kies = async (nummer: number) => {
+    await meld(scherm.querySelectorAll('[slot="global"] nldd-menu-bar-item')[nummer], new MouseEvent("click", { bubbles: true, cancelable: true }));
+    await frame();
+  };
 
+  await frame();
   expect(document.activeElement).toBe(document.body);
   // Ook niet na een klik op het scherm dat al openstaat.
-  await meld(scherm.querySelectorAll('[slot="global"] nldd-menu-bar-item')[0], new MouseEvent("click", { bubbles: true, cancelable: true }));
+  await kies(0);
+  expect(document.activeElement).toBe(document.body);
   expect(scrol).not.toHaveBeenCalled();
 
-  await meld(scherm.querySelectorAll('[slot="global"] nldd-menu-bar-item')[1], new MouseEvent("click", { bubbles: true, cancelable: true }));
-  expect(document.activeElement?.textContent).toBe("lijst");
+  await kies(1);
+  expect(scherm.querySelector("h1")?.textContent).toBe("lijst");
+  expect(document.activeElement).toBe(scherm.querySelector("h1"));
+  expect(focus).toHaveBeenLastCalledWith({ preventScroll: true });
   expect(scrol).toHaveBeenCalledExactlyOnceWith(0, 0);
 
+  // Nog een klik op Lijst is geen stap: terug gaat meteen naar het vorige scherm.
+  await kies(1);
   await meld(scherm.querySelector("button"), new MouseEvent("click", { bubbles: true }));
+  await frame();
   expect(scherm.querySelector("h1")?.textContent).toBe("start");
+  expect(document.activeElement).toBe(scherm.querySelector("h1"));
   expect(scrol).toHaveBeenCalledTimes(1);
+
+  await kies(1);
+  expect(scherm.querySelector("h1")?.textContent).toBe("lijst");
+  expect(document.activeElement).toBe(scherm.querySelector("h1"));
+  expect(scrol).toHaveBeenCalledTimes(2);
 });

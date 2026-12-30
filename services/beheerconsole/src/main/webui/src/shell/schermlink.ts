@@ -1,5 +1,5 @@
 import type { MouseEvent } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 
 /**
  * De eigenschappen van een link naar een eigen scherm. Het is een echte link, zodat openen in een nieuw tabblad blijft
@@ -7,6 +7,7 @@ import { useNavigate } from "react-router-dom";
  */
 export function useSchermlink() {
   const navigeer = useNavigate();
+  const { pathname } = useLocation();
 
   return (pad: string) => ({
     href: import.meta.env.BASE_URL + pad.replace(/^\//, ""),
@@ -14,7 +15,8 @@ export function useSchermlink() {
       if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
 
       event.preventDefault();
-      navigeer(pad);
+      // Een klik op het open scherm is geen stap waar de terugknop langs hoeft.
+      navigeer(pad, { replace: pad === pathname });
     },
   });
 }

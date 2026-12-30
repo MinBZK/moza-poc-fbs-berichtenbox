@@ -48,7 +48,7 @@ export function Contracten() {
               <nldd-text-cell text="Contract" />
             </nldd-table-row>
             {lijst.contracten.map((contract) => {
-              const [stand, toelichting] = STATUS[contract.status](contract);
+              const [stand, toelichting] = (STATUS[contract.status] ?? STATUS.ONBEKEND)(contract);
 
               return (
                 <nldd-table-row key={`${contract.soort} ${contract.dienst} ${contract.partij}`}>
