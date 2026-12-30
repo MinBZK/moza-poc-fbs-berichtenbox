@@ -6,6 +6,7 @@ import "@nldd/design-system/text-cell";
 import "@nldd/design-system/rich-text";
 import "@nldd/design-system/spacer";
 import { useState } from "react";
+import { doelnaam } from "../../shell/bestemming";
 import { Bladeren } from "../../shell/Bladeren";
 import { datum, datumVan } from "../../shell/datum";
 import { useVerversen, Verversknop } from "../../shell/verversen";
@@ -24,6 +25,10 @@ const UITKOMSTEN: Record<string, string> = {
   BEGONNEN: "Niet bekend of het gelukt is",
   ONBEKEND: "Een uitkomst die dit portaal niet kent",
 };
+
+/** Het magazijn legt bij opnieuw aanbieden "<aantal> voor <doel>" vast. */
+const betreft = ({ soort, betreft }: Handeling) =>
+  soort === "AANMELDINGEN_OPNIEUW_AANGEBODEN" ? betreft?.replace(/(?<= voor )\S+$/, doelnaam) : betreft;
 
 interface Stand {
   lijst: Handelingenlijst;
@@ -124,7 +129,7 @@ function Tabel({ handelingen }: { handelingen: Handeling[] }) {
       {handelingen.map((h) => (
         <nldd-table-row key={h.id}>
           <nldd-text-cell row-header text={datum(h.begonnenOp)} />
-          <nldd-text-cell text={SOORTEN[h.soort] ?? SOORTEN.ONBEKEND} supporting-text={h.betreft} />
+          <nldd-text-cell text={SOORTEN[h.soort] ?? SOORTEN.ONBEKEND} supporting-text={betreft(h)} />
           <nldd-text-cell text={h.beheerder} />
           <nldd-text-cell text={UITKOMSTEN[h.uitkomst] ?? UITKOMSTEN.ONBEKEND} />
         </nldd-table-row>

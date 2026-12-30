@@ -8,6 +8,7 @@ import "@nldd/design-system/segmented-control";
 import "@nldd/design-system/spacer";
 import "@nldd/design-system/button";
 import { Fragment, useRef, useState } from "react";
+import { doelnaam } from "../../shell/bestemming";
 import { Bladeren } from "../../shell/Bladeren";
 import { datum } from "../../shell/datum";
 import { useEvent } from "../../shell/event";
@@ -17,13 +18,6 @@ import { useVerversen, Verversknop } from "../../shell/verversen";
 import { Voortgang } from "../../shell/Voortgang";
 import { biedOpnieuwAan, haalAanmeldingen, type Aanmelding, type Aanmeldingenlijst, type Wachtrijstatus } from "./api";
 import { leeftijd, oordeel } from "./oordeel";
-
-const DOELEN: Record<string, string> = {
-  aanmeld: "Berichtenuitvraag",
-  notificatie: "Notificatieservice",
-};
-
-const doelnaam = (doel: string) => DOELEN[doel] ?? doel;
 
 const OORZAKEN: Record<string, string> = {
   HTTP_FOUT: "De bestemming gaf een foutantwoord",
@@ -214,6 +208,7 @@ function OpnieuwAanbieden({ doelen, klaar }: { doelen: string[]; klaar: () => vo
           <nldd-spacer size="16" />
         </>
       )}
+      {doelen.length === 0 && uitkomst && <nldd-spacer size="16" />}
       <div role="status">
         {bezig && <p>De aanmeldingen worden opnieuw aangeboden.</p>}
         {uitkomst && "aantal" in uitkomst && <nldd-banner variant="success" text={gelukt(uitkomst.aantal, doelnaam(uitkomst.doel))} />}

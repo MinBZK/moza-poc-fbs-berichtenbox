@@ -47,6 +47,21 @@ test("een handeling zegt wanneer, wat, wie en of het lukte", async () => {
 });
 
 test.each([
+  ["AANMELDINGEN_OPNIEUW_AANGEBODEN", "3 voor aanmeld", "3 voor Berichtenuitvraag"],
+  ["AANMELDINGEN_OPNIEUW_AANGEBODEN", "1 voor notificatie", "1 voor Notificatieservice"],
+  ["AANMELDINGEN_OPNIEUW_AANGEBODEN", "2 voor iets-nieuws", "2 voor iets-nieuws"],
+  ["AANMELDINGEN_OPNIEUW_AANGEBODEN", undefined, null],
+  ["BERICHT_AANGELEVERD", "1 voor aanmeld", "1 voor aanmeld"],
+])("%s betreft bij '%s': '%s'", async (soort, betreft, verwacht) => {
+  bootsApiNa(() => json(lijst(0, 1, { soort, betreft })));
+
+  const scherm = await toon(<HandelingenPagina />);
+  const teksten = [...scherm.querySelectorAll("nldd-text-cell")].map((cel) => cel.getAttribute("supporting-text")).filter(Boolean);
+
+  expect(teksten).toEqual(verwacht === null ? [] : [verwacht]);
+});
+
+test.each([
   ["MISLUKT", "Mislukt"],
   ["BEGONNEN", "Niet bekend of het gelukt is"],
   ["ONBEKEND", "Een uitkomst die dit portaal niet kent"],
