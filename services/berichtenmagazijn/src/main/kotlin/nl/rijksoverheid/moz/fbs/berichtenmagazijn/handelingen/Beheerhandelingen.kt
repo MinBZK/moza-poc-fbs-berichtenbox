@@ -8,6 +8,7 @@ import org.jboss.logging.Logger
 /** Een handeling die een beheerder in het portaal kan doen. De namen staan ook in de spec van de beheerportaal-API. */
 enum class Handelingsoort {
     BERICHT_AANGELEVERD,
+    AANMELDINGEN_OPNIEUW_AANGEBODEN,
 }
 
 enum class Handelinguitkomst {

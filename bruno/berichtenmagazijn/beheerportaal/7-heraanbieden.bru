@@ -1,0 +1,26 @@
+meta {
+  name: 7. Mislukte aanmeldingen opnieuw aanbieden
+  type: http
+  seq: 7
+}
+
+post {
+  url: {{baseUrlBeheerportaal}}/aanmeldingen/_heraanbieden
+  body: json
+  auth: none
+}
+
+headers {
+  X-Beheerder-Token: {{beheerderToken}}
+}
+
+body:json {
+  {
+    "doel": "aanmeld"
+  }
+}
+
+docs {
+  Alleen met het token van een beheerder. Zet alle definitief mislukte aanmeldingen voor deze bestemming terug
+  in de wachtrij; nog eens versturen kan geen kwaad.
+}

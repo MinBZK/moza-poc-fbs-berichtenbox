@@ -52,7 +52,7 @@ test.each([
     lijst(1),
     [
       ["neutral", "Er wachten 3 aanmeldingen", "De oudste wacht 12 minuten"],
-      ["warning", "1 aanmelding is definitief mislukt", expect.stringContaining("niet opnieuw")],
+      ["warning", "1 aanmelding is definitief mislukt", expect.stringContaining("niet vanzelf opnieuw")],
     ],
   ],
   [lijst(1, "2026-06-01T11:45:00Z"), lijst(0), [["neutral", "Er wacht 1 aanmelding", "De oudste wacht 15 minuten"], GEEN_MISLUKTE]],

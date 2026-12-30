@@ -22,6 +22,8 @@ class NagebootstMagazijn : QuarkusTestResourceLifecycleManager {
 
         const val PAD = "/q/beheerportaal/v1/aanmeldingen"
 
+        const val OPNIEUW = "$PAD/_heraanbieden"
+
         const val INSTELLINGEN = "/q/beheerportaal/v1/instellingen"
 
         const val HANDELINGEN = "/q/beheerportaal/v1/handelingen"
@@ -72,6 +74,8 @@ object Magazijnantwoorden {
         {"naam":"een.pdf","mimeType":"application/pdf","inhoud":"ZWVu"},{"naam":"twee.pdf","mimeType":"application/pdf","inhoud":"dHdlZQ=="}]}"""
 
     const val AANGELEVERD = """{"berichtId":"9e7f2c34-3b0a-4a4e-8f60-1f0f4f3f1a11","publicatietijdstip":"2026-12-24T09:00:00Z"}"""
+
+    const val OPNIEUW_AANGEBODEN = """{"aantal":12}"""
 
     const val LEEG = """{"aanmeldingen":[],"page":0,"pageSize":20,"totalElements":0,"totalPages":0}"""
 

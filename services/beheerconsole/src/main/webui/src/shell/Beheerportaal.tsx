@@ -13,7 +13,7 @@ export function Beheerportaal({ portaal, ik }: { portaal: Portaal; ik: Ik }) {
   const organisatie = useOrganisatienaam(portaal, ik);
 
   return (
-    <PortaalgegevensProvider paginatitel={portaal.paginatitel} organisatie={organisatie}>
+    <PortaalgegevensProvider paginatitel={portaal.paginatitel} organisatie={organisatie} rollen={ik.rollen}>
       <Shell titel={portaal.titel} ondertitel={portaal.ondertitel} organisatie={organisatie} onderdelen={portaal.onderdelen} ik={ik}>
         <Routes>
           {portaal.onderdelen.flatMap((onderdeel) =>

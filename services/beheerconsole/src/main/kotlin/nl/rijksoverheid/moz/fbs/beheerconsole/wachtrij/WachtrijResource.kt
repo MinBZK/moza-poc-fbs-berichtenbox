@@ -1,6 +1,8 @@
 package nl.rijksoverheid.moz.fbs.beheerconsole.wachtrij
 
 import io.quarkus.arc.properties.IfBuildProperty
+import io.quarkus.oidc.AccessTokenCredential
+import io.quarkus.security.identity.SecurityIdentity
 import jakarta.annotation.security.RolesAllowed
 import jakarta.ws.rs.BadRequestException
 import jakarta.ws.rs.core.Context
@@ -11,15 +13,18 @@ import nl.rijksoverheid.moz.fbs.beheerconsole.api.model.Aanmelding
 import nl.rijksoverheid.moz.fbs.beheerconsole.api.model.Aanmeldingenlijst
 import nl.rijksoverheid.moz.fbs.beheerconsole.api.model.Link
 import nl.rijksoverheid.moz.fbs.beheerconsole.api.model.Links
+import nl.rijksoverheid.moz.fbs.beheerconsole.api.model.OpnieuwAanbiedenRequest
+import nl.rijksoverheid.moz.fbs.beheerconsole.api.model.OpnieuwAangeboden
 import nl.rijksoverheid.moz.fbs.beheerconsole.toegang.Rol
 import java.time.Clock
 
-/** De publicatie-wachtrij van het eigen magazijn, gelezen op zijn beheerpoort. */
+/** De publicatie-wachtrij van het eigen magazijn, gelezen en bediend op zijn beheerpoort. */
 @IfBuildProperty(name = Portaal.SLEUTEL, stringValue = Portaal.MAGAZIJN)
 @RolesAllowed(Rol.MEEKIJKER)
 class WachtrijResource(
     private val magazijn: Magazijnlezer,
     private val klok: Clock,
+    private val identiteit: SecurityIdentity,
     @param:Context private val adres: UriInfo,
 ) : AanmeldingenApi {
 
@@ -44,6 +49,15 @@ class WachtrijResource(
         )
     }
 
+    // De header is al getoetst door Herkomstcontrole.
+    @RolesAllowed(Rol.BEHEERDER)
+    override fun postAanmeldingenHeraanbieden(xBeheerportaal: String, opnieuwAanbiedenRequest: OpnieuwAanbiedenRequest): OpnieuwAangeboden {
+        val beheerder = identiteit.getCredential(AccessTokenCredential::class.java)?.token
+        val aangeboden = magazijn.lees(OPNIEUW, Magazijnlezer.BEIDE_TOKENS) { biedOpnieuwAan(it, beheerder, opnieuwAanbiedenRequest) }
+
+        return OpnieuwAangeboden(magazijn.verplicht(OPNIEUW, aangeboden.aantal))
+    }
+
     // JAX-RS neemt van een dubbele parameter de eerste en leest een lege als afwezig; het magazijn weigert
     // beide. Hetzelfde verzoek hoort hier niet iets anders te betekenen.
     private fun weigerDubbelOfLeeg() {
@@ -64,6 +78,7 @@ class WachtrijResource(
 
     private companion object {
         const val WAT = "Wachtrij"
+        const val OPNIEUW = "Antwoord op het opnieuw aanbieden"
         const val STANDAARD_PAGINAGROOTTE = 20
         val PARAMETERS = setOf("status", "page", "pageSize")
     }

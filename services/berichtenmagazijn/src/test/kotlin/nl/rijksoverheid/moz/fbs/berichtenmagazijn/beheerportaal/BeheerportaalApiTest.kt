@@ -435,7 +435,7 @@ class BeheerportaalApiTest {
             .`when`().get(aanmeldingen.toURI().resolve("bestaat-niet")).then()
             .statusCode(404)
             .contentType("application/problem+json")
-            .header("API-Version", equalTo("0.4.0"))
+            .header("API-Version", equalTo("0.5.0"))
     }
 
     // Een kolomwaarde die de code niet kent, laat de query slagen en de omzetting falen.
@@ -462,7 +462,7 @@ class BeheerportaalApiTest {
             .header("Content-Security-Policy", startsWith("default-src 'none'"))
             .header("X-Content-Type-Options", equalTo("nosniff"))
             .header("Cache-Control", equalTo("no-store"))
-            .header("API-Version", equalTo("0.4.0"))
+            .header("API-Version", equalTo("0.5.0"))
     }
 
     @Test

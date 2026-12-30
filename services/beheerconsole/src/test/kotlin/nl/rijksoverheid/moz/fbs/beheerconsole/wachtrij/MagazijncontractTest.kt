@@ -49,10 +49,17 @@ class MagazijncontractTest {
         assertFalse(rapport.hasErrors(), rapport.messages.toString())
     }
 
+    @Test
+    fun `het nagebootste antwoord op het opnieuw aanbieden volgt de spec van het magazijn`() {
+        val rapport = validator().validateResponse(NagebootstMagazijn.OPNIEUW, Request.Method.POST, respons(Magazijnantwoorden.OPNIEUW_AANGEBODEN))
+
+        assertFalse(rapport.hasErrors(), rapport.messages.toString())
+    }
+
     // Het portaal geeft het verzoek ongewijzigd door, dus de twee schema's horen gelijk te zijn.
     @ParameterizedTest
-    @ValueSource(strings = ["AanleveringRequest", "Ontvanger", "Bijlage", "Aanlevering"])
-    fun `het portaal en het magazijn vragen hetzelfde bij het aanleveren`(schema: String) {
+    @ValueSource(strings = ["AanleveringRequest", "Ontvanger", "Bijlage", "Aanlevering", "OpnieuwAanbiedenRequest", "OpnieuwAangeboden"])
+    fun `het portaal en het magazijn vragen hetzelfde bij een handeling`(schema: String) {
         val bijMagazijn = magazijn.at("/components/schemas/$schema")
         val bijPortaal = portaal.at("/components/schemas/$schema").deepCopy<ObjectNode>().apply { remove("x-beheerportaal") }
 

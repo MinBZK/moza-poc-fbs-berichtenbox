@@ -1,8 +1,13 @@
 package nl.rijksoverheid.moz.fbs.berichtenmagazijn.publicatie
 
+import io.quarkus.narayana.jta.QuarkusTransaction
 import jakarta.enterprise.context.ApplicationScoped
 import jakarta.persistence.EntityManager
 import jakarta.transaction.Transactional
+import nl.rijksoverheid.moz.fbs.berichtenmagazijn.handelingen.Beheerder
+import nl.rijksoverheid.moz.fbs.berichtenmagazijn.handelingen.Beheerhandelingen
+import nl.rijksoverheid.moz.fbs.berichtenmagazijn.handelingen.Handelingsoort
+import java.time.Clock
 import java.time.Instant
 
 enum class Wachtrijstatus {
@@ -30,12 +35,16 @@ data class WachtendeAanmelding(
 data class Wachtrijpagina(val aanmeldingen: List<WachtendeAanmelding>, val totaal: Long)
 
 /**
- * Leest de outbox voor het beheerportaal. Dezelfde afbakening als [PublicatieAchterstand], zodat het
+ * Leest en bedient de outbox voor het beheerportaal. Dezelfde afbakening als [PublicatieAchterstand], zodat het
  * scherm en het dashboard hetzelfde aantal tonen: een bericht dat pas later gepubliceerd mag worden,
  * wacht niet, en een mislukte aanmelding van een verwijderd bericht vraagt niets meer van een beheerder.
  */
 @ApplicationScoped
-class Wachtrij(private val entityManager: EntityManager) {
+class Wachtrij(
+    private val entityManager: EntityManager,
+    private val handelingen: Beheerhandelingen,
+    private val klok: Clock,
+) {
 
     @Transactional
     fun lees(status: Wachtrijstatus, pagina: Int, paginagrootte: Int): Wachtrijpagina {
@@ -68,6 +77,32 @@ class Wachtrij(private val entityManager: EntityManager) {
 
         return Wachtrijpagina(rijen.map(::aanmelding), totaal.toLong())
     }
+
+    /**
+     * Zet alle definitief mislukte aanmeldingen voor [doel] terug in de wachtrij, met een volle nieuwe reeks
+     * pogingen; het resultaat is hoeveel dat er waren. Die van een verwijderd bericht blijven staan: zo'n bericht
+     * hoort niet alsnog aangemeld te worden. De laatste fout blijft tot de volgende poging te zien.
+     */
+    fun biedOpnieuwAan(beheerder: Beheerder, doel: Publicatiedoel): Int =
+        handelingen.voerUit(beheerder, Handelingsoort.AANMELDINGEN_OPNIEUW_AANGEBODEN, { "$it voor ${doel.key}" }) {
+            // De commit hoort binnen de handeling: mislukt die, dan mag het spoor niet "geslaagd" zeggen.
+            QuarkusTransaction.requiringNew().call { zetTerug(doel) }
+        }
+
+    private fun zetTerug(doel: Publicatiedoel): Int = entityManager.createNativeQuery(
+        """
+        UPDATE publicatie_deliveries d
+           SET status = 'TE_PUBLICEREN', pogingen = 0, volgende_poging = ?1
+          FROM berichten b
+         WHERE b.id = d.bericht_db_id
+           AND b.verwijderd_op IS NULL
+           AND d.status = 'MISLUKT'
+           AND d.doel = ?2
+        """.trimIndent(),
+    )
+        .setParameter(1, klok.instant())
+        .setParameter(2, doel.key)
+        .executeUpdate()
 
     private fun aanmelding(rij: Array<Any?>) = WachtendeAanmelding(
         id = (rij[0] as Number).toLong(),

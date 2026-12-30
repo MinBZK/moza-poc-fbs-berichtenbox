@@ -138,7 +138,8 @@ token van de gebruiker door; het magazijn controleert dat zelf
 De wachtrij (`/wachtrij`, alleen in het magazijnportaal) leest de publicatie-wachtrij bij het eigen
 magazijn, op de [beheerportaal-API](../../docs/beheerportaal-api.md) van zijn beheerpoort. Het scherm
 toont wat er wacht en wat definitief mislukt is, zonder gegevens van ontvangers, en ververst elke
-halve minuut, tot de gebruiker dat pauzeert:
+halve minuut, tot de gebruiker dat pauzeert. Een beheerder kan er de definitief mislukte aanmeldingen
+voor een bestemming opnieuw aanbieden; het magazijn controleert die rol zelf en legt vast wie het deed:
 
 | Variabele | Standaard in dev | Betekenis |
 |---|---|---|
