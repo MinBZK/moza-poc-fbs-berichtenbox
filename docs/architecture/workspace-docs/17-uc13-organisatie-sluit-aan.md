@@ -95,7 +95,10 @@ sequenceDiagram
 
 - De stelselbeheerder kan het register niet zelf bijwerken. Het register is een instelling van de
   uitvraag en van het Stelselregister, elk apart. Een organisatie opnemen vraagt een nieuwe
-  uitrol van beide, en niet te herleiden is wie wat wanneer wijzigde ([#1484](https://github.com/MinBZK/MijnOverheidZakelijk/issues/1484), [#1485](https://github.com/MinBZK/MijnOverheidZakelijk/issues/1485)).
+  uitrol van beide, en niet te herleiden is wie wat wanneer wijzigde. Het voorstel is dat het Stelselregister de
+  enige bron wordt en de uitvraag de lijst daar elke minuut ophaalt
+  ([uitwerking](https://github.com/MinBZK/moza-poc-fbs-berichtenbox/blob/main/docs/magazijnregister-beheren.md));
+  dat is nog niet besloten en niet gebouwd ([#1484](https://github.com/MinBZK/MijnOverheidZakelijk/issues/1484), [#1485](https://github.com/MinBZK/MijnOverheidZakelijk/issues/1485)).
 - De stelselbeheerder kan niet zien welke magazijnen zijn opgenomen, en of uitvraag en
   Stelselregister dezelfde lijst gebruiken ([#1483](https://github.com/MinBZK/MijnOverheidZakelijk/issues/1483)).
 - Een organisatie kan een magazijn nog niet met één handeling neerzetten en aanmelden. Op Fundament
@@ -117,8 +120,6 @@ sequenceDiagram
 
 - **Wie is de stelselbeheerder, en welke aansluitvoorwaarden gelden?** De aansluitvoorwaarden van
   Logius voor beheer zijn het uitgangspunt, maar moeten nog voor dit stelsel worden vastgelegd.
-- **Welke dienst is de bron van het register?** Nu houden de uitvraag en het Stelselregister elk
-  een eigen kopie bij ([#1484](https://github.com/MinBZK/MijnOverheidZakelijk/issues/1484)).
 - **Hoe weet het portaal uit welke organisaties een ontvanger kan kiezen?** Een voorkeur in de
   Profiel Service noemt de organisatie aan haar OIN. Of de Profiel Service een lijst van
   deelnemende organisaties bijhoudt, of het portaal die uit het register leest, is nog niet
