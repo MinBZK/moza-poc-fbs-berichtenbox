@@ -269,7 +269,8 @@ staan, en **iedereen met een rol hoger dan meekijken** mag het inzien. Dat zijn 
   beheerder mee in `X-Beheerder-Token`, naast zijn eigen token. Het magazijn controleert handtekening, `iss`,
   looptijd, `azp` en de rol voor zijn eigen OIN. `azp` en niet `aud`: Keycloak zet de client van een access
   token daar. Is dat niet vast te stellen, dan is het antwoord 403.
-- **Opruimen:** elke nacht, wat ouder is dan `retentie.beheerhandelingen.bewaartermijn`.
+- **Opruimen:** elke nacht, wat ouder is dan `retentie.beheerhandelingen.bewaartermijn`. Afgehandelde gevallen van de
+  werklijst (#1804) verdwijnen na `retentie.logboekafwijkingen.bewaartermijn`, ook een jaar; open gevallen nooit.
 
 Het stelselportaal heeft nog geen handelingen; daar geldt dezelfde afspraak zodra de eerste komt (#1485).
 

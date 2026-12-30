@@ -7,6 +7,8 @@ import com.atlassian.oai.validator.restassured.OpenApiValidationFilter
 import io.mockk.every
 import io.mockk.mockk
 import io.quarkus.narayana.jta.QuarkusTransaction
+import io.quarkus.runtime.Startup
+import io.quarkus.scheduler.Scheduled
 import io.quarkus.test.common.QuarkusTestResourceLifecycleManager
 import io.quarkus.test.common.http.TestHTTPResource
 import io.quarkus.test.junit.QuarkusTest
@@ -17,6 +19,7 @@ import io.restassured.response.ValidatableResponse
 import jakarta.inject.Inject
 import jakarta.persistence.EntityManager
 import nl.rijksoverheid.moz.fbs.testhulp.Logvanger
+import org.eclipse.microprofile.config.inject.ConfigProperty
 import org.hamcrest.Matchers.containsString
 import org.hamcrest.Matchers.equalTo
 import org.hamcrest.Matchers.hasSize
@@ -188,9 +191,35 @@ class BeheerhandelingenTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = ["P0D", "-P1Y"])
-    fun `een bewaartermijn van niets start niet`(termijn: String) {
-        assertThrows<IllegalArgumentException> { BeheerhandelingOpschoner(opslag, Clock.systemUTC(), termijn) }
+    @ValueSource(strings = ["P0D", "-P1Y", "1Y", "een jaar"])
+    fun `een ongeldige bewaartermijn wordt geweigerd, met de naam van de instelling`(termijn: String) {
+        val fout = assertThrows<IllegalArgumentException> { BeheerhandelingOpschoner(opslag, Clock.systemUTC(), termijn) }
+
+        assertTrue("retentie.beheerhandelingen.bewaartermijn" in fout.message.orEmpty(), fout.message)
+    }
+
+    // Zonder `@Startup` valt een ongeldige termijn pas op bij de eerste nachtelijke ronde. De termijn van de werklijst
+    // is standaard gelijk, dus een verwisselde instelling valt alleen hier op.
+    @Test
+    fun `de opschoner ontstaat bij de start, leest zijn eigen instelling en is gepland`() {
+        val klasse = BeheerhandelingOpschoner::class.java
+        val instellingen = klasse.constructors.flatMap { it.parameters.toList() }.mapNotNull { it.getAnnotation(ConfigProperty::class.java)?.name }
+        val planning = klasse.getDeclaredMethod("ruimOp").getAnnotation(Scheduled::class.java)
+
+        assertTrue(klasse.isAnnotationPresent(Startup::class.java))
+        assertEquals(setOf("retentie.beheerhandelingen.bewaartermijn"), instellingen.toSet())
+        assertEquals("{retentie.beheerhandelingen.cron}", planning.cron)
+        assertEquals(Scheduled.ConcurrentExecution.SKIP, planning.concurrentExecution)
+    }
+
+    @Test
+    fun `een ronde zonder werk is ook in de log te zien`() {
+        val log = Logvanger().use {
+            BeheerhandelingOpschoner(opslag, Clock.systemUTC(), "P1Y").ruimOp()
+            it.tekst()
+        }
+
+        assertTrue("0 beheerhandelingen verwijderd" in log, log)
     }
 
     @Test

@@ -251,7 +251,11 @@ niet (Logius-standaarden/logboek-dataverwerkingen#314).
   het magazijn, en staat in het magazijnportaal onder *Werklijst logboek*. Het blijft daar staan, ook na een
   herstart, tot een beheerder het als afgehandeld markeert. Dat verandert niets aan het logboek zelf: herstel het
   geval eerst. Wie het afhandelde, staat bij *Handelingen* (`LOGBOEKAFWIJKING_AFGEHANDELD`),
-  zolang de bewaartermijn daarvan loopt; het geval zelf ruimt het magazijn niet op. Het magazijn bewaart een nieuw geval binnen tien seconden. Is de database
+  zolang de bewaartermijn daarvan loopt. Een jaar na het afhandelen verwijdert het magazijn het geval
+  (`RETENTIE_LOGBOEKAFWIJKINGEN_BEWAARTERMIJN`, standaard `P1Y`; een wijziging geldt ook voor wat er al staat). Met
+  een ongeldige termijn start het magazijn niet. Elke nacht zegt de log hoeveel gevallen er verdwenen, ook als dat er
+  nul zijn. Een open geval verdwijnt nooit vanzelf. *Handelingen* noemt het bericht-id van het geval ook, tot
+  `RETENTIE_BEHEERHANDELINGEN_BEWAARTERMIJN` afloopt: verkort je de ene termijn, verkort dan ook de andere. Het magazijn bewaart een nieuw geval binnen tien seconden. Is de database
   weg, dan wacht het in het geheugen tot die er weer is. Stopt de pod voor die tijd, dan staat het geval alleen in
   de applicatielog. Bij een gewone stop zegt `LOGBOEKAFWIJKING_NIET_BEWAARD` (ERROR) hoeveel gevallen er ontbreken,
   en bij een volle wachtrij (10.000 gevallen) om welk geval het gaat. Stopt de pod hard, of antwoordt de database niet voordat het platform de pod
@@ -444,7 +448,7 @@ beheerder, met dezelfde identity provider als het portaal:
 | `BEHEERPORTAAL_OIDC_ISSUER` | De `iss` van de tokens, bijvoorbeeld `https://keycloak.example/realms/beheer` |
 | `BEHEERPORTAAL_OIDC_CLIENT_ID` | De client van het magazijnportaal; een token van een andere client telt niet |
 | `BEHEERPORTAAL_OIDC_JWKS_URL` | Alleen als de sleutels niet op `<issuer>/protocol/openid-connect/certs` staan. Buiten dev/test `https` |
-| `RETENTIE_BEHEERHANDELINGEN_BEWAARTERMIJN` | Hoe lang het spoor blijft staan; standaard `P1Y`, een jaar. Een wijziging geldt ook voor wat er al staat |
+| `RETENTIE_BEHEERHANDELINGEN_BEWAARTERMIJN` | Hoe lang het spoor blijft staan; standaard `P1Y`, een jaar. Een wijziging geldt ook voor wat er al staat. Met een ongeldige termijn start het magazijn niet |
 
 Zet de eerste twee samen; met één ervan start het magazijn niet. Zonder beide logt de start
 `BEHEERDER_NIET_VAST_TE_STELLEN` en weigert het magazijn alles wat een beheerder vraagt. In de log van het
