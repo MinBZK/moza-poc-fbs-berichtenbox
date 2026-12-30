@@ -260,8 +260,8 @@ groups:
           severity: warning
         annotations:
           summary: "Waarschuwing van het logboek bij magazijn {{ $labels.magazijn }}: {{ $labels.code }}"
-          description: "Het logboek geeft een verwerking mogelijk onjuist weer, of gegevens verdwijnen zonder logregel. Wat te doen: per code in de sectie 'Logging & observability' van de operator-handleiding."
-          runbook_url: https://github.com/MinBZK/moza-poc-fbs-berichtenbox/blob/main/docs/operator-handleiding.md#meldingen
+          description: "Het logboek geeft een verwerking mogelijk onjuist weer, of gegevens verdwijnen zonder logregel. Wat te doen: in het magazijnportaal staat elk geval onder 'Werklijst logboek'; de stappen per code staan in de operator-handleiding."
+          runbook_url: https://github.com/MinBZK/moza-poc-fbs-berichtenbox/blob/main/docs/operator-handleiding.md#uitkomst-van-een-verwerking-in-het-logboek
 
       # De meting van een pod faalde: de database is weg, of er was geen connection vrij. Twee minuten, dus
       # minstens twee metingen op rij. min: één pod zonder database faalt voor zijn deel van het verkeer.

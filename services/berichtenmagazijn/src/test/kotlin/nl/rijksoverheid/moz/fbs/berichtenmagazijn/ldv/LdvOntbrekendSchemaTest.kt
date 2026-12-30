@@ -66,6 +66,12 @@ class LdvOntbrekendSchemaTest {
         )
     }
 
+    @Inject
+    lateinit var afwijkingen: Logboekafwijkingen
+
+    @Inject
+    lateinit var werklijst: LogboekafwijkingOpslag
+
     @Test
     fun `een aanlevering faalt zichtbaar als het logboekschema ontbreekt`() {
         val onderwerp = "Aanlevering zonder logboekschema"
@@ -158,6 +164,12 @@ class LdvOntbrekendSchemaTest {
 
         assertEquals(zonderVooraf + 1, registry.get("fbs.logboek.waarschuwing").tag("code", code).counter().count())
         assertEquals(geweigerdVooraf, registry.get("fbs.logboek.geweigerd").counter().count())
+
+        afwijkingen.bewaar()
+
+        val geval = werklijst.lees(0, 100).afwijkingen.map { it.afwijking }.single { "$berichtId" in it.betreft }
+
+        assertEquals(LogboekMeting.Waarschuwing.ZONDER_LOGREGEL to "DELETE /api/v1/berichten/$berichtId", geval.soort to geval.betreft)
     }
 
     private fun aantalBerichten(): Int = dataSource.connection.use { connectie ->

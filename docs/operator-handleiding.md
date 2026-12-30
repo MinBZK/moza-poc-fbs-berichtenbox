@@ -247,6 +247,13 @@ niet (Logius-standaarden/logboek-dataverwerkingen#314).
   (ook een mislukte TLS-handshake, in de meetwaarden `tls_fout`), `OpbouwFout`). De foutmelding zelf staat er nooit in,
   want die rijen gaan bij een inzageverzoek naar buiten; het foutbeeld staat, gesaneerd, in de
   applicatielog.
+* **De werklijst.** Elk geval met een van de vier codes hieronder komt ook in de tabel `logboekafwijkingen` van
+  het magazijn, en staat in het magazijnportaal onder *Werklijst logboek*. Het blijft daar staan, ook na een
+  herstart en ook nadat het hersteld is. Het magazijn bewaart een nieuw geval binnen tien seconden. Is de database
+  weg, dan wacht het in het geheugen tot die er weer is. Stopt de pod voor die tijd, dan staat het geval alleen in
+  de applicatielog. Bij een gewone stop zegt `LOGBOEKAFWIJKING_NIET_BEWAARD` (ERROR) hoeveel gevallen er ontbreken,
+  en bij een volle wachtrij (10.000 gevallen) om welk geval het gaat. Stopt de pod hard, dan ontbreekt die regel.
+  Zoek na een databasestoring daarom ook in de log op de vier codes.
 * **`LDV_UITKOMST_ONTBREEKT`** (ERROR, met soort verwerking, `berichtId`, bij publiceren ook doel
   en `claimId`, en de `trace_id:span_id` van de betrokken logregels): de ERROR-child kon niet
   worden opgeslagen. De verwerking is mislukt, maar het logboek toont haar als geslaagd. Dat is

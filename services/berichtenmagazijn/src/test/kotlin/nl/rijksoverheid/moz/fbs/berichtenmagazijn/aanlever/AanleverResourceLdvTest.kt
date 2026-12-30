@@ -1,5 +1,9 @@
 package nl.rijksoverheid.moz.fbs.berichtenmagazijn.aanlever
 
+import nl.rijksoverheid.moz.fbs.berichtenmagazijn.ldv.LogboekMeting
+import io.mockk.spyk
+import nl.rijksoverheid.moz.fbs.berichtenmagazijn.ldv.Logboekafwijkingen
+import java.time.Clock
 import io.micrometer.core.instrument.Metrics
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry
 import io.mockk.every
@@ -81,12 +85,15 @@ class AanleverResourceLdvTest {
         every { requestHeaders } returns MultivaluedHashMap()
     }
 
+    private val afwijkingen = spyk(Logboekafwijkingen(mockk(), Clock.systemUTC()))
+
     private val resource = AanleverResource(
         aanlevering = Berichtaanlevering(
             opslagService = opslagService,
             logboekContext = logboekContext,
             processingHandler = processingHandler,
             publicatieConfig = publicatieConfig,
+            afwijkingen = afwijkingen,
         ),
         halBasis = HalBasis("/"),
         httpHeaders = httpHeaders,
@@ -476,6 +483,10 @@ class AanleverResourceLdvTest {
             1.0,
             meting.get("fbs.logboek.waarschuwing").tag("code", Berichtaanlevering.OPSLAG_ONZEKER_ALERT_TOKEN).counter().count(),
         )
+
+        verify(exactly = 1) {
+            afwijkingen.meld(LogboekMeting.Waarschuwing.OPSLAG_ONZEKER, "aanleveren berichtId=${gevalideerdBericht.berichtId}")
+        }
 
         val melding = records.single { it.level == Level.WARNING }.message
         assertTrue(melding.startsWith(Berichtaanlevering.OPSLAG_ONZEKER_ALERT_TOKEN), melding)

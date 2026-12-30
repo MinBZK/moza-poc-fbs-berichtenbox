@@ -23,7 +23,7 @@ import org.jboss.logging.Logger
  * [kenmerken] in beide methodes identificeert de verwerking in de applicatielog wanneer de
  * uitkomst verloren gaat; alleen gegevens zonder persoonsgegevens (`berichtId`, doel).
  */
-class MislukteUitkomst(private val processingHandler: ProcessingHandler) {
+class MislukteUitkomst(private val processingHandler: ProcessingHandler, private val afwijkingen: Logboekafwijkingen) {
 
     private val log = Logger.getLogger(MislukteUitkomst::class.java)
 
@@ -69,6 +69,8 @@ class MislukteUitkomst(private val processingHandler: ProcessingHandler) {
 
         if (zonderUitkomst.isEmpty()) return
 
+        val plekken = zonderUitkomst.joinToString { "${it.spanContext.traceId}:${it.spanContext.spanId}" }
+
         // Onder-rapportage: zonder ERROR-child leest de logregel als geslaagd. De wrapper
         // logt dit ook, maar zonder token waarop een alert kan routeren.
         log.errorf(
@@ -76,9 +78,9 @@ class MislukteUitkomst(private val processingHandler: ProcessingHandler) {
             ALERT_TOKEN,
             zonderUitkomst.size,
             kenmerken,
-            zonderUitkomst.joinToString { "${it.spanContext.traceId}:${it.spanContext.spanId}" },
+            plekken,
         )
-        LogboekMeting.waarschuwing(LogboekMeting.Waarschuwing.UITKOMST_ONTBREEKT)
+        afwijkingen.meld(LogboekMeting.Waarschuwing.UITKOMST_ONTBREEKT, "$kenmerken [$plekken]")
     }
 
     companion object {

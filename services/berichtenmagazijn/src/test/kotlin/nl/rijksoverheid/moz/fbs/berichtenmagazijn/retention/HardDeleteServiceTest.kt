@@ -1,5 +1,8 @@
 package nl.rijksoverheid.moz.fbs.berichtenmagazijn.retention
 
+import nl.rijksoverheid.moz.fbs.berichtenmagazijn.ldv.Logboekafwijkingen
+import java.time.Clock
+import io.mockk.spyk
 import io.micrometer.core.instrument.Metrics
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry
 import io.mockk.every
@@ -28,7 +31,9 @@ class HardDeleteServiceTest {
 
     private val registry = SimpleMeterRegistry()
 
-    private val service = HardDeleteService(ops, ldv, config, HardDeleteMeting(registry))
+    private val afwijkingen = spyk(Logboekafwijkingen(mockk(), Clock.systemUTC()))
+
+    private val service = HardDeleteService(ops, ldv, config, HardDeleteMeting(registry), afwijkingen)
 
     private fun gauge(naam: String): Double = registry.get(naam).gauge().value()
 
@@ -133,6 +138,7 @@ class HardDeleteServiceTest {
 
         assertEquals(1, resultaat.fouten)
         assertEquals(1.0, waarschuwingen)
+        verify(exactly = 1) { afwijkingen.meld(any(), "wissen berichtId=${a.berichtId}, onbekend of het gewist is") }
         verify(exactly = 0) { ldv.logHardDelete(any()) }
     }
 
@@ -222,6 +228,7 @@ class HardDeleteServiceTest {
         assertEquals(1, result.ldvFouten)
         // Ook als afwijking van het logboek: het bericht is weg, zonder logregel.
         assertEquals(1.0, logboek.get("fbs.logboek.waarschuwing").tag("code", HardDeleteService.LDV_ALERT_TOKEN).counter().count())
+        verify(exactly = 1) { afwijkingen.meld(any(), "wissen berichtId=${a.berichtId}") }
     }
 
     @Test

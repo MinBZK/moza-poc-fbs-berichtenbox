@@ -15,6 +15,7 @@ import nl.rijksoverheid.moz.fbs.berichtenmagazijn.api.model.Bericht
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.api.model.BerichtenLijst
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.beheer.BerichtBeheerService
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.ldv.LogboekMeting
+import nl.rijksoverheid.moz.fbs.berichtenmagazijn.ldv.Logboekafwijkingen
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.ophaal.BIJLAGE_MIME_TYPE_PROPERTY
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.ophaal.BIJLAGE_NAAM_PROPERTY
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.ophaal.BerichtDtoMapper
@@ -50,6 +51,7 @@ class BerichtenResource(
     private val beheerService: BerichtBeheerService,
     private val logboekContext: LogboekContext,
     private val halBasis: HalBasis,
+    private val afwijkingen: Logboekafwijkingen,
     @param:Context private val request: ContainerRequestContext,
 ) : BerichtenApi {
 
@@ -169,7 +171,7 @@ class BerichtenResource(
                     Commituitkomst.sqlStates(ex).ifEmpty { listOf("onbekend") }.joinToString(),
                     berichtId,
                 )
-                LogboekMeting.waarschuwing(LogboekMeting.Waarschuwing.OPSLAG_ONZEKER)
+                afwijkingen.meld(LogboekMeting.Waarschuwing.OPSLAG_ONZEKER, "beheren berichtId=$berichtId")
             }
 
             throw ex

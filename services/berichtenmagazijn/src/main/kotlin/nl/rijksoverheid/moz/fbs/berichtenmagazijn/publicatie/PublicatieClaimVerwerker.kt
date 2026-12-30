@@ -9,6 +9,7 @@ import nl.mijnoverheidzakelijk.ldv.exporter.LogboekWriteFailureRecorder
 import nl.mijnoverheidzakelijk.ldv.logboekdataverwerking.LogboekContext
 import nl.mijnoverheidzakelijk.ldv.logboekdataverwerking.Logregel
 import nl.mijnoverheidzakelijk.ldv.logboekdataverwerking.ProcessingHandler
+import nl.rijksoverheid.moz.fbs.berichtenmagazijn.ldv.Logboekafwijkingen
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.ldv.MislukteUitkomst
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.opslag.Bericht
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.opslag.BerichtRepository
@@ -34,6 +35,8 @@ import java.time.Instant
  * `markeerGeslaagd`, dan wordt de claim opnieuw verzonden. Downstream-idempotency op
  * `(source, id)` is daarom verplicht; [CloudEventBuilder] geeft een deterministische id.
  */
+// Elke parameter is een eigen stap in het verwerken van een claim; groeperen geeft alleen een extra laag.
+@Suppress("LongParameterList")
 @ApplicationScoped
 class PublicatieClaimVerwerker(
     private val claimer: PublicatieClaimer,
@@ -43,10 +46,11 @@ class PublicatieClaimVerwerker(
     private val config: PublicatieConfig,
     private val processingHandler: ProcessingHandler,
     private val clock: Clock,
+    private val afwijkingen: Logboekafwijkingen,
 ) {
 
     private val log = Logger.getLogger(PublicatieClaimVerwerker::class.java)
-    private val mislukteUitkomst = MislukteUitkomst(processingHandler)
+    private val mislukteUitkomst = MislukteUitkomst(processingHandler, afwijkingen)
 
     /**
      * Cache van per-doel gestripte downstream-URLs. URLs zijn config-stabiel (SmallRye

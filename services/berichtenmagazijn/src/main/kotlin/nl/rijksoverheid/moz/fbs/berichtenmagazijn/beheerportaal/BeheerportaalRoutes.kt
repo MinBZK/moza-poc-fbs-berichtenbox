@@ -17,12 +17,16 @@ import nl.rijksoverheid.moz.fbs.berichtenmagazijn.beheerportaal.model.Handeling
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.beheerportaal.model.Handelingenlijst
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.beheerportaal.model.Instelling
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.beheerportaal.model.Instellingenlijst
+import nl.rijksoverheid.moz.fbs.berichtenmagazijn.beheerportaal.model.Logboekafwijking
+import nl.rijksoverheid.moz.fbs.berichtenmagazijn.beheerportaal.model.Logboekafwijkingenlijst
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.beheerportaal.model.OpnieuwAangeboden
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.handelingen.Beheerder
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.handelingen.Beheerderscontrole
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.handelingen.Beheerhandeling
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.handelingen.BeheerhandelingOpslag
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.handelingen.Beheerrol
+import nl.rijksoverheid.moz.fbs.berichtenmagazijn.ldv.BewaardeAfwijking
+import nl.rijksoverheid.moz.fbs.berichtenmagazijn.ldv.LogboekafwijkingOpslag
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.publicatie.Publicatiedoel
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.publicatie.Wachtrij
 import nl.rijksoverheid.moz.fbs.berichtenmagazijn.publicatie.Wachtrijstatus
@@ -48,6 +52,8 @@ import java.util.UUID
  * staat in `beheerportaal/berichtenmagazijn-beheerportaal-api.yaml`; de contracttest houdt beide gelijk.
  * Het token is al gecontroleerd voordat een verzoek hier komt (`BeheerpoortBeveiliging`).
  */
+// Eén bron per route; groeperen geeft alleen een extra laag.
+@Suppress("LongParameterList")
 @ApplicationScoped
 class BeheerportaalRoutes(
     private val wachtrij: Wachtrij,
@@ -55,6 +61,7 @@ class BeheerportaalRoutes(
     private val beheerders: Beheerderscontrole,
     private val handelingen: BeheerhandelingOpslag,
     private val metDeHand: MetDeHandAanleveren,
+    private val afwijkingen: LogboekafwijkingOpslag,
     private val json: ObjectMapper,
     @ConfigProperty(name = "quarkus.management.root-path", defaultValue = "/q") root: String,
 ) {
@@ -76,6 +83,7 @@ class BeheerportaalRoutes(
         route(beheer, HttpMethod.POST, "aanmeldingen/_heraanbieden", ::opnieuwAanbieden)
         route(beheer, HttpMethod.GET, "instellingen", ::instellingen)
         route(beheer, HttpMethod.GET, "handelingen", ::handelingen)
+        route(beheer, HttpMethod.GET, "logboekafwijkingen", ::logboekafwijkingen)
         route(beheer, HttpMethod.POST, "aanleveringen", ::aanlevering)
         route(beheer, HttpMethod.GET, "openapi.json") { antwoord(it, spec) }
         router.route("$basis/*").handler { probleem(it, NOT_FOUND, "Not Found", "Dit pad bestaat niet") }
@@ -126,6 +134,21 @@ class BeheerportaalRoutes(
             context,
             Handelingenlijst()
                 .handelingen(gelezen.handelingen.map { it.naarModel() })
+                .page(pagina)
+                .pageSize(grootte)
+                .totalElements(gelezen.totaal)
+                .totalPages(Math.ceilDiv(gelezen.totaal, grootte.toLong())),
+        )
+    }
+
+    private fun logboekafwijkingen(context: RoutingContext) {
+        val (pagina, grootte) = paginering(context) ?: return
+        val gelezen = afwijkingen.lees(pagina, grootte)
+
+        antwoord(
+            context,
+            Logboekafwijkingenlijst()
+                .afwijkingen(gelezen.afwijkingen.map { it.naarModel() })
                 .page(pagina)
                 .pageSize(grootte)
                 .totalElements(gelezen.totaal)
@@ -259,6 +282,12 @@ class BeheerportaalRoutes(
         .soort(Handeling.SoortEnum.valueOf(soort.name))
         .betreft(betreft)
         .uitkomst(Handeling.UitkomstEnum.valueOf(uitkomst.name))
+
+    private fun BewaardeAfwijking.naarModel(): Logboekafwijking = Logboekafwijking()
+        .id(id)
+        .opgetredenOp(afwijking.opgetredenOp)
+        .soort(Logboekafwijking.SoortEnum.valueOf(afwijking.soort.name))
+        .betreft(afwijking.betreft)
 
     private fun gemaskeerd(context: RoutingContext, verwerk: (RoutingContext) -> Unit) {
         try {

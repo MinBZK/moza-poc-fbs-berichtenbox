@@ -48,7 +48,7 @@ object LogboekMeting {
      * niets gebeurd. Bij elk ander wijzigend verzoek schrijft de wrapper pas ná de methode; dan is de
      * wijziging doorgevoerd zonder logregel, en dat is een afwijking die gemeld moet worden.
      */
-    fun schrijffout(methode: String, pad: String, registry: MeterRegistry = Metrics.globalRegistry) {
+    fun schrijffout(methode: String, pad: String, afwijkingen: Logboekafwijkingen, registry: MeterRegistry = Metrics.globalRegistry) {
         if (methode in LEZEND || "$methode $pad" in VOORAF_VASTGELEGD) {
             geweigerd(registry)
         } else {
@@ -58,7 +58,7 @@ object LogboekMeting {
                 methode,
                 pad,
             )
-            waarschuwing(Waarschuwing.ZONDER_LOGREGEL, registry)
+            afwijkingen.meld(Waarschuwing.ZONDER_LOGREGEL, "$methode $pad")
         }
     }
 
@@ -110,10 +110,13 @@ class LogboekSchrijffoutMapper : ExceptionMapper<LogboekWriteException> {
     @Inject
     lateinit var verzoek: RoutingContext
 
+    @Inject
+    lateinit var afwijkingen: Logboekafwijkingen
+
     private val vangnet = UncaughtExceptionMapper()
 
     override fun toResponse(exception: LogboekWriteException): Response {
-        LogboekMeting.schrijffout(verzoek.request().method().name(), verzoek.normalizedPath())
+        LogboekMeting.schrijffout(verzoek.request().method().name(), verzoek.normalizedPath(), afwijkingen)
 
         return vangnet.toResponse(exception)
     }
@@ -126,10 +129,13 @@ class LogboekOpslagfoutMapper : ExceptionMapper<SpanStorageException> {
     @Inject
     lateinit var verzoek: RoutingContext
 
+    @Inject
+    lateinit var afwijkingen: Logboekafwijkingen
+
     private val vangnet = UncaughtExceptionMapper()
 
     override fun toResponse(exception: SpanStorageException): Response {
-        LogboekMeting.schrijffout(verzoek.request().method().name(), verzoek.normalizedPath())
+        LogboekMeting.schrijffout(verzoek.request().method().name(), verzoek.normalizedPath(), afwijkingen)
 
         return vangnet.toResponse(exception)
     }

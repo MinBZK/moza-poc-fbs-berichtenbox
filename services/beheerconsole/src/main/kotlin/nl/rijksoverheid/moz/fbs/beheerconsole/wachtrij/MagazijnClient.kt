@@ -64,6 +64,16 @@ interface MagazijnClient {
         @QueryParam("pageSize") paginagrootte: Int,
     ): Magazijnhandelingen?
 
+    /** `null` als het magazijn een lege body of een JSON-`null` stuurt. */
+    @GET
+    @Path("/logboekafwijkingen")
+    @Produces(MediaType.APPLICATION_JSON)
+    fun logboekafwijkingen(
+        @HeaderParam(HttpHeaders.AUTHORIZATION) autorisatie: String?,
+        @QueryParam("page") pagina: Int,
+        @QueryParam("pageSize") paginagrootte: Int,
+    ): Magazijnafwijkingen?
+
     companion object {
         const val CONFIG = "magazijn-beheerpoort"
 
@@ -125,5 +135,17 @@ data class Magazijnhandeling(
     val betreft: String?,
     val uitkomst: String?,
 )
+
+/** Een pagina uit de werklijst van het logboek. */
+data class Magazijnafwijkingen(
+    val afwijkingen: List<Magazijnafwijking?>?,
+    val page: Int?,
+    val pageSize: Int?,
+    val totalElements: Long?,
+    val totalPages: Long?,
+)
+
+/** [soort] als tekst, om dezelfde reden als de oorzaak hierboven. */
+data class Magazijnafwijking(val id: Long?, val opgetredenOp: Instant?, val soort: String?, val betreft: String?)
 
 class MagazijnclientOpties : StilstandClientOpties("quarkus.rest-client.${MagazijnClient.CONFIG}.read-timeout")

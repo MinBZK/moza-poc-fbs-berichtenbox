@@ -62,7 +62,7 @@ class StelselResourceTest {
 
         given().`when`().get("/api/v1/stelsel").then()
             .statusCode(200)
-            .header("API-Version", "0.2.0")
+            .header("API-Version", "0.3.0")
             .body("verificatie.status", equalTo("GELDIG"))
             .body("organisaties", hasSize<Any>(1))
             .body("organisaties[0].naam", equalTo("Organisatie A"))
