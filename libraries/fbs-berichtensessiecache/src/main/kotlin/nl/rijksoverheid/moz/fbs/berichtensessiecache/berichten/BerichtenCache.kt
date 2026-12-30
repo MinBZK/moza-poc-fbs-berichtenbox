@@ -35,6 +35,8 @@ import java.util.UUID
 internal class CacheContentieException(sleutel: BerichtSleutel) :
     RuntimeException("Cache-update afgebroken door gelijktijdige wijziging voor $sleutel")
 
+private val INDEX_HERSTEL_TIMEOUT: Duration = Duration.ofSeconds(2)
+
 internal interface BerichtenCache {
     /**
      * Alleen voor tests, om een opgehaalde lijst neer te zetten. Schrijft [berichten] als de lijst
@@ -233,18 +235,7 @@ internal class RedisBerichtenCache(
         }
 
         try {
-            val args = CreateArgs()
-                .onHash()
-                .prefixes(BerichtenCache.BERICHT_PREFIX)
-                .indexedField("onderwerp", FieldType.TEXT)
-                .indexedField("afzender", FieldType.TAG)
-                .indexedField("ontvanger", FieldType.TAG)
-                .indexedField("ontvangerType", FieldType.TAG)
-                .indexedField("publicatietijdstip", FieldType.TAG)
-                .indexedField("map", FieldType.TAG)
-            redis.search().ftCreate(BerichtenCache.SEARCH_INDEX, args)
-                .await().atMost(startupTimeout)
-            log.infof("RediSearch index '%s' aangemaakt", BerichtenCache.SEARCH_INDEX)
+            maakIndex().await().atMost(startupTimeout)
         } catch (e: Exception) {
             // Zonder search-index werken filter- en zoek-endpoints niet; laat de container fail-fast
             // starten in plaats van stilzwijgend te degraderen.
@@ -254,6 +245,53 @@ internal class RedisBerichtenCache(
             )
         }
     }
+
+    private fun maakIndex(): Uni<Void> {
+        val args = CreateArgs()
+            .onHash()
+            .prefixes(BerichtenCache.BERICHT_PREFIX)
+            .indexedField("onderwerp", FieldType.TEXT)
+            .indexedField("afzender", FieldType.TAG)
+            .indexedField("ontvanger", FieldType.TAG)
+            .indexedField("ontvangerType", FieldType.TAG)
+            .indexedField("publicatietijdstip", FieldType.TAG)
+            .indexedField("map", FieldType.TAG)
+
+        return redis.search().ftCreate(BerichtenCache.SEARCH_INDEX, args)
+            .invoke { _ -> log.infof("RediSearch index '%s' aangemaakt", BerichtenCache.SEARCH_INDEX) }
+    }
+
+    private fun indexBestaat(): Uni<Boolean> =
+        redis.search().ft_list().map { BerichtenCache.SEARCH_INDEX in it }
+
+    /**
+     * Zet de zoekindex terug als hij weg is. Redis bewaart niets op schijf, dus een herstart van
+     * alleen Redis wist ook de index, en [init] draait dan niet opnieuw. Faalt nooit: zonder index
+     * werkt de ongefilterde lijst nog, en de ronde weigeren zou ook die stilleggen. De eigen timeout
+     * houdt tijd over voor de lock, die binnen dezelfde cache-await genomen moet worden.
+     */
+    private fun herstelIndex(): Uni<Void> =
+        Uni.createFrom().deferred { indexBestaat() }
+            .chain { bestaat ->
+                if (bestaat) {
+                    Uni.createFrom().voidItem()
+                } else {
+                    log.warnf("RediSearch index '%s' ontbreekt (Redis herstart?); wordt opnieuw aangemaakt", BerichtenCache.SEARCH_INDEX)
+                    maakIndex().onFailure().recoverWithUni { fout -> negeerAlsIndexBestaat(fout) }
+                }
+            }
+            .ifNoItem().after(INDEX_HERSTEL_TIMEOUT).fail()
+            .onFailure().invoke { e ->
+                log.errorf(e, "RediSearch index '%s' niet hersteld; zoeken en filteren falen", BerichtenCache.SEARCH_INDEX)
+            }
+            .onFailure().recoverWithNull()
+
+    // Een andere ronde of pod kan de index net eerder hebben aangemaakt. Opnieuw kijken in plaats van
+    // de fout te lezen, want de tekst daarvan is geen contract.
+    private fun negeerAlsIndexBestaat(fout: Throwable): Uni<Void> =
+        indexBestaat().chain { bestaat ->
+            if (bestaat) Uni.createFrom().voidItem() else Uni.createFrom().failure(fout)
+        }
 
     override fun store(key: String, berichten: List<Bericht>): Uni<Void> {
         val lijst = LijstOpslag(key, berichten)
@@ -368,7 +406,11 @@ internal class RedisBerichtenCache(
         // bestaat zonder TTL (wat bij losse SETNX + EXPIRE zou kunnen optreden als EXPIRE faalt).
         val lockArgs = SetArgs().nx().ex(aggregationLockTtl.seconds)
 
-        return redis.value(String::class.java).setAndChanged(lockKey, ronde, lockArgs)
+        // Vóór de ronde, zodat de index er staat als haar berichten geschreven worden: RediSearch
+        // indexeert ze dan meteen. Bij een index van later loopt dat op de achtergrond, en mist een
+        // zoekvraag tot die tijd berichten.
+        return herstelIndex()
+            .chain { _ -> redis.value(String::class.java).setAndChanged(lockKey, ronde, lockArgs) }
             .chain { wasSet ->
                 if (wasSet) {
                     // Lazy JSON-serialisatie: alleen serializen als lock daadwerkelijk genomen is.

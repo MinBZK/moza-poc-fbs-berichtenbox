@@ -5,7 +5,7 @@
 `berichtensessiecache` indexeert berichten in een RediSearch-index
 (`berichten-idx-v4`) voor zoek- en filter-queries (`GET /berichten/_zoeken?q=...`,
 `GET /berichten/_zoeken?q=...`). Het schema wordt gedefinieerd in
-`RedisBerichtenCache.init()`:
+`RedisBerichtenCache.maakIndex()`:
 
 ```kotlin
 CreateArgs()
@@ -37,6 +37,10 @@ zou andere replicas tijdelijk laten falen met "Unknown index name" én bestaande
 berichthashes uit de index halen tot de eerstvolgende `store()`. Idempotente
 bootstrap voorkomt deze race tijdens rolling-restart.
 
+Verdwijnt de index terwijl de pods draaien, bijvoorbeeld door een herstart van Redis, dan maakt de
+eerstvolgende ophaalronde hem opnieuw aan (`WARN … ontbreekt (Redis herstart?)`). Een pod herstarten
+is dan niet nodig.
+
 **Gevolg:** een wijziging in `CreateArgs()` (nieuw veld, ander prefix, ander
 field-type) wordt **niet automatisch** toegepast. De index houdt het oude
 schema tot een operator handmatig de schema-bump uitvoert.
@@ -51,8 +55,8 @@ toegevoegd aan `CreateArgs()` in een PR.
 - Plan een **maintenance-window** (≥ 5 minuten, zonder actieve gebruikers).
   RediSearch-queries falen tijdens stappen 3-4; vermijd peak-hours.
 - Verifieer dat de **PR met de schema-wijziging is gedeployd** in alle replicas
-  vóór stap 3 — anders schrijven pods met het oude schema nieuwe berichthashes
-  in de nieuw aangemaakte index met het oude veld-set.
+  vóór stap 3. Een pod met de oude code zet de index na de drop bij de eerstvolgende
+  ophaalronde terug met het oude schema, en nieuwe pods laten die dan ongemoeid.
 - Communiceer de window met de aanleverende partijen (search-endpoint
   retourneert tijdelijk 503).
 
@@ -85,7 +89,12 @@ redis-cli -h <REDIS_HOST> -p 6379 FT._LIST
 # Verwachte output: lege lijst (of zonder berichten-idx-v4)
 ```
 
-### 4. Trigger create via pod-restart
+Staat hij er toch weer, dan heeft een ophaalronde hem al opnieuw aangemaakt. Stap 5 laat zien of
+dat met het nieuwe schema is; dan is stap 4 niet nodig.
+
+### 4. Trigger create
+
+De eerstvolgende ophaalronde maakt de index aan. Wil je daar niet op wachten, herstart dan de pods:
 
 ```sh
 kubectl rollout restart deployment/berichtensessiecache
@@ -129,8 +138,9 @@ Search-endpoint is weer beschikbaar. Sluit het maintenance-window.
 
 | Symptoom | Oorzaak | Herstel |
 |---|---|---|
-| `FT.DROPINDEX` returnt `(error) Unknown index name` | Index bestaat niet (al gedropt) | Stap 4: laat pods opnieuw starten; create wordt automatisch gedaan |
+| `FT.DROPINDEX` returnt `(error) Unknown index name` | Index bestaat niet (al gedropt) | Niets: de eerstvolgende ophaalronde of pod-start maakt hem aan |
 | Pods loggen `RediSearch index 'berichten-idx-v4' kon niet worden aangemaakt` | Redis is overbelast of permissie-issue | Check Redis-logs, verifieer `quarkus.redis.hosts`-credentials |
+| Pods loggen `RediSearch index 'berichten-idx-v4' niet hersteld; zoeken en filteren falen` | Het aanmaken bij een ophaalronde mislukte of duurde te lang | Check Redis-logs; de volgende ophaalronde probeert het opnieuw |
 | Search retourneert 0 resultaten op zojuist opgeslagen bericht | Bericht is geschreven vóór de create | Wacht tot de volgende ophaalronde van die ontvanger of trigger er handmatig een |
 | Pods loggen `Kan RediSearch indexen niet opvragen (Redis onbereikbaar bij startup?)` | Redis-cluster niet bereikbaar bij pod-start | Standard troubleshooting: netwerk, DNS, credentials |
 
@@ -176,5 +186,5 @@ Houd schema-wijzigingen bij in `CHANGELOG.md` of via PR-titel-conventie zodat
 deploy-team weet wanneer deze procedure nodig is.
 
 Bij twijfel: vergelijk `FT.INFO berichten-idx-v4`-output met
-`RedisBerichtenCache.init()` `CreateArgs(...)` — afwijking betekent schema-bump
+`RedisBerichtenCache.maakIndex()` `CreateArgs(...)` — afwijking betekent schema-bump
 nodig.
