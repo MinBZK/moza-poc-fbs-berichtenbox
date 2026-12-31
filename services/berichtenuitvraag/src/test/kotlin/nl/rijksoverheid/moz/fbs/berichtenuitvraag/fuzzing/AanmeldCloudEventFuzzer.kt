@@ -1,6 +1,8 @@
 package nl.rijksoverheid.moz.fbs.berichtenuitvraag.fuzzing
 
 import com.code_intelligence.jazzer.api.FuzzedDataProvider
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry
+import io.quarkus.vertx.http.runtime.CurrentVertxRequest
 import io.smallrye.mutiny.Multi
 import jakarta.ws.rs.WebApplicationException
 import nl.mijnoverheidzakelijk.ldv.logboekdataverwerking.LogboekContext
@@ -15,6 +17,7 @@ import nl.rijksoverheid.moz.fbs.berichtensessiecache.sessie.SessieEinde
 import nl.rijksoverheid.moz.fbs.berichtensessiecache.sessie.SessieGeldigheid
 import nl.rijksoverheid.moz.fbs.berichtensessiecache.sessie.SessieStart
 import nl.rijksoverheid.moz.fbs.berichtenuitvraag.aanmeld.AanmeldDeduplicatie
+import nl.rijksoverheid.moz.fbs.berichtenuitvraag.aanmeld.AanmeldMeting
 import nl.rijksoverheid.moz.fbs.berichtenuitvraag.aanmeld.AanmeldService
 import nl.rijksoverheid.moz.fbs.berichtenuitvraag.aanmeld.AangemeldBerichtData
 import nl.rijksoverheid.moz.fbs.berichtenuitvraag.aanmeld.AangemeldCloudEvent
@@ -147,6 +150,9 @@ object AanmeldCloudEventFuzzer {
             override fun magazijnVoor(afzender: Oin) = AfzenderMagazijnIndex.BronMagazijn(afzender, "Magazijn A")
         }
 
-        return AanmeldService(sessiecache, dedup, index, LogboekContext())
+        // Zonder lopend verzoek is er niets om op vast te leggen; de meting slaat dat dan over.
+        val meting = AanmeldMeting(SimpleMeterRegistry(), leegRegister, CurrentVertxRequest())
+
+        return AanmeldService(sessiecache, dedup, index, LogboekContext(), meting)
     }
 }

@@ -534,6 +534,228 @@
     },
     {
       "type": "row",
+      "title": "Aanmeldingen van nieuwe berichten",
+      "id": 30,
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 42
+      },
+      "panels": []
+    },
+    {
+      "type": "timeseries",
+      "title": "Aanmeldingen per uitkomst",
+      "description": "Aantal per interval. geen_lijst is het normale geval: de ontvanger heeft geen opgehaalde lijst, dus er is niets bij te werken. mislukt is een storing aan onze kant; het magazijn biedt de aanmelding dan opnieuw aan. Bij afgebroken wachtte het magazijn het antwoord niet af.",
+      "id": 31,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 43
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (verwerking) (increase(fbs_aanmelding_geaccepteerd_total{dienst=\"berichtenuitvraag\", omgeving=~\"$omgeving\", instance=~\"$instance\"}[$__rate_interval]))",
+          "legendFormat": "{{verwerking}}"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (uitkomst) (increase(fbs_aanmelding_total{dienst=\"berichtenuitvraag\", omgeving=~\"$omgeving\", instance=~\"$instance\", uitkomst!=\"geaccepteerd\"}[$__rate_interval]))",
+          "legendFormat": "{{uitkomst}}"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Aanmeldingen per afzender",
+      "description": "Aantal per interval, alle uitkomsten samen, per organisatienummer (OIN). onbekend: de afzender staat niet in het magazijnregister, of was niet te lezen.",
+      "id": 32,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 43
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (afzender) (increase(fbs_aanmelding_total{dienst=\"berichtenuitvraag\", omgeving=~\"$omgeving\", instance=~\"$instance\"}[$__rate_interval]))",
+          "legendFormat": "{{afzender}}"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Geweigerd, mislukt of afgebroken, per afzender",
+      "description": "Alleen afzenders bij wie dat voorkwam. Bij afgebroken wachtte het magazijn het antwoord niet af; het bericht kan wel bijgeschreven zijn.",
+      "id": 33,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 51
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (afzender, uitkomst) (increase(fbs_aanmelding_total{dienst=\"berichtenuitvraag\", omgeving=~\"$omgeving\", instance=~\"$instance\", uitkomst=~\"geweigerd|mislukt|afgebroken\"}[$__rate_interval])) > 0",
+          "legendFormat": "{{afzender}}: {{uitkomst}}"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Geweigerd per reden",
+      "description": "onbekende_afzender wijst naar ons magazijnregister, de andere redenen naar de aanmelding zelf. De log noemt de onbekende afzender.",
+      "id": 34,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 51
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (reden) (increase(fbs_aanmelding_geweigerd_total{dienst=\"berichtenuitvraag\", omgeving=~\"$omgeving\", instance=~\"$instance\"}[$__rate_interval]))",
+          "legendFormat": "{{reden}}"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Doorgezet naar een open berichtenbox",
+      "description": "Berichten die direct in een openstaande berichtenbox verschenen. Telt per open venster: twee vensters van dezelfde ondernemer tellen twee keer.",
+      "id": 35,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 59
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by () (increase(fbs_aanmelding_doorgezet_total{dienst=\"berichtenuitvraag\", omgeving=~\"$omgeving\", instance=~\"$instance\"}[$__rate_interval]))",
+          "legendFormat": "doorgezet"
+        }
+      ]
+    },
+    {
+      "type": "row",
       "title": "Logboek Dataverwerkingen",
       "id": 13,
       "collapsed": false,
@@ -541,7 +763,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 42
+        "y": 67
       },
       "panels": []
     },
@@ -558,7 +780,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 43
+        "y": 68
       },
       "fieldConfig": {
         "defaults": {
@@ -598,7 +820,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 43
+        "y": 68
       },
       "fieldConfig": {
         "defaults": {
@@ -634,7 +856,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 51
+        "y": 76
       },
       "panels": []
     },
@@ -651,7 +873,7 @@
         "h": 8,
         "w": 8,
         "x": 0,
-        "y": 52
+        "y": 77
       },
       "fieldConfig": {
         "defaults": {
@@ -691,7 +913,7 @@
         "h": 8,
         "w": 8,
         "x": 8,
-        "y": 52
+        "y": 77
       },
       "fieldConfig": {
         "defaults": {
@@ -731,7 +953,7 @@
         "h": 8,
         "w": 8,
         "x": 16,
-        "y": 52
+        "y": 77
       },
       "fieldConfig": {
         "defaults": {
