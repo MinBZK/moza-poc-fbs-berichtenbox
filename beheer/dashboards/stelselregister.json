@@ -541,6 +541,131 @@
     },
     {
       "type": "row",
+      "title": "Aangesloten magazijnen",
+      "id": 30,
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 34
+      },
+      "panels": []
+    },
+    {
+      "type": "table",
+      "title": "Ingeschreven per dienst",
+      "description": "Met welke magazijnen elke dienst nu werkt. Een magazijn hoort er twee keer te staan: bij de berichtenuitvraag en bij het stelselregister.",
+      "id": 31,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 35
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true
+      },
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true,
+              "Value": true
+            },
+            "indexByName": {
+              "naam": 0,
+              "oin": 1,
+              "dienst": 2
+            },
+            "renameByName": {
+              "naam": "Organisatie",
+              "oin": "OIN",
+              "dienst": "Dienst"
+            }
+          }
+        }
+      ],
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "group by (naam, oin, dienst) (fbs_magazijnregister_magazijn{dienst=~\"berichtenuitvraag|stelselregister\", omgeving=~\"$omgeving\"})",
+          "format": "table",
+          "instant": true
+        }
+      ]
+    },
+    {
+      "type": "table",
+      "title": "Verschil tussen uitvraag en stelseldocument",
+      "description": "Magazijnen die maar bij één dienst zo staan; Dienst is de dienst die ze wel noemt. Leeg is goed, mits links beide diensten staan. Wijkt alleen de naam af, dan staan beide schrijfwijzen hier.",
+      "id": 32,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 35
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true
+      },
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true,
+              "Value": true
+            },
+            "indexByName": {
+              "naam": 0,
+              "oin": 1,
+              "dienst": 2
+            },
+            "renameByName": {
+              "naam": "Organisatie",
+              "oin": "OIN",
+              "dienst": "Dienst"
+            }
+          }
+        }
+      ],
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "(group by (naam, oin, dienst) (fbs_magazijnregister_magazijn{dienst=\"berichtenuitvraag\", omgeving=~\"$omgeving\"}) unless on (oin, naam) fbs_magazijnregister_magazijn{dienst=\"stelselregister\", omgeving=~\"$omgeving\"}) or (group by (naam, oin, dienst) (fbs_magazijnregister_magazijn{dienst=\"stelselregister\", omgeving=~\"$omgeving\"}) unless on (oin, naam) fbs_magazijnregister_magazijn{dienst=\"berichtenuitvraag\", omgeving=~\"$omgeving\"})",
+          "format": "table",
+          "instant": true
+        }
+      ]
+    },
+    {
+      "type": "row",
       "title": "Proces",
       "id": 12,
       "collapsed": false,
@@ -548,7 +673,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 34
+        "y": 43
       },
       "panels": []
     },
@@ -565,7 +690,7 @@
         "h": 8,
         "w": 8,
         "x": 0,
-        "y": 35
+        "y": 44
       },
       "fieldConfig": {
         "defaults": {
@@ -605,7 +730,7 @@
         "h": 8,
         "w": 8,
         "x": 8,
-        "y": 35
+        "y": 44
       },
       "fieldConfig": {
         "defaults": {
@@ -645,7 +770,7 @@
         "h": 8,
         "w": 8,
         "x": 16,
-        "y": 35
+        "y": 44
       },
       "fieldConfig": {
         "defaults": {

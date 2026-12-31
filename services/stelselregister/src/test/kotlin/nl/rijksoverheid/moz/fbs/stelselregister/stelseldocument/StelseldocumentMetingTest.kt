@@ -38,6 +38,10 @@ class StelseldocumentMetingTest {
         assertEquals(geldend.uitgegevenOp.epochSecond.toDouble(), gauge("fbs.stelseldocument.uitgegeven.op"))
         assertEquals(geldend.aantalOrganisaties.toDouble(), gauge("fbs.stelseldocument.organisaties"))
         assertEquals(register.alle().size.toDouble(), gauge("fbs.magazijnregister.magazijnen"))
+        assertEquals(
+            register.alle().map { it.oin.waarde to it.naam }.toSet(),
+            registry.get("fbs.magazijnregister.magazijn").gauges().map { it.id.getTag("oin") to it.id.getTag("naam") }.toSet(),
+        )
     }
 
     // In een test ondertekent de dienst met een wegwerpketen; het label maakt dat zichtbaar.

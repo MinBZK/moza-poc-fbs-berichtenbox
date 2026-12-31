@@ -76,17 +76,18 @@ class BeheerbestandenTest {
     }
 
     // Een regel die een andere dienst of ook de previews meet, meldt over iets anders dan hij zegt.
+    // Alleen een meetwaarde uit VERGELEKEN_MET mag ook van een andere dienst komen.
     @Test
-    fun `elke selector in de regels kiest deze dienst en sluit previews uit`() {
+    fun `elke selector in de regels kiest deze dienst of een vergeleken dienst, en sluit previews uit`() {
         val fouten = regelExpressies().flatMap(::selectors)
             .filter { it.naam !in PROMETHEUS_EIGEN }
             .filterNot { s ->
-                s.matchers.any { it.label == "dienst" && it.operator == "=" && it.waarde == DIENST } &&
+                s.matchers.any { it.label == "dienst" && it.operator == "=" && it.waarde in diensten(s.naam) } &&
                     s.matchers.any { it.label == "omgeving" && it.operator == "!~" && it.waarde == "pr-.*" }
             }
             .map { it.naam }
 
-        assertEquals(emptyList<String>(), fouten, "selector zonder dienst=\"$DIENST\" en omgeving!~\"pr-.*\"")
+        assertEquals(emptyList<String>(), fouten, "selector zonder dienst=\"$DIENST\" (of een vergeleken dienst) en omgeving!~\"pr-.*\"")
     }
 
     // De dashboards en regels kiezen op deze labels; zonder ze tellen alle diensten en omgevingen door elkaar.
@@ -194,6 +195,8 @@ class BeheerbestandenTest {
 
     private data class Selector(val naam: String, val matchers: List<Matcher>)
 
+    private fun diensten(naam: String): Set<String> = setOf(DIENST) + VERGELEKEN_MET[naam].orEmpty()
+
     private companion object {
         const val DIENST = "stelselregister"
 
@@ -225,10 +228,15 @@ class BeheerbestandenTest {
         /** Meters die de dienst pas bij het eerste geval registreert, met de reden. */
         val PAS_NA_VERKEER = emptyMap<String, String>()
 
+        /** Meetwaarden die een regel hier naast die van een andere dienst legt. */
+        val VERGELEKEN_MET = mapOf("fbs_magazijnregister_magazijn" to setOf("berichtenuitvraag"))
+
         /** Letterlijke labelwaarden die in deze test niet ontstaan, met de reden. */
         val ELDERS = mapOf(
             "fbs_stelseldocument_sleutel_geldig_tot_seconds{herkomst=keystore}" to
                 "de test draait met een wegwerpketen; met een sleutel uit een keystore heet het label zo (Sleutelbron)",
+            "fbs_magazijnregister_magazijn{dienst=berichtenuitvraag}" to
+                "de uitvraag levert deze reeks zelf; BeheerpoortTest daar eist hem",
         )
     }
 }
